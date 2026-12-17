@@ -97,6 +97,7 @@ func create_steam_particles(spawn_pos: Vector3) -> CPUParticles3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = _create_soft_steam_texture()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -105,9 +106,13 @@ func create_steam_particles(spawn_pos: Vector3) -> CPUParticles3D:
 	particles.mesh = quad
 
 	var color_ramp := Gradient.new()
-	color_ramp.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
-	color_ramp.add_point(0.30, Color(1.0, 0.99, 0.97, 0.32))
-	color_ramp.set_color(2, Color(1.0, 1.0, 1.0, 0.0))
+	color_ramp.offsets = PackedFloat32Array([0.0, 0.28, 1.0])
+	color_ramp.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 0.99, 0.97, 0.34),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	particles.color = Color(1.0, 0.99, 0.97, 1.0)
 	particles.color_ramp = color_ramp
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
