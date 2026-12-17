@@ -179,6 +179,12 @@ func _clamp_to_navmesh(pos: Vector3) -> Vector3:
 
 
 func _pick_random_species() -> String:
+	if get_tree() != null:
+		var cm: Node = get_tree().get_root().get_node_or_null("AnimalCollectionManager")
+		if cm != null and cm.has_method("pick_weighted_species"):
+			var picked: String = str(cm.call("pick_weighted_species", _rng))
+			if not picked.is_empty() and (_animal_database == null or _animal_database.get_species(picked) != null):
+				return picked
 	if _animal_database == null:
 		return ""
 	var ids: PackedStringArray = _animal_database.get_species_ids()

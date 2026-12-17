@@ -1,0 +1,94 @@
+{
+	"zones": [
+		{
+			"zone_id": "zone_south",
+			"display_name": "South Welcome Gate",
+			"default_unlocked": true,
+			"unlock_resort_level": 1,
+			"unlock_cost_coins": 0,
+			"required_guests_served": 0,
+			"required_buildings": [],
+			"service_point_ids": ["entrance_main", "exit_main"]
+		},
+		{
+			"zone_id": "zone_center",
+			"display_name": "Central Onsen Plaza",
+			"default_unlocked": true,
+			"unlock_resort_level": 1,
+			"unlock_cost_coins": 0,
+			"required_guests_served": 0,
+			"required_buildings": [],
+			"service_point_ids": ["service_reception", "service_main_onsen"]
+		},
+		{
+			"zone_id": "zone_west",
+			"display_name": "West Sakura Garden",
+			"default_unlocked": true,
+			"unlock_resort_level": 1,
+			"unlock_cost_coins": 0,
+			"required_guests_served": 0,
+			"required_buildings": [],
+			"service_point_ids": ["rest_sakura_picnic", "rest_picnic_expansion"]
+		},
+		{
+			"zone_id": "zone_southwest",
+			"display_name": "Southwest Culinary & Souvenir Lane",
+			"default_unlocked": true,
+			"unlock_resort_level": 1,
+			"unlock_cost_coins": 0,
+			"required_guests_served": 0,
+			"required_buildings": [],
+			"service_point_ids": ["service_food_stall", "service_souvenir"]
+		},
+		{
+			"zone_id": "zone_southeast",
+			"display_name": "Southeast Tea & Koi Pavilion",
+			"default_unlocked": true,
+			"unlock_resort_level": 1,
+			"unlock_cost_coins": 0,
+			"required_guests_served": 0,
+			"required_buildings": [],
+			"service_point_ids": ["service_tea_house", "scenic_koi_pond"]
+		},
+		{
+			"zone_id": "zone_north",
+			"display_name": "North Mountain Waterfalls",
+			"default_unlocked": true,
+			"unlock_resort_level": 2,
+			"unlock_cost_coins": 200,
+			"required_guests_served": 5,
+			"required_buildings": ["main_onsen"],
+			"service_point_ids": ["scenic_waterfall"]
+		},
+		{
+			"zone_id": "zone_northwest",
+			"display_name": "Northwest Bamboo & Private Onsen",
+			"default_unlocked": false,
+			"unlock_resort_level": 3,
+			"unlock_cost_coins": 450,
+			"required_guests_served": 12,
+			"required_buildings": ["main_onsen"],
+			"service_point_ids": ["service_private_bath", "service_watermill"]
+		},
+		{
+			"zone_id": "zone_east",
+			"display_name": "East Ryokan & Wellness Retreat",
+			"default_unlocked": false,
+			"unlock_resort_level": 4,
+			"unlock_cost_coins": 750,
+			"required_guests_served": 25,
+			"required_buildings": ["tea_house"],
+			"service_point_ids": ["service_inn", "service_massage", "rest_zen_garden"]
+		},
+		{
+			"zone_id": "zone_northeast",
+			"display_name": "Northeast Fox Shrine & Maple Woods",
+			"default_unlocked": false,
+			"unlock_resort_level": 6,
+			"unlock_cost_coins": 1200,
+			"required_guests_served": 50,
+			"required_buildings": ["guest_house"],
+			"service_point_ids": ["scenic_shrine"]
+		}
+	]
+}

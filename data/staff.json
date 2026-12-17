@@ -1,0 +1,60 @@
+{
+	"staff": [
+		{
+			"staff_id": "staff_bear_reception",
+			"display_name": "Bear Receptionist",
+			"assigned_building": "reception",
+			"service_point_id": "service_reception",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://assets/master_world/reception/clerk.png"
+		},
+		{
+			"staff_id": "staff_cat_tea",
+			"display_name": "Cat Tea Master",
+			"assigned_building": "tea_house",
+			"service_point_id": "service_tea_house",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://assets/master_world/tea_house/cat_staff.png"
+		},
+		{
+			"staff_id": "staff_shiba_chef",
+			"display_name": "Shiba Chef",
+			"assigned_building": "food_stall",
+			"service_point_id": "service_food_stall",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://assets/master_world/food_stall/shiba_chef.png"
+		},
+		{
+			"staff_id": "staff_rabbit_inn",
+			"display_name": "Rabbit Housekeeper",
+			"assigned_building": "guest_house",
+			"service_point_id": "service_inn",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://yumori_expansion/art/rabbit.png"
+		},
+		{
+			"staff_id": "staff_panda_masseur",
+			"display_name": "Panda Masseur",
+			"assigned_building": "massage_house",
+			"service_point_id": "service_massage",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://yumori_expansion/art/panda.png"
+		},
+		{
+			"staff_id": "staff_tanuki_shop",
+			"display_name": "Tanuki Shopkeeper",
+			"assigned_building": "souvenir_shop",
+			"service_point_id": "service_souvenir",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://yumori_expansion/art/tanuki.png"
+		},
+		{
+			"staff_id": "staff_otter_mill",
+			"display_name": "Otter Watermill Worker",
+			"assigned_building": "watermill",
+			"service_point_id": "service_watermill",
+			"default_unlocked": true,
+			"portrait_asset_ref": "res://yumori_expansion/art/otter.png"
+		}
+	]
+}

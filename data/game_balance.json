@@ -1,0 +1,68 @@
+{
+	"formulas": {
+		"upgrade_cost_growth": 1.35,
+		"revenue_growth": 1.12,
+		"duration_reduction_per_level": 0.018,
+		"min_service_duration_sec": 1.8,
+		"max_building_level": 20,
+		"max_revenue_multiplier": 10.0,
+		"artwork_milestones": [1, 5, 10, 15, 20]
+	},
+	"resort_progression": {
+		"max_resort_level": 50,
+		"base_exp_required": 100,
+		"exp_growth_factor": 1.22,
+		"exp_rewards": {
+			"service_completed": 8,
+			"building_constructed": 50,
+			"building_upgraded": 20,
+			"animal_discovered": 35,
+			"quest_completed": 30,
+			"zone_unlocked": 60
+		}
+	},
+	"staff": {
+		"max_staff_level": 20,
+		"base_exp_required": 40,
+		"exp_growth_factor": 1.25,
+		"exp_per_service": 10,
+		"speed_bonus_per_level": 0.015,
+		"max_speed_bonus": 0.30,
+		"revenue_bonus_per_level": 0.02,
+		"max_revenue_bonus": 0.40,
+		"upgrade_base_cost": 80,
+		"upgrade_cost_growth": 1.30
+	},
+	"offline": {
+		"max_offline_seconds": 28800,
+		"min_offline_seconds": 60,
+		"offline_efficiency": 0.60,
+		"estimated_visits_per_minute_per_capacity": 0.35
+	},
+	"guest_spawning": {
+		"base_spawn_interval_sec": 5.5,
+		"min_spawn_interval_sec": 2.2,
+		"base_max_guests": 8,
+		"max_guests_cap": 20,
+		"rarity_weights": {
+			"common": 60.0,
+			"uncommon": 25.0,
+			"rare": 11.0,
+			"epic": 6.0,
+			"legendary": 3.0
+		},
+		"rarity_min_resort_level": {
+			"common": 1,
+			"uncommon": 2,
+			"rare": 5,
+			"epic": 7,
+			"legendary": 10
+		}
+	},
+	"quest_rewards": {
+		"daily_coins_base": 60,
+		"daily_gems_base": 1,
+		"progression_coins_base": 100,
+		"achievement_gems_base": 5
+	}
+}

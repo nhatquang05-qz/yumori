@@ -1,0 +1,204 @@
+{
+	"daily_pool": [
+		{
+			"id": "daily_serve_guests",
+			"title": "Serve 5 Resort Guests",
+			"event": "service_completed",
+			"target": 5,
+			"required_building": "",
+			"reward_coins": 60,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_earn_coins",
+			"title": "Earn 150 Coins",
+			"event": "coins_earned",
+			"target": 150,
+			"required_building": "",
+			"reward_coins": 75,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_upgrade_building",
+			"title": "Upgrade a Building",
+			"event": "building_upgraded",
+			"target": 1,
+			"required_building": "",
+			"reward_coins": 90,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_bath_visits",
+			"title": "Complete 3 Onsen Baths",
+			"event": "service_completed",
+			"filter_service_ids": ["service_main_onsen", "service_private_bath"],
+			"target": 3,
+			"required_building": "main_onsen",
+			"reward_coins": 70,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_serve_tea",
+			"title": "Serve 3 Cups of Tea",
+			"event": "service_completed",
+			"filter_service_ids": ["service_tea_house"],
+			"target": 3,
+			"required_building": "tea_house",
+			"reward_coins": 65,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_serve_food",
+			"title": "Serve 3 Bowls of Ramen",
+			"event": "service_completed",
+			"filter_service_ids": ["service_food_stall"],
+			"target": 3,
+			"required_building": "food_stall",
+			"reward_coins": 80,
+			"reward_gems": 1
+		},
+		{
+			"id": "daily_serve_massage",
+			"title": "Complete 2 Massages",
+			"event": "service_completed",
+			"filter_service_ids": ["service_massage"],
+			"target": 2,
+			"required_building": "massage_house",
+			"reward_coins": 100,
+			"reward_gems": 2
+		},
+		{
+			"id": "daily_welcome_animals",
+			"title": "Welcome 5 Animal Guests",
+			"event": "animal_visited",
+			"target": 5,
+			"required_building": "",
+			"reward_coins": 60,
+			"reward_gems": 1
+		}
+	],
+	"progression_quests": [
+		{
+			"id": "prog_first_guest",
+			"title": "Welcome Your First Guest",
+			"event": "animal_visited",
+			"target": 1,
+			"reward_coins": 50,
+			"reward_gems": 1
+		},
+		{
+			"id": "prog_first_service",
+			"title": "Complete Your First Service",
+			"event": "service_completed",
+			"target": 1,
+			"reward_coins": 80,
+			"reward_gems": 1
+		},
+		{
+			"id": "prog_first_upgrade",
+			"title": "Upgrade Any Building",
+			"event": "building_upgraded",
+			"target": 1,
+			"reward_coins": 120,
+			"reward_gems": 2
+		},
+		{
+			"id": "prog_unlock_zone",
+			"title": "Unlock a New Resort Zone",
+			"event": "zone_unlocked",
+			"target": 1,
+			"reward_coins": 200,
+			"reward_gems": 3
+		},
+		{
+			"id": "prog_discover_5",
+			"title": "Discover 5 Animal Species",
+			"event": "animal_discovered",
+			"mode": "absolute",
+			"metric": "discovered_count",
+			"target": 5,
+			"reward_coins": 150,
+			"reward_gems": 2
+		},
+		{
+			"id": "prog_resort_lvl_5",
+			"title": "Reach Resort Level 5",
+			"event": "resort_level_up",
+			"mode": "absolute",
+			"metric": "level",
+			"target": 5,
+			"reward_coins": 300,
+			"reward_gems": 5
+		}
+	],
+	"achievements": [
+		{
+			"id": "ach_guests_100",
+			"title": "Hospitality Novice (100 Guests)",
+			"event": "service_completed",
+			"target": 100,
+			"reward_coins": 300,
+			"reward_gems": 5
+		},
+		{
+			"id": "ach_guests_500",
+			"title": "Beloved Resort (500 Guests)",
+			"event": "service_completed",
+			"target": 500,
+			"reward_coins": 1000,
+			"reward_gems": 15
+		},
+		{
+			"id": "ach_guests_1000",
+			"title": "Legendary Onsen (1,000 Guests)",
+			"event": "service_completed",
+			"target": 1000,
+			"reward_coins": 2500,
+			"reward_gems": 30
+		},
+		{
+			"id": "ach_revenue_1000",
+			"title": "First Thousand Coins",
+			"event": "coins_earned",
+			"target": 1000,
+			"reward_coins": 200,
+			"reward_gems": 5
+		},
+		{
+			"id": "ach_revenue_10000",
+			"title": "Prosperous Resort (10,000 Coins)",
+			"event": "coins_earned",
+			"target": 10000,
+			"reward_coins": 1200,
+			"reward_gems": 15
+		},
+		{
+			"id": "ach_species_20",
+			"title": "Complete Animal Encyclopedia (20 Species)",
+			"event": "animal_discovered",
+			"mode": "absolute",
+			"metric": "discovered_count",
+			"target": 20,
+			"reward_coins": 1500,
+			"reward_gems": 25
+		},
+		{
+			"id": "ach_upgrades_10",
+			"title": "Master Renovator (10 Upgrades)",
+			"event": "building_upgraded",
+			"target": 10,
+			"reward_coins": 500,
+			"reward_gems": 10
+		},
+		{
+			"id": "ach_all_zones",
+			"title": "Full Mountain Sanctuary (All 9 Zones)",
+			"event": "zone_unlocked",
+			"mode": "absolute",
+			"metric": "unlocked_count",
+			"target": 9,
+			"reward_coins": 2000,
+			"reward_gems": 25
+		}
+	]
+}

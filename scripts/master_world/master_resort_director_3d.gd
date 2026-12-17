@@ -123,10 +123,14 @@ func _get_service_duration(service_id: String, fallback_sec: float) -> float:
 	return fallback_sec
 
 
-func _on_guest_spawned(guest_id: String, _species_id: String) -> void:
+func _on_guest_spawned(guest_id: String, species_id: String) -> void:
 	var ctrl: AnimalBehaviorController3D = _spawner.active_controllers.get(guest_id, null) as AnimalBehaviorController3D
 	_hook_controller(ctrl)
 	_sync_guest_count_stat()
+	if get_tree() != null:
+		var cm: Node = get_tree().get_root().get_node_or_null("AnimalCollectionManager")
+		if cm != null and cm.has_method("record_animal_visit"):
+			cm.call("record_animal_visit", species_id)
 
 
 func _hook_controller(ctrl: AnimalBehaviorController3D) -> void:
@@ -315,6 +319,10 @@ func _complete_and_pay_visit(visit_id: String, trigger_ctrl_exit: bool) -> void:
 		var econ: Node = _get_economy()
 		if econ != null and econ.has_method("record_service_completed"):
 			econ.call("record_service_completed", service_id, visit_id, world_pos)
+		if animal != null and is_instance_valid(animal) and get_tree() != null:
+			var cm: Node = get_tree().get_root().get_node_or_null("AnimalCollectionManager")
+			if cm != null and cm.has_method("record_animal_service_completed"):
+				cm.call("record_animal_service_completed", animal.species_id, service_id)
 
 	_active_services.erase(guest_id)
 	_visit_to_guest.erase(visit_id)

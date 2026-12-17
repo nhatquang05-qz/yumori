@@ -72,6 +72,7 @@ func _ready() -> void:
 
 	# Scan ALL Editor-placed InterestPoint3D nodes across the entire Master World (buildings + plazas!)
 	interest_point_registry.scan_container(self)
+	_sync_interest_point_locks()
 
 	guest_spawner.guest_spawned.connect(func(_id: String, _sp: String) -> void: _refresh_hud())
 	guest_spawner.guest_left.connect(func(_id: String) -> void: _refresh_hud())
@@ -397,6 +398,52 @@ func _connect_economy_signals() -> void:
 		econ.statistics_changed.connect(_on_economy_stats_changed)
 	if econ.has_signal("service_revenue_earned") and not econ.service_revenue_earned.is_connected(_on_service_revenue_earned):
 		econ.service_revenue_earned.connect(_on_service_revenue_earned)
+
+	var rp: Node = get_tree().get_root().get_node_or_null("ResortProgressionManager")
+	if rp != null:
+		if rp.has_signal("zone_unlocked") and not rp.zone_unlocked.is_connected(_on_zone_or_building_changed):
+			rp.zone_unlocked.connect(_on_zone_or_building_changed)
+		if rp.has_signal("resort_level_up") and not rp.resort_level_up.is_connected(_on_resort_level_changed):
+			rp.resort_level_up.connect(_on_resort_level_changed)
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
+	if bm != null and bm.has_signal("building_state_changed") and not bm.building_state_changed.is_connected(_on_building_state_changed):
+		bm.building_state_changed.connect(_on_building_state_changed)
+
+
+func _on_zone_or_building_changed(_id: String) -> void:
+	_sync_interest_point_locks()
+	_refresh_hud()
+
+
+func _on_building_state_changed(_building_id: String, _new_state: String) -> void:
+	_sync_interest_point_locks()
+	_refresh_hud()
+
+
+func _on_resort_level_changed(_new_level: int) -> void:
+	_refresh_hud()
+
+
+func _sync_interest_point_locks() -> void:
+	if interest_point_registry == null or get_tree() == null:
+		return
+	var rp: Node = get_tree().get_root().get_node_or_null("ResortProgressionManager")
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
+	for pt: InterestPoint3D in interest_point_registry.get_all_points():
+		if pt == null:
+			continue
+		if pt.point_type == InterestPoint3D.PointType.ENTRANCE or pt.point_type == InterestPoint3D.PointType.EXIT or pt.point_type == InterestPoint3D.PointType.WANDER_POINT:
+			pt.enabled = true
+			continue
+		var zone_ok: bool = true
+		if rp != null and rp.has_method("is_service_point_unlocked"):
+			zone_ok = bool(rp.call("is_service_point_unlocked", pt.point_id))
+		var bld_ok: bool = true
+		if bm != null and bm.has_method("get_building_by_service_id"):
+			var bd: BuildingData = bm.call("get_building_by_service_id", pt.point_id) as BuildingData
+			if bd != null:
+				bld_ok = (bd.state == BuildingData.State.ACTIVE)
+		pt.enabled = zone_ok and bld_ok
 
 
 func _on_economy_currency_changed(_currency: String, _new_balance: int, _delta: int, _reason: String) -> void:

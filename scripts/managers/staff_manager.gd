@@ -1,0 +1,205 @@
+extends Node
+
+## Cozy Staff Management System (Phase 3.9).
+## Uses ONLY existing resort staff (Bear, Cat, Shiba, Rabbit, Panda, Tanuki, Otter) with zero new artwork.
+## Cozy rules: NO salaries, NO fatigue/hunger, NO firing, NO gacha.
+## Staff gain EXP from completed services and can be upgraded to boost efficiency & service speed within caps.
+
+signal staff_exp_changed(staff_id: String, current_exp: int, required_exp: int)
+signal staff_leveled_up(staff_id: String, new_level: int)
+signal staff_unlocked(staff_id: String)
+
+const STAFF_CONFIG_PATH: String = "res://data/staff.json"
+
+var balance: GameplayBalance = GameplayBalance.new()
+var _staff: Dictionary = {}            # staff_id -> Dictionary
+var _by_service_point: Dictionary = {} # service_point_id -> staff_id
+
+
+func _ready() -> void:
+	balance.load_from_json()
+	load_database()
+
+
+func load_database(path: String = STAFF_CONFIG_PATH) -> bool:
+	_staff.clear()
+	_by_service_point.clear()
+	if not FileAccess.file_exists(path):
+		push_warning("StaffManager: Missing %s" % path)
+		return false
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var json := JSON.new()
+	var err: Error = json.parse(f.get_as_text())
+	f.close()
+	if err != OK or not (json.data is Dictionary):
+		return false
+	var list: Variant = (json.data as Dictionary).get("staff", [])
+	if list is Array:
+		for item: Variant in (list as Array):
+			if item is Dictionary:
+				var d: Dictionary = (item as Dictionary).duplicate(true)
+				var sid: String = str(d.get("staff_id", ""))
+				if sid.is_empty():
+					continue
+				d["level"] = 1
+				d["exp"] = 0
+				d["unlocked"] = bool(d.get("default_unlocked", true))
+				_staff[sid] = d
+				var sp_id: String = str(d.get("service_point_id", ""))
+				if not sp_id.is_empty():
+					_by_service_point[sp_id] = sid
+	return true
+
+
+func reset_to_defaults() -> void:
+	for sid: String in _staff.keys():
+		var d: Dictionary = _staff[sid] as Dictionary
+		d["level"] = 1
+		d["exp"] = 0
+		d["unlocked"] = bool(d.get("default_unlocked", true))
+
+
+func get_max_staff_level() -> int:
+	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
+	return clampi(int(cfg.get("max_staff_level", 20)), 1, 50)
+
+
+func get_staff(staff_id: String) -> Dictionary:
+	if not _staff.has(staff_id):
+		return {}
+	var d: Dictionary = (_staff[staff_id] as Dictionary).duplicate(true)
+	var lvl: int = int(d.get("level", 1))
+	d["exp_required"] = balance.compute_staff_exp_required(lvl) if lvl < get_max_staff_level() else 0
+	d["upgrade_cost"] = balance.compute_staff_upgrade_cost(lvl) if lvl < get_max_staff_level() else 0
+	d["revenue_bonus"] = get_revenue_bonus(staff_id)
+	d["speed_bonus"] = get_speed_bonus(staff_id)
+	return d
+
+
+func get_all_staff() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for sid: String in _staff.keys():
+		out.append(get_staff(sid))
+	return out
+
+
+func get_revenue_bonus(staff_id: String) -> float:
+	if not _staff.has(staff_id):
+		return 0.0
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	if not bool(d.get("unlocked", false)):
+		return 0.0
+	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
+	var per_lvl: float = float(cfg.get("revenue_bonus_per_level", 0.02))
+	var max_b: float = float(cfg.get("max_revenue_bonus", 0.40))
+	return minf(max_b, float(maxi(0, int(d.get("level", 1)) - 1)) * per_lvl)
+
+
+func get_speed_bonus(staff_id: String) -> float:
+	if not _staff.has(staff_id):
+		return 0.0
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	if not bool(d.get("unlocked", false)):
+		return 0.0
+	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
+	var per_lvl: float = float(cfg.get("speed_bonus_per_level", 0.015))
+	var max_b: float = float(cfg.get("max_speed_bonus", 0.30))
+	return minf(max_b, float(maxi(0, int(d.get("level", 1)) - 1)) * per_lvl)
+
+
+func record_service_completed(service_point_id: String) -> void:
+	if not _by_service_point.has(service_point_id):
+		return
+	var sid: String = str(_by_service_point[service_point_id])
+	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
+	var gain: int = maxi(1, int(cfg.get("exp_per_service", 10)))
+	add_staff_exp(sid, gain)
+
+
+func add_staff_exp(staff_id: String, amount: int) -> void:
+	if amount <= 0 or not _staff.has(staff_id):
+		return
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	if not bool(d.get("unlocked", false)):
+		return
+	var max_lvl: int = get_max_staff_level()
+	var lvl: int = int(d.get("level", 1))
+	if lvl >= max_lvl:
+		return
+	var exp_val: int = int(d.get("exp", 0)) + amount
+	var req: int = balance.compute_staff_exp_required(lvl)
+	while lvl < max_lvl and exp_val >= req:
+		exp_val -= req
+		lvl += 1
+		d["level"] = lvl
+		staff_leveled_up.emit(staff_id, lvl)
+		req = balance.compute_staff_exp_required(lvl)
+	if lvl >= max_lvl:
+		exp_val = 0
+	d["exp"] = exp_val
+	staff_exp_changed.emit(staff_id, exp_val, req if lvl < max_lvl else 0)
+
+
+func can_upgrade_staff(staff_id: String) -> bool:
+	if not _staff.has(staff_id):
+		return false
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	var lvl: int = int(d.get("level", 1))
+	if not bool(d.get("unlocked", false)) or lvl >= get_max_staff_level():
+		return false
+	var cost: int = balance.compute_staff_upgrade_cost(lvl)
+	var econ: Node = _get_autoload("EconomyManager")
+	return econ != null and bool(econ.call("can_afford", "coins", cost))
+
+
+func upgrade_staff(staff_id: String) -> bool:
+	if not can_upgrade_staff(staff_id):
+		return false
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	var lvl: int = int(d.get("level", 1))
+	var cost: int = balance.compute_staff_upgrade_cost(lvl)
+	var econ: Node = _get_autoload("EconomyManager")
+	var tx_id: String = "staff_upgrade:%s:L%d->L%d" % [staff_id, lvl, lvl + 1]
+	if not bool(econ.call("spend_currency", "coins", cost, "upgrade_%s" % staff_id, tx_id)):
+		return false
+	d["level"] = lvl + 1
+	d["exp"] = 0
+	staff_leveled_up.emit(staff_id, lvl + 1)
+	return true
+
+
+func export_save_data() -> Dictionary:
+	var out: Dictionary = {}
+	for sid: String in _staff.keys():
+		var d: Dictionary = _staff[sid] as Dictionary
+		out[sid] = {
+			"level": int(d.get("level", 1)),
+			"exp": int(d.get("exp", 0)),
+			"unlocked": bool(d.get("unlocked", true)),
+		}
+	return out
+
+
+func load_from_save(save_data: Dictionary) -> void:
+	if _staff.is_empty():
+		load_database()
+	reset_to_defaults()
+	var state: Variant = save_data.get("state", {})
+	var st_raw: Variant = (state as Dictionary).get("staff", {}) if (state is Dictionary) else {}
+	if st_raw is Dictionary:
+		for sid: Variant in (st_raw as Dictionary).keys():
+			var key: String = str(sid)
+			if _staff.has(key) and (st_raw as Dictionary)[sid] is Dictionary:
+				var src: Dictionary = (st_raw as Dictionary)[sid] as Dictionary
+				var dst: Dictionary = _staff[key] as Dictionary
+				dst["level"] = clampi(int(src.get("level", 1)), 1, get_max_staff_level())
+				dst["exp"] = maxi(0, int(src.get("exp", 0)))
+				dst["unlocked"] = bool(src.get("unlocked", true))
+
+
+func _get_autoload(name_str: String) -> Node:
+	if get_tree() == null:
+		return null
+	return get_tree().get_root().get_node_or_null(name_str)

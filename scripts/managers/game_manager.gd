@@ -26,9 +26,29 @@ func initialize_app() -> void:
 	if settings.has("audio") and settings["audio"] is Dictionary:
 		AudioManager.apply_settings(settings["audio"])
 
-	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
-	if econ != null and econ.has_method("load_from_save"):
-		econ.call("load_from_save", save_data)
+	var root: Window = get_tree().get_root()
+	var set_mgr: Node = root.get_node_or_null("SettingsManager")
+	if set_mgr != null and settings.has("preferences") and settings["preferences"] is Dictionary:
+		set_mgr.call("apply_settings", settings["preferences"])
+
+	# Load core gameplay managers in strict dependency order
+	for mgr_name: String in [
+		"EconomyManager",
+		"BuildingManager",
+		"ResortProgressionManager",
+		"StaffManager",
+		"AnimalCollectionManager",
+		"QuestManager",
+		"OfflineProgressManager",
+		"TutorialManager",
+	]:
+		var mgr: Node = root.get_node_or_null(mgr_name)
+		if mgr != null and mgr.has_method("load_from_save"):
+			mgr.call("load_from_save", save_data)
+
+	var off_mgr: Node = root.get_node_or_null("OfflineProgressManager")
+	if off_mgr != null and off_mgr.has_method("evaluate_offline_progress"):
+		off_mgr.call("evaluate_offline_progress")
 
 	is_initialized = true
 	app_state = AppState.READY
@@ -50,15 +70,30 @@ func save_current_state() -> bool:
 	if not is_initialized:
 		return false
 
+	var root: Window = get_tree().get_root()
 	var settings: Dictionary = SaveManager.get_section("settings")
 	settings["audio"] = AudioManager.export_settings()
+	var set_mgr: Node = root.get_node_or_null("SettingsManager")
+	if set_mgr != null and set_mgr.has_method("export_settings"):
+		settings["preferences"] = set_mgr.call("export_settings")
 	SaveManager.set_section("settings", settings)
 
-	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
-	if econ != null and econ.has_method("export_save_data"):
-		var state: Dictionary = SaveManager.get_section("state")
-		state["economy"] = econ.call("export_save_data")
-		SaveManager.set_section("state", state)
+	var state: Dictionary = SaveManager.get_section("state")
+	var mapping: Dictionary = {
+		"EconomyManager": "economy",
+		"BuildingManager": "buildings",
+		"ResortProgressionManager": "progression",
+		"OfflineProgressManager": "offline",
+		"AnimalCollectionManager": "collection",
+		"StaffManager": "staff",
+		"QuestManager": "quests",
+		"TutorialManager": "tutorial",
+	}
+	for mgr_name: String in mapping.keys():
+		var mgr: Node = root.get_node_or_null(mgr_name)
+		if mgr != null and mgr.has_method("export_save_data"):
+			state[str(mapping[mgr_name])] = mgr.call("export_save_data")
+	SaveManager.set_section("state", state)
 
 	return SaveManager.save_game()
 

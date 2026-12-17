@@ -154,14 +154,24 @@ func get_service_revenue(service_id: String) -> int:
 	var cfg: Dictionary = _service_configs[service_id] as Dictionary
 	if not bool(cfg.get("revenue_enabled", false)):
 		return 0
+	# If BuildingManager is active, apply building level + staff efficiency multiplier!
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager") if get_tree() != null else null
+	if bm != null and bm.has_method("get_effective_revenue_for_service"):
+		var eff: int = int(bm.call("get_effective_revenue_for_service", service_id))
+		if eff >= 0:
+			return eff
 	return maxi(0, int(cfg.get("revenue_coins", 0)))
 
 
 func get_service_duration(service_id: String, fallback_sec: float = 5.5) -> float:
-	if not _service_configs.has(service_id):
-		return fallback_sec
-	var cfg: Dictionary = _service_configs[service_id] as Dictionary
-	return maxf(0.5, float(cfg.get("service_duration_sec", fallback_sec)))
+	var base_dur: float = fallback_sec
+	if _service_configs.has(service_id):
+		var cfg: Dictionary = _service_configs[service_id] as Dictionary
+		base_dur = maxf(0.5, float(cfg.get("service_duration_sec", fallback_sec)))
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager") if get_tree() != null else null
+	if bm != null and bm.has_method("get_effective_duration_for_service"):
+		return float(bm.call("get_effective_duration_for_service", service_id, base_dur))
+	return base_dur
 
 
 func record_service_completed(service_id: String, visit_id: String, world_pos: Vector3 = Vector3.ZERO) -> int:
@@ -182,6 +192,25 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 	stats.record_service_completion(service_id, revenue)
 	_mark_dirty()
 	statistics_changed.emit()
+
+	# Propagate domain events cleanly (event-driven, zero polling)
+	if get_tree() != null:
+		var root: Window = get_tree().get_root()
+		var rp: Node = root.get_node_or_null("ResortProgressionManager")
+		if rp != null and rp.has_method("grant_event_exp"):
+			rp.call("grant_event_exp", "service_completed", service_id)
+		var sm: Node = root.get_node_or_null("StaffManager")
+		if sm != null and sm.has_method("record_service_completed"):
+			sm.call("record_service_completed", service_id)
+		var qm: Node = root.get_node_or_null("QuestManager")
+		if qm != null and qm.has_method("notify_event"):
+			qm.call("notify_event", "service_completed", {"service_id": service_id, "amount": 1})
+			if revenue > 0:
+				qm.call("notify_event", "coins_earned", {"amount": revenue})
+		var off: Node = root.get_node_or_null("OfflineProgressManager")
+		if off != null and off.has_method("record_activity"):
+			off.call("record_activity")
+
 	if revenue > 0:
 		service_revenue_earned.emit(service_id, revenue, visit_id, world_pos)
 	return revenue

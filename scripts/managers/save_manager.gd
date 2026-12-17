@@ -3,7 +3,7 @@ extends Node
 ## Offline-first local save manager using user:// storage.
 ## Supports atomic-style writes, backup fallback, and sequential save version migration.
 
-const CURRENT_SAVE_VERSION: int = 2
+const CURRENT_SAVE_VERSION: int = 3
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_FILE: String = "user://saves/save_data.json"
 const DEFAULT_BACKUP_FILE: String = "user://saves/save_data.bak"
@@ -68,9 +68,25 @@ func create_default_data() -> Dictionary:
 				"bgm_muted": false,
 				"sfx_muted": false,
 			},
+			"preferences": {
+				"music_volume": 1.0,
+				"sfx_volume": 1.0,
+				"graphics_quality": "HIGH",
+				"fps_limit": 60,
+				"language": "en",
+				"vibration_enabled": true,
+				"reduced_motion": false,
+			},
 		},
 		"state": {
 			"economy": _create_default_economy_state(),
+			"buildings": {},
+			"progression": {"resort_level": 1, "resort_exp": 0, "unlocked_zones": []},
+			"offline": {"last_active_unix": 0, "last_save_unix": 0, "claimed_session_ids": []},
+			"collection": {},
+			"staff": {},
+			"quests": {},
+			"tutorial": {"step": 0, "skipped": false},
 		},
 	}
 
@@ -220,6 +236,10 @@ func _migrate_step(data: Dictionary, from_version: int) -> Dictionary:
 			if not st.has("economy") or not (st["economy"] is Dictionary):
 				st["economy"] = _create_default_economy_state()
 			updated["meta"]["save_version"] = 2
+		2:
+			# Migrate v2 -> v3: add Phase 3.4-4.0 containers non-destructively (never resets existing progress).
+			updated = _ensure_required_structure(updated)
+			updated["meta"]["save_version"] = 3
 		_:
 			push_warning("SaveManager: No explicit migration handler for version %d." % from_version)
 	return updated
@@ -252,10 +272,15 @@ func _ensure_required_structure(data: Dictionary) -> Dictionary:
 			if not audio_dict.has(audio_key):
 				audio_dict[audio_key] = default_audio[audio_key]
 
-	# Ensure state.economy exists without overwriting existing balances/statistics.
+	# Ensure state containers exist without overwriting existing player data.
 	var state_dict: Dictionary = result["state"]
-	if not state_dict.has("economy") or not (state_dict["economy"] is Dictionary):
-		state_dict["economy"] = _create_default_economy_state()
+	var default_state: Dictionary = defaults["state"]
+	for sk: String in default_state.keys():
+		if not state_dict.has(sk) or typeof(state_dict[sk]) != typeof(default_state[sk]):
+			state_dict[sk] = default_state[sk].duplicate(true)
+
+	if not settings.has("preferences") or not (settings["preferences"] is Dictionary):
+		settings["preferences"] = default_settings["preferences"].duplicate(true)
 
 	return result
 
