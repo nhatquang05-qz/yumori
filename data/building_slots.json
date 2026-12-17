@@ -3,73 +3,73 @@
 	"slots": [
 		{
 			"id": "hot_spring",
-			"position": {"x": 0.0, "y": -380.0},
+			"position": {"x": 91.0, "y": -760.0},
 			"facing": "south",
 			"interaction_area": {
-				"offset_x": -180.0,
-				"offset_y": -160.0,
-				"width": 360.0,
-				"height": 220.0
+				"offset_x": -220.0,
+				"offset_y": -260.0,
+				"width": 440.0,
+				"height": 290.0
 			},
 			"unlocked": true
 		},
 		{
 			"id": "reception",
-			"position": {"x": 0.0, "y": 540.0},
+			"position": {"x": 54.0, "y": 1153.0},
 			"facing": "south",
 			"interaction_area": {
-				"offset_x": -140.0,
-				"offset_y": -140.0,
-				"width": 280.0,
-				"height": 180.0
+				"offset_x": -200.0,
+				"offset_y": -280.0,
+				"width": 400.0,
+				"height": 300.0
 			},
 			"unlocked": true
 		},
 		{
 			"id": "tea_house",
-			"position": {"x": -420.0, "y": 80.0},
+			"position": {"x": -665.0, "y": -211.0},
 			"facing": "south_east",
 			"interaction_area": {
-				"offset_x": -140.0,
-				"offset_y": -140.0,
-				"width": 280.0,
-				"height": 180.0
+				"offset_x": -180.0,
+				"offset_y": -250.0,
+				"width": 360.0,
+				"height": 270.0
 			},
 			"unlocked": false
 		},
 		{
 			"id": "guest_house",
-			"position": {"x": 420.0, "y": -40.0},
+			"position": {"x": 750.0, "y": 28.0},
 			"facing": "south_west",
 			"interaction_area": {
-				"offset_x": -150.0,
-				"offset_y": -150.0,
-				"width": 300.0,
-				"height": 190.0
+				"offset_x": -190.0,
+				"offset_y": -260.0,
+				"width": 380.0,
+				"height": 280.0
 			},
 			"unlocked": false
 		},
 		{
 			"id": "massage_house",
-			"position": {"x": -400.0, "y": -640.0},
+			"position": {"x": -686.0, "y": -753.0},
 			"facing": "south_east",
 			"interaction_area": {
-				"offset_x": -140.0,
-				"offset_y": -140.0,
-				"width": 280.0,
-				"height": 180.0
+				"offset_x": -170.0,
+				"offset_y": -240.0,
+				"width": 340.0,
+				"height": 260.0
 			},
 			"unlocked": false
 		},
 		{
 			"id": "souvenir_shop",
-			"position": {"x": 400.0, "y": 420.0},
+			"position": {"x": 557.0, "y": 583.0},
 			"facing": "south_west",
 			"interaction_area": {
-				"offset_x": -130.0,
-				"offset_y": -130.0,
-				"width": 260.0,
-				"height": 170.0
+				"offset_x": -175.0,
+				"offset_y": -240.0,
+				"width": 350.0,
+				"height": 260.0
 			},
 			"unlocked": false
 		}

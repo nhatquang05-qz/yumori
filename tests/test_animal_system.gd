@@ -145,16 +145,16 @@ func _test_pooling_and_capacity(animal_mgr: AnimalManager) -> void:
 
 
 func _test_interaction_and_y_sorting(main_node: Node2D, animal_mgr: AnimalManager) -> void:
-	var shiba: AnimalEntity = animal_mgr.spawn_animal("shiba", Vector2(0.0, 620.0), "idle")
+	# Reception slot is at y=1153 on Onsen 2.4.2; shiba at y=1230 should Y-sort in front of reception.
+	var shiba: AnimalEntity = animal_mgr.spawn_animal("shiba", Vector2(54.0, 1230.0), "idle")
 	_assert(shiba != null, "Failed to spawn shiba for interaction test.")
 	if shiba == null:
 		return
 
-	# Reception slot is at y=540; shiba at y=620 should Y-sort in front of reception.
 	var reception: BuildingSlot = main_node.get_node("WorldRoot/BuildingSlots").get_slot("reception")
 	_assert(
 		WorldCoordinates.should_render_in_front(shiba, reception),
-		"Animal at y=620 should render in front of reception at y=540."
+		"Animal at y=1230 should render in front of reception at y=1153."
 	)
 
 	# Tap hit-test near center of shiba sprite.

@@ -71,10 +71,8 @@ func _run_tests() -> void:
 	var main_node: Node2D = main_packed.instantiate() as Node2D
 	get_root().add_child(main_node)
 
-	_assert(main_node.get_node("TerrainLayer").get_child_count() == 1, "TerrainLayer should have 1 terrain sprite.")
-	_assert(main_node.get_node("WaterLayer").get_child_count() == 3, "WaterLayer should have 3 water sprites.")
-	_assert(main_node.get_node("WorldRoot/Entities").get_child_count() == 16, "Entities should have 16 Y-sorted decorations.")
-	_assert(main_node.get_node("ForegroundLayer").get_child_count() == 2, "ForegroundLayer should have 2 foreground sprites.")
+	_assert(main_node.has_node("OnsenMap"), "Main should instance res://onsen_242/onsen.tscn as OnsenMap.")
+	_assert(main_node.get_node("GroundDetailsLayer").has_node("dec_bridge_c"), "GroundDetailsLayer should hold dec_bridge under guest feet.")
 	_assert(main_node.get_node("WaterEffectsLayer").has_node("WaterRipples"), "WaterEffectsLayer should contain WaterRipples.")
 	_assert(main_node.get_node("LocalEffectsLayer").has_node("HotSpringSteam"), "LocalEffectsLayer should contain HotSpringSteam.")
 	_assert(main_node.get_node("WorldLightingLayer").has_node("NightLights"), "WorldLightingLayer should contain NightLights.")

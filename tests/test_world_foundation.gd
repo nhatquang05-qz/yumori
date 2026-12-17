@@ -115,21 +115,22 @@ func _test_coordinates_and_navigation(main_node: Node2D) -> void:
 	var nav: WorldNavigation = main_node.get_node("WorldNavigation") as WorldNavigation
 	_assert(nav != null, "WorldNavigation node missing.")
 	if nav != null:
-		_assert(nav.is_point_walkable(Vector2(0.0, 200.0)), "Expected center walkway point to be walkable.")
-		_assert(not nav.is_point_walkable(Vector2(0.0, -400.0)), "Expected hot_spring_basin blocker to be non-walkable.")
+		_assert(nav.is_point_walkable(Vector2(6.0, 80.0)), "Expected bridge crossing point to be walkable.")
+		_assert(not nav.is_point_walkable(Vector2(91.0, -880.0)), "Expected hot_spring_basin blocker to be non-walkable.")
+		_assert(not nav.is_point_walkable(Vector2(0.0, 320.0)), "Expected stream_lower off-bridge point to be non-walkable.")
 		_assert(not nav.is_point_walkable(Vector2(5000.0, 5000.0)), "Point outside world bounds must not be walkable.")
 
 		# Dynamic blocker registration.
 		var dyn_poly := PackedVector2Array([
-			Vector2(150.0, 150.0),
-			Vector2(250.0, 150.0),
-			Vector2(250.0, 250.0),
-			Vector2(150.0, 250.0),
+			Vector2(250.0, 850.0),
+			Vector2(350.0, 850.0),
+			Vector2(350.0, 950.0),
+			Vector2(250.0, 950.0),
 		])
 		nav.register_dynamic_blocker("test_obstacle", dyn_poly)
-		_assert(not nav.is_point_walkable(Vector2(200.0, 200.0)), "Dynamic blocker did not block point.")
+		_assert(not nav.is_point_walkable(Vector2(300.0, 900.0)), "Dynamic blocker did not block point.")
 		nav.unregister_dynamic_blocker("test_obstacle")
-		_assert(nav.is_point_walkable(Vector2(200.0, 200.0)), "Unregistered dynamic blocker still blocks point.")
+		_assert(nav.is_point_walkable(Vector2(300.0, 900.0)), "Unregistered dynamic blocker still blocks point.")
 
 
 func _test_camera_pan_zoom_and_bounds(main_node: Node2D) -> void:

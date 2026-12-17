@@ -58,22 +58,12 @@ func _assert(condition: bool, message: String) -> void:
 
 
 func _test_shaders_assigned_correctly(main_node: Node2D) -> void:
-	# Water sprites must have water_surface.gdshader.
-	var water_layer: Node2D = main_node.get_node("WaterLayer") as Node2D
-	_assert(water_layer.get_child_count() == 3, "Expected 3 water sprites.")
-	for child: Node in water_layer.get_children():
-		if child is Sprite2D:
-			var mat: ShaderMaterial = (child as Sprite2D).material as ShaderMaterial
-			_assert(mat != null and mat.shader != null, "Water sprite '%s' missing ShaderMaterial." % child.name)
+	# Onsen 2.4.2 Water sprite uses stream.gdshader; buildings must NEVER have sway/stretch shader.
+	var onsen_water: Sprite2D = main_node.get_node_or_null("OnsenMap/Water") as Sprite2D
+	_assert(onsen_water != null and onsen_water.material is ShaderMaterial, "OnsenMap/Water missing stream.gdshader material.")
 
-	# Foliage decorations must have foliage_sway.gdshader; non-foliage & buildings must NOT.
-	var sakura: Sprite2D = main_node.get_node("WorldRoot/Entities/dec_sakura_nw/Sprite") as Sprite2D
-	var bench: Sprite2D = main_node.get_node("WorldRoot/Entities/dec_bench_sw/Sprite") as Sprite2D
 	var reception_slot: BuildingSlot = main_node.get_node("WorldRoot/BuildingSlots").get_slot("reception")
 	var reception_sprite: Sprite2D = reception_slot.visual_anchor.get_node("BuildingSprite") as Sprite2D
-
-	_assert(sakura != null and sakura.material is ShaderMaterial, "Sakura foliage missing sway shader.")
-	_assert(bench != null and bench.material == null, "Non-foliage decoration (bench) should not have sway shader.")
 	_assert(reception_sprite != null and reception_sprite.material == null, "Buildings must NEVER have sway/stretch shader.")
 
 

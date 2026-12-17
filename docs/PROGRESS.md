@@ -69,6 +69,14 @@
 - [x] **Live Visual Verification**: Ran live non-headless Godot 4.4.1 OpenGL Compatibility renderer and inspected Day, Sunset, Night, and Night Zoomed screenshots — confirmed zero yellow squares, zero steam rectangles, zero overexposed buildings, and clean Day/Sunset/Night transitions.
 - [x] **Regression Suite**: Passed all 9 automated test suites.
 
+## Phase 2.4.2: Japanese Onsen Terrain Integration (Yumori-Onsen-2.4.2) — Completed
+
+- [x] **Source Isolation**: Added `Yumori-Onsen-2.4.2/.gdignore` and `/Yumori-Onsen-2.4.2/` in `.gitignore`; preserved `project.godot` and all 220 assets from Yumori 2.1 untouched.
+- [x] **Onsen Map Integration**: Copied `onsen_242/` into `res://onsen_242/` and instanced `res://onsen_242/onsen.tscn` once at `(0, 0)` in `Main` (`OnsenMap`, outside `WorldRoot`, preserving native `2.296651` scale covering `2160×3840`).
+- [x] **Layout & Building Alignment**: Updated `data/world_props.json` (removed overlapping old grass/water/trees, placed single `dec_bridge` at `(6, 126, w=452)` in `GroundDetailsLayer` under guest feet, applied `display_width` from `layout.json` with zero old hot-spring Y offset) and merged all 6 building slot coordinates into `data/building_slots.json` preserving unlocked states. Initial camera focused at `(0, -380)`.
+- [x] **Navigation, Water & Night Lighting**: Updated `data/world_config.json` (blocking off-bridge stream crossing while keeping bridge crossing walkable) and `data/environment_config.json` (hot spring steam anchored to `(91, -760)`, subtle stream ripples strictly inside water regions, 7 localized `PointLight2D` stone lanterns aligned to Onsen artwork + unlocked building windows).
+- [x] **Live Visual & Regression Verification**: Verified Day and Night live OpenGL Compatibility screenshots (hot spring, bridge crossing, reception, lanterns) and passed all 9 automated test suites.
+
 ## Next Steps
 
-- Replace terrain artwork via `data/world_map_manifest.json` when the updated Japanese Onsen Master Artboard terrain is delivered, then proceed to Phase 3.2 (Animal AI & Resort Behavior).
+- Ready to proceed to Phase 3.2 (Animal AI, pathfinding across the bridge, and resort behavior) once approved.

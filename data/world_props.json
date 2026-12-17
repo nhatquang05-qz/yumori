@@ -1,52 +1,30 @@
 {
 	"version": 1,
 	"background": [],
-	"terrain": [
+	"terrain": [],
+	"water": [],
+	"ground_details": [
 		{
-			"id": "env_terrain_resort",
-			"x": 0.0,
-			"y": 0.0,
-			"display_width": 2162.0,
-			"foot_anchored": false
+			"id": "dec_bridge",
+			"name": "dec_bridge_c",
+			"x": 6.0,
+			"y": 126.0,
+			"display_width": 452.0,
+			"foot_anchored": true
 		}
 	],
-	"water": [
-		{"id": "env_water_falls", "x": 420.0, "y": -520.0, "display_width": 460.0, "foot_anchored": true},
-		{"id": "env_water_creek", "x": 30.0, "y": 130.0, "display_width": 375.0, "foot_anchored": true},
-		{"id": "env_water_koi", "x": -362.0, "y": 530.0, "display_width": 345.0, "foot_anchored": true}
-	],
-	"ground_details": [],
-	"decorations": [
-		{"id": "dec_sakura", "name": "dec_sakura_nw", "x": -580.0, "y": -805.0, "display_width": 440.0},
-		{"id": "dec_bamboo", "name": "dec_bamboo_n", "x": 70.0, "y": -860.0, "display_width": 360.0},
-		{"id": "dec_maple", "name": "dec_maple_ne", "x": 645.0, "y": -350.0, "display_width": 345.0},
-		{"id": "dec_fence", "name": "dec_fence_w", "x": -345.0, "y": -460.0, "display_width": 260.0},
-		{"id": "dec_hydrangea", "name": "dec_hydrangea_w", "x": -535.0, "y": -355.0, "display_width": 215.0},
-		{"id": "dec_stone_lantern", "name": "dec_stone_lantern_w", "x": -288.0, "y": -320.0, "display_width": 106.0},
-		{"id": "dec_bamboo", "name": "dec_bamboo_w", "x": -665.0, "y": -25.0, "display_width": 230.0},
-		{"id": "dec_bridge", "name": "dec_bridge_c", "x": 30.0, "y": 100.0, "display_width": 350.0},
-		{"id": "dec_sakura", "name": "dec_sakura_e", "x": 660.0, "y": 247.0, "display_width": 325.0},
-		{"id": "dec_maple", "name": "dec_maple_sw", "x": -564.0, "y": 400.0, "display_width": 340.0},
-		{"id": "dec_jizo", "name": "dec_jizo_sw", "x": -539.0, "y": 514.0, "display_width": 118.0},
-		{"id": "dec_bench", "name": "dec_bench_sw", "x": -405.0, "y": 783.0, "display_width": 316.0},
-		{"id": "dec_lantern", "name": "dec_lantern_l", "x": -185.0, "y": 603.0, "display_width": 100.0},
-		{"id": "dec_lantern", "name": "dec_lantern_r", "x": 185.0, "y": 603.0, "display_width": 100.0},
-		{"id": "dec_hydrangea", "name": "dec_hydrangea_se", "x": 523.0, "y": 650.0, "display_width": 192.0},
-		{"id": "dec_rocks", "name": "dec_rocks_se", "x": 335.0, "y": 704.0, "display_width": 220.0}
-	],
-	"foreground": [
-		{"id": "env_fg_sakura", "x": -652.0, "y": 1020.0, "display_width": 434.0, "foot_anchored": false},
-		{"id": "env_fg_bamboo", "x": 636.0, "y": 1000.0, "display_width": 372.0, "foot_anchored": false}
-	],
+	"decorations": [],
+	"foreground": [],
 	"building_display": {
-		"default_width": 360.0,
+		"default_width": 500.0,
 		"default_level": 1,
 		"overrides": {
-			"hot_spring": {
-				"display_width": 525.0,
-				"visual_offset_x": 0.0,
-				"visual_offset_y": 130.0
-			}
+			"massage_house": {"display_width": 478.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0},
+			"hot_spring": {"display_width": 661.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0},
+			"tea_house": {"display_width": 517.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0},
+			"guest_house": {"display_width": 553.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0},
+			"souvenir_shop": {"display_width": 498.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0},
+			"reception": {"display_width": 581.0, "visual_offset_x": 0.0, "visual_offset_y": 0.0}
 		}
 	}
 }

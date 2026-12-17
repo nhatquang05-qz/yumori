@@ -72,6 +72,12 @@ func load_map_from_manifest(manifest_path: String = map_manifest_path) -> bool:
 	)
 
 	main_camera.set_world_bounds(world_coordinates.world_bounds)
+	var initial_cam: Dictionary = active_map_config.get("initial_camera", {}) as Dictionary
+	if not initial_cam.is_empty():
+		main_camera.focus_world_position(
+			Vector2(float(initial_cam.get("x", 0.0)), float(initial_cam.get("y", -380.0))),
+			true
+		)
 
 	environment_manager.config_path = env_cfg_path
 	environment_manager.setup(

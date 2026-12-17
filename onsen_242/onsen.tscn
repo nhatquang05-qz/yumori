@@ -1,0 +1,30 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Texture2D" path="res://onsen_242/background.png" id="1"]
+[ext_resource type="Texture2D" path="res://onsen_242/terrain.png" id="2"]
+[ext_resource type="Texture2D" path="res://onsen_242/water.png" id="3"]
+[ext_resource type="Texture2D" path="res://onsen_242/foreground.png" id="4"]
+[ext_resource type="Shader" path="res://onsen_242/stream.gdshader" id="5"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
+shader = ExtResource("5")
+
+[node name="Onsen" type="Node2D"]
+scale = Vector2(2.296651, 2.296651)
+
+[node name="Background" type="Sprite2D" parent="."]
+z_index = -40
+texture = ExtResource("1")
+
+[node name="Terrain" type="Sprite2D" parent="."]
+z_index = -30
+texture = ExtResource("2")
+
+[node name="Water" type="Sprite2D" parent="."]
+z_index = -20
+material = SubResource("ShaderMaterial_water")
+texture = ExtResource("3")
+
+[node name="Foreground" type="Sprite2D" parent="."]
+z_index = 10
+texture = ExtResource("4")
