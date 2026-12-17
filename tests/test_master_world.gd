@@ -112,12 +112,16 @@ func _run_all() -> void:
 				crossed_open_water = true
 		_assert(not crossed_open_water, "NavMesh allowed guest to swim across open river water at z=-1.0!")
 
+	# Release live initial journey reservations before isolated single-station unit checks
+	world.resort_director.clear_all_active_services_for_test()
+
 	# 3. MainOnsenPool3D (8 seats, reservation, submerge, release)
 	var onsen: MainOnsenPool3D = world.buildings_root.get_node_or_null("MainOnsenPool3D") as MainOnsenPool3D
 	_assert(onsen != null and onsen.get_seat_count() == 8, "MainOnsenPool3D must have exactly 8 bathing seats.")
 	if onsen != null and not world.guest_spawner.active_animals.is_empty():
 		var test_animal: HybridAnimal3D = world.guest_spawner.active_animals[0]
 		_assert(onsen.reserve_seat("test_bather_1") >= 0, "Failed to reserve Onsen seat.")
+		test_animal.global_position = onsen.seat_markers[0].global_position
 		_assert(onsen.enter_bath("test_bather_1", test_animal), "Failed to enter MainOnsenPool3D.")
 		_assert(onsen.get_occupied_count() >= 1, "Onsen occupancy did not increment.")
 		_assert(test_animal.current_state == "bath", "Bathing animal must play official 'bath' animation.")

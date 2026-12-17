@@ -16,22 +16,23 @@ const WATER_SHADER_PATH: String = "res://shaders/living_artwork/living_water_25d
 @export var pool_width: float = 9.2
 @export var isometric_yaw_deg: float = 45.0
 
-## 8 bathing seat offsets in pool-local isometric plane (matching pool.tscn Seat1..Seat8 proportions)
+## 8 bathing seat offsets tucked squarely inside the turquoise water oval (clear of front & back stone rims)
 const SEAT_OFFSETS_NORM: Array[Vector2] = [
-	Vector2(-0.22, -0.14),
-	Vector2( 0.04, -0.17),
-	Vector2( 0.28, -0.11),
-	Vector2(-0.34,  0.05),
-	Vector2(-0.11,  0.05),
-	Vector2( 0.14,  0.06),
-	Vector2( 0.34,  0.07),
-	Vector2( 0.01,  0.19),
+	Vector2(-0.18, -0.10),
+	Vector2( 0.03, -0.12),
+	Vector2( 0.21, -0.08),
+	Vector2(-0.26,  0.03),
+	Vector2(-0.08,  0.03),
+	Vector2( 0.11,  0.04),
+	Vector2( 0.26,  0.04),
+	Vector2( 0.01,  0.13),
 ]
 
 var seat_markers: Array[Marker3D] = []
 var entry_point: InterestPoint3D = null
+var changing_point: InterestPoint3D = null
 var _reserved_seats: Dictionary = {}   # guest_id -> seat_idx
-var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple }
+var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple, base_pos }
 var _steam_particles: CPUParticles3D = null
 var _elapsed: float = 0.0
 
@@ -51,17 +52,31 @@ func _process(delta: float) -> void:
 		var ripple: MeshInstance3D = info.get("ripple") as MeshInstance3D
 		if ripple != null and is_instance_valid(ripple):
 			var phase: float = fposmod(_elapsed * 0.55 + float(seat_idx) * 0.27, 1.0)
-			var s: float = lerpf(0.65, 1.38, phase)
+			var s: float = lerpf(0.65, 1.42, phase)
 			ripple.scale = Vector3(s, 1.0, s * 0.65)
 			var smat: StandardMaterial3D = ripple.material_override as StandardMaterial3D
 			if smat != null:
-				smat.albedo_color.a = sin(phase * PI) * 0.42
+				smat.albedo_color.a = sin(phase * PI) * 0.45
+		# Gentle relaxing buoyancy bob on the water surface (no squash/stretch!)
+		var anim_animal: HybridAnimal3D = info.get("animal") as HybridAnimal3D
+		if anim_animal != null and is_instance_valid(anim_animal) and bool(info.get("settled", false)):
+			var bp: Vector3 = info.get("base_pos", anim_animal.global_position)
+			anim_animal.global_position.y = bp.y + sin(_elapsed * 1.65 + float(seat_idx) * 1.1) * 0.022
+
+
+func get_active_seat_limit() -> int:
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager") if get_tree() != null else null
+	if bm != null and bm.has_method("get_building"):
+		var bd: BuildingData = bm.call("get_building", "main_onsen") as BuildingData
+		if bd != null:
+			return clampi(bd.get_effective_capacity(), 1, seat_markers.size())
+	return seat_markers.size()
 
 
 func has_free_seat(guest_id: String = "") -> bool:
 	if not guest_id.is_empty() and _reserved_seats.has(guest_id):
 		return true
-	return _reserved_seats.size() < seat_markers.size()
+	return _reserved_seats.size() < get_active_seat_limit()
 
 
 func reserve_seat(guest_id: String) -> int:
@@ -69,6 +84,9 @@ func reserve_seat(guest_id: String) -> int:
 		return -1
 	if _reserved_seats.has(guest_id):
 		return int(_reserved_seats[guest_id])
+	var limit: int = get_active_seat_limit()
+	if _reserved_seats.size() >= limit:
+		return -1
 	for i: int in range(seat_markers.size()):
 		if not _is_seat_taken(i):
 			_reserved_seats[guest_id] = i
@@ -85,23 +103,47 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 	if seat_idx == -1 or seat_idx >= seat_markers.size():
 		return false
 
-	# Place animal at submerged seat marker & switch to official species bath animation
+	# Smoothly walk from pool steps into the warm soaking seat; switch to 'bath' + ripples once inside water!
 	var seat_pos: Vector3 = seat_markers[seat_idx].global_position
-	animal.global_position = seat_pos
-	animal.set_state("bath", true)
-	if animal.contact_shadow != null:
-		animal.contact_shadow.visible = false
-
-	# Spawn gentle water ripple ring around the bathing guest
-	var ripple: MeshInstance3D = _create_ripple_ring()
-	add_child(ripple)
-	ripple.global_position = Vector3(seat_pos.x, global_position.y + 0.08, seat_pos.z)
-
-	_occupied_seats[seat_idx] = {
+	var entry_dict: Dictionary = {
 		"guest_id": guest_id,
 		"animal": animal,
-		"ripple": ripple,
+		"ripple": null,
+		"collar": null,
+		"base_pos": seat_pos,
+		"settled": false,
 	}
+	_occupied_seats[seat_idx] = entry_dict
+
+	var on_settled := func() -> void:
+		if not _occupied_seats.has(seat_idx) or _occupied_seats[seat_idx].get("guest_id", "") != guest_id:
+			return
+		if animal == null or not is_instance_valid(animal):
+			return
+		animal.global_position = seat_pos
+		animal.set_state("bath", true)
+		animal.set_waterline_submersion(true, 0.29)
+		animal.show_status_badge("water", 1.8)
+
+		var ripple: MeshInstance3D = _create_ripple_ring()
+		add_child(ripple)
+		ripple.global_position = Vector3(seat_pos.x, global_position.y + 0.095, seat_pos.z)
+
+		var collar: MeshInstance3D = _create_water_collar_ring()
+		add_child(collar)
+		collar.global_position = Vector3(seat_pos.x, global_position.y + 0.092, seat_pos.z)
+
+		entry_dict["ripple"] = ripple
+		entry_dict["collar"] = collar
+		entry_dict["settled"] = true
+
+	if animal.global_position.distance_to(seat_pos) > 0.35 and is_inside_tree():
+		animal.set_state("walk")
+		var tw: Tween = create_tween()
+		tw.tween_property(animal, "global_position", seat_pos, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(on_settled)
+	else:
+		on_settled.call()
 	return true
 
 
@@ -113,14 +155,26 @@ func leave_bath(guest_id: String, animal: HybridAnimal3D) -> Vector3:
 		var ripple: MeshInstance3D = info.get("ripple") as MeshInstance3D
 		if ripple != null and is_instance_valid(ripple):
 			ripple.queue_free()
+		var collar: MeshInstance3D = info.get("collar") as MeshInstance3D
+		if collar != null and is_instance_valid(collar):
+			collar.queue_free()
 		_occupied_seats.erase(seat_idx)
 
 	var exit_pos: Vector3 = entry_point.global_position if entry_point != null else (global_position + Vector3(0.0, 0.0, 3.6))
+	exit_pos.y = 0.0
 	if animal != null and is_instance_valid(animal):
+		animal.set_waterline_submersion(false)
 		animal.global_position = exit_pos
-		if animal.contact_shadow != null:
-			animal.contact_shadow.visible = true
+		animal.show_status_badge("heart", 1.5)
 	return exit_pos
+
+
+func get_settled_bather_count() -> int:
+	var n: int = 0
+	for info: Dictionary in _occupied_seats.values():
+		if bool(info.get("settled", false)):
+			n += 1
+	return n
 
 
 func get_seat_count() -> int:
@@ -155,7 +209,7 @@ func _build_pool_layers() -> void:
 	pmesh.subdivide_width = 8
 	pmesh.subdivide_depth = 8
 	base_mesh.mesh = pmesh
-	base_mesh.position = Vector3(0.0, 0.05, 0.0)
+	base_mesh.position = Vector3(0.0, 0.08, 0.0)
 	base_mesh.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	base_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -203,8 +257,9 @@ func _build_seats_and_access() -> void:
 		var off: Vector2 = SEAT_OFFSETS_NORM[i]
 		var mk := Marker3D.new()
 		mk.name = "Seat_%d" % (i + 1)
-		# Lower Y slightly (-0.18) so animal sits partially submerged in the warm onsen water!
-		mk.position = Vector3(off.x * pool_width, -0.16, off.y * pool_width * 0.72)
+		# Lower Y (-0.30) beneath PoolWaterSurface (y=0.08) so hardware Z-buffer clips the lower ~30%
+		# of the upright BILLBOARD_FIXED_Y animal cleanly along a true horizontal waterline!
+		mk.position = Vector3(off.x * pool_width, -0.30, off.y * pool_width * 0.72)
 		seats_root.add_child(mk)
 		seat_markers.append(mk)
 
@@ -220,8 +275,21 @@ func _build_seats_and_access() -> void:
 	# Placed outside the front-south rim in world-aligned isometric approach
 	var yaw_rad: float = deg_to_rad(isometric_yaw_deg)
 	var front_dir := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad))
+	var right_dir := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
 	entry_point.position = front_dir * (pool_width * 0.44)
 	add_child(entry_point)
+
+	# Changing & preparation terrace right next to the Onsen entrance (visually connects Bathhouse -> Pool!)
+	changing_point = InterestPoint3D.new()
+	changing_point.name = "OnsenChangingPoint"
+	changing_point.point_id = "changing_main_onsen"
+	changing_point.point_type = InterestPoint3D.PointType.QUEUE_POINT
+	changing_point.capacity = 3
+	changing_point.interaction_duration_min = 1.6
+	changing_point.interaction_duration_max = 2.4
+	changing_point.preferred_animation = "idle"
+	changing_point.position = front_dir * (pool_width * 0.36) - right_dir * (pool_width * 0.38)
+	add_child(changing_point)
 
 
 func _build_collision() -> void:
@@ -300,6 +368,32 @@ func _create_ripple_ring() -> MeshInstance3D:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1.45, 1.45)
 	mi.mesh = pm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _create_water_collar_ring() -> MeshInstance3D:
+	## Soft bubbly foam collar hugging the animal right where its torso meets the hot spring surface.
+	const SIZE: int = 64
+	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var c: float = (float(SIZE) - 1.0) * 0.5
+	for y: int in range(SIZE):
+		for x: int in range(SIZE):
+			var r: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / c
+			var band: float = exp(-pow((r - 0.58) / 0.16, 2.0)) * 0.75
+			img.set_pixel(x, y, Color(0.86, 0.97, 0.99, band))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(0.95, 0.99, 1.0, 0.55)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.18, 0.92)
+	mi.mesh = pm
+	mi.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

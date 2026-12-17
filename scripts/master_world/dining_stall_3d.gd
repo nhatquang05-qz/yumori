@@ -101,10 +101,22 @@ func sit(id: String, animal: HybridAnimal3D) -> bool:
 		return false
 	_dining_animal = animal
 	if _dining_animal != null and is_instance_valid(_dining_animal) and seat_marker != null:
-		_dining_animal.global_position = seat_marker.global_position
-		# Use the animal's OWN official eat/sit animation (never morphing species!)
-		if not _dining_animal.set_state("eat", true):
-			_dining_animal.set_state("sit", true)
+		var seat_world: Vector3 = seat_marker.global_position
+		seat_world.y = 0.0
+		_dining_animal.show_status_badge("heart", 1.6)
+		if is_inside_tree() and _dining_animal.global_position.distance_to(seat_world) > 0.25:
+			_dining_animal.set_state("walk")
+			var tw: Tween = create_tween()
+			tw.tween_property(_dining_animal, "global_position", seat_world, 0.42).set_trans(Tween.TRANS_SINE)
+			tw.tween_callback(func() -> void:
+				if _dining_animal != null and is_instance_valid(_dining_animal):
+					if not _dining_animal.set_state("eat", true):
+						_dining_animal.set_state("sit", true)
+			)
+		else:
+			_dining_animal.global_position = seat_world
+			if not _dining_animal.set_state("eat", true):
+				_dining_animal.set_state("sit", true)
 	_enter_state(ServiceState.DINING)
 	return true
 
@@ -216,25 +228,25 @@ func _build_layered_stall() -> void:
 		noren_mi.material_override = nmat
 		root.add_child(noren_mi)
 
-	# 5. Separate World-Depth Seat, Table, Served Dish & Rising Steam (side terrace)
-	var side_x: float = (stall_width * 0.64) if is_tea else (-stall_width * 0.64)
+	# 5. Separate World-Depth Seat, Table, Served Dish & Rising Steam (clear side terrace!)
+	var side_x: float = (stall_width * 0.72) if is_tea else (-stall_width * 0.72)
 	if seat_tex != null:
-		root.add_child(_make_quad("GuestSeat", seat_tex, 1.15, 0.85, Vector3(side_x, 0.0, 0.35), false))
+		root.add_child(_make_quad("GuestSeat", seat_tex, 1.15, 0.85, Vector3(side_x, 0.0, 0.25), false))
 
 	seat_marker = Marker3D.new()
 	seat_marker.name = "SeatPoint"
-	seat_marker.position = Vector3(side_x, 0.0, 0.50)
+	seat_marker.position = Vector3(side_x, 0.0, 0.36)
 	root.add_child(seat_marker)
 
 	if table_tex != null:
-		root.add_child(_make_quad("DiningTable", table_tex, 1.65, 1.15, Vector3(side_x, 0.0, 0.92), true))
+		root.add_child(_make_quad("DiningTable", table_tex, 1.65, 1.15, Vector3(side_x, 0.0, 0.96), true))
 
 	if dish_tex != null:
-		_dish_mesh = _make_quad("ServedDish", dish_tex, 0.62, 0.56, Vector3(side_x, 0.56, 0.98), false)
+		_dish_mesh = _make_quad("ServedDish", dish_tex, 0.58, 0.52, Vector3(side_x, 0.58, 1.00), false)
 		_dish_mesh.visible = false
 		root.add_child(_dish_mesh)
 
-	# Hot steam rising from tea / ramen
+	# Hot steam rising from tea / ramen (soft radial cloud puff texture)
 	_mist_particles = CPUParticles3D.new()
 	_mist_particles.name = "HotFoodSteam"
 	_mist_particles.position = Vector3(side_x, 0.95, 0.96)
@@ -245,16 +257,30 @@ func _build_layered_stall() -> void:
 	_mist_particles.gravity = Vector3(0.05, 0.14, 0.0)
 	_mist_particles.initial_velocity_min = 0.2
 	_mist_particles.initial_velocity_max = 0.38
+	const S_SIZE: int = 32
+	var s_img: Image = Image.create(S_SIZE, S_SIZE, false, Image.FORMAT_RGBA8)
+	var sc: float = (float(S_SIZE) - 1.0) * 0.5
+	for sy: int in range(S_SIZE):
+		for sx: int in range(S_SIZE):
+			var sd: float = sqrt(pow(float(sx) - sc, 2.0) + pow(float(sy) - sc, 2.0)) / (sc * 0.92)
+			var sa: float = 0.0 if sd >= 1.0 else (1.0 - sd) * (1.0 - sd) * 0.42
+			s_img.set_pixel(sx, sy, Color(1.0, 0.99, 0.96, sa))
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.45, 0.45)
+	qm.size = Vector2(0.55, 0.55)
 	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = ImageTexture.create_from_image(s_img)
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.albedo_color = Color(1.0, 0.98, 0.95, 0.28)
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sm.vertex_color_use_as_albedo = true
 	qm.material = sm
 	_mist_particles.mesh = qm
+	var sgrad := Gradient.new()
+	sgrad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	sgrad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 0.98, 0.95, 0.42), Color(1, 1, 1, 0)])
+	_mist_particles.color_ramp = sgrad
 	_mist_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mist_particles.emitting = false
 	root.add_child(_mist_particles)
@@ -322,10 +348,10 @@ func _build_points_and_collision() -> void:
 	order_point.point_id = "service_tea_house" if stall_kind == StallKind.TEA_HOUSE else "service_food_stall"
 	order_point.point_type = InterestPoint3D.PointType.SERVICE_POINT
 	order_point.capacity = 1
-	order_point.interaction_duration_min = 4.5
-	order_point.interaction_duration_max = 7.5
-	order_point.preferred_animation = "eat"
-	order_point.position = front * 1.75
+	order_point.interaction_duration_min = 8.5
+	order_point.interaction_duration_max = 10.5
+	order_point.preferred_animation = "idle" # Wait calmly while staff cooks; switches to eat/sit once dish_ready!
+	order_point.position = front * 2.05
 	add_child(order_point)
 
 	var body := StaticBody3D.new()

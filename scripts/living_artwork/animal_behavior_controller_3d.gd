@@ -11,6 +11,7 @@ extends Node
 ##  - Uses ONLY existing official animal animations (no scale/squash/stretch)
 
 signal behavior_state_changed(guest_id: String, state_name: String)
+signal service_interaction_completed(guest_id: String, point_id: String)
 signal guest_departed(guest_id: String)
 
 @export_range(0.1, 0.8, 0.05) var ai_tick_interval: float = 0.25
@@ -29,6 +30,7 @@ var max_stay_sec: float = 75.0
 var completed_activities: int = 0
 var stuck_recoveries: int = 0
 var active: bool = false
+var journey_planner: Callable = Callable() # Optional resort director planner: func(guest_id, ctrl) -> bool
 
 var _animal: HybridAnimal3D = null
 var _nav_agent: NavigationAgent3D = null
@@ -77,7 +79,7 @@ func setup(
 	if _nav_agent != null:
 		_nav_agent.path_desired_distance = 1.15
 		_nav_agent.target_desired_distance = maxf(arrival_distance, 0.85)
-		_nav_agent.path_height_offset = -0.5
+		_nav_agent.path_height_offset = 0.0
 		_nav_agent.avoidance_enabled = false
 
 	if not fsm.state_changed.is_connected(_on_fsm_state_changed):
@@ -107,6 +109,26 @@ func command_leave() -> void:
 	if not active:
 		return
 	_enter_state(AnimalStateMachine3D.State.LEAVING)
+
+
+func command_go_to_point(point_id: String, move_state: AnimalStateMachine3D.State = AnimalStateMachine3D.State.MOVING_TO_TARGET) -> bool:
+	## Directs this guest cleanly to a specific enabled, reachable InterestPoint3D (single reservation!).
+	if not active or _registry == null or _animal == null or point_id.is_empty():
+		return false
+	var pt: InterestPoint3D = _registry.get_point_by_id(point_id)
+	if pt == null or not pt.enabled or not pt.has_available_slot(guest_id):
+		return false
+	_release_current_point()
+	if not pt.reserve(guest_id):
+		return false
+	current_point = pt
+	last_point_id = pt.point_id
+	_stuck_timer = 0.0
+	_last_progress_pos = _animal.position
+	fsm.transition_to(move_state, 30.0)
+	_set_nav_target(pt.get_slot_world_position(guest_id))
+	_play_animal_anim("walk")
+	return true
 
 
 func get_state() -> AnimalStateMachine3D.State:
@@ -185,10 +207,13 @@ func _run_staggered_tick(tick_dt: float) -> void:
 					_choose_next_activity()
 		AnimalStateMachine3D.State.INTERACTING, AnimalStateMachine3D.State.RELAXING:
 			if expired:
+				var finished_pid: String = current_point.point_id if current_point != null else ""
 				completed_activities += 1
+				if not finished_pid.is_empty():
+					service_interaction_completed.emit(guest_id, finished_pid)
 				_release_current_point()
-				# Always take a brief calm pause between activities
-				_enter_state(AnimalStateMachine3D.State.IDLE)
+				# Brief calm pause between journey stages
+				_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(0.9, 1.8))
 		AnimalStateMachine3D.State.ARRIVING, AnimalStateMachine3D.State.WANDERING, AnimalStateMachine3D.State.MOVING_TO_TARGET, AnimalStateMachine3D.State.LEAVING:
 			_check_navigation_health(tick_dt)
 
@@ -260,9 +285,11 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			if current_point != null:
 				current_point.occupy(guest_id)
 				_apply_point_facing(current_point)
-			fsm.transition_to(AnimalStateMachine3D.State.INTERACTING, dur)
+			# Play default point animation BEFORE transition_to so station listeners (e.g. Onsen step-in / Dining wait)
+			# can safely override with station-specific animations without getting overwritten!
 			var anim_name: String = _resolve_interaction_animation(current_point, false)
 			_play_animal_anim(anim_name)
+			fsm.transition_to(AnimalStateMachine3D.State.INTERACTING, dur)
 
 		AnimalStateMachine3D.State.RELAXING:
 			_velocity = Vector3.ZERO
@@ -272,9 +299,9 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			if current_point != null:
 				current_point.occupy(guest_id)
 				_apply_point_facing(current_point)
-			fsm.transition_to(AnimalStateMachine3D.State.RELAXING, dur)
 			var anim_name: String = _resolve_interaction_animation(current_point, true)
 			_play_animal_anim(anim_name)
+			fsm.transition_to(AnimalStateMachine3D.State.RELAXING, dur)
 
 		AnimalStateMachine3D.State.LEAVING:
 			_release_current_point()
@@ -288,7 +315,11 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 
 
 func _choose_next_activity() -> void:
-	# Natural weighted decision between strolling, sightseeing, resting, and service interaction
+	# If MasterResortDirector3D attached a purposeful Guest Journey planner, follow it first!
+	if journey_planner.is_valid():
+		if bool(journey_planner.call(guest_id, self)):
+			return
+	# Fallback natural weighted decision (preserves Phase 3.2 standalone scenes like living_onsen_world.tscn)
 	var roll: float = _rng.randf()
 	if roll < 0.42:
 		_enter_state(AnimalStateMachine3D.State.WANDERING)
@@ -302,8 +333,14 @@ func _on_arrived_at_target() -> void:
 	_velocity = Vector3.ZERO
 	match fsm.current_state:
 		AnimalStateMachine3D.State.ARRIVING:
-			_release_current_point()
-			_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.2, 2.6))
+			if current_point != null and current_point.point_type == InterestPoint3D.PointType.SERVICE_POINT:
+				_enter_state(AnimalStateMachine3D.State.INTERACTING)
+			elif current_point != null and current_point.point_type == InterestPoint3D.PointType.QUEUE_POINT:
+				current_point.occupy(guest_id)
+				_enter_state(AnimalStateMachine3D.State.WAITING, _rng.randf_range(1.2, 2.2))
+			else:
+				_release_current_point()
+				_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(0.6, 1.2))
 		AnimalStateMachine3D.State.WANDERING:
 			if current_point != null and current_point.point_type == InterestPoint3D.PointType.SCENIC_POINT:
 				_enter_state(AnimalStateMachine3D.State.INTERACTING)
@@ -554,11 +591,10 @@ func _release_current_point() -> void:
 
 func _set_nav_target(world_target: Vector3) -> void:
 	var nav_map: RID = _get_nav_map()
-	var safe_target: Vector3 = world_target
-	safe_target.y = 0.0
+	var safe_target: Vector3 = Vector3(world_target.x, 0.0, world_target.z)
 	if _is_nav_map_ready(nav_map):
+		# Preserve Recast surface Y so NavigationAgent3D.is_target_reachable() computes 0.0m vertical error!
 		safe_target = NavigationServer3D.map_get_closest_point(nav_map, safe_target)
-		safe_target.y = 0.0
 	_target_pos = safe_target
 	if _nav_agent != null:
 		_nav_agent.target_position = _target_pos

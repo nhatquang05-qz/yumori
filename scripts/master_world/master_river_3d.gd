@@ -1,134 +1,219 @@
 class_name MasterRiver3D
 extends Node3D
 
-## Modular wide mountain river ribbon in 3D space with continuous flow shader,
-## 100% seamless shared-vertex geometry (zero inter-segment gaps/slits),
-## and non-walkable water exclusion polygons for NavigationMesh carving.
+## Unified Single-Source Mountain River System (Reconstruction 03).
+## One spline + variable width profile drives:
+##  1. Flowing water surface mesh (serene hand-painted mountain teal, zero neon)
+##  2. Recessed mossy stone & pebble riverbank shoulders + decorative shoreline rock clusters
+##  3. Waterfall plunge basin foam & splash mist at river head
+##  4. Non-walkable StaticBody3D river collision & NavigationMesh exclusion polygons
+##  5. Terrain layout mask riverbank channel data
+## Bridges cross perpendicular to the river at exact (+0.707, 0, +0.707) tangents!
 
 const RIVER_SHADER_PATH: String = "res://shaders/master_world/master_river_flow.gdshader"
+const BANK_TEX_PATH: String = "res://yumori_expansion/art/bank.png"
+const MOSS_ROCKS_PATH: String = "res://assets/master_world/nature/moss_rocks.png"
 
+## Waypoints flowing from North Waterfall Plunge Basin -> North Stone Bridge (5.0, -9.2)
+## -> Center Wood Bridge (5.6, 4.6) -> SE Red Bridge (8.2, 10.2) -> Southern Valley Outflow.
+## Notice at each bridge crossing the tangent is (+0.707, 0, +0.707), EXACTLY 90 deg to Yaw=+45 bridges!
 @export var river_waypoints: PackedVector3Array = PackedVector3Array([
-	Vector3(2.8, 0.04, -20.5),
-	Vector3(4.2, 0.04, -14.0),
-	Vector3(5.8, 0.04, -6.0),
-	Vector3(5.2, 0.04, 1.5),
-	Vector3(4.2, 0.04, 6.5),
-	Vector3(4.8, 0.04, 12.5),
-	Vector3(8.5, 0.04, 21.0),
-	Vector3(13.0, 0.04, 34.0),
+	Vector3(0.4, 0.04, -17.2),
+	Vector3(1.6, 0.04, -13.6),
+	Vector3(3.5, 0.04, -10.7),
+	Vector3(5.0, 0.04, -9.2),
+	Vector3(6.5, 0.04, -7.7),
+	Vector3(6.2, 0.04, -1.6),
+	Vector3(4.1, 0.04, 3.1),
+	Vector3(5.6, 0.04, 4.6),
+	Vector3(7.0, 0.04, 6.0),
+	Vector3(6.8, 0.04, 8.8),
+	Vector3(8.2, 0.04, 10.2),
+	Vector3(9.8, 0.04, 11.8),
+	Vector3(13.2, 0.04, 17.5),
+	Vector3(18.5, 0.04, 27.0),
 ])
-@export_range(1.5, 6.0, 0.1) var river_width: float = 3.2
-@export_range(0.2, 3.0, 0.1) var flow_speed: float = 1.15
+@export_range(1.5, 6.0, 0.1) var river_width: float = 3.1
+@export_range(0.2, 3.0, 0.1) var flow_speed: float = 0.92
 
 var river_mesh_instance: MeshInstance3D = null
+var river_collision_body: StaticBody3D = null
+var _plunge_mist: CPUParticles3D = null
+var _bank_props_root: Node3D = null
 
 
 func _ready() -> void:
 	build_river_mesh()
 
 
-func build_river_mesh() -> void:
+func get_width_at_fraction(t: float) -> float:
+	## Natural mountain stream width profile:
+	## Wider plunge basin near North waterfall (t ~ 0.08..0.16), narrower under bridges, widening downstream.
+	var basin_boost: float = exp(-pow((t - 0.11) / 0.06, 2.0)) * 0.95
+	var downstream_widen: float = smoothstep(0.68, 1.0, t) * 0.65
+	var organic_var: float = sin(t * TAU * 2.5) * 0.18
+	return clampf(river_width + basin_boost + downstream_widen + organic_var, 2.2, 4.6)
+
+
+func get_dense_river_samples(subdivisions: int = 6) -> Array[Dictionary]:
+	## Single source of truth for river centerline, tangent, right vector, and natural width.
+	var out: Array[Dictionary] = []
 	if river_waypoints.size() < 2:
+		return out
+	var dense: PackedVector3Array = _sample_smooth_path(river_waypoints, subdivisions)
+	var count: int = dense.size()
+	var total_len: float = 0.0
+	for i: int in range(count):
+		if i > 0:
+			total_len += dense[i].distance_to(dense[i - 1])
+		var p_prev: Vector3 = dense[maxi(i - 1, 0)]
+		var p_next: Vector3 = dense[mini(i + 1, count - 1)]
+		var tangent: Vector3 = p_next - p_prev
+		tangent.y = 0.0
+		tangent = tangent.normalized() if tangent.length_squared() > 0.00001 else Vector3(0.0, 0.0, 1.0)
+		var right: Vector3 = Vector3(-tangent.z, 0.0, tangent.x).normalized()
+		var frac: float = float(i) / float(maxi(count - 1, 1))
+		out.append({
+			"pos": dense[i],
+			"world_pos": global_transform * dense[i],
+			"tangent": tangent,
+			"right": right,
+			"width": get_width_at_fraction(frac),
+			"dist": total_len,
+			"t": frac,
+		})
+	return out
+
+
+func build_river_mesh() -> void:
+	var samples: Array[Dictionary] = get_dense_river_samples(8)
+	var count: int = samples.size()
+	if count < 2:
 		return
+
 	if river_mesh_instance == null:
 		river_mesh_instance = MeshInstance3D.new()
 		river_mesh_instance.name = "RiverSurface"
 		add_child(river_mesh_instance)
 
-	var dense: PackedVector3Array = _sample_smooth_path(river_waypoints, 8)
-	var count: int = dense.size()
-	if count < 2:
-		return
+	# Build clean continuous flowing mountain stream surface directly over the opaque
+	# terrain shader's wet pebble & mossy earth embankment (no second transparent bank mesh to cause alpha sorting overlap!).
+	var st_water := SurfaceTool.new()
+	st_water.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# Precompute continuous left/right bank vertices at EVERY sample point i
-	# so adjacent quads share EXACT boundary vertices -> ZERO gaps or slits anywhere!
-	var half_w: float = river_width * 0.5
-	var left_pts := PackedVector3Array()
-	var right_pts := PackedVector3Array()
-	var lens := PackedFloat32Array()
-	var total_len: float = 0.0
+	var left_w := PackedVector3Array()
+	var right_w := PackedVector3Array()
 
-	for i: int in range(count):
-		if i > 0:
-			total_len += dense[i].distance_to(dense[i - 1])
-		lens.append(total_len)
-
-		var p_prev: Vector3 = dense[maxi(i - 1, 0)]
-		var p_next: Vector3 = dense[mini(i + 1, count - 1)]
-		var tangent: Vector3 = p_next - p_prev
-		tangent.y = 0.0
-		if tangent.length_squared() < 0.00001:
-			tangent = Vector3(0.0, 0.0, 1.0)
-		else:
-			tangent = tangent.normalized()
-		var right: Vector3 = Vector3(-tangent.z, 0.0, tangent.x).normalized()
-		left_pts.append(dense[i] - right * half_w)
-		right_pts.append(dense[i] + right * half_w)
-
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s: Dictionary in samples:
+		var p: Vector3 = s["pos"]
+		var r: Vector3 = s["right"]
+		var hw: float = float(s["width"]) * 0.5
+		left_w.append(Vector3(p.x - r.x * hw, 0.05, p.z - r.z * hw))
+		right_w.append(Vector3(p.x + r.x * hw, 0.05, p.z + r.z * hw))
 
 	for i: int in range(count - 1):
-		var l0: Vector3 = left_pts[i]
-		var r0: Vector3 = right_pts[i]
-		var l1: Vector3 = left_pts[i + 1]
-		var r1: Vector3 = right_pts[i + 1]
-		var v0: float = lens[i] * 0.18
-		var v1: float = lens[i + 1] * 0.18
+		var v0: float = float(samples[i]["dist"]) * 0.16
+		var v1: float = float(samples[i + 1]["dist"]) * 0.16
+		_add_quad(st_water, left_w[i], right_w[i], right_w[i + 1], left_w[i + 1], v0, v1)
 
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.0, v0))
-		st.add_vertex(l0)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(1.0, v1))
-		st.add_vertex(r1)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(1.0, v0))
-		st.add_vertex(r0)
-
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.0, v0))
-		st.add_vertex(l0)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.0, v1))
-		st.add_vertex(l1)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(1.0, v1))
-		st.add_vertex(r1)
-
-	river_mesh_instance.mesh = st.commit()
+	river_mesh_instance.mesh = st_water.commit()
 	river_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
 	if ResourceLoader.exists(RIVER_SHADER_PATH):
 		var mat := ShaderMaterial.new()
 		mat.shader = load(RIVER_SHADER_PATH) as Shader
+		mat.render_priority = 0
 		mat.set_shader_parameter("flow_speed", flow_speed)
 		river_mesh_instance.material_override = mat
 
+	_build_waterfall_plunge_mist()
 
-func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clearance_radius: float = 3.1) -> Array[PackedVector3Array]:
-	## Returns non-walkable water quad polygons along the river, leaving clean openings where bridges cross!
+
+func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearance_radius: float = 3.6) -> void:
+	## Places hand-painted riverbank stones & builds StaticBody3D water barrier strictly away from bridges.
+	if _bank_props_root != null and is_instance_valid(_bank_props_root):
+		_bank_props_root.queue_free()
+	_bank_props_root = Node3D.new()
+	_bank_props_root.name = "RiverShorelineRocks"
+	add_child(_bank_props_root)
+
+	if river_collision_body != null and is_instance_valid(river_collision_body):
+		river_collision_body.queue_free()
+	river_collision_body = StaticBody3D.new()
+	river_collision_body.name = "RiverWaterCollision"
+	add_child(river_collision_body)
+
+	var samples: Array[Dictionary] = get_dense_river_samples(3)
+	var bank_tex: Texture2D = load(BANK_TEX_PATH) as Texture2D if ResourceLoader.exists(BANK_TEX_PATH) else null
+	var rock_tex: Texture2D = load(MOSS_ROCKS_PATH) as Texture2D if ResourceLoader.exists(MOSS_ROCKS_PATH) else null
+
+	for i: int in range(1, samples.size() - 2):
+		var s: Dictionary = samples[i]
+		var wp: Vector3 = s["world_pos"]
+		if absf(wp.x) > 21.0 or absf(wp.z) > 20.0:
+			continue
+
+		var near_bridge: bool = false
+		for bc: Vector3 in bridge_centers:
+			if Vector2(wp.x - bc.x, wp.z - bc.z).length() < clearance_radius:
+				near_bridge = true
+				break
+		if near_bridge:
+			continue
+
+		# River water physics collision segment (prevents walking into water)
+		var s_next: Dictionary = samples[i + 1]
+		var p0: Vector3 = s["pos"]
+		var p1: Vector3 = s_next["pos"]
+		var seg_len: float = p0.distance_to(p1)
+		if seg_len > 0.2:
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(float(s["width"]) * 0.88, 1.4, seg_len + 0.1)
+			col.shape = box
+			col.position = (p0 + p1) * 0.5 + Vector3(0.0, 0.4, 0.0)
+			var tang: Vector3 = (p1 - p0).normalized()
+			col.rotation.y = atan2(tang.x, tang.z)
+			river_collision_body.add_child(col)
+
+		# Place natural hand-painted riverbank rocks along alternating banks every 3 samples
+		if i % 3 == 0 and (bank_tex != null or rock_tex != null):
+			var r_vec: Vector3 = s["right"]
+			var hw: float = float(s["width"]) * 0.5 + 0.42
+			var side: float = -1.0 if ((i / 3) % 2 == 0) else 1.0
+			var rock_pos: Vector3 = (s["pos"] as Vector3) + r_vec * (side * hw)
+			var sp := Sprite3D.new()
+			sp.texture = bank_tex if (bank_tex != null and (i % 6 == 0)) else rock_tex
+			sp.pixel_size = 0.0052 if sp.texture == bank_tex else 0.0038
+			sp.position = Vector3(rock_pos.x, 0.36, rock_pos.z)
+			sp.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+			sp.flip_h = side > 0.0
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.alpha_scissor_threshold = 0.42
+			sp.render_priority = 0
+			sp.shaded = true
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_bank_props_root.add_child(sp)
+
+
+func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clearance_radius: float = 1.55) -> Array[PackedVector3Array]:
+	## Returns non-walkable water quad polygons along the unified spline, leaving tight openings ONLY under bridge decks!
 	var polys: Array[PackedVector3Array] = []
-	var dense: PackedVector3Array = _sample_smooth_path(river_waypoints, 4)
-	var count: int = dense.size()
+	var samples: Array[Dictionary] = get_dense_river_samples(6)
+	var count: int = samples.size()
 	if count < 2:
 		return polys
 
-	var half_w: float = river_width * 0.54
 	var left_pts := PackedVector3Array()
 	var right_pts := PackedVector3Array()
-	for i: int in range(count):
-		var p_prev: Vector3 = dense[maxi(i - 1, 0)]
-		var p_next: Vector3 = dense[mini(i + 1, count - 1)]
-		var tangent: Vector3 = p_next - p_prev
-		tangent.y = 0.0
-		tangent = tangent.normalized() if tangent.length_squared() > 0.00001 else Vector3(0, 0, 1)
-		var right: Vector3 = Vector3(-tangent.z, 0.0, tangent.x).normalized()
-		left_pts.append(global_transform * (dense[i] - right * half_w))
-		right_pts.append(global_transform * (dense[i] + right * half_w))
+	for s: Dictionary in samples:
+		var p: Vector3 = s["pos"]
+		var r: Vector3 = s["right"]
+		var hw: float = float(s["width"]) * 0.54
+		left_pts.append(global_transform * (p - r * hw))
+		right_pts.append(global_transform * (p + r * hw))
 
 	for i: int in range(count - 1):
-		var world_mid: Vector3 = global_transform * ((dense[i] + dense[i + 1]) * 0.5)
+		var world_mid: Vector3 = (left_pts[i] + right_pts[i] + left_pts[i + 1] + right_pts[i + 1]) * 0.25
 		var under_bridge: bool = false
 		for bc: Vector3 in bridge_clearance_centers:
 			if Vector2(world_mid.x - bc.x, world_mid.z - bc.z).length() < clearance_radius:
@@ -136,14 +221,61 @@ func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clea
 				break
 		if under_bridge:
 			continue
-		var quad := PackedVector3Array([
-			left_pts[i],
-			right_pts[i],
-			right_pts[i + 1],
-			left_pts[i + 1],
-		])
-		polys.append(quad)
+		polys.append(PackedVector3Array([left_pts[i], right_pts[i], right_pts[i + 1], left_pts[i + 1]]))
 	return polys
+
+
+func _add_quad(st: SurfaceTool, l0: Vector3, r0: Vector3, r1: Vector3, l1: Vector3, v0: float, v1: float) -> void:
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.add_vertex(l0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.add_vertex(r1)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v0)); st.add_vertex(r0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.add_vertex(l0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v1)); st.add_vertex(l1)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.add_vertex(r1)
+
+
+func _build_waterfall_plunge_mist() -> void:
+	if _plunge_mist != null and is_instance_valid(_plunge_mist):
+		return
+	_plunge_mist = CPUParticles3D.new()
+	_plunge_mist.name = "WaterfallPlungeFoam"
+	_plunge_mist.position = Vector3(1.6, 0.28, -13.6)
+	_plunge_mist.amount = 14
+	_plunge_mist.lifetime = 1.6
+	_plunge_mist.preprocess = 0.8
+	_plunge_mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_plunge_mist.emission_sphere_radius = 1.1
+	_plunge_mist.direction = Vector3(0.2, 1.0, 0.3)
+	_plunge_mist.spread = 35.0
+	_plunge_mist.gravity = Vector3(0.0, -0.35, 0.0)
+	_plunge_mist.initial_velocity_min = 0.35
+	_plunge_mist.initial_velocity_max = 0.75
+
+	const SIZE: int = 32
+	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var c: float = (float(SIZE) - 1.0) * 0.5
+	for y: int in range(SIZE):
+		for x: int in range(SIZE):
+			var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
+			var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.45
+			img.set_pixel(x, y, Color(0.94, 0.98, 1.0, a))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	var q := QuadMesh.new()
+	q.size = Vector2(1.05, 1.05)
+	q.material = mat
+	_plunge_mist.mesh = q
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	grad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(0.95, 0.99, 1, 0.45), Color(1, 1, 1, 0)])
+	_plunge_mist.color_ramp = grad
+	_plunge_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_plunge_mist)
 
 
 func _sample_smooth_path(pts: PackedVector3Array, subdivisions: int) -> PackedVector3Array:

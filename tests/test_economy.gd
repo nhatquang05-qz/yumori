@@ -232,6 +232,9 @@ func _test_concurrent_master_world_services(econ: Node) -> void:
 		await process_frame
 		return
 
+	# Clear initial live guest journey reservations before isolated 4-station concurrency unit test
+	director.clear_all_active_services_for_test()
+
 	# Ensure cancellation NEVER pays Coins: reserve Tea House & Souvenir, then cancel both!
 	var coins_before_cancel: int = econ.get_balance("coins")
 	var g0: String = world.guest_spawner.active_controllers.keys()[0]

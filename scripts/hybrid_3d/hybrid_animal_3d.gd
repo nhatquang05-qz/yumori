@@ -8,6 +8,8 @@ extends Node3D
 signal state_changed(species_id: String, new_state: String)
 
 const DEFAULT_PIXEL_SIZE: float = 0.011
+const WATERLINE_SHADER_PATH: String = "res://shaders/master_world/animal_waterline.gdshader"
+const UI_ICON_DIR: String = "res://yumori_ui/art/"
 
 @export var move_speed_3d: float = 2.4
 @export var arrival_distance: float = 0.45
@@ -16,6 +18,7 @@ var species_id: String = ""
 var species_data: AnimalSpeciesData = null
 var current_state: String = "idle"
 var ai_active: bool = false
+var is_submerged_in_bath: bool = false
 
 @onready var sprite_3d: AnimatedSprite3D = $CharacterSprite3D
 @onready var contact_shadow: MeshInstance3D = $ContactShadow
@@ -30,6 +33,9 @@ var _idle_timer: float = 0.0
 var _is_moving: bool = false
 var _path_wait_frames: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _waterline_mat: ShaderMaterial = null
+var _badge_sprite: Sprite3D = null
+var _badge_tween: Tween = null
 
 static var _shared_shadow_material: StandardMaterial3D = null
 
@@ -110,8 +116,73 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 	var desired_fps: float = float(_fps_overrides.get(normalized, base_fps))
 	sprite_3d.speed_scale = clampf(desired_fps / base_fps, 0.1, 4.0)
 	sprite_3d.play(anim_name)
+	if is_submerged_in_bath:
+		_sync_waterline_frame_texture()
 	state_changed.emit(species_id, current_state)
 	return true
+
+
+func set_waterline_submersion(enabled: bool, _clip_bottom_ratio: float = 0.28) -> void:
+	## Keeps native AnimatedSprite3D BILLBOARD_FIXED_Y + ALPHA_CUT_DISCARD + 4-frame bath animation
+	## completely intact so the opaque horizontal PoolWaterSurface Z-buffer clips the submerged lower
+	## body cleanly along an exact horizontal waterline (zero diagonal skew or UV distortion!).
+	is_submerged_in_bath = enabled
+	if sprite_3d == null:
+		return
+	sprite_3d.material_override = null
+	if enabled:
+		sprite_3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if contact_shadow != null:
+			contact_shadow.visible = false
+	else:
+		sprite_3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if contact_shadow != null:
+			contact_shadow.visible = true
+
+
+func show_status_badge(icon_key: String, duration: float = 1.6) -> void:
+	## Subtle, cozy diegetic icon floating briefly above the guest (e.g. "water", "heart", "quest", "shop").
+	var path: String = UI_ICON_DIR + "ui_" + icon_key + ".png"
+	if not ResourceLoader.exists(path):
+		return
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return
+	if _badge_sprite == null or not is_instance_valid(_badge_sprite):
+		_badge_sprite = Sprite3D.new()
+		_badge_sprite.name = "StatusBadge3D"
+		_badge_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_badge_sprite.pixel_size = 0.0022
+		_badge_sprite.no_depth_test = true
+		_badge_sprite.render_priority = 10
+		_badge_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_badge_sprite)
+	if _badge_tween != null and _badge_tween.is_valid():
+		_badge_tween.kill()
+	_badge_sprite.texture = tex
+	_badge_sprite.position = Vector3(0.0, 1.55, 0.0)
+	_badge_sprite.modulate = Color(1.0, 1.0, 1.0, 0.95)
+	_badge_sprite.visible = true
+	_badge_tween = create_tween()
+	_badge_tween.set_parallel(true)
+	_badge_tween.tween_property(_badge_sprite, "position:y", 1.92, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_badge_tween.tween_property(_badge_sprite, "modulate:a", 0.0, duration).set_delay(duration * 0.45)
+	_badge_tween.chain().tween_callback(func() -> void:
+		if _badge_sprite != null and is_instance_valid(_badge_sprite):
+			_badge_sprite.visible = false
+	)
+
+
+func _sync_waterline_frame_texture() -> void:
+	if _waterline_mat == null or sprite_3d == null or sprite_3d.sprite_frames == null:
+		return
+	var anim: StringName = sprite_3d.animation
+	if not sprite_3d.sprite_frames.has_animation(anim):
+		return
+	var frame_tex: Texture2D = sprite_3d.sprite_frames.get_frame_texture(anim, sprite_3d.frame)
+	if frame_tex != null:
+		_waterline_mat.set_shader_parameter("albedo_tex", frame_tex)
+	_waterline_mat.set_shader_parameter("flip_h", sprite_3d.flip_h)
 
 
 func start_wander_ai(wander_points: Array[Vector3]) -> void:
@@ -130,6 +201,8 @@ func move_to(world_target: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_submerged_in_bath:
+		_sync_waterline_frame_texture()
 	if not ai_active:
 		return
 	var dt: float = minf(delta, 0.05)

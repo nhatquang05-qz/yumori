@@ -9,6 +9,7 @@ extends Node3D
 ##  - Customer Service Point + Queue Point + Collision + Warm Night Lanterns
 
 signal ticket_issued(visit_id: String)
+signal ready_for_next_guest()
 
 const BOOTH_TEX: String = "res://assets/master_world/reception/booth.png"
 const CLERK_TEX: String = "res://assets/master_world/reception/clerk.png"
@@ -50,6 +51,7 @@ func _process(delta: float) -> void:
 		busy = false
 		_serve_stage = 0
 		current_visit_id = ""
+		ready_for_next_guest.emit()
 
 
 func start_serving(visit_id: String) -> bool:
@@ -181,7 +183,7 @@ func _build_points_and_collision() -> void:
 	service_point.interaction_duration_min = 2.6
 	service_point.interaction_duration_max = 3.2
 	service_point.preferred_animation = "happy"
-	service_point.position = front * 1.65
+	service_point.position = front * 1.95
 	add_child(service_point)
 
 	queue_point = InterestPoint3D.new()
@@ -192,7 +194,7 @@ func _build_points_and_collision() -> void:
 	queue_point.interaction_duration_min = 1.8
 	queue_point.interaction_duration_max = 3.2
 	queue_point.preferred_animation = "idle"
-	queue_point.position = front * 3.1 + right * 0.4
+	queue_point.position = front * 3.25 + right * 0.35
 	add_child(queue_point)
 
 	var body := StaticBody3D.new()

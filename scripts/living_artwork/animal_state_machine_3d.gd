@@ -20,12 +20,14 @@ enum State {
 var current_state: State = State.IDLE
 var previous_state: State = State.IDLE
 var state_elapsed_sec: float = 0.0
+var previous_state_elapsed_sec: float = 0.0
 var state_duration_sec: float = 0.0
 var retry_count: int = 0
 
 
 func transition_to(new_state: State, duration_sec: float = 0.0) -> void:
 	previous_state = current_state
+	previous_state_elapsed_sec = state_elapsed_sec
 	current_state = new_state
 	state_elapsed_sec = 0.0
 	state_duration_sec = maxf(0.0, duration_sec)

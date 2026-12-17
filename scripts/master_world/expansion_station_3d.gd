@@ -173,8 +173,8 @@ func _build_interest_point() -> void:
 		0.0,
 		-approach_local.x * sin(yaw_rad) + approach_local.z * cos(yaw_rad)
 	)
-	# Ensure approach lies safely outside nav_obstacle_radius
-	var min_r: float = maxf(nav_obstacle_radius + 0.55, 1.9)
+	# Ensure approach lies safely outside nav_obstacle_radius + agent_radius (0.50m)
+	var min_r: float = maxf(nav_obstacle_radius + 0.72, 2.0)
 	if world_offset.length() < min_r:
 		var dir: Vector3 = world_offset.normalized() if world_offset.length_squared() > 0.001 else Vector3(sin(yaw_rad), 0.0, cos(yaw_rad))
 		world_offset = dir * min_r

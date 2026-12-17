@@ -21,6 +21,7 @@ const WOODLAND_TEX: String = "res://assets/master_world/terrain/woodland_floor.p
 const MOSS_OCHRE_TEX: String = "res://assets/master_world/terrain/moss_ochre_ground.png"
 const EXPANSION_BELL_TEX: String = "res://yumori_expansion/art/bell.png"
 const EXPANSION_KOI_TEX: String = "res://yumori_expansion/art/koi.png"
+const KOI_UNDERWATER_SHADER: String = "res://shaders/master_world/koi_underwater.gdshader"
 
 @onready var camera_rig: HybridCamera3D = $HybridCamera3D
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -192,6 +193,8 @@ func _setup_multi_tier_terrain() -> void:
 		_terrain_shader_mat.shader = load(MASTER_TERRAIN_SHADER) as Shader
 		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(WOODLAND_TEX))
 		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(MOSS_OCHRE_TEX))
+		_terrain_shader_mat.set_shader_parameter("layout_mask", _build_terrain_layout_mask())
+		_terrain_shader_mat.set_shader_parameter("mask_world_extent", 44.0)
 		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.085)
 		_terrain_shader_mat.set_shader_parameter("wind_strength", 1.0)
 		terrain_mesh.material_override = _terrain_shader_mat
@@ -234,9 +237,11 @@ func _bake_master_navigation_3d() -> void:
 				bridge_centers.append(br.global_position)
 				source.add_faces(br.get_walkable_nav_faces(), Transform3D.IDENTITY)
 
-	# Carve non-walkable river water (leaving wide clear openings under every bridge!)
+	# Carve non-walkable river water (leaving tight openings strictly under the 3 bridge decks!)
+	# Also build unified shoreline rocks & physics water barriers from the exact same spline!
 	if river_3d != null:
-		var water_polys: Array[PackedVector3Array] = river_3d.get_water_exclusion_polygons(bridge_centers, 4.0)
+		river_3d.build_shoreline_rocks_and_collision(bridge_centers, 2.2)
+		var water_polys: Array[PackedVector3Array] = river_3d.get_water_exclusion_polygons(bridge_centers, 1.55)
 		for wp: PackedVector3Array in water_polys:
 			source.add_projected_obstruction(wp, -0.5, 2.5, true)
 
@@ -289,9 +294,9 @@ func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGe
 		var pool: MainOnsenPool3D = node as MainOnsenPool3D
 		_add_circle_carve(source, pool.global_position, pool.pool_width * 0.34)
 	elif node is ReceptionBooth3D:
-		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
+		_add_circle_carve(source, (node as Node3D).global_position, 1.15)
 	elif node is DiningStall3D:
-		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
+		_add_circle_carve(source, (node as Node3D).global_position, 1.20)
 	elif node is LivingSakura25D:
 		_add_circle_carve(source, (node as Node3D).global_position, 0.85)
 	elif node is DecorProp3D:
@@ -354,54 +359,218 @@ func _augment_shrine_bell() -> void:
 	_shrine_bell = bell
 
 
+func _build_terrain_layout_mask() -> ImageTexture:
+	## Single-source RGBA terrain surface mask (256x256 covering [-44, +44] world XZ):
+	##  R = Flagstone resort walkways & courtyards connecting Gate -> Reception -> Onsen -> Dining -> Bridges -> East
+	##  G = Warm cedar wooden dining terraces & stone building foundations
+	##  B = Wet riverbank earth & pebbles derived directly from MasterRiver3D's spline
+	##  A = Soft grounding ambient occlusion beneath buildings, cliffs, and trees
+	const RES: int = 256
+	const EXT: float = 44.0
+	var img: Image = Image.create(RES, RES, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	# 1. Organic stepping-stone walkway segments (R channel) — matches actual resort traffic & bridge entries!
+	var paths: Array[Array] = [
+		[Vector2(-0.2, 17.5), Vector2(-0.2, 13.8), 1.65], # South Gate entrance avenue
+		[Vector2(-0.2, 13.8), Vector2(-0.8, 4.4),  1.55], # Main spine to Central Plaza
+		[Vector2(-0.8, 4.4),  Vector2(-4.2, 2.6),  1.50], # Plaza -> Reception Queue & Counter
+		[Vector2(-4.2, 2.6),  Vector2(-3.2, -1.6), 1.45], # Reception -> Changing & Main Onsen
+		[Vector2(-0.8, 4.4),  Vector2(-0.8, -0.8), 1.65], # Plaza -> Main Onsen front steps
+		[Vector2(-0.8, 4.4),  Vector2(-7.8, 8.2),  1.40], # Plaza -> SW Food & Souvenir Lane
+		[Vector2(-7.8, 8.2),  Vector2(-13.2, 8.2), 1.40], # SW Lane -> Food Stall
+		[Vector2(-7.8, 8.2),  Vector2(-6.8, 11.4), 1.35], # SW Lane -> Souvenir Shop
+		[Vector2(-4.2, 2.6),  Vector2(-10.2, 3.2), 1.30], # Reception -> West Sakura Picnic
+		[Vector2(-0.8, 4.4),  Vector2(3.6, 6.6),   1.45], # Plaza -> Center Wood Bridge West End
+		[Vector2(7.6, 2.6),   Vector2(12.2, 6.4),  1.45], # Center Wood Bridge East End -> Tea House
+		[Vector2(7.6, 2.6),   Vector2(11.4, 0.2),  1.40], # Center Bridge East -> Zen Garden & Ryokan
+		[Vector2(11.4, 0.2),  Vector2(14.2, -4.2), 1.35], # Zen -> Ryokan
+		[Vector2(12.2, 6.4),  Vector2(15.6, 3.8),  1.35], # Tea House -> Massage House
+		[Vector2(12.2, 6.4),  Vector2(12.0, 8.8),  1.35], # Tea House -> Koi Pond & SE Red Bridge
+		[Vector2(-0.2, 13.8), Vector2(6.2, 12.2),  1.35], # South Gate -> SE Red Bridge West End
+		[Vector2(10.2, 8.2),  Vector2(12.0, 8.8),  1.35], # SE Red Bridge East End -> Koi Pond
+		[Vector2(-0.8, -4.6), Vector2(3.0, -7.2),  1.35], # Onsen -> North Stone Bridge West End
+		[Vector2(7.0, -11.2), Vector2(12.2, -10.8),1.35], # North Stone Bridge East -> Torii & Fox Shrine
+		[Vector2(12.2, -10.8),Vector2(15.2, -14.8),1.35], # Torii -> Fox Shrine
+		[Vector2(-3.2, -5.0), Vector2(-10.8, -11.5),1.30],# Onsen -> NW Bamboo, Private Bath & Watermill
+	]
+	for seg: Array in paths:
+		_paint_mask_segment(img, RES, EXT, seg[0] as Vector2, seg[1] as Vector2, float(seg[2]), 0)
+
+	# 2. Central Stone Courtyards (R channel)
+	var plazas: Array[Array] = [
+		[Vector2(-0.8, -4.4), 5.3], # Grand Main Onsen stone courtyard
+		[Vector2(-0.8, 4.2),  2.9], # Central welcoming plaza
+		[Vector2(-4.4, 2.2),  2.5], # Reception stone forecourt
+		[Vector2(-0.2, 14.8), 2.5], # South Gate terrace
+	]
+	for pl: Array in plazas:
+		_paint_mask_circle(img, RES, EXT, pl[0] as Vector2, float(pl[1]), 0, 0.95)
+
+	# 3. Warm Cedar Wooden Decks & Foundations (G channel) beneath dining & buildings
+	var decks: Array[Array] = [
+		[Vector2(-14.2, 8.2), 3.9], # Food Stall dining deck (covers stall + ramen table & stool!)
+		[Vector2(12.8, 6.4),  3.8], # Tea House waterside deck (covers stall + cushion & table!)
+		[Vector2(-6.8, 11.4), 2.5], # Souvenir Shop deck
+		[Vector2(14.2, -4.2), 3.8], # Ryokan foundation terrace
+		[Vector2(16.4, 2.2),  2.8], # Massage House foundation
+	]
+	for dk: Array in decks:
+		_paint_mask_circle(img, RES, EXT, dk[0] as Vector2, float(dk[1]), 1, 0.92)
+
+	# 4. Riverbank Earth & Wet Pebbles (B channel) from MasterRiver3D's exact unified spline!
+	if river_3d != null:
+		var samples: Array[Dictionary] = river_3d.get_dense_river_samples(6)
+		for i: int in range(samples.size() - 1):
+			var p0: Vector3 = samples[i]["world_pos"]
+			var p1: Vector3 = samples[i + 1]["world_pos"]
+			var w: float = float(samples[i]["width"]) * 0.5 + 1.25
+			_paint_mask_segment(img, RES, EXT, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), w, 2)
+
+	# 5. Soft Grounding Contact AO (A channel) under all buildings & cliffs so nothing floats!
+	if buildings_root != null:
+		for ch: Node in buildings_root.get_children():
+			if ch is Node3D:
+				var p3: Vector3 = (ch as Node3D).global_position
+				_paint_mask_circle(img, RES, EXT, Vector2(p3.x, p3.z), 3.2, 3, 0.85)
+	if vegetation_root != null:
+		for ch: Node in vegetation_root.get_children():
+			if ch is Node3D:
+				var p3: Vector3 = (ch as Node3D).global_position
+				_paint_mask_circle(img, RES, EXT, Vector2(p3.x, p3.z), 1.8, 3, 0.55)
+
+	return ImageTexture.create_from_image(img)
+
+
+func _paint_mask_circle(img: Image, res: int, ext: float, center: Vector2, radius: float, chan: int, strength: float) -> void:
+	var scale: float = float(res) / (ext * 2.0)
+	var cx: float = (center.x + ext) * scale
+	var cy: float = (center.y + ext) * scale
+	var r_px: float = radius * scale
+	var x0: int = clampi(int(floor(cx - r_px)) - 1, 0, res - 1)
+	var x1: int = clampi(int(ceil(cx + r_px)) + 1, 0, res - 1)
+	var y0: int = clampi(int(floor(cy - r_px)) - 1, 0, res - 1)
+	var y1: int = clampi(int(ceil(cy + r_px)) + 1, 0, res - 1)
+	for py: int in range(y0, y1 + 1):
+		for px: int in range(x0, x1 + 1):
+			var d: float = Vector2(float(px) - cx, float(py) - cy).length() / maxf(r_px, 0.001)
+			if d >= 1.0:
+				continue
+			var v: float = smoothstep(1.0, 0.35, d) * strength
+			var c: Color = img.get_pixel(px, py)
+			if chan == 0: c.r = maxf(c.r, v)
+			elif chan == 1: c.g = maxf(c.g, v)
+			elif chan == 2: c.b = maxf(c.b, v)
+			else: c.a = maxf(c.a, v)
+			img.set_pixel(px, py, c)
+
+
+func _paint_mask_segment(img: Image, res: int, ext: float, a: Vector2, b: Vector2, half_width: float, chan: int) -> void:
+	var scale: float = float(res) / (ext * 2.0)
+	var pa := Vector2((a.x + ext) * scale, (a.y + ext) * scale)
+	var pb := Vector2((b.x + ext) * scale, (b.y + ext) * scale)
+	var r_px: float = half_width * scale
+	var x0: int = clampi(int(floor(minf(pa.x, pb.x) - r_px)) - 1, 0, res - 1)
+	var x1: int = clampi(int(ceil(maxf(pa.x, pb.x) + r_px)) + 1, 0, res - 1)
+	var y0: int = clampi(int(floor(minf(pa.y, pb.y) - r_px)) - 1, 0, res - 1)
+	var y1: int = clampi(int(ceil(maxf(pa.y, pb.y) + r_px)) + 1, 0, res - 1)
+	var ab: Vector2 = pb - pa
+	var ab_len2: float = maxf(ab.length_squared(), 0.0001)
+	for py: int in range(y0, y1 + 1):
+		for px: int in range(x0, x1 + 1):
+			var p := Vector2(float(px), float(py))
+			var t: float = clampf((p - pa).dot(ab) / ab_len2, 0.0, 1.0)
+			var d: float = p.distance_to(pa + ab * t) / maxf(r_px, 0.001)
+			if d >= 1.0:
+				continue
+			var v: float = smoothstep(1.0, 0.42, d)
+			var c: Color = img.get_pixel(px, py)
+			if chan == 0: c.r = maxf(c.r, v)
+			elif chan == 1: c.g = maxf(c.g, v)
+			elif chan == 2: c.b = maxf(c.b, v)
+			else: c.a = maxf(c.a, v)
+			img.set_pixel(px, py, c)
+
+
 func _augment_koi_pond_fish() -> void:
-	# Keeps ONLY the single existing KoiPond_SE background and places 2 koi swimming horizontally in XZ inside the rim.
+	## Keeps ONLY the single KoiPond_SE (clean pond.png with NO baked static fish!) and adds
+	## 2 WHOLE intact Koi fish (hframes=1, NEVER sliced!) swimming strictly inside the rotated inner water basin.
 	var pond: Node3D = get_node_or_null("WaterSystem/KoiPond_SE") as Node3D
 	if pond == null or not ResourceLoader.exists(EXPANSION_KOI_TEX):
 		return
 	if pond.get_node_or_null("Koi0") != null:
 		return
 	var koi_tex: Texture2D = load(EXPANSION_KOI_TEX) as Texture2D
+	var koi_shader: Shader = load(KOI_UNDERWATER_SHADER) as Shader if ResourceLoader.exists(KOI_UNDERWATER_SHADER) else null
 	_koi_sprites.clear()
 	for i: int in range(2):
 		var koi := Sprite3D.new()
 		koi.name = "Koi%d" % i
 		koi.texture = koi_tex
-		koi.hframes = 4
-		koi.frame = i * 2
-		koi.pixel_size = 0.0036
+		koi.hframes = 1 # CRITICAL: koi.png is a SINGLE 418x418 whole fish, NEVER slice into 4 frames!
+		koi.vframes = 1
+		koi.pixel_size = 0.0020 if i == 0 else 0.0017
 		koi.axis = Vector3.AXIS_Y
-		koi.position = Vector3(0.0, 0.09, 0.0)
+		koi.position = Vector3(0.0, 0.08, 0.0)
 		koi.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		koi.alpha_scissor_threshold = 0.42
 		koi.render_priority = 0
 		koi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if koi_shader != null:
+			var kmat := ShaderMaterial.new()
+			kmat.shader = koi_shader
+			kmat.set_shader_parameter("albedo_tex", koi_tex)
+			kmat.set_shader_parameter("swim_phase", float(i) * 2.1)
+			kmat.set_shader_parameter("swim_speed", 4.0 + float(i) * 0.6)
+			kmat.set_shader_parameter("tail_amp", 0.05)
+			koi.material_override = kmat
 		pond.add_child(koi)
 		_koi_sprites.append(koi)
+
+	# Subtle translucent water surface reflection layer above the Koi so they clearly swim UNDER water!
+	var glint := MeshInstance3D.new()
+	glint.name = "KoiWaterSurfaceGlint"
+	var gp := PlaneMesh.new()
+	gp.size = Vector2(2.6, 1.8)
+	glint.mesh = gp
+	glint.position = Vector3(0.0, 0.095, 0.0)
+	glint.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.55, 0.85, 0.90, 0.14)
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	glint.material_override = gmat
+	pond.add_child(glint)
 	_update_koi_pond_fish()
 
 
 func _update_koi_pond_fish() -> void:
 	if _koi_sprites.is_empty():
 		return
-	# Two gentle elliptical orbits in horizontal XZ inside KoiPond_SE shoreline (world_width=6.2 -> usable radius ~1.4m)
-	var radii_x: Array[float] = [1.35, 0.92]
-	var radii_z: Array[float] = [0.88, 0.62]
-	var speeds: Array[float] = [0.42, -0.54]
+	# Strictly bounded inside the inner emerald water basin of pond.png (world_width=5.8, rotated +45 deg!)
+	var radii_x: Array[float] = [0.82, 0.56]
+	var radii_z: Array[float] = [0.46, 0.32]
+	var speeds: Array[float] = [0.48, -0.60]
+	var c45: float = 0.70710678
+	var s45: float = 0.70710678
 	for i: int in range(_koi_sprites.size()):
 		var koi: Sprite3D = _koi_sprites[i]
 		if koi == null or not is_instance_valid(koi):
 			continue
 		var phase: float = _expansion_anim_t * speeds[i] + float(i) * PI
-		var rx: float = radii_x[i]
-		var rz: float = radii_z[i]
-		var px: float = cos(phase) * rx
-		var pz: float = sin(phase) * rz
-		var vx: float = -sin(phase) * rx * speeds[i]
-		var vz: float = cos(phase) * rz * speeds[i]
-		koi.position = Vector3(px, 0.09, pz)
+		var lx: float = cos(phase) * radii_x[i]
+		var lz: float = sin(phase) * radii_z[i]
+		var lv_x: float = -sin(phase) * radii_x[i] * speeds[i]
+		var lv_z: float = cos(phase) * radii_z[i] * speeds[i]
+		# Rotate ellipse into the pond's +45 deg isometric basin so fish NEVER touch rocks or shoreline!
+		var wx: float = lx * c45 + lz * s45
+		var wz: float = -lx * s45 + lz * c45
+		var vx: float = lv_x * c45 + lv_z * s45
+		var vz: float = -lv_x * s45 + lv_z * c45
+		koi.position = Vector3(wx, 0.08, wz)
 		koi.rotation.y = atan2(-vz, vx)
-		koi.frame = int(_expansion_anim_t * 6.0 + float(i) * 2.0) % 4
 
 
 func _apply_soft_daylight_calibration() -> void:

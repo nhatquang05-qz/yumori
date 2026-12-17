@@ -134,5 +134,10 @@ func get_slot_world_position(guest_id: String = "") -> Vector3:
 	if clamped_idx == 0:
 		return base_pos
 
+	# Queue points line up neatly in a clean isometric single-file row instead of a random circle!
+	if point_type == PointType.QUEUE_POINT:
+		var line_dir := Vector3(0.7071, 0.0, 0.7071) # steps back along the front walkway
+		return base_pos + line_dir * (float(clamped_idx) * maxf(slot_spread_radius, 0.95))
+
 	var angle: float = (float(clamped_idx) / float(capacity)) * TAU + 0.45
 	return base_pos + Vector3(cos(angle) * slot_spread_radius, 0.0, sin(angle) * slot_spread_radius)

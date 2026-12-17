@@ -19,6 +19,7 @@ var catalog: ResortCatalog = ResortCatalog.new()
 var _world: MasterOnsenWorld = null
 var _decor_root: Node3D = null
 var _placed: Dictionary = {}        # instance_id -> DecorProp3D
+var _recalled_inventory: Array[Dictionary] = [] # Safely migrated decor items whose old world pos became invalid
 var _chime_hooks: Dictionary = {}   # hook_id -> Marker3D
 var _hook_occupants: Dictionary = {} # hook_id -> instance_id
 var _next_seq: int = 1
@@ -380,6 +381,10 @@ func export_save_data() -> Array[Dictionary]:
 	return get_placed_decor_list()
 
 
+func get_recalled_inventory() -> Array[Dictionary]:
+	return _recalled_inventory.duplicate(true)
+
+
 func load_from_save(save_data: Dictionary) -> void:
 	for iid: String in _placed.keys().duplicate():
 		var prop: DecorProp3D = _placed[iid] as DecorProp3D
@@ -387,11 +392,18 @@ func load_from_save(save_data: Dictionary) -> void:
 			prop.queue_free()
 	_placed.clear()
 	_hook_occupants.clear()
+	_recalled_inventory.clear()
 
 	var state: Variant = save_data.get("state", {})
+	if state is Dictionary and (state as Dictionary).has("decor_inventory") and (state as Dictionary)["decor_inventory"] is Array:
+		for inv_item: Variant in ((state as Dictionary)["decor_inventory"] as Array):
+			if inv_item is Dictionary:
+				_recalled_inventory.append((inv_item as Dictionary).duplicate(true))
+
 	var arr: Variant = (state as Dictionary).get("decor", []) if (state is Dictionary) else []
 	if not (arr is Array):
 		return
+	var migrated_any: bool = false
 	for item: Variant in (arr as Array):
 		if not (item is Dictionary):
 			continue
@@ -404,10 +416,24 @@ func load_from_save(save_data: Dictionary) -> void:
 			pos = Vector3(float(p_arr[0]), float(p_arr[1]), float(p_arr[2]))
 		var rot_y: float = float(d.get("rotation_y", 0.0))
 		var hid: String = str(d.get("hook_id", ""))
-		if not did.is_empty():
-			place_decor(did, pos, rot_y, hid, iid, true)
+		if did.is_empty():
+			continue
+		# Safe decoration migration: if an old saved spot now collides with reconstructed river/bridge/building,
+		# return it safely to decor_inventory instead of deleting or spawning it illegally in water!
+		var check: Dictionary = validate_placement(did, pos)
+		if bool(check.get("valid", false)):
+			place_decor(did, check["snapped_pos"] as Vector3, rot_y, hid if not hid.is_empty() else str(check.get("hook_id", "")), iid, true)
 			_next_seq += 1
+		else:
+			_recalled_inventory.append({
+				"id": did,
+				"instance_id": iid,
+				"reason": str(check.get("reason", "migrated")),
+			})
+			migrated_any = true
 
+	if migrated_any:
+		_persist_decor_to_save()
 	_schedule_navmesh_rebake()
 	decor_changed.emit()
 
@@ -422,6 +448,7 @@ func _persist_decor_to_save() -> void:
 	if save_mgr != null and save_mgr.has_method("get_section") and save_mgr.has_method("set_section"):
 		var state: Dictionary = save_mgr.call("get_section", "state")
 		state["decor"] = export_save_data()
+		state["decor_inventory"] = _recalled_inventory.duplicate(true)
 		save_mgr.call("set_section", "state", state)
 
 
