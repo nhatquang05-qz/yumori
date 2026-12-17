@@ -1,0 +1,9 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+[ext_resource type="FontFile" path="res://yumori_ui/OpenSans-Bold.ttf" id="1"]
+[resource]
+default_font = ExtResource("1")
+default_font_size = 23
+Label/colors/font_color = Color(0.32,0.17,0.10,1)
+Button/colors/font_color = Color(0.32,0.17,0.10,1)
+Button/colors/font_hover_color = Color(0.42,0.22,0.1,1)
+Button/colors/font_pressed_color = Color(0.22,0.12,0.06,1)

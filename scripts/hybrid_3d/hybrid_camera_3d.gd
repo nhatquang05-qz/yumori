@@ -70,6 +70,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_ui_modal_blocking():
+		return
 	if event is InputEventScreenTouch:
 		_handle_touch(event as InputEventScreenTouch)
 	elif event is InputEventScreenDrag:
@@ -78,6 +80,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_mouse_button(event as InputEventMouseButton)
 	elif event is InputEventMouseMotion:
 		_handle_mouse_motion(event as InputEventMouseMotion)
+
+
+func _is_ui_modal_blocking() -> bool:
+	var p: Node = get_parent()
+	if p == null:
+		return false
+	var ui: Node = p.get_node_or_null("YumoriUI")
+	return ui != null and ui.has_method("is_popup_open") and bool(ui.call("is_popup_open"))
 
 
 func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false) -> void:

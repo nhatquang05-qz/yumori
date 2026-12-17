@@ -43,6 +43,7 @@ static func get_building_details(root: Node, building_id: String) -> Dictionary:
 		"max_physical_capacity": bd.max_physical_capacity,
 		"effective_revenue": int(bm.call("get_effective_revenue", building_id)),
 		"effective_duration": float(bm.call("get_effective_duration_for_service", bd.service_point_id, bd.base_service_duration_sec)),
+		"construction_cost": bd.construction_cost,
 		"upgrade_cost": int(bm.call("get_upgrade_cost", building_id)),
 		"can_upgrade": bool(bm.call("can_upgrade", building_id)),
 		"can_construct": bool(bm.call("can_construct", building_id)),

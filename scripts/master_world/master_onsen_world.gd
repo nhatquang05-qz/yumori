@@ -41,6 +41,7 @@ const EXPANSION_KOI_TEX: String = "res://yumori_expansion/art/koi.png"
 @onready var animals_root: Node3D = $AnimalsRoot
 @onready var effects_root: Node3D = $EffectsRoot
 @onready var hud_label: Label = $UILayer/HudLabel
+@onready var yumori_ui: CanvasLayer = get_node_or_null("YumoriUI") as CanvasLayer
 
 var _terrain_shader_mat: ShaderMaterial = null
 var _fireflies: GPUParticles3D = null
@@ -88,6 +89,12 @@ func _ready() -> void:
 			exp_stations.append(n as ExpansionStation3D)
 	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen, exp_stations)
 	_connect_economy_signals()
+	if hud_label != null:
+		hud_label.visible = false # Dev debug overlay toggled via F3
+	if yumori_ui != null:
+		yumori_ui.set("demo", false)
+		if yumori_ui.has_method("refresh"):
+			yumori_ui.call_deferred("refresh", get_tree().root)
 	_refresh_hud()
 
 
@@ -122,6 +129,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _phase_cycle_idx == int(HybridEnvironment3D.TimePhase.DAY):
 					_apply_soft_daylight_calibration()
 				_refresh_hud()
+			KEY_F3:
+				if OS.is_debug_build() and hud_label != null:
+					hud_label.visible = not hud_label.visible
 
 
 func apply_wind_state(_speed_scale: float, strength: float, _direction: Vector3) -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/master_world/master_onsen_world.gd" id="1_world"]
 [ext_resource type="Script" uid="uid://dl6v7e51pkbs7" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://scenes/master_world/master_bridge_3d.tscn" id="15_bridge"]
 [ext_resource type="PackedScene" path="res://scenes/living_artwork/living_sakura_25d.tscn" id="16_sakura"]
 [ext_resource type="Script" path="res://scripts/master_world/expansion_station_3d.gd" id="17_exp"]
+[ext_resource type="PackedScene" path="res://yumori_ui/hud.tscn" id="18_ui"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_Master"]
 sky_top_color = Color(0.46, 0.68, 0.88, 1)
@@ -555,9 +556,13 @@ preferred_animation = "happy"
 layer = 10
 
 [node name="HudLabel" type="Label" parent="UILayer"]
+visible = false
 offset_left = 14.0
 offset_top = 14.0
 offset_right = 700.0
 offset_bottom = 78.0
 text = "Yumori Master Onsen Resort"
 label_settings = SubResource("LabelSettings_Master")
+
+[node name="YumoriUI" parent="." instance=ExtResource("18_ui")]
+demo = false
