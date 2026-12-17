@@ -1,0 +1,209 @@
+class_name HybridAnimal3D
+extends Node3D
+
+## Hybrid 3D Animal Entity: renders Yumori's official 2D animated animals inside a 3D world
+## using AnimatedSprite3D (Y-billboard, alpha prepass depth occlusion, real 3D lighting),
+## soft ground contact shadow, and NavigationAgent3D pathfinding.
+
+signal state_changed(species_id: String, new_state: String)
+
+const DEFAULT_PIXEL_SIZE: float = 0.011
+
+@export var move_speed_3d: float = 2.4
+@export var arrival_distance: float = 0.45
+
+var species_id: String = ""
+var species_data: AnimalSpeciesData = null
+var current_state: String = "idle"
+var ai_active: bool = false
+
+@onready var sprite_3d: AnimatedSprite3D = $CharacterSprite3D
+@onready var contact_shadow: MeshInstance3D = $ContactShadow
+@onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
+
+var _foot_margins: Dictionary = {}
+var _fps_overrides: Dictionary = {}
+var _velocity: Vector3 = Vector3.ZERO
+var _target_pos: Vector3 = Vector3.ZERO
+var _wander_points: Array[Vector3] = []
+var _idle_timer: float = 0.0
+var _is_moving: bool = false
+var _path_wait_frames: int = 0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+static var _shared_shadow_material: StandardMaterial3D = null
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_setup_contact_shadow()
+
+
+func configure(
+	p_species_data: AnimalSpeciesData,
+	asset_registry: AssetRegistry,
+	initial_state: String = "idle"
+) -> bool:
+	if p_species_data == null or asset_registry == null:
+		return false
+
+	species_data = p_species_data
+	species_id = p_species_data.id
+	name = "HybridAnimal3D_%s" % species_id
+	move_speed_3d = clampf(p_species_data.move_speed / 28.0, 1.4, 3.6)
+	_fps_overrides = p_species_data.animation_fps.duplicate()
+
+	var frames := SpriteFrames.new()
+	if frames.has_animation(&"default") and frames.get_frame_count(&"default") == 0:
+		frames.remove_animation(&"default")
+
+	_foot_margins.clear()
+	var built_any: bool = false
+	for state: String in CharacterAnimationBuilder.STANDARD_STATES:
+		var asset_id: String = p_species_data.get_asset_id(state)
+		var entry: AssetEntry = asset_registry.get_entry(asset_id)
+		if entry == null:
+			continue
+		var res: SpriteFrames = asset_registry.build_character_sprite_frames(asset_id, frames)
+		if res != null and frames.has_animation(StringName(state)):
+			_foot_margins[state] = entry.foot_margin_px
+			built_any = true
+
+	if not built_any:
+		return false
+
+	sprite_3d.sprite_frames = frames
+	sprite_3d.pixel_size = DEFAULT_PIXEL_SIZE * p_species_data.size_scale
+	sprite_3d.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	sprite_3d.shaded = true
+	sprite_3d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	sprite_3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	if contact_shadow != null:
+		var s: float = 0.85 * p_species_data.size_scale
+		contact_shadow.scale = Vector3(s, 1.0, s)
+
+	set_state(initial_state, true)
+	return true
+
+
+func set_state(state: String, force_restart: bool = false) -> bool:
+	if sprite_3d == null or sprite_3d.sprite_frames == null:
+		return false
+	var normalized: String = state.to_lower()
+	var anim_name := StringName(normalized)
+	if not sprite_3d.sprite_frames.has_animation(anim_name):
+		return false
+	if normalized == current_state and sprite_3d.is_playing() and not force_restart:
+		return true
+
+	current_state = normalized
+	var tex: Texture2D = sprite_3d.sprite_frames.get_frame_texture(anim_name, 0)
+	sprite_3d.centered = false
+	if tex != null:
+		var margin: float = float(_foot_margins.get(normalized, 0.0))
+		sprite_3d.offset = Vector2(-tex.get_width() * 0.5, -margin)
+
+	var base_fps: float = maxf(sprite_3d.sprite_frames.get_animation_speed(anim_name), 0.1)
+	var desired_fps: float = float(_fps_overrides.get(normalized, base_fps))
+	sprite_3d.speed_scale = clampf(desired_fps / base_fps, 0.1, 4.0)
+	sprite_3d.play(anim_name)
+	state_changed.emit(species_id, current_state)
+	return true
+
+
+func start_wander_ai(wander_points: Array[Vector3]) -> void:
+	_wander_points = wander_points.duplicate()
+	ai_active = true
+	_pick_next_target()
+
+
+func move_to(world_target: Vector3) -> void:
+	_target_pos = world_target
+	if nav_agent != null:
+		nav_agent.target_position = world_target
+		_path_wait_frames = 1
+	_is_moving = true
+	set_state("walk")
+
+
+func _process(delta: float) -> void:
+	if not ai_active:
+		return
+	var dt: float = minf(delta, 0.05)
+
+	if not _is_moving:
+		_idle_timer -= dt
+		if _idle_timer <= 0.0:
+			_pick_next_target()
+		return
+
+	if _path_wait_frames > 0:
+		_path_wait_frames -= 1
+		return
+
+	var dist_xz: float = Vector2(position.x - _target_pos.x, position.z - _target_pos.z).length()
+	if dist_xz <= arrival_distance or (nav_agent != null and nav_agent.is_navigation_finished()):
+		_is_moving = false
+		_velocity = Vector3.ZERO
+		_idle_timer = _rng.randf_range(1.8, 4.0)
+		set_state("idle")
+		return
+
+	var next_pos: Vector3 = nav_agent.get_next_path_position() if nav_agent != null else _target_pos
+	var to_next: Vector3 = next_pos - position
+	to_next.y = 0.0
+	if to_next.length_squared() < 0.001:
+		to_next = Vector3(_target_pos.x - position.x, 0.0, _target_pos.z - position.z)
+
+	var desired_vel: Vector3 = to_next.normalized() * move_speed_3d
+	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-8.0 * dt))
+	position += _velocity * dt
+	position.y = next_pos.y
+
+	# Flip sprite horizontally relative to active Camera3D's right axis.
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null and _velocity.length_squared() > 0.04:
+		var screen_right_dot: float = _velocity.dot(cam.global_transform.basis.x)
+		if absf(screen_right_dot) > 0.15:
+			sprite_3d.flip_h = screen_right_dot < 0.0
+
+
+func _pick_next_target() -> void:
+	if _wander_points.is_empty():
+		_is_moving = false
+		set_state("idle")
+		return
+	var target: Vector3 = _wander_points[_rng.randi_range(0, _wander_points.size() - 1)]
+	move_to(target)
+
+
+func _setup_contact_shadow() -> void:
+	if contact_shadow == null:
+		return
+	if _shared_shadow_material == null:
+		const SIZE: int = 64
+		var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		var center: float = (float(SIZE) - 1.0) * 0.5
+		var max_r: float = float(SIZE) * 0.45
+		for y: int in range(SIZE):
+			var dy: float = float(y) - center
+			for x: int in range(SIZE):
+				var dx: float = float(x) - center
+				var d: float = sqrt(dx * dx + dy * dy) / max_r
+				var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.38
+				img.set_pixel(x, y, Color(0.05, 0.06, 0.12, a))
+		var tex: ImageTexture = ImageTexture.create_from_image(img)
+		_shared_shadow_material = StandardMaterial3D.new()
+		_shared_shadow_material.albedo_texture = tex
+		_shared_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_shared_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shared_shadow_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(1.2, 1.2)
+	contact_shadow.mesh = quad
+	contact_shadow.material_override = _shared_shadow_material
+	contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact_shadow.position = Vector3(0.0, 0.02, 0.0)

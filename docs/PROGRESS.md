@@ -91,6 +91,14 @@
 - [x] **Documentation**: Created `docs/DYNAMIC_WORLD_ARCHITECTURE.md` and `docs/MODULAR_ASSET_SPECIFICATION.md` for Phase 2.5.2 modular terrain artwork production.
 - [x] **Verification**: Passed `tests/test_dynamic_world_architecture.gd` and all 10 existing regression suites (11/11 total).
 
+## Experiment: Hybrid 3D Vertical Slice (`experiment/hybrid-3d`) — Completed
+
+- [x] **Branch & Project Isolation**: Created isolated branch `experiment/hybrid-3d` without modifying `dev`, `project.godot`, or any 2D scene/system.
+- [x] **3D World Foundation**: Built `scenes/hybrid_3d/hybrid_3d_world.tscn`, `HybridCamera3D` (isometric Orthographic `Camera3D` with mobile pan/pinch-zoom/bounds/raycast), `TerrainMesh` + `StaticBody3D` + baked `NavigationRegion3D`, `DirectionalLight3D` with soft shadows, and stylized `WorldEnvironment`.
+- [x] **Hybrid Character System**: Built `scenes/hybrid_3d/hybrid_animal_3d.tscn` & `HybridAnimal3D` integrating Yumori's real 20 official 2D animals via `AnimatedSprite3D` (`BILLBOARD_FIXED_Y`, `ALPHA_CUT_OPAQUE_PREPASS`, real 3D lighting & shadows), soft ground contact shadow, and `NavigationAgent3D`.
+- [x] **Dynamic 3D Environment & GLB Pipeline**: Created `shaders/hybrid_3d/water_3d.gdshader` (continuous flowing 3D water), `shaders/hybrid_3d/foliage_wind_3d.gdshader` (continuous vertex wind deformation via vertex color weights), `HybridEnvironment3D` (Day/Night cycle, `OmniLight3D`, emissive PBR materials, 3D `CPUParticles3D` steam, `AnimationPlayer` hook), and `GLBAssetLoader` (`scripts/hybrid_3d/glb_asset_loader.gd`).
+- [x] **Documentation & Verification**: Created `docs/3D_ASSET_SPECIFICATION.md`, verified live OpenGL Compatibility Day/Night rendering, passed `tests/test_hybrid_3d.gd` and all 11 existing 2D regression suites (12/12 total).
+
 ## Next Steps
 
-- Integrate modular terrain artwork in Phase 2.5.2 once delivered by the art team, or proceed to Phase 3.3 / Phase 4 gameplay systems.
+- Review Hybrid 3D Vertical Slice (`res://scenes/hybrid_3d/hybrid_3d_world.tscn`) and deliver first Blender `.glb` test models per `docs/3D_ASSET_SPECIFICATION.md` before deciding whether to merge into `dev`.

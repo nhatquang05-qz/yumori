@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/hybrid_3d/hybrid_animal_3d.gd" id="1_hybrid_animal"]
+
+[node name="HybridAnimal3D" type="Node3D"]
+script = ExtResource("1_hybrid_animal")
+
+[node name="CharacterSprite3D" type="AnimatedSprite3D" parent="."]
+centered = false
+billboard = 2
+shaded = true
+alpha_cut = 2
+texture_filter = 1
+
+[node name="ContactShadow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.35
+target_desired_distance = 0.45
