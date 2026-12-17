@@ -37,6 +37,14 @@
 - [x] **World Visual Assembly**: Created data-driven `data/world_props.json` and `WorldVisualLoader` (`scripts/systems/world_visual_loader.gd`) wired into `Main` (`TerrainLayer`, `WaterLayer`, Y-sorted `WorldRoot/Entities`, unlocked `BuildingSlots`, `ForegroundLayer`, animated `EffectsLayer`).
 - [x] **Verification**: Verified all 220 textures, 560 character animation frames (20 guests × 7 states × 4 frames), 16 FX frames, `validate_assets.gd`, and full Phase 1.1–1.3 regression suites.
 
+## Phase 2.3: Environmental Animation — Completed
+
+- [x] **Water Animation**: Created GL Compatibility shader `shaders/water_surface.gdshader` with interior alpha masking (zero border/terrain deformation), gentle ripples, continuous waterfall flow (`env_water_falls`), and soft light shimmer, paired with official 4-frame `fx_ripple` sheets.
+- [x] **Foliage Sway**: Created `shaders/foliage_sway.gdshader` anchored strictly at base (`UV.y == 1.0`) and applied exclusively to trees, bamboo, and bushes (never buildings or characters).
+- [x] **Environmental Effects (16 Official FX Frames)**: Implemented pre-allocated pooled ambient effects in `EnvironmentManager` (`fx_steam`, `fx_ripple`, `fx_petal`, `fx_firefly` active at dusk/night) plus warm additive night glow halos for lanterns and unlocked building windows.
+- [x] **Day & Night Cycle & EnvironmentManager**: Implemented `scripts/systems/environment_manager.gd` and `data/environment_config.json` with 4 smooth phases (`morning`, `day`, `dusk`, `night`), configurable cycle duration, `effect_intensity`, `GraphicsQuality` presets (`LOW`, `MEDIUM`, `HIGH`), `PerformanceMode` (`FPS_60`, `POWER_SAVER_30`), and camera frustum culling to pause off-screen effects.
+- [x] **Verification**: Passed `tests/test_environment_animation.gd` and full regression suite (Phase 1.1 → 2.2 + `validate_assets.gd`).
+
 ## Next Steps
 
-- Confirm artwork integration in Godot Editor (F5) before removing the source `Yumori-2.1-Godot/` folder, then proceed to the next approved phase.
+- Confirm environmental animation & visual polish in Godot Editor (F5), remove `Yumori-2.1-Godot/` once confirmed, and await approval for the next phase.

@@ -75,7 +75,8 @@ func _run_tests() -> void:
 	_assert(main_node.get_node("WaterLayer").get_child_count() == 3, "WaterLayer should have 3 water sprites.")
 	_assert(main_node.get_node("WorldRoot/Entities").get_child_count() == 16, "Entities should have 16 Y-sorted decorations.")
 	_assert(main_node.get_node("ForegroundLayer").get_child_count() == 2, "ForegroundLayer should have 2 foreground sprites.")
-	_assert(main_node.get_node("EffectsLayer").get_child_count() == 4, "EffectsLayer should have 4 animated FX nodes.")
+	_assert(main_node.get_node("EffectsLayer").has_node("AmbientFXPool"), "EffectsLayer should contain AmbientFXPool.")
+	_assert(main_node.get_node("EffectsLayer").has_node("NightLights"), "EffectsLayer should contain NightLights.")
 
 	var slot_mgr: BuildingSlotManager = main_node.get_node("WorldRoot/BuildingSlots") as BuildingSlotManager
 	var hs_slot: BuildingSlot = slot_mgr.get_slot("hot_spring")

@@ -14,6 +14,7 @@ extends Node2D
 @onready var foreground_layer: WorldLayer = $ForegroundLayer
 @onready var effects_layer: WorldLayer = $EffectsLayer
 @onready var world_navigation: WorldNavigation = $WorldNavigation
+@onready var environment_manager: EnvironmentManager = $EnvironmentManager
 @onready var camera_rig: Node2D = $CameraRig
 @onready var main_camera: WorldCamera = $CameraRig/Camera2D
 @onready var debug_overlay: WorldDebugOverlay = $WorldDebugOverlay
@@ -50,6 +51,18 @@ func _setup_world_foundation() -> void:
 	if not main_camera.world_tapped.is_connected(_on_world_tapped):
 		main_camera.world_tapped.connect(_on_world_tapped)
 
+	environment_manager.setup(
+		asset_registry,
+		water_layer,
+		entities_root,
+		foreground_layer,
+		effects_layer,
+		building_slot_manager,
+		main_camera
+	)
+	if not environment_manager.time_phase_changed.is_connected(_on_time_phase_changed):
+		environment_manager.time_phase_changed.connect(_on_time_phase_changed)
+
 	debug_overlay.world_coordinates = world_coordinates
 	debug_overlay.world_navigation = world_navigation
 	debug_overlay.building_slot_manager = building_slot_manager
@@ -62,3 +75,7 @@ func _on_world_tapped(world_position: Vector2, _screen_position: Vector2) -> voi
 	if hit_slot != null:
 		hit_slot.trigger_interaction()
 		EventBus.building_slot_selected.emit(hit_slot.get_slot_id())
+
+
+func _on_time_phase_changed(phase_name: String) -> void:
+	EventBus.environment_time_phase_changed.emit(phase_name)

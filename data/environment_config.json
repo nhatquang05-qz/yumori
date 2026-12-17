@@ -1,0 +1,94 @@
+{
+	"version": 1,
+	"cycle": {
+		"duration_sec": 240.0,
+		"initial_time_normalized": 0.35,
+		"auto_advance": true,
+		"keyframes": [
+			{"t": 0.00, "phase": "morning", "color": "#ffe9d6", "night_factor": 0.30},
+			{"t": 0.14, "phase": "morning", "color": "#fff4e8", "night_factor": 0.05},
+			{"t": 0.28, "phase": "day", "color": "#ffffff", "night_factor": 0.00},
+			{"t": 0.56, "phase": "day", "color": "#ffffff", "night_factor": 0.00},
+			{"t": 0.68, "phase": "dusk", "color": "#ffc69e", "night_factor": 0.35},
+			{"t": 0.78, "phase": "dusk", "color": "#d8958a", "night_factor": 0.72},
+			{"t": 0.86, "phase": "night", "color": "#8997cf", "night_factor": 1.00},
+			{"t": 0.96, "phase": "night", "color": "#8997cf", "night_factor": 1.00},
+			{"t": 1.00, "phase": "morning", "color": "#ffe9d6", "night_factor": 0.30}
+		]
+	},
+	"quality_presets": {
+		"low": {
+			"max_petals": 0,
+			"max_fireflies": 0,
+			"max_steam": 1,
+			"max_ripples": 1,
+			"water_shader": true,
+			"foliage_shader": false,
+			"light_flicker": false,
+			"intensity_scale": 0.6
+		},
+		"medium": {
+			"max_petals": 4,
+			"max_fireflies": 3,
+			"max_steam": 2,
+			"max_ripples": 2,
+			"water_shader": true,
+			"foliage_shader": true,
+			"light_flicker": true,
+			"intensity_scale": 0.85
+		},
+		"high": {
+			"max_petals": 8,
+			"max_fireflies": 6,
+			"max_steam": 3,
+			"max_ripples": 3,
+			"water_shader": true,
+			"foliage_shader": true,
+			"light_flicker": true,
+			"intensity_scale": 1.0
+		}
+	},
+	"foliage_prefixes": [
+		"dec_sakura",
+		"dec_bamboo",
+		"dec_maple",
+		"dec_hydrangea",
+		"env_fg_sakura",
+		"env_fg_bamboo"
+	],
+	"steam_emitters": [
+		{"x": 0.0, "y": -374.0, "display_width": 154.0, "rise_height": 58.0, "speed": 0.24},
+		{"x": -95.0, "y": -350.0, "display_width": 118.0, "rise_height": 46.0, "speed": 0.20},
+		{"x": 92.0, "y": -356.0, "display_width": 122.0, "rise_height": 50.0, "speed": 0.22}
+	],
+	"ripple_points": [
+		{"x": -334.0, "y": 483.0, "display_width": 134.0},
+		{"x": 12.0, "y": -315.0, "display_width": 148.0},
+		{"x": 38.0, "y": 145.0, "display_width": 112.0}
+	],
+	"petal_spawn_rect": {
+		"x": -820.0,
+		"y": -1180.0,
+		"width": 1640.0,
+		"height": 2360.0
+	},
+	"firefly_spawn_rect": {
+		"x": -700.0,
+		"y": -900.0,
+		"width": 1400.0,
+		"height": 1800.0
+	},
+	"lantern_lights": [
+		{"id": "stone_lantern_w", "x": -288.0, "y": -395.0, "radius": 110.0, "color": "#ffcf7a", "energy": 0.72},
+		{"id": "lantern_l", "x": -185.0, "y": 530.0, "radius": 105.0, "color": "#ffd280", "energy": 0.72},
+		{"id": "lantern_r", "x": 185.0, "y": 530.0, "radius": 105.0, "color": "#ffd280", "energy": 0.72}
+	],
+	"building_window_lights": {
+		"hot_spring": {"offset_x": 0.0, "offset_y": -35.0, "radius": 165.0, "color": "#ffbe73", "energy": 0.55},
+		"reception": {"offset_x": 0.0, "offset_y": -80.0, "radius": 140.0, "color": "#ffd488", "energy": 0.75},
+		"tea_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd488", "energy": 0.72},
+		"guest_house": {"offset_x": 0.0, "offset_y": -85.0, "radius": 145.0, "color": "#ffd488", "energy": 0.72},
+		"massage_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd085", "energy": 0.70},
+		"souvenir_shop": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd488", "energy": 0.75}
+	}
+}

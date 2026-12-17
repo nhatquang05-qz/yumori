@@ -18,3 +18,4 @@ signal audio_settings_changed(bus_name: String, volume_linear: float, muted: boo
 
 signal world_tapped(world_position: Vector2)
 signal building_slot_selected(slot_id: String)
+signal environment_time_phase_changed(phase_name: String)
