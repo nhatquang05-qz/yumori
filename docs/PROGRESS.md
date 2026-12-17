@@ -99,6 +99,18 @@
 - [x] **Dynamic 3D Environment & GLB Pipeline**: Created `shaders/hybrid_3d/water_3d.gdshader` (continuous flowing 3D water), `shaders/hybrid_3d/foliage_wind_3d.gdshader` (continuous vertex wind deformation via vertex color weights), `HybridEnvironment3D` (Day/Night cycle, `OmniLight3D`, emissive PBR materials, 3D `CPUParticles3D` steam, `AnimationPlayer` hook), and `GLBAssetLoader` (`scripts/hybrid_3d/glb_asset_loader.gd`).
 - [x] **Documentation & Verification**: Created `docs/3D_ASSET_SPECIFICATION.md`, verified live OpenGL Compatibility Day/Night rendering, passed `tests/test_hybrid_3d.gd` and all 11 existing 2D regression suites (12/12 total).
 
+## Phase 2.7 & Environment Polish: Living Artwork 2.5D Onsen World — Completed
+
+- [x] **Hand-Painted 2.5D Living Artwork Architecture**: Built `scenes/living_artwork/living_onsen_world.tscn` retaining Hybrid3D core (`HybridCamera3D`, 3D coordinates, `StaticBody3D` collision, carved `NavigationRegion3D`, Z-buffer depth sorting, `WindManager`, `HybridEnvironment3D`) while rendering independent HD official artworks (Master Artboard faithful).
+- [x] **Unified Natural Wind & Lighting Polish**: Implemented `shaders/living_artwork/living_sakura_unified.gdshader` (unified root-anchored bend for Sakura, Bamboo, and Purple Flower Bushes, zero inter-layer slip, zero scale/squash/float), `living_water_25d.gdshader`, `living_grass_ground.gdshader`, calibrated soft neutral daylight (`glow_enabled = false`), and fixed hardware Z-buffer Alpha Scissor depth sorting (`ALPHA_CUT_DISCARD`) for all animals and props.
+
+## Phase 3.2 (Living Artwork 2.5D): Animal Behavior System — Completed
+
+- [x] **Modular 8-State Machine**: Implemented `AnimalStateMachine3D` (`scripts/living_artwork/animal_state_machine_3d.gd`) and `AnimalBehaviorController3D` (`scripts/living_artwork/animal_behavior_controller_3d.gd`) covering all 8 states (`ARRIVING`, `IDLE`, `WANDERING`, `MOVING_TO_TARGET`, `WAITING`, `INTERACTING`, `RELAXING`, `LEAVING`) with staggered AI/separation ticks, species-based speed, natural idle look-around pauses, facing hysteresis, stuck detection/recovery, and animation sync using only official animal animations.
+- [x] **Reusable Interest Point System**: Implemented `InterestPoint3D` (`scripts/living_artwork/interest_point_3d.gd`) and `InterestPointRegistry3D` (`scripts/living_artwork/interest_point_registry_3d.gd`) supporting all 7 point types (`ENTRANCE`, `EXIT`, `WANDER_POINT`, `REST_POINT`, `SCENIC_POINT`, `SERVICE_POINT`, `QUEUE_POINT`) with ID, world position, capacity, occupancy, reservation, enabled toggle, and interaction duration, editable directly in Godot Editor (`InterestPoints` in `living_onsen_world.tscn`).
+- [x] **Guest Lifecycle Foundation**: Implemented `GuestSpawner3D` (`scripts/living_artwork/guest_spawner_3d.gd`) managing `ARRIVING → WANDERING → RELAXING / INTERACTING → LEAVING` with configurable `max_concurrent_guests` cap, entrance spawning, and clean exit despawning with reservation release.
+- [x] **Verification**: Passed `tests/test_animal_behavior_3d.gd`, `tests/test_living_artwork.gd`, `tests/test_hybrid_3d.gd`, `tests/test_sakura_3d.gd`, and `tests/test_animal_ai.gd` (5/5 suites), plus live OpenGL Compatibility visual/depth/FPS check.
+
 ## Next Steps
 
-- Review Hybrid 3D Vertical Slice (`res://scenes/hybrid_3d/hybrid_3d_world.tscn`) and deliver first Blender `.glb` test models per `docs/3D_ASSET_SPECIFICATION.md` before deciding whether to merge into `dev`.
+- Await user review of Phase 3.2 Animal Behavior System in `res://scenes/living_artwork/living_onsen_world.tscn` before proceeding to the next phase (Service/Building Interaction & Economy).

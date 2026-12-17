@@ -24,6 +24,9 @@ const GRASS_GROUND_SHADER: String = "res://shaders/living_artwork/living_grass_g
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var env_3d: HybridEnvironment3D = $HybridEnvironment3D
 @onready var wind_manager: WindManager = $WindManager
+@onready var interest_point_registry: InterestPointRegistry3D = $InterestPointRegistry3D
+@onready var guest_spawner: GuestSpawner3D = $GuestSpawner3D
+@onready var interest_points_root: Node3D = $InterestPoints
 @onready var nav_region: NavigationRegion3D = $NavigationRegion3D
 @onready var terrain_mesh: MeshInstance3D = $NavigationRegion3D/TerrainMesh
 @onready var terrain_body: StaticBody3D = $NavigationRegion3D/TerrainMesh/TerrainBody
@@ -77,7 +80,7 @@ func _ready() -> void:
 	if wind_manager != null:
 		wind_manager.register_foliage_3d(self)
 
-	_spawn_resort_animals()
+	_setup_animal_behavior_system()
 	_refresh_hud()
 
 
@@ -468,32 +471,20 @@ func _add_circular_obstruction(source: NavigationMeshSourceGeometryData3D, cente
 	source.add_projected_obstruction(pts, -0.5, 2.5, true)
 
 
-func _spawn_resort_animals() -> void:
-	var guests: Array[Dictionary] = [
-		{"id": "capybara", "pos": Vector3(-1.4, 0.0, 1.6)},
-		{"id": "shiba", "pos": Vector3(2.2, 0.0, 1.2)},
-		{"id": "rabbit", "pos": Vector3(-3.0, 0.0, 0.2)},
-		{"id": "red_panda", "pos": Vector3(3.2, 0.0, -1.6)},
-		{"id": "cat", "pos": Vector3(-0.6, 0.0, 3.6)},
-		{"id": "duck", "pos": Vector3(1.8, 0.0, 3.8)},
-	]
-	if not ResourceLoader.exists(HYBRID_ANIMAL_SCENE):
-		return
-	var packed: PackedScene = load(HYBRID_ANIMAL_SCENE) as PackedScene
-	if packed == null:
-		return
-	for g: Dictionary in guests:
-		var sp: AnimalSpeciesData = animal_database.get_species(str(g["id"]))
-		if sp == null:
-			continue
-		var entity: HybridAnimal3D = packed.instantiate() as HybridAnimal3D
-		entity.position = g["pos"] as Vector3
-		animals_root.add_child(entity)
-		if entity.configure(sp, asset_registry, "idle"):
-			entity.start_wander_ai(_wander_points)
-			spawned_animals.append(entity)
-		else:
-			entity.queue_free()
+func _setup_animal_behavior_system() -> void:
+	if interest_point_registry != null and interest_points_root != null:
+		interest_point_registry.scan_container(interest_points_root)
+	if guest_spawner != null:
+		guest_spawner.guest_spawned.connect(func(_id: String, _sp: String) -> void:
+			spawned_animals = guest_spawner.active_animals
+			_refresh_hud()
+		)
+		guest_spawner.guest_left.connect(func(_id: String) -> void:
+			spawned_animals = guest_spawner.active_animals
+			_refresh_hud()
+		)
+		guest_spawner.setup(animals_root, interest_point_registry, asset_registry, animal_database)
+		spawned_animals = guest_spawner.active_animals
 
 
 func _refresh_hud() -> void:

@@ -1,0 +1,546 @@
+class_name AnimalBehaviorController3D
+extends Node
+
+## Modular 3D Behavior & Navigation Controller for HybridAnimal3D guests (Phase 3.2).
+## Drives the 8-state AnimalStateMachine3D over InterestPointRegistry3D and NavigationAgent3D.
+## Key guarantees:
+##  - Paths computed ONLY on state transitions / target changes (never every frame)
+##  - Staggered AI & neighbor separation ticks (Android-friendly)
+##  - Smooth arrival damping + facing hysteresis (zero vibrating or flip-flopping)
+##  - Stuck detection & unreachable target recovery
+##  - Uses ONLY existing official animal animations (no scale/squash/stretch)
+
+signal behavior_state_changed(guest_id: String, state_name: String)
+signal guest_departed(guest_id: String)
+
+@export_range(0.1, 0.8, 0.05) var ai_tick_interval: float = 0.25
+@export_range(0.25, 1.0, 0.05) var arrival_distance: float = 0.42
+@export_range(0.6, 2.5, 0.1) var separation_radius: float = 1.25
+@export_range(0.2, 2.5, 0.1) var separation_strength: float = 0.85
+@export_range(1.5, 5.0, 0.25) var stuck_timeout_sec: float = 2.4
+@export_range(0.15, 1.0, 0.05) var facing_flip_cooldown_sec: float = 0.45
+
+var guest_id: String = ""
+var fsm: AnimalStateMachine3D = AnimalStateMachine3D.new()
+var current_point: InterestPoint3D = null
+var last_point_id: String = ""
+var stay_elapsed_sec: float = 0.0
+var max_stay_sec: float = 75.0
+var completed_activities: int = 0
+var stuck_recoveries: int = 0
+var active: bool = false
+
+var _animal: HybridAnimal3D = null
+var _nav_agent: NavigationAgent3D = null
+var _registry: InterestPointRegistry3D = null
+var _peers_provider: Callable = Callable()
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+var _move_speed: float = 2.2
+var _velocity: Vector3 = Vector3.ZERO
+var _separation_vec: Vector3 = Vector3.ZERO
+var _target_pos: Vector3 = Vector3.ZERO
+
+var _ai_tick_accum: float = 0.0
+var _path_wait_frames: int = 0
+var _stuck_timer: float = 0.0
+var _last_progress_pos: Vector3 = Vector3.ZERO
+var _facing_cooldown: float = 0.0
+var _look_around_timer: float = 0.0
+
+
+func setup(
+	animal: HybridAnimal3D,
+	registry: InterestPointRegistry3D,
+	peers_provider: Callable,
+	p_guest_id: String,
+	stagger_index: int = 0
+) -> void:
+	_animal = animal
+	_nav_agent = animal.nav_agent if animal != null else null
+	_registry = registry
+	_peers_provider = peers_provider
+	guest_id = p_guest_id
+
+	# Disable HybridAnimal3D's legacy simple wander loop so this 8-state controller owns movement.
+	if _animal != null:
+		_animal.ai_active = false
+
+	_rng.randomize()
+	var base_spd: float = 2.2
+	if _animal != null and _animal.species_data != null:
+		base_spd = clampf(_animal.species_data.move_speed / 28.0, 1.35, 3.2)
+	_move_speed = base_spd * _rng.randf_range(0.92, 1.08)
+	max_stay_sec = _rng.randf_range(55.0, 105.0)
+	_ai_tick_accum = fmod(float(stagger_index) * 0.043, ai_tick_interval)
+
+	if _nav_agent != null:
+		_nav_agent.path_desired_distance = 0.75
+		_nav_agent.target_desired_distance = maxf(arrival_distance, 0.75)
+		_nav_agent.path_height_offset = 0.0
+		_nav_agent.avoidance_enabled = false
+
+	if not fsm.state_changed.is_connected(_on_fsm_state_changed):
+		fsm.state_changed.connect(_on_fsm_state_changed)
+
+	_last_progress_pos = _animal.position if _animal != null else Vector3.ZERO
+
+
+func start_lifecycle(initial_state: AnimalStateMachine3D.State = AnimalStateMachine3D.State.ARRIVING) -> void:
+	active = true
+	stay_elapsed_sec = 0.0
+	completed_activities = 0
+	stuck_recoveries = 0
+	set_process(true)
+	_enter_state(initial_state)
+
+
+func stop_lifecycle() -> void:
+	active = false
+	_velocity = Vector3.ZERO
+	_separation_vec = Vector3.ZERO
+	_release_current_point()
+	set_process(false)
+
+
+func command_leave() -> void:
+	if not active:
+		return
+	_enter_state(AnimalStateMachine3D.State.LEAVING)
+
+
+func get_state() -> AnimalStateMachine3D.State:
+	return fsm.current_state
+
+
+func get_state_name() -> String:
+	return AnimalStateMachine3D.get_state_name(fsm.current_state)
+
+
+func _exit_tree() -> void:
+	_release_current_point()
+
+
+func _process(delta: float) -> void:
+	if not active or _animal == null or not is_instance_valid(_animal):
+		return
+
+	var dt: float = minf(delta, 0.05)
+	stay_elapsed_sec += dt
+	if _facing_cooldown > 0.0:
+		_facing_cooldown = maxf(0.0, _facing_cooldown - dt)
+
+	_ai_tick_accum += dt
+	if _ai_tick_accum >= ai_tick_interval:
+		var tick_dt: float = _ai_tick_accum
+		_ai_tick_accum = 0.0
+		_run_staggered_tick(tick_dt)
+
+	if fsm.is_moving_state():
+		_step_movement(dt)
+	else:
+		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-12.0 * dt))
+
+
+func _run_staggered_tick(tick_dt: float) -> void:
+	_update_separation_vector()
+
+	# Check guest stay lifecycle limit (only transition smoothly from stationary states)
+	if fsm.is_stationary_state() and fsm.current_state != AnimalStateMachine3D.State.LEAVING:
+		if stay_elapsed_sec >= max_stay_sec or completed_activities >= 5:
+			_enter_state(AnimalStateMachine3D.State.LEAVING)
+			return
+
+	var expired: bool = fsm.tick(tick_dt)
+
+	match fsm.current_state:
+		AnimalStateMachine3D.State.IDLE:
+			_step_natural_look_around(tick_dt)
+			if expired:
+				_choose_next_activity()
+		AnimalStateMachine3D.State.WAITING:
+			_step_natural_look_around(tick_dt)
+			if expired:
+				if current_point != null and current_point.point_type == InterestPoint3D.PointType.SERVICE_POINT:
+					_enter_state(AnimalStateMachine3D.State.INTERACTING)
+				elif current_point != null and current_point.point_type == InterestPoint3D.PointType.REST_POINT:
+					_enter_state(AnimalStateMachine3D.State.RELAXING)
+				else:
+					_choose_next_activity()
+		AnimalStateMachine3D.State.INTERACTING, AnimalStateMachine3D.State.RELAXING:
+			if expired:
+				completed_activities += 1
+				_release_current_point()
+				# Always take a brief calm pause between activities
+				_enter_state(AnimalStateMachine3D.State.IDLE)
+		AnimalStateMachine3D.State.ARRIVING, AnimalStateMachine3D.State.WANDERING, AnimalStateMachine3D.State.MOVING_TO_TARGET, AnimalStateMachine3D.State.LEAVING:
+			_check_navigation_health(tick_dt)
+
+
+func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float = -1.0) -> void:
+	_stuck_timer = 0.0
+	_last_progress_pos = _animal.position if _animal != null else Vector3.ZERO
+
+	match new_state:
+		AnimalStateMachine3D.State.ARRIVING:
+			_release_current_point()
+			var pt: InterestPoint3D = _pick_and_reserve([
+				InterestPoint3D.PointType.WANDER_POINT,
+				InterestPoint3D.PointType.QUEUE_POINT,
+			])
+			if pt == null:
+				_enter_state(AnimalStateMachine3D.State.IDLE)
+				return
+			fsm.transition_to(AnimalStateMachine3D.State.ARRIVING, 24.0)
+			_set_nav_target(pt.get_slot_world_position(guest_id))
+			_play_animal_anim("walk")
+
+		AnimalStateMachine3D.State.IDLE:
+			_velocity = Vector3.ZERO
+			var dur: float = custom_duration if custom_duration > 0.0 else _rng.randf_range(1.8, 4.2)
+			_look_around_timer = _rng.randf_range(1.2, 2.4)
+			fsm.transition_to(AnimalStateMachine3D.State.IDLE, dur)
+			_play_animal_anim("idle")
+
+		AnimalStateMachine3D.State.WANDERING:
+			_release_current_point()
+			var pt: InterestPoint3D = _pick_and_reserve([
+				InterestPoint3D.PointType.WANDER_POINT,
+				InterestPoint3D.PointType.SCENIC_POINT,
+			])
+			if pt == null:
+				_enter_state(AnimalStateMachine3D.State.IDLE)
+				return
+			fsm.transition_to(AnimalStateMachine3D.State.WANDERING, 26.0)
+			_set_nav_target(pt.get_slot_world_position(guest_id))
+			_play_animal_anim("walk")
+
+		AnimalStateMachine3D.State.MOVING_TO_TARGET:
+			_release_current_point()
+			var pt: InterestPoint3D = _pick_and_reserve([
+				InterestPoint3D.PointType.SERVICE_POINT,
+				InterestPoint3D.PointType.REST_POINT,
+				InterestPoint3D.PointType.QUEUE_POINT,
+			])
+			if pt == null:
+				_enter_state(AnimalStateMachine3D.State.WANDERING)
+				return
+			fsm.transition_to(AnimalStateMachine3D.State.MOVING_TO_TARGET, 28.0)
+			_set_nav_target(pt.get_slot_world_position(guest_id))
+			_play_animal_anim("walk")
+
+		AnimalStateMachine3D.State.WAITING:
+			_velocity = Vector3.ZERO
+			var dur: float = custom_duration if custom_duration > 0.0 else _rng.randf_range(1.5, 3.2)
+			_look_around_timer = _rng.randf_range(1.0, 2.0)
+			fsm.transition_to(AnimalStateMachine3D.State.WAITING, dur)
+			_play_animal_anim("idle")
+
+		AnimalStateMachine3D.State.INTERACTING:
+			_velocity = Vector3.ZERO
+			var dur: float = custom_duration
+			if dur <= 0.0:
+				dur = current_point.pick_interaction_duration(_rng) if current_point != null else _rng.randf_range(3.5, 6.5)
+			if current_point != null:
+				current_point.occupy(guest_id)
+				_apply_point_facing(current_point)
+			fsm.transition_to(AnimalStateMachine3D.State.INTERACTING, dur)
+			var anim_name: String = _resolve_interaction_animation(current_point, false)
+			_play_animal_anim(anim_name)
+
+		AnimalStateMachine3D.State.RELAXING:
+			_velocity = Vector3.ZERO
+			var dur: float = custom_duration
+			if dur <= 0.0:
+				dur = current_point.pick_interaction_duration(_rng) if current_point != null else _rng.randf_range(4.5, 8.5)
+			if current_point != null:
+				current_point.occupy(guest_id)
+				_apply_point_facing(current_point)
+			fsm.transition_to(AnimalStateMachine3D.State.RELAXING, dur)
+			var anim_name: String = _resolve_interaction_animation(current_point, true)
+			_play_animal_anim(anim_name)
+
+		AnimalStateMachine3D.State.LEAVING:
+			_release_current_point()
+			var exit_pt: InterestPoint3D = _pick_and_reserve([InterestPoint3D.PointType.EXIT])
+			fsm.transition_to(AnimalStateMachine3D.State.LEAVING, 32.0)
+			if exit_pt != null:
+				_set_nav_target(exit_pt.get_slot_world_position(guest_id))
+			else:
+				_set_nav_target(Vector3(-1.5, 0.0, 9.2))
+			_play_animal_anim("walk")
+
+
+func _choose_next_activity() -> void:
+	# Natural weighted decision between strolling, sightseeing, resting, and service interaction
+	var roll: float = _rng.randf()
+	if roll < 0.42:
+		_enter_state(AnimalStateMachine3D.State.WANDERING)
+	elif roll < 0.85:
+		_enter_state(AnimalStateMachine3D.State.MOVING_TO_TARGET)
+	else:
+		_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.6, 3.0))
+
+
+func _on_arrived_at_target() -> void:
+	_velocity = Vector3.ZERO
+	match fsm.current_state:
+		AnimalStateMachine3D.State.ARRIVING:
+			_release_current_point()
+			_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.2, 2.6))
+		AnimalStateMachine3D.State.WANDERING:
+			if current_point != null and current_point.point_type == InterestPoint3D.PointType.SCENIC_POINT:
+				_enter_state(AnimalStateMachine3D.State.INTERACTING)
+			else:
+				_release_current_point()
+				_enter_state(AnimalStateMachine3D.State.IDLE)
+		AnimalStateMachine3D.State.MOVING_TO_TARGET:
+			if current_point == null:
+				_enter_state(AnimalStateMachine3D.State.IDLE)
+				return
+			match current_point.point_type:
+				InterestPoint3D.PointType.REST_POINT:
+					_enter_state(AnimalStateMachine3D.State.RELAXING)
+				InterestPoint3D.PointType.SERVICE_POINT:
+					_enter_state(AnimalStateMachine3D.State.INTERACTING)
+				InterestPoint3D.PointType.QUEUE_POINT:
+					current_point.occupy(guest_id)
+					_enter_state(AnimalStateMachine3D.State.WAITING)
+				_:
+					_release_current_point()
+					_enter_state(AnimalStateMachine3D.State.IDLE)
+		AnimalStateMachine3D.State.LEAVING:
+			_release_current_point()
+			active = false
+			set_process(false)
+			guest_departed.emit(guest_id)
+
+
+func _step_movement(dt: float) -> void:
+	if _path_wait_frames > 0:
+		_path_wait_frames -= 1
+		return
+
+	var dist_xz: float = Vector2(_animal.position.x - _target_pos.x, _animal.position.z - _target_pos.z).length()
+	var nav_map: RID = _get_nav_map()
+	var nav_finished: bool = (
+		_nav_agent != null
+		and _is_nav_map_ready(nav_map)
+		and dist_xz <= arrival_distance * 2.5
+		and _nav_agent.is_navigation_finished()
+	)
+	if dist_xz <= arrival_distance or nav_finished:
+		_on_arrived_at_target()
+		return
+
+	var next_pos: Vector3 = _target_pos
+	if _nav_agent != null and _is_nav_map_ready(nav_map):
+		next_pos = _nav_agent.get_next_path_position()
+	var to_next: Vector3 = next_pos - _animal.position
+	to_next.y = 0.0
+	if to_next.length_squared() < 0.0008:
+		to_next = Vector3(_target_pos.x - _animal.position.x, 0.0, _target_pos.z - _animal.position.z)
+
+	# Smooth slowdown near arrival prevents overshooting or vibrating
+	var slow_factor: float = clampf(dist_xz / maxf(arrival_distance * 2.2, 0.6), 0.35, 1.0)
+	var desired_vel: Vector3 = to_next.normalized() * (_move_speed * slow_factor) + _separation_vec
+	if desired_vel.length() > _move_speed * 1.15:
+		desired_vel = desired_vel.normalized() * (_move_speed * 1.15)
+
+	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-7.5 * dt))
+	var next_world: Vector3 = _animal.position + _velocity * dt
+	next_world.y = 0.0
+
+	# Clamp movement softly onto valid NavigationMesh so separation never pushes an animal into obstacles
+	if _is_nav_map_ready(nav_map):
+		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
+		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.2:
+			next_world.x = clamped.x
+			next_world.z = clamped.z
+
+	_animal.position = next_world
+	_update_facing_from_velocity()
+
+
+func _check_navigation_health(tick_dt: float) -> void:
+	# 1. Timeout safety if state takes too long
+	if fsm.state_duration_sec > 0.0 and fsm.state_elapsed_sec >= fsm.state_duration_sec:
+		_recover_from_stuck()
+		return
+
+	# 2. Unreachable target check (only after get_next_path_position() has queried the synced nav map)
+	if _path_wait_frames == 0 and fsm.state_elapsed_sec >= 0.5 and _nav_agent != null and _is_nav_map_ready(_get_nav_map()) and not _nav_agent.is_target_reachable():
+		_recover_from_stuck()
+		return
+
+	# 3. Net displacement stuck detector
+	var moved: float = Vector2(_animal.position.x - _last_progress_pos.x, _animal.position.z - _last_progress_pos.z).length()
+	if moved >= 0.22:
+		_last_progress_pos = _animal.position
+		_stuck_timer = 0.0
+	else:
+		_stuck_timer += tick_dt
+		if _stuck_timer >= stuck_timeout_sec:
+			_recover_from_stuck()
+
+
+func _recover_from_stuck() -> void:
+	stuck_recoveries += 1
+	_stuck_timer = 0.0
+	_velocity = Vector3.ZERO
+	fsm.retry_count += 1
+
+	# Snap gently back to closest navigable point if slightly clipped
+	var nav_map: RID = _get_nav_map()
+	if _is_nav_map_ready(nav_map) and _animal != null:
+		var safe_pos: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, _animal.position)
+		safe_pos.y = 0.0
+		_animal.position = safe_pos
+		_last_progress_pos = safe_pos
+
+	if fsm.current_state == AnimalStateMachine3D.State.LEAVING:
+		# If unable to reach exit after retries, depart gracefully without freezing
+		if fsm.retry_count >= 2:
+			_release_current_point()
+			active = false
+			set_process(false)
+			guest_departed.emit(guest_id)
+			return
+		var exit_pt: InterestPoint3D = _pick_and_reserve([InterestPoint3D.PointType.EXIT])
+		if exit_pt != null:
+			_set_nav_target(exit_pt.get_slot_world_position(guest_id))
+		return
+
+	# Pick an alternate reachable target or rest briefly
+	_release_current_point()
+	if fsm.retry_count >= 2:
+		_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.5, 2.8))
+	else:
+		_enter_state(AnimalStateMachine3D.State.WANDERING)
+
+
+func _update_separation_vector() -> void:
+	_separation_vec = Vector3.ZERO
+	if not _peers_provider.is_valid() or _animal == null or not fsm.is_moving_state():
+		return
+	var peers: Array = _peers_provider.call()
+	var push := Vector3.ZERO
+	var count: int = 0
+	for peer_var: Variant in peers:
+		var peer: HybridAnimal3D = peer_var as HybridAnimal3D
+		if peer == null or peer == _animal or not is_instance_valid(peer):
+			continue
+		var diff: Vector3 = _animal.position - peer.position
+		diff.y = 0.0
+		var dist: float = diff.length()
+		if dist > 0.001 and dist < separation_radius:
+			var weight: float = (separation_radius - dist) / separation_radius
+			push += (diff / dist) * (weight * separation_strength)
+			count += 1
+	if count > 0:
+		_separation_vec = push / float(count)
+
+
+func _step_natural_look_around(tick_dt: float) -> void:
+	if _animal == null or _animal.sprite_3d == null:
+		return
+	_look_around_timer -= tick_dt
+	if _look_around_timer <= 0.0:
+		_look_around_timer = _rng.randf_range(2.0, 4.2)
+		if _rng.randf() < 0.45 and _facing_cooldown <= 0.0:
+			_animal.sprite_3d.flip_h = not _animal.sprite_3d.flip_h
+			_facing_cooldown = facing_flip_cooldown_sec
+
+
+func _update_facing_from_velocity() -> void:
+	if _animal == null or _animal.sprite_3d == null or _facing_cooldown > 0.0:
+		return
+	var cam: Camera3D = _animal.get_viewport().get_camera_3d() if _animal.get_viewport() != null else null
+	if cam == null:
+		return
+	var screen_right_dot: float = _velocity.dot(cam.global_transform.basis.x)
+	if absf(screen_right_dot) > 0.35:
+		var want_flip: bool = screen_right_dot < 0.0
+		if _animal.sprite_3d.flip_h != want_flip:
+			_animal.sprite_3d.flip_h = want_flip
+			_facing_cooldown = facing_flip_cooldown_sec
+
+
+func _apply_point_facing(pt: InterestPoint3D) -> void:
+	if _animal == null or _animal.sprite_3d == null or pt == null:
+		return
+	if pt.preferred_facing == -1:
+		_animal.sprite_3d.flip_h = true
+	elif pt.preferred_facing == 1:
+		_animal.sprite_3d.flip_h = false
+
+
+func _resolve_interaction_animation(pt: InterestPoint3D, is_relaxing: bool) -> String:
+	if pt != null and not pt.preferred_animation.is_empty():
+		if _has_anim(pt.preferred_animation):
+			return pt.preferred_animation
+	if is_relaxing:
+		var opts: Array[String] = ["sit", "sleep", "idle"]
+		var chosen: String = opts[_rng.randi_range(0, 1)]
+		return chosen if _has_anim(chosen) else "idle"
+	return "happy" if _has_anim("happy") else "idle"
+
+
+func _has_anim(anim_name: String) -> bool:
+	if _animal == null or _animal.sprite_3d == null or _animal.sprite_3d.sprite_frames == null:
+		return false
+	return _animal.sprite_3d.sprite_frames.has_animation(StringName(anim_name))
+
+
+func _play_animal_anim(anim_name: String) -> void:
+	if _animal == null:
+		return
+	if not _animal.set_state(anim_name):
+		_animal.set_state("idle")
+
+
+func _pick_and_reserve(allowed_types: Array) -> InterestPoint3D:
+	if _registry == null or _animal == null:
+		return null
+	var nav_map: RID = _get_nav_map()
+	var pt: InterestPoint3D = _registry.pick_point(allowed_types, guest_id, _animal.position, last_point_id, nav_map)
+	if pt == null and not last_point_id.is_empty():
+		pt = _registry.pick_point(allowed_types, guest_id, _animal.position, "", nav_map)
+	if pt != null and pt.reserve(guest_id):
+		current_point = pt
+		last_point_id = pt.point_id
+		return pt
+	return null
+
+
+func _release_current_point() -> void:
+	if current_point != null and is_instance_valid(current_point):
+		current_point.release(guest_id)
+	current_point = null
+
+
+func _set_nav_target(world_target: Vector3) -> void:
+	var nav_map: RID = _get_nav_map()
+	var safe_target: Vector3 = world_target
+	safe_target.y = 0.0
+	if _is_nav_map_ready(nav_map):
+		safe_target = NavigationServer3D.map_get_closest_point(nav_map, safe_target)
+		safe_target.y = 0.0
+	_target_pos = safe_target
+	if _nav_agent != null:
+		_nav_agent.target_position = _target_pos
+		_path_wait_frames = 1
+
+
+func _is_nav_map_ready(nav_map: RID) -> bool:
+	return nav_map.is_valid() and NavigationServer3D.map_get_iteration_id(nav_map) > 0
+
+
+func _get_nav_map() -> RID:
+	if _animal == null or not _animal.is_inside_tree():
+		return RID()
+	return _animal.get_world_3d().navigation_map
+
+
+func _on_fsm_state_changed(_old: AnimalStateMachine3D.State, new_state: AnimalStateMachine3D.State) -> void:
+	behavior_state_changed.emit(guest_id, AnimalStateMachine3D.get_state_name(new_state))
