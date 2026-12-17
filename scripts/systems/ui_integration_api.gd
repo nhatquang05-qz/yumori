@@ -1,20 +1,30 @@
 class_name UIIntegrationAPI
 extends RefCounted
 
-## Unified View-Model & Command Contract for future UI screens (Phase 4.0).
-## Decouples future UI scenes from internal manager implementations across:
-## HUD, Building Details/Upgrades, Staff, Animal Collection, Quests, Achievements,
-## Offline Rewards, Resort Profile, Zone Unlocks, Settings, and Tutorial.
+## Unified View-Model & Command Contract for Yumori Idle Tycoon UI screens.
+## Exposes BigNumber alphabetical currency strings, live income/s, multi-instance facility metadata,
+## and x1 / x10 / x100 / MAX instant bulk upgrade previews across all game managers.
 
 
 static func get_hud_view_model(root: Node) -> Dictionary:
 	var econ: Node = root.get_node_or_null("EconomyManager")
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
 	var off: Node = root.get_node_or_null("OfflineProgressManager")
+	var coins_i: int = int(econ.call("get_balance", "coins")) if econ else 0
+	var gems_i: int = int(econ.call("get_balance", "gems")) if econ else 0
+	var coins_str: String = str(econ.call("get_balance_formatted", "coins")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(coins_i)
+	var gems_str: String = str(econ.call("get_balance_formatted", "gems")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(gems_i)
+	var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
+	var sess_rev: int = int(econ.stats.session_revenue_coins) if (econ and econ.stats) else 0
 	return {
-		"coins": int(econ.call("get_balance", "coins")) if econ else 0,
-		"gems": int(econ.call("get_balance", "gems")) if econ else 0,
-		"session_revenue": int(econ.stats.session_revenue_coins) if (econ and econ.stats) else 0,
+		"coins": coins_i,
+		"gems": gems_i,
+		"coins_str": coins_str,
+		"gems_str": gems_str,
+		"income_per_sec_str": ips_bn.format_rate(),
+		"income_per_sec_zero": ips_bn.is_zero(),
+		"session_revenue": sess_rev,
+		"session_revenue_str": BigNumber.format_value(sess_rev),
 		"current_guests": int(econ.stats.current_guest_count) if (econ and econ.stats) else 0,
 		"resort_level": int(rp.get("resort_level")) if rp else 1,
 		"resort_exp": int(rp.get("resort_exp")) if rp else 0,
@@ -23,18 +33,27 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 	}
 
 
-static func get_building_details(root: Node, building_id: String) -> Dictionary:
+static func get_building_details(root: Node, building_id: String, upgrade_mode: String = "x1") -> Dictionary:
 	var bm: Node = root.get_node_or_null("BuildingManager")
 	if bm == null:
 		return {}
 	var bd: BuildingData = bm.call("get_building", building_id) as BuildingData
 	if bd == null:
 		return {}
+	var ips_bn: BigNumber = bm.call("get_facility_income_per_sec_bn", building_id) as BigNumber if bm.has_method("get_facility_income_per_sec_bn") else BigNumber.zero()
+	var upg_cost_bn: BigNumber = bm.call("get_upgrade_cost_bn", building_id) as BigNumber if bm.has_method("get_upgrade_cost_bn") else BigNumber.from_int(int(bm.call("get_upgrade_cost", building_id)))
+	var construct_bn: BigNumber = BigNumber.from_int(bd.construction_cost)
+	var preview: Dictionary = bm.call("get_bulk_upgrade_preview", building_id, upgrade_mode) if bm.has_method("get_bulk_upgrade_preview") else {
+		"mode": upgrade_mode, "count": 1, "cost_str": upg_cost_bn.format(), "can_afford": bool(bm.call("can_upgrade", building_id)),
+		"next_level": bd.current_level + 1, "current_ips_str": ips_bn.format_rate(), "next_ips_str": ips_bn.format_rate(),
+	}
 	return {
 		"building_id": bd.building_id,
 		"display_name": bd.display_name,
 		"description": bd.description,
 		"building_type": bd.building_type,
+		"facility_type": bd.facility_type if not bd.facility_type.is_empty() else bd.building_type,
+		"instance_index": bd.instance_index,
 		"zone_id": bd.zone_id,
 		"state": BuildingData.state_to_string(bd.state),
 		"level": bd.current_level,
@@ -43,23 +62,27 @@ static func get_building_details(root: Node, building_id: String) -> Dictionary:
 		"max_physical_capacity": bd.max_physical_capacity,
 		"effective_revenue": int(bm.call("get_effective_revenue", building_id)),
 		"effective_duration": float(bm.call("get_effective_duration_for_service", bd.service_point_id, bd.base_service_duration_sec)),
+		"income_per_sec_str": ips_bn.format_rate(),
 		"construction_cost": bd.construction_cost,
-		"upgrade_cost": int(bm.call("get_upgrade_cost", building_id)),
+		"construction_cost_str": construct_bn.format(),
+		"upgrade_cost": upg_cost_bn.to_int_clamped(),
+		"upgrade_cost_str": upg_cost_bn.format(),
+		"bulk_preview": preview,
 		"can_upgrade": bool(bm.call("can_upgrade", building_id)),
 		"can_construct": bool(bm.call("can_construct", building_id)),
-		"timer_remaining_sec": bd.timer_remaining_sec,
-		"timer_total_sec": bd.timer_total_sec,
+		"timer_remaining_sec": 0.0,
+		"timer_total_sec": 0.0,
 		"staff_id": bd.staff_id,
 	}
 
 
-static func get_all_buildings_view_model(root: Node) -> Array[Dictionary]:
+static func get_all_buildings_view_model(root: Node, upgrade_mode: String = "x1") -> Array[Dictionary]:
 	var bm: Node = root.get_node_or_null("BuildingManager")
 	var out: Array[Dictionary] = []
 	if bm == null:
 		return out
 	for bd: BuildingData in bm.call("get_all_buildings"):
-		out.append(get_building_details(root, bd.building_id))
+		out.append(get_building_details(root, bd.building_id, upgrade_mode))
 	return out
 
 
@@ -95,6 +118,9 @@ static func get_resort_profile_view_model(root: Node) -> Dictionary:
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
 	var econ: Node = root.get_node_or_null("EconomyManager")
 	var bm: Node = root.get_node_or_null("BuildingManager")
+	var rev_i: int = int(econ.stats.total_revenue_coins) if (econ and econ.stats) else 0
+	var rev_bn: BigNumber = econ.call("get_total_earned_bn") as BigNumber if (econ and econ.has_method("get_total_earned_bn")) else BigNumber.from_int(rev_i)
+	var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
 	return {
 		"resort_level": int(rp.get("resort_level")) if rp else 1,
 		"resort_exp": int(rp.get("resort_exp")) if rp else 0,
@@ -104,7 +130,9 @@ static func get_resort_profile_view_model(root: Node) -> Dictionary:
 		"zones_total": int(rp.call("get_total_zone_count")) if rp else 9,
 		"buildings_active": int(bm.call("get_active_building_count")) if bm else 0,
 		"total_building_levels": int(bm.call("get_total_building_levels")) if bm else 0,
-		"total_revenue_coins": int(econ.stats.total_revenue_coins) if (econ and econ.stats) else 0,
+		"total_revenue_coins": rev_i,
+		"total_revenue_str": rev_bn.format(),
+		"income_per_sec_str": ips_bn.format_rate(),
 		"total_guests_served": int(econ.stats.total_guests_served) if (econ and econ.stats) else 0,
 		"overall_utilization": float(econ.stats.get_overall_utilization()) if (econ and econ.stats) else 0.0,
 	}

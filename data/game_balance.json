@@ -1,12 +1,30 @@
 {
 	"formulas": {
-		"upgrade_cost_growth": 1.35,
-		"revenue_growth": 1.12,
-		"duration_reduction_per_level": 0.018,
+		"upgrade_cost_growth": 1.085,
+		"revenue_growth": 1.062,
+		"duration_reduction_per_level": 0.012,
 		"min_service_duration_sec": 1.8,
-		"max_building_level": 20,
-		"max_revenue_multiplier": 10.0,
+		"max_building_level": 0,
+		"max_revenue_multiplier": 0.0,
 		"artwork_milestones": [1, 5, 10, 15, 20]
+	},
+	"idle_tycoon": {
+		"instant_upgrades": true,
+		"unlimited_levels": true,
+		"milestone_interval": 25,
+		"milestone_multiplier": 2.0,
+		"global_income_multiplier": 1.0,
+		"facility_type_multipliers": {
+			"reception": 1.0,
+			"public_onsen": 1.0,
+			"private_bath": 1.0,
+			"ramen": 1.0,
+			"tea": 1.0,
+			"souvenir": 1.0,
+			"massage": 1.0,
+			"inn": 1.0,
+			"scenic": 1.0
+		}
 	},
 	"resort_progression": {
 		"max_resort_level": 50,
@@ -15,7 +33,7 @@
 		"exp_rewards": {
 			"service_completed": 8,
 			"building_constructed": 50,
-			"building_upgraded": 20,
+			"building_upgraded": 12,
 			"animal_discovered": 35,
 			"quest_completed": 30,
 			"zone_unlocked": 60
@@ -31,7 +49,7 @@
 		"revenue_bonus_per_level": 0.02,
 		"max_revenue_bonus": 0.40,
 		"upgrade_base_cost": 80,
-		"upgrade_cost_growth": 1.30
+		"upgrade_cost_growth": 1.25
 	},
 	"offline": {
 		"max_offline_seconds": 28800,
@@ -40,10 +58,10 @@
 		"estimated_visits_per_minute_per_capacity": 0.35
 	},
 	"guest_spawning": {
-		"base_spawn_interval_sec": 5.5,
-		"min_spawn_interval_sec": 2.2,
-		"base_max_guests": 8,
-		"max_guests_cap": 20,
+		"base_spawn_interval_sec": 4.2,
+		"min_spawn_interval_sec": 1.8,
+		"base_max_guests": 10,
+		"max_guests_cap": 24,
 		"rarity_weights": {
 			"common": 60.0,
 			"uncommon": 25.0,

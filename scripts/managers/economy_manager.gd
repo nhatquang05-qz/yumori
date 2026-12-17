@@ -1,14 +1,17 @@
 extends Node
 
-## Centralized Resort Economy & Statistics Manager (Phase 3.3).
-## - Supports Coins (primary) and Gems (rare) with strict non-negative balance invariants
-## - Deduplicates transactions by unique transaction_id
-## - Maintains bounded transaction history
-## - Loads service prices/durations from res://data/economy_config.json (zero hardcoded revenue tables)
-## - Integrates with SaveManager (dirty-flag periodic autosave, never saving every frame)
+## Centralized Arbitrary-Scale Idle Economy & Statistics Manager (Save v4 + BigNumber).
+## - Authoritative BigNumber balances for Coins & Gems (supports beyond 10^308 & int64!)
+## - Algorithmic alphabetical formatting (1a, 1b ... 1z, 1aa, 1ab ... 1zz, 1aaa ...)
+## - Decoupled passive idle income ticker (facilities generate income continuously even if
+##   guests are walking/waiting, never stalling the core tycoon loop!)
+## - Deduplicates transactions by unique transaction_id; zero negative balances, NaN, or Inf
+## - Full backward-compatible int API for existing callers & tests
 
 signal currency_changed(currency: String, new_balance: int, delta: int, reason: String)
+signal currency_bn_changed(currency: String, new_balance_str: String, income_rate_str: String, reason: String)
 signal service_revenue_earned(service_id: String, amount: int, visit_id: String, world_pos: Vector3)
+signal idle_income_ticked(earned_str: String, total_rate_str: String)
 signal statistics_changed()
 
 const CURRENCY_COINS: String = "coins"
@@ -21,19 +24,24 @@ var initial_coins: int = 500
 var initial_gems: int = 10
 var transaction_history_limit: int = 200
 var autosave_interval_sec: float = 15.0
+var idle_production_enabled: bool = false
+var idle_tick_interval_sec: float = 0.5
 
 var stats: ResortStatistics = ResortStatistics.new()
 
-var _balances: Dictionary = {
-	CURRENCY_COINS: 500,
-	CURRENCY_GEMS: 10,
+var _balances_bn: Dictionary = {
+	CURRENCY_COINS: BigNumber.from_int(500),
+	CURRENCY_GEMS: BigNumber.from_int(10),
 }
+var _total_earned_bn: BigNumber = BigNumber.zero()
+var _session_earned_bn: BigNumber = BigNumber.zero()
 var _service_configs: Dictionary = {}
 var _transaction_history: Array[Dictionary] = []
-var _processed_tx_ids: Dictionary = {} # tx_id -> true (prevents duplicate payouts/charges)
-var _tx_id_order: Array[String] = []   # FIFO cap for processed tx ids (max 2000)
+var _processed_tx_ids: Dictionary = {}
+var _tx_id_order: Array[String] = []
 var _dirty: bool = false
 var _autosave_timer: float = 0.0
+var _idle_tick_accum: float = 0.0
 var _is_initialized_from_save: bool = false
 
 
@@ -42,12 +50,46 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if get_tree() != null and get_tree().paused:
+		return
+	var dt: float = minf(delta, 0.25)
+
+	# Decoupled continuous idle facility production (Cats & Soup loop)
+	if idle_production_enabled and _is_initialized_from_save:
+		_idle_tick_accum += dt
+		if _idle_tick_accum >= idle_tick_interval_sec:
+			var tick_sec: float = _idle_tick_accum
+			_idle_tick_accum = 0.0
+			_tick_idle_facility_income(tick_sec)
+
 	if not _dirty or not _is_initialized_from_save:
 		return
-	_autosave_timer += delta
+	_autosave_timer += dt
 	if _autosave_timer >= autosave_interval_sec:
 		_autosave_timer = 0.0
 		_flush_autosave()
+
+
+func apply_idle_income_delta(elapsed_sec: float) -> void:
+	_tick_idle_facility_income(elapsed_sec)
+
+
+func _tick_idle_facility_income(elapsed_sec: float) -> void:
+	var ips_bn: BigNumber = get_income_per_second_bn()
+	if ips_bn.is_zero() or elapsed_sec <= 0.0:
+		return
+	var earned_bn: BigNumber = ips_bn.mul_float(elapsed_sec)
+	if not earned_bn.is_positive():
+		return
+	_balances_bn[CURRENCY_COINS] = get_balance_bn(CURRENCY_COINS).add(earned_bn)
+	_total_earned_bn = _total_earned_bn.add(earned_bn)
+	_session_earned_bn = _session_earned_bn.add(earned_bn)
+	_mark_dirty()
+	var bal_int: int = get_balance(CURRENCY_COINS)
+	var delta_int: int = maxi(1, earned_bn.to_int_clamped())
+	currency_changed.emit(CURRENCY_COINS, bal_int, delta_int, "idle_production")
+	currency_bn_changed.emit(CURRENCY_COINS, get_balance_formatted(CURRENCY_COINS), ips_bn.format_rate(), "idle_production")
+	idle_income_ticked.emit(earned_bn.format(), ips_bn.format_rate())
 
 
 func load_config(path: String = DEFAULT_CONFIG_PATH) -> bool:
@@ -83,64 +125,125 @@ func load_config(path: String = DEFAULT_CONFIG_PATH) -> bool:
 
 
 func reset_to_new_game_defaults() -> void:
-	_balances = {
-		CURRENCY_COINS: initial_coins,
-		CURRENCY_GEMS: initial_gems,
+	_balances_bn = {
+		CURRENCY_COINS: BigNumber.from_int(initial_coins),
+		CURRENCY_GEMS: BigNumber.from_int(initial_gems),
 	}
+	_total_earned_bn = BigNumber.zero()
+	_session_earned_bn = BigNumber.zero()
 	stats.reset_all()
 	_transaction_history.clear()
 	_processed_tx_ids.clear()
 	_tx_id_order.clear()
 	_dirty = false
 	_autosave_timer = 0.0
+	_idle_tick_accum = 0.0
 	_is_initialized_from_save = true
-	currency_changed.emit(CURRENCY_COINS, _balances[CURRENCY_COINS], 0, "init")
-	currency_changed.emit(CURRENCY_GEMS, _balances[CURRENCY_GEMS], 0, "init")
+	currency_changed.emit(CURRENCY_COINS, get_balance(CURRENCY_COINS), 0, "init")
+	currency_changed.emit(CURRENCY_GEMS, get_balance(CURRENCY_GEMS), 0, "init")
+	currency_bn_changed.emit(CURRENCY_COINS, get_balance_formatted(CURRENCY_COINS), get_income_per_second_bn().format_rate(), "init")
 	statistics_changed.emit()
 
 
-func get_balance(currency: String) -> int:
+# ==============================================================================
+# AUTHORITATIVE BIGNUMBER CURRENCY API
+# ==============================================================================
+
+func get_balance_bn(currency: String = CURRENCY_COINS) -> BigNumber:
 	if not _is_valid_currency(currency):
-		return 0
-	return int(_balances.get(currency, 0))
+		return BigNumber.zero()
+	var b: BigNumber = _balances_bn.get(currency, null) as BigNumber
+	return b.clone() if b != null else BigNumber.zero()
+
+
+func get_balance_formatted(currency: String = CURRENCY_COINS) -> String:
+	return get_balance_bn(currency).format()
+
+
+func get_total_earned_bn() -> BigNumber:
+	return _total_earned_bn.clone()
+
+
+func get_income_per_second_bn() -> BigNumber:
+	if get_tree() == null:
+		return BigNumber.zero()
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
+	if bm != null and bm.has_method("get_total_income_per_second_bn"):
+		return bm.call("get_total_income_per_second_bn") as BigNumber
+	return BigNumber.zero()
+
+
+func can_afford_bn(currency: String, amount_bn: BigNumber) -> bool:
+	if not _is_valid_currency(currency) or amount_bn == null or amount_bn.is_negative():
+		return false
+	return get_balance_bn(currency).gte(amount_bn)
+
+
+func add_currency_bn(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	if not _is_valid_currency(currency) or amount_bn == null or not amount_bn.is_positive():
+		return false
+	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
+		return false
+
+	var new_bal: BigNumber = get_balance_bn(currency).add(amount_bn)
+	_balances_bn[currency] = new_bal
+	if currency == CURRENCY_COINS:
+		_total_earned_bn = _total_earned_bn.add(amount_bn)
+		_session_earned_bn = _session_earned_bn.add(amount_bn)
+	_record_transaction_bn(currency, amount_bn, new_bal, reason, transaction_id)
+	_mark_dirty()
+	currency_changed.emit(currency, new_bal.to_int_clamped(), amount_bn.to_int_clamped(), reason)
+	currency_bn_changed.emit(currency, new_bal.format(), get_income_per_second_bn().format_rate(), reason)
+	return true
+
+
+func spend_currency_bn(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	if not _is_valid_currency(currency) or amount_bn == null or not amount_bn.is_positive():
+		return false
+	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
+		return false
+	var current: BigNumber = get_balance_bn(currency)
+	if current.lt(amount_bn):
+		return false
+
+	var new_bal: BigNumber = current.sub_clamped_zero(amount_bn)
+	_balances_bn[currency] = new_bal
+	_record_transaction_bn(currency, amount_bn.negated(), new_bal, reason, transaction_id)
+	_mark_dirty()
+	currency_changed.emit(currency, new_bal.to_int_clamped(), -amount_bn.to_int_clamped(), reason)
+	currency_bn_changed.emit(currency, new_bal.format(), get_income_per_second_bn().format_rate(), reason)
+	return true
+
+
+# ==============================================================================
+# BACKWARD-COMPATIBLE INTEGER CURRENCY API
+# ==============================================================================
+
+func get_balance(currency: String) -> int:
+	return get_balance_bn(currency).to_int_clamped()
 
 
 func can_afford(currency: String, amount: int) -> bool:
-	if not _is_valid_currency(currency) or amount < 0:
+	if amount < 0:
 		return false
-	return get_balance(currency) >= amount
+	return can_afford_bn(currency, BigNumber.from_int(amount))
 
 
 func add_currency(currency: String, amount: int, reason: String = "", transaction_id: String = "") -> bool:
-	if not _is_valid_currency(currency) or amount <= 0:
+	if amount <= 0:
 		return false
-	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
-		return false
-
-	var new_bal: int = get_balance(currency) + amount
-	_balances[currency] = new_bal
-	_record_transaction(currency, amount, new_bal, reason, transaction_id)
-	_mark_dirty()
-	currency_changed.emit(currency, new_bal, amount, reason)
-	return true
+	return add_currency_bn(currency, BigNumber.from_int(amount), reason, transaction_id)
 
 
 func spend_currency(currency: String, amount: int, reason: String = "", transaction_id: String = "") -> bool:
-	if not _is_valid_currency(currency) or amount <= 0:
+	if amount <= 0:
 		return false
-	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
-		return false
-	var current: int = get_balance(currency)
-	if current < amount:
-		return false
+	return spend_currency_bn(currency, BigNumber.from_int(amount), reason, transaction_id)
 
-	var new_bal: int = current - amount
-	_balances[currency] = new_bal
-	_record_transaction(currency, -amount, new_bal, reason, transaction_id)
-	_mark_dirty()
-	currency_changed.emit(currency, new_bal, -amount, reason)
-	return true
 
+# ==============================================================================
+# SERVICE REVENUE & STATISTICS
+# ==============================================================================
 
 func get_service_config(service_id: String) -> Dictionary:
 	if _service_configs.has(service_id):
@@ -148,19 +251,24 @@ func get_service_config(service_id: String) -> Dictionary:
 	return {}
 
 
-func get_service_revenue(service_id: String) -> int:
+func get_service_revenue_bn(service_id: String) -> BigNumber:
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager") if get_tree() != null else null
+	if bm != null and bm.has_method("get_building_by_service_id"):
+		var bd: BuildingData = bm.call("get_building_by_service_id", service_id) as BuildingData
+		if bd != null:
+			if bd.base_revenue <= 0:
+				return BigNumber.zero()
+			return bm.call("get_effective_revenue_bn", bd.building_id) as BigNumber
 	if not _service_configs.has(service_id):
-		return 0
+		return BigNumber.zero()
 	var cfg: Dictionary = _service_configs[service_id] as Dictionary
 	if not bool(cfg.get("revenue_enabled", false)):
-		return 0
-	# If BuildingManager is active, apply building level + staff efficiency multiplier!
-	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager") if get_tree() != null else null
-	if bm != null and bm.has_method("get_effective_revenue_for_service"):
-		var eff: int = int(bm.call("get_effective_revenue_for_service", service_id))
-		if eff >= 0:
-			return eff
-	return maxi(0, int(cfg.get("revenue_coins", 0)))
+		return BigNumber.zero()
+	return BigNumber.from_int(maxi(0, int(cfg.get("revenue_coins", 0))))
+
+
+func get_service_revenue(service_id: String) -> int:
+	return get_service_revenue_bn(service_id).to_int_clamped()
 
 
 func get_service_duration(service_id: String, fallback_sec: float = 5.5) -> float:
@@ -181,19 +289,18 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 	if _processed_tx_ids.has(tx_id):
 		return 0
 
-	var revenue: int = get_service_revenue(service_id)
-	if revenue > 0:
-		if not add_currency(CURRENCY_COINS, revenue, service_id, tx_id):
+	var revenue_bn: BigNumber = get_service_revenue_bn(service_id)
+	var revenue_int: int = revenue_bn.to_int_clamped()
+	if revenue_bn.is_positive():
+		if not add_currency_bn(CURRENCY_COINS, revenue_bn, service_id, tx_id):
 			return 0
 	else:
-		# Track completion tx_id even for 0-coin attractions so stats never double-count
 		_register_tx_id(tx_id)
 
-	stats.record_service_completion(service_id, revenue)
+	stats.record_service_completion(service_id, revenue_int)
 	_mark_dirty()
 	statistics_changed.emit()
 
-	# Propagate domain events cleanly (event-driven, zero polling)
 	if get_tree() != null:
 		var root: Window = get_tree().get_root()
 		var rp: Node = root.get_node_or_null("ResortProgressionManager")
@@ -205,15 +312,15 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 		var qm: Node = root.get_node_or_null("QuestManager")
 		if qm != null and qm.has_method("notify_event"):
 			qm.call("notify_event", "service_completed", {"service_id": service_id, "amount": 1})
-			if revenue > 0:
-				qm.call("notify_event", "coins_earned", {"amount": revenue})
+			if revenue_int > 0:
+				qm.call("notify_event", "coins_earned", {"amount": revenue_int})
 		var off: Node = root.get_node_or_null("OfflineProgressManager")
 		if off != null and off.has_method("record_activity"):
 			off.call("record_activity")
 
-	if revenue > 0:
-		service_revenue_earned.emit(service_id, revenue, visit_id, world_pos)
-	return revenue
+	if revenue_int > 0:
+		service_revenue_earned.emit(service_id, revenue_int, visit_id, world_pos)
+	return revenue_int
 
 
 func set_current_guest_count(count: int) -> void:
@@ -222,6 +329,10 @@ func set_current_guest_count(count: int) -> void:
 		return
 	stats.current_guest_count = clamped
 	statistics_changed.emit()
+
+
+func set_active_guest_count(count: int) -> void:
+	set_current_guest_count(count)
 
 
 func set_service_occupancy(service_id: String, occupied: int, capacity: int) -> void:
@@ -247,47 +358,72 @@ func export_save_data() -> Dictionary:
 			CURRENCY_COINS: get_balance(CURRENCY_COINS),
 			CURRENCY_GEMS: get_balance(CURRENCY_GEMS),
 		},
+		"balances_bn": {
+			CURRENCY_COINS: get_balance_bn(CURRENCY_COINS).to_dict(),
+			CURRENCY_GEMS: get_balance_bn(CURRENCY_GEMS).to_dict(),
+		},
+		"total_earned_bn": _total_earned_bn.to_dict(),
 		"statistics": stats.export_dict(),
+		"transaction_history": _transaction_history.duplicate(true),
 	}
 
 
 func load_from_save(save_data: Dictionary) -> void:
-	if _service_configs.is_empty():
-		load_config(config_path)
-
 	var state: Variant = save_data.get("state", {})
-	var econ_raw: Variant = (state as Dictionary).get("economy", null) if (state is Dictionary) else null
+	var econ_raw: Variant = (state as Dictionary).get("economy", {}) if (state is Dictionary) else {}
+	if not (econ_raw is Dictionary) or (econ_raw as Dictionary).is_empty() or not bool((econ_raw as Dictionary).get("initialized", false)):
+		reset_to_new_game_defaults()
+		return
 
-	if econ_raw is Dictionary and bool((econ_raw as Dictionary).get("initialized", false)):
-		var econ: Dictionary = econ_raw as Dictionary
-		var bals: Variant = econ.get("balances", {})
-		if bals is Dictionary:
-			_balances[CURRENCY_COINS] = maxi(0, int((bals as Dictionary).get(CURRENCY_COINS, initial_coins)))
-			_balances[CURRENCY_GEMS] = maxi(0, int((bals as Dictionary).get(CURRENCY_GEMS, initial_gems)))
-		else:
-			_balances[CURRENCY_COINS] = initial_coins
-			_balances[CURRENCY_GEMS] = initial_gems
+	var econ: Dictionary = econ_raw as Dictionary
+	var b_bn: Variant = econ.get("balances_bn", {})
+	var b_legacy: Variant = econ.get("balances", {})
 
-		var stats_raw: Variant = econ.get("statistics", {})
-		if stats_raw is Dictionary:
-			stats.import_dict(stats_raw as Dictionary)
-		else:
-			stats.reset_all()
-		stats.reset_session()
+	if b_bn is Dictionary and (b_bn as Dictionary).has(CURRENCY_COINS):
+		var c_bn: BigNumber = BigNumber.from_variant((b_bn as Dictionary).get(CURRENCY_COINS, 0))
+		var g_bn: BigNumber = BigNumber.from_variant((b_bn as Dictionary).get(CURRENCY_GEMS, 0))
+		_balances_bn[CURRENCY_COINS] = BigNumber.zero() if c_bn.is_negative() else c_bn
+		_balances_bn[CURRENCY_GEMS] = BigNumber.zero() if g_bn.is_negative() else g_bn
+	elif b_legacy is Dictionary:
+		_balances_bn[CURRENCY_COINS] = BigNumber.from_int(maxi(0, int((b_legacy as Dictionary).get(CURRENCY_COINS, initial_coins))))
+		_balances_bn[CURRENCY_GEMS] = BigNumber.from_int(maxi(0, int((b_legacy as Dictionary).get(CURRENCY_GEMS, initial_gems))))
 	else:
-		# First-time save or uninitialized legacy save -> seed starting balance ONCE
-		_balances[CURRENCY_COINS] = initial_coins
-		_balances[CURRENCY_GEMS] = initial_gems
-		stats.reset_all()
+		_balances_bn[CURRENCY_COINS] = BigNumber.from_int(initial_coins)
+		_balances_bn[CURRENCY_GEMS] = BigNumber.from_int(initial_gems)
+
+	var st_raw: Variant = econ.get("statistics", {})
+	stats.reset_all()
+	if st_raw is Dictionary:
+		stats.import_dict(st_raw as Dictionary)
+
+	if econ.has("total_earned_bn"):
+		_total_earned_bn = BigNumber.from_variant(econ.get("total_earned_bn"))
+	else:
+		_total_earned_bn = BigNumber.from_int(stats.total_revenue_coins)
+	_session_earned_bn = BigNumber.zero()
 
 	_transaction_history.clear()
 	_processed_tx_ids.clear()
 	_tx_id_order.clear()
+	var hist_raw: Variant = econ.get("transaction_history", [])
+	if hist_raw is Array:
+		for item: Variant in (hist_raw as Array):
+			if item is Dictionary:
+				var entry: Dictionary = (item as Dictionary).duplicate(true)
+				_transaction_history.append(entry)
+				var tid: String = str(entry.get("tx_id", ""))
+				if not tid.is_empty():
+					_register_tx_id(tid)
+		while _transaction_history.size() > transaction_history_limit:
+			_transaction_history.pop_front()
+
 	_dirty = false
 	_autosave_timer = 0.0
+	_idle_tick_accum = 0.0
 	_is_initialized_from_save = true
-	currency_changed.emit(CURRENCY_COINS, _balances[CURRENCY_COINS], 0, "load")
-	currency_changed.emit(CURRENCY_GEMS, _balances[CURRENCY_GEMS], 0, "load")
+	currency_changed.emit(CURRENCY_COINS, get_balance(CURRENCY_COINS), 0, "load")
+	currency_changed.emit(CURRENCY_GEMS, get_balance(CURRENCY_GEMS), 0, "load")
+	currency_bn_changed.emit(CURRENCY_COINS, get_balance_formatted(CURRENCY_COINS), get_income_per_second_bn().format_rate(), "load")
 	statistics_changed.emit()
 
 
@@ -295,16 +431,18 @@ func _is_valid_currency(currency: String) -> bool:
 	return VALID_CURRENCIES.has(currency)
 
 
-func _record_transaction(currency: String, delta: int, balance_after: int, reason: String, tx_id: String) -> void:
+func _record_transaction_bn(currency: String, delta_bn: BigNumber, balance_after_bn: BigNumber, reason: String, tx_id: String) -> void:
 	if not tx_id.is_empty():
 		_register_tx_id(tx_id)
 	_transaction_history.append({
 		"timestamp": int(Time.get_unix_time_from_system()),
 		"currency": currency,
-		"delta": delta,
-		"balance_after": balance_after,
+		"delta": delta_bn.to_int_clamped(),
+		"delta_str": delta_bn.format(),
+		"balance_after": balance_after_bn.to_int_clamped(),
+		"balance_after_str": balance_after_bn.format(),
 		"reason": reason,
-		"transaction_id": tx_id,
+		"tx_id": tx_id,
 	})
 	while _transaction_history.size() > transaction_history_limit:
 		_transaction_history.pop_front()
@@ -325,7 +463,9 @@ func _mark_dirty() -> void:
 
 
 func _flush_autosave() -> void:
-	_dirty = false
-	var gm: Node = get_tree().get_root().get_node_or_null("GameManager") if get_tree() != null else null
+	if get_tree() == null:
+		return
+	var gm: Node = get_tree().get_root().get_node_or_null("GameManager")
 	if gm != null and gm.has_method("save_current_state") and bool(gm.get("is_initialized")):
-		gm.call("save_current_state")
+		if bool(gm.call("save_current_state")):
+			_dirty = false

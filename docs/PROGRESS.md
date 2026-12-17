@@ -307,6 +307,36 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Matched Before/After & Bridge Motion Captures (`docs/a2/screenshots/before_after/`):** `before_01..06` vs `after_01..06` plus 3 sequential bridge traversal & river flow frames (`after_07_bridge_motion_t0.png` → `after_08_bridge_motion_t1.png` → `after_09_bridge_motion_t2.png`).
 - **Remaining Limitations:** Physical Android device QA not executed on this desktop workstation; `ffmpeg` is not installed so runtime movement proof was captured as sequential rendered PNG frames rather than a newly encoded MP4; remaining 13 Concept A2 animal sheets and licensed audio files await external asset delivery.
 
+## Concept A2 Major Gameplay, World Layout & Idle Tycoon Simulation Rework — Completed (2026-12-18)
+
+### 1. Rebuilt Multi-Bridge Village Layout & 18 Multi-Instance Facilities (`scenes/a2/concept_a_slice.tscn`, `scripts/a2/concept_slice.gd`, `data/buildings.json`)
+- **Spacious Two-Bridge Connected Valley:** Expanded seamless watercolor meadow to `220m × 220m` (`rendered_world_bounds_uv = Rect2(-22, -23, 44, 50)`, baked NavMesh `[-36, +36]`) with **two arched wooden bridges** (`Bridge_A1_Wood` and new `Bridge_East_Wood`) creating natural circular walking loops across the valley stream while preserving 100% Concept A2 art purity (`0` non-A2 textures leaked).
+- **Unobstructed Reception Plaza with 3 Outgoing Routes:** Reception sits openly in the south-central forecourt with three wide branching walkways (West Commercial/Ramen, Center Main Bridge/Onsen, East Koi/Tea/East Bridge).
+- **18 Independent Multi-Instance Facilities:** Upgraded `data/buildings.json` and `BuildingManager` to support 2–3 independent instances of every core service type (`reception` ×2, `public_onsen` ×2, `private_bath` ×3, `ramen` ×2, `tea` ×2, `souvenir` ×2, `massage` ×2, `inn` ×2, plus `watermill`). 8 starter instances begin `ACTIVE`; 10 expansion sites show Concept A2 garden plot markers and instantaneously build into full facilities with NavMesh rebaking on `BuildingManager.building_constructed`.
+
+### 2. Navigation, Bridge Corner Fix, Velocity-Driven Locomotion & Coherent Guest Simulation (`scripts/living_artwork/animal_behavior_controller_3d.gd`, `scripts/systems/facility_registry_3d.gd`)
+- **Root Cause & Fix for Bridge Stalls:** Identified and resolved the 45°-rotated Recast NavMesh corner trap on bridge spans (`map_get_closest_point` clamping diagonal voxel walls against `clamp_to_safe_corridor`); added clean bridge-centerline guidance across active bridge spans and tightened river exclusion margins (`1.20 m`) right up to bridge railings.
+- **Zero Walk-in-Place Animation:** Implemented EMA velocity-driven locomotion animation (`WALK_ENTER_SPEED_MPS = 0.26`, `WALK_EXIT_SPEED_MPS = 0.12`) so waiting, yielding, or stationary guests cleanly hold `idle` instead of walking in place.
+- **Zero Mid-Map Despawning:** Removed navigation-failure despawn from `_recover_from_stuck()`; guests only despawn upon physically reaching `exit_main`.
+- **Central `FacilityRegistry3D` & Active Small Baths:** Atomic reservations (`SERVICE` / `QUEUE`), automatic queue promotion, invariant auditing (`validate_invariants()`), and utilization-balanced activity selection ensure all unlocked facilities—including active in-tub soaking inside all 3 Private Bamboo Baths—are continuously visited.
+
+### 3. Cats & Soup-Inspired Idle Economy, Unlimited Instant Upgrades, Arbitrary-Scale `BigNumber` & Save v4
+- **Arbitrary-Scale `BigNumber` (`scripts/core/big_number.gd`):** Normalized `(mantissa, exponent)` math beyond int64/float64 with NaN/Inf/negative sanitization, O(1) geometric series bulk cost & MAX affordability solvers, and pure algorithmic bijective base-26 alphabetical currency suffixes (`a..z`, `aa..az`, `ba..zz`, `aaa`, rollover normalization `1000z → 1aa`).
+- **Decoupled Idle Production & Unlimited Instant Upgrades (`data/game_balance.json`, `scripts/systems/gameplay_balance.gd`, `scripts/managers/building_manager.gd`, `scripts/managers/economy_manager.gd`, `scripts/managers/offline_progress_manager.gd`, `scripts/managers/save_manager.gd`):**
+  - Removed all building construction/upgrade wait timers and the Lv. 20 cap (`max_building_level = 0`, periodic `×2` milestone boost every 25 levels).
+  - Added atomic `x1`, `x10`, `x100`, and `MAX` bulk upgrades (`upgrade_bulk()` + `get_bulk_upgrade_preview()`).
+  - Added decoupled continuous passive idle income ticking (`0.5s` interval) independent of guest movement, `BigNumber` offline production calculations, and non-destructive **Save v4** migration (`v0/v1/v2/v3 → v4` preserving balances into `balances_bn` and auto-completing legacy v3 timers).
+- **Idle Tycoon UI Rework & Dev `F3` Overlay (`scripts/systems/ui_integration_api.gd`, `yumori_ui/hud.gd`, `scripts/a2/concept_hud.gd`, `scripts/a2/world_debug_overlay_3d.gd`):**
+  - Top HUD displays alphabetical Coins + live `+income/s` badge; Page 1 (`Công trình`) and new direct tap **Facility Inspection / Upgrade Card** feature `x1 | x10 | x100 | MAX` selectors, instant build/upgrade buttons (zero timer text), and post-upgrade `+income/s` previews.
+  - Added dev-only `F3` `WorldDebugOverlay3D` showing live nav routes, bridge corridors, guest states/speeds/stuck counters, facility occupancy, and economy rate.
+
+### 4. Verification, Stress Telemetry & Visual Evidence
+- **Automated Verification Suite:** **36 / 36 PASS (`FAIL = 0`)**, including new `tests/test_big_number_and_idle_economy.gd` (BigNumber ops, `a..z..aa..az..ba..zz..aaa`, `1000z → 1aa` rollover, O(1) bulk math, levels `1..10,000+`, multi-instance independence, offline BigNumber, v3 → v4 migration) and `tests/test_simulation_stress.gd`:
+  - Baseline (25s): `walk_in_place = 2060 frames (68%)`, `stuck_recoveries = 5`, `visits = { service_reception: 2 }`.
+  - After rework (60s, 10 concurrent guests, `13,912` animal frames): **`walk_in_place = 0 (0.00%)`**, **`stuck_recoveries = 0`**, **`unexpected_despawns = 0`**, **`bridge_main = 8` + `bridge_east = 11` crossings**, **`completed_services = 11`**, **`private_bath_visits = 3`**, **all 10 unlocked facilities used**, `validate_invariants() == []`, `coins_delta = +9.22a`.
+- **Real GPU OpenGL Compatibility QA (`docs/a2/screenshots/rework/01..09_*.png`) & Windowed F5 Boot:** Verified `F5` boot (`EXIT=0`, 0 stderr) and visually inspected portrait overview + HUD, East Bridge & Watermill, Reception 3-route courtyard, active capybara soaking in Private Bamboo Tub, Buildings bulk modal (`x1/x10/x100/MAX`), direct facility upgrade card, `F3` debug overlay, 4-frame sequential motion proof, and wide `1280×720` max-zoom bounds (`0` exposed borders).
+- **Remaining Limitations:** Physical Android device touch/performance QA not executed on this desktop workstation; `ffmpeg` is not installed locally so runtime motion evidence was captured as sequential rendered PNG frames rather than MP4; remaining 13 Concept A2 animal sheets and licensed audio tracks remain external assets.
+
 ## Next Steps
 
 Deliver remaining Concept A2 animal sheets (13 species) and licensed audio assets, then perform physical Android device touch/performance QA.

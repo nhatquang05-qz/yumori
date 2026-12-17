@@ -39,13 +39,22 @@ const TITLES: PackedStringArray = [
 
 const BUILDING_ICONS: Dictionary = {
 	"reception": "reception",
+	"reception_2": "reception",
 	"main_onsen": "bathhouse",
+	"main_onsen_2": "bathhouse",
 	"tea_house": "tea_house",
+	"tea_house_2": "tea_house",
 	"food_stall": "shop",
+	"food_stall_2": "shop",
 	"souvenir_shop": "bag",
+	"souvenir_shop_2": "bag",
 	"private_bath": "water",
+	"private_bath_2": "water",
+	"private_bath_3": "water",
 	"massage_house": "heart",
+	"massage_house_2": "heart",
 	"guest_house": "ryokan",
+	"guest_house_2": "ryokan",
 	"watermill": "watermill",
 }
 
@@ -81,6 +90,8 @@ const NINE_PATCH_MARGINS: Dictionary = {
 
 var page: int = -1
 var build_subtab: int = 0 # 0 = Công trình (4.2), 1 = Trang trí (4.3)
+var upgrade_mode: String = "x1" # "x1", "x10", "x100", "MAX"
+var selected_building_id: String = "" # Floating direct facility tap card
 var resort_catalog: ResortCatalog = ResortCatalog.new()
 var canvas: Control = null
 var data: Dictionary = {}
@@ -124,24 +135,61 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and page >= 0:
-		show_page(-1)
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if not selected_building_id.is_empty():
+			close_facility_card()
+		elif page >= 0:
+			show_page(-1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if page < 0:
+	if page < 0 and selected_building_id.is_empty():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		show_page(-1)
+		if not selected_building_id.is_empty():
+			close_facility_card()
+		else:
+			show_page(-1)
 		get_viewport().set_input_as_handled()
 		return
-	# Block pan/zoom/tap from reaching HybridCamera3D while any modal popup is open
+	# Block pan/zoom/tap from reaching HybridCamera3D while any modal popup or facility card is open
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
 
 
 func is_popup_open() -> bool:
-	return page >= 0
+	return page >= 0 or not selected_building_id.is_empty()
+
+
+func open_facility_card(building_id: String) -> void:
+	if building_id.is_empty():
+		return
+	page = -1
+	selected_building_id = building_id
+	_toast_text = ""
+	if not demo and _bound_root != null:
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func close_facility_card() -> void:
+	if selected_building_id.is_empty():
+		return
+	selected_building_id = ""
+	_toast_text = ""
+	render(false)
+
+
+func set_upgrade_mode(mode: String) -> void:
+	var clean: String = mode if mode in ["x1", "x10", "x100", "MAX"] else "x1"
+	if upgrade_mode == clean:
+		return
+	upgrade_mode = clean
+	if not demo and _bound_root != null:
+		refresh(_bound_root)
+	else:
+		render(false)
 
 
 func fit() -> void:
@@ -185,10 +233,12 @@ func bind_managers(root: Node) -> void:
 	_signals_bound = true
 
 	_connect_sig(root, "EconomyManager", "currency_changed", _on_any_4)
+	_connect_sig(root, "EconomyManager", "currency_bn_changed", _on_any_4)
 	_connect_sig(root, "EconomyManager", "statistics_changed", _on_any_0)
 	_connect_sig(root, "BuildingManager", "building_state_changed", _on_any_2)
 	_connect_sig(root, "BuildingManager", "building_constructed", _on_any_1)
 	_connect_sig(root, "BuildingManager", "building_upgraded", _on_any_3)
+	_connect_sig(root, "BuildingManager", "total_income_changed", _on_any_1)
 	_connect_sig(root, "ResortProgressionManager", "resort_exp_changed", _on_any_3)
 	_connect_sig(root, "ResortProgressionManager", "resort_level_up", _on_any_1)
 	_connect_sig(root, "ResortProgressionManager", "zone_unlocked", _on_any_1)
@@ -251,7 +301,7 @@ func refresh(root: Node) -> void:
 
 	data = UIIntegrationAPI.get_hud_view_model(root)
 	profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
-	buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root)
+	buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
 	staff_vm = UIIntegrationAPI.get_staff_view_model(root)
 	collection_vm = UIIntegrationAPI.get_collection_view_model(root)
 	quests_vm = UIIntegrationAPI.get_quests_view_model(root)
@@ -267,6 +317,7 @@ func show_page(n: int) -> void:
 	var p_prev: int = page
 	_save_current_scroll()
 	var opening_new: bool = (n >= 0 and page != n)
+	selected_building_id = ""
 	page = n
 	_toast_text = ""
 
@@ -331,10 +382,17 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				msg = "Đã mở khóa công trình!" if ok else "Chưa thể mở khóa"
 			"building_construct":
 				ok = bm != null and bool(bm.call("start_construction", id))
-				msg = "Đang xây dựng!" if ok else "Không đủ xu hoặc chưa sẵn sàng"
+				msg = "Đã xây công trình mới!" if ok else "Không đủ xu hoặc chưa sẵn sàng"
 			"building_upgrade":
 				ok = bm != null and bool(bm.call("start_upgrade", id, false))
-				msg = "Đang nâng cấp!" if ok else "Không đủ xu hoặc đã tối đa"
+				msg = "Đã nâng cấp công trình!" if ok else "Không đủ xu"
+			"building_upgrade_bulk":
+				var mode_s: String = str(extra) if extra != null else upgrade_mode
+				var added: int = int(bm.call("upgrade_bulk", id, mode_s)) if (bm != null and bm.has_method("upgrade_bulk")) else 0
+				ok = added > 0
+				var bd_after: BuildingData = bm.call("get_building", id) as BuildingData if bm != null else null
+				var new_lvl: int = bd_after.current_level if bd_after != null else 1
+				msg = ("Đã nâng +%d cấp (Lv.%d)!" % [added, new_lvl]) if ok else "Không đủ xu để nâng cấp"
 			"staff_upgrade":
 				ok = sm != null and bool(sm.call("upgrade_staff", id))
 				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ xu hoặc đã tối đa"
@@ -351,9 +409,14 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				ok = qm != null and bool(qm.call("claim_reward", "achievement", id))
 				msg = "Đã nhận thưởng thành tựu!" if ok else "Chưa đạt hoặc đã nhận"
 			"offline_claim":
-				var paid: int = int(off.call("claim_offline_rewards", false)) if off != null else 0
-				ok = paid > 0
-				msg = ("Đã nhận +%s xu!" % fmt_num(paid)) if ok else "Không có thưởng vắng mặt"
+				if off != null and off.has_method("claim_offline_rewards_bn"):
+					var paid_bn: BigNumber = off.call("claim_offline_rewards_bn", false) as BigNumber
+					ok = paid_bn != null and paid_bn.is_positive()
+					msg = ("Đã nhận +%s xu!" % paid_bn.format()) if ok else "Không có thưởng vắng mặt"
+				else:
+					var paid: int = int(off.call("claim_offline_rewards", false)) if off != null else 0
+					ok = paid > 0
+					msg = ("Đã nhận +%s xu!" % fmt_num(paid)) if ok else "Không có thưởng vắng mặt"
 			"zone_unlock":
 				ok = rp != null and bool(rp.call("unlock_zone", id))
 				msg = "Đã mở khóa khu vực mới!" if ok else "Chưa đủ cấp, khách hoặc xu"
@@ -453,16 +516,8 @@ func _show_toast(text: String, is_ok: bool) -> void:
 		)
 
 
-static func fmt_num(value: int) -> String:
-	var neg: String = "-" if value < 0 else ""
-	var n: int = absi(value)
-	if n >= 1000000000:
-		return "%s%.2fB" % [neg, float(n) / 1000000000.0]
-	if n >= 1000000:
-		return "%s%.2fM" % [neg, float(n) / 1000000.0]
-	if n >= 10000:
-		return "%s%.1fK" % [neg, float(n) / 1000.0]
-	return "%s%d" % [neg, n]
+static func fmt_num(value: Variant) -> String:
+	return BigNumber.format_value(value)
 
 
 static func fmt_duration_vn(seconds: int) -> String:
@@ -625,12 +680,21 @@ func render(animate_open: bool = false) -> void:
 		_skin(p, "green", 120, 86, maxf(10.0, 94.0 * exp_ratio), 13)
 
 	var currency_keys: Array[String] = ["coins", "gems"]
+	var currency_str_keys: Array[String] = ["coins_str", "gems_str"]
 	var currency_icons: Array[String] = ["coin", "gem"]
 	for i: int in range(2):
 		var cx: float = 255.0 + float(i) * 179.0
 		_skin(p, "bar", cx, 47, 169, 58)
 		_icon(p, currency_icons[i], cx - 4, 46, 58, 58)
-		_label(p, fmt_num(int(data.get(currency_keys[i], 0))), cx + 52, 48, 108, 53, 20, true)
+		var disp_val: String = str(data.get(currency_str_keys[i], ""))
+		if disp_val.is_empty():
+			disp_val = fmt_num(int(data.get(currency_keys[i], 0)))
+		_label(p, disp_val, cx + 52, 48, 108, 53, 20, true)
+
+	# Live Idle Income/sec badge directly beneath Coins pill (Cats & Soup style)
+	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
+	_skin(p, "cream", 268, 110, 148, 32)
+	_label(p, "+%s" % ips_text, 272, 110, 140, 32, 15, false)
 
 	_icon(p, "settings", 633, 41, 65, 65)
 	_hit(p, 625, 33, 80, 80, show_page.bind(7))
@@ -659,8 +723,13 @@ func render(animate_open: bool = false) -> void:
 		_hit(p, nx, 1112, 135, 137, show_page.bind(nav_pages[i]))
 
 	# Non-blocking Bear Receptionist guided tutorial banner when active & no modal open
-	if page < 0 and not demo and not bool(tutorial_vm.get("completed", true)):
+	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
 		_render_guided_tutorial_banner(p)
+
+	# Direct Facility Tap Upgrade / Unlock Card (Cats & Soup style bottom sheet!)
+	if page < 0 and not selected_building_id.is_empty():
+		_render_facility_card(p)
+		return
 
 	if page < 0 or page >= TITLES.size():
 		return
@@ -751,20 +820,31 @@ func _render_page_0_profile(modal: Control) -> void:
 	_label(modal, "EXP: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 90, 644, 540, 36, 19)
 	_label(modal, "Danh tiếng: %s   •   Khu vực: %d / %d" % [fmt_num(fame), z_open, z_tot], 88, 690, 544, 38, 19)
 	_label(modal, "Khách hiện tại: %d   •   Đã phục vụ: %s" % [guests_now, fmt_num(guests_total)], 88, 734, 544, 38, 19)
-	_label(modal, "Tổng doanh thu: %s xu" % fmt_num(rev_total), 88, 778, 544, 38, 19)
+	var rev_s: String = str(profile_data.get("total_revenue_str", fmt_num(rev_total)))
+	var ips_s: String = str(profile_data.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
+	_label(modal, "Tổng doanh thu: %s xu  •  +%s" % [rev_s, ips_s], 88, 778, 544, 38, 18)
 	_btn(modal, "green", "Mở bản đồ khu vực", 196, 858, 328, 78, show_page.bind(9), true, 21)
 
 
 func _render_page_1_buildings(modal: Control) -> void:
-	# Sub-tab bar: Công trình (4.2) vs Trang trí (4.3) — leaves clean gap before close button ×
-	_btn(modal, "green" if build_subtab == 0 else "gold", "Công trình", 104, 240, 214, 44, _set_build_subtab.bind(0), true, 17)
-	_btn(modal, "green" if build_subtab == 1 else "gold", "Trang trí (16)", 334, 240, 214, 44, _set_build_subtab.bind(1), true, 17)
+	# Sub-tab bar: Công trình vs Trang trí (16)
+	_btn(modal, "green" if build_subtab == 0 else "gold", "Công trình", 104, 232, 214, 42, _set_build_subtab.bind(0), true, 17)
+	_btn(modal, "green" if build_subtab == 1 else "gold", "Trang trí (16)", 334, 232, 214, 42, _set_build_subtab.bind(1), true, 17)
 
 	if build_subtab == 1:
 		_render_page_1_decor_subtab(modal)
 		return
 
+	# Bulk Upgrade Quantity Selector: x1 | x10 | x100 | MAX
+	var modes: Array[String] = ["x1", "x10", "x100", "MAX"]
+	for mi: int in range(modes.size()):
+		var m_str: String = modes[mi]
+		var mx: float = 104.0 + float(mi) * 116.0
+		_btn(modal, "green" if upgrade_mode == m_str else "cream", m_str, mx, 282, 108, 38, set_upgrade_mode.bind(m_str), true, 16)
+
 	var sc: ScrollContainer = _make_scroll(modal)
+	sc.position.y = 328.0
+	sc.size.y = 644.0
 	var list := Control.new()
 	list.mouse_filter = Control.MOUSE_FILTER_PASS
 	sc.add_child(list)
@@ -783,7 +863,6 @@ func _render_page_1_buildings(modal: Control) -> void:
 		var y: float = float(i) * ROW_H
 		_skin(list, "paper", 0, y, 524, 156)
 
-		# Current milestone thumbnail (or default icon for Lv.1-4 / watermill)
 		var cur_tex_path: String = resort_catalog.get_building_milestone_path(bid, lvl)
 		if not cur_tex_path.is_empty() and ResourceLoader.exists(cur_tex_path):
 			var tr := TextureRect.new()
@@ -795,61 +874,108 @@ func _render_page_1_buildings(modal: Control) -> void:
 			_icon(list, str(BUILDING_ICONS.get(bid, "hammer")), 18, y + 26, 86, 88)
 
 		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
-		_label(list, title_s, 110, y + 12, 240, 34, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_label(list, title_s, 110, y + 12, 238, 34, 17, false, HORIZONTAL_ALIGNMENT_LEFT)
 
-		var rev: int = int(b.get("effective_revenue", 0))
-		var dur: float = float(b.get("effective_duration", 5.5))
+		var ips_s: String = str(b.get("income_per_sec_str", "0/s"))
 		var cap: int = int(b.get("capacity", 1))
-		var max_cap: int = int(b.get("max_physical_capacity", cap))
-		var stats_s: String = "Sức chứa %d/%d • %s • %.1fs" % [cap, max_cap, ("+%s xu" % fmt_num(rev)) if rev > 0 else "Cảnh quan", dur]
-		_label(list, stats_s, 110, y + 48, 242, 32, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var stats_s: String = "+%s • Sức chứa %d" % [ips_s, cap]
+		_label(list, stats_s, 110, y + 48, 240, 30, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
 
-		# Before -> After milestone preview strip (4.2)
-		var next_m: Dictionary = resort_catalog.get_building_next_milestone_info(bid, lvl)
 		var st_str: String = str(b.get("state", "ACTIVE"))
-		var rem: float = float(b.get("timer_remaining_sec", 0.0))
-		var cur_tier: int = ResortCatalog.resolve_milestone_tier(lvl)
-		var sub_s: String = "Còn %.0fs" % rem if rem > 0.1 else _translate_building_state(st_str)
-		if not next_m.is_empty() and rem <= 0.1:
-			sub_s = "Mốc: Lv.%d → Lv.%d" % [maxi(1, cur_tier), int(next_m["tier"])]
-			var next_path: String = str(next_m.get("path", ""))
-			if ResourceLoader.exists(next_path):
-				var ntr := TextureRect.new()
-				ntr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				ntr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				ntr.texture = _load_tex(next_path)
-				_put(list, ntr, 294, y + 84, 52, 52)
-		_label(list, sub_s, 110, y + 88, 184, 34, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
+		var sub_s: String = _translate_building_state(st_str)
+		if st_str == "ACTIVE" and not prev.is_empty():
+			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
+		_label(list, sub_s, 110, y + 84, 240, 32, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 		var btn_label: String = ""
 		var btn_action: String = ""
 		var btn_enabled: bool = false
 		var btn_skin: String = "green"
+		var btn_extra: Variant = null
 		if st_str == "LOCKED":
 			btn_label = "Mở khóa"
 			btn_action = "building_unlock"
 			btn_enabled = true
 			btn_skin = "gold"
 		elif st_str == "AVAILABLE":
-			btn_label = "Xây • %s" % fmt_num(int(b.get("construction_cost", 0)))
+			btn_label = "Mở • %s" % str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
 			btn_action = "building_construct"
 			btn_enabled = bool(b.get("can_construct", false))
-		elif st_str == "CONSTRUCTING":
-			btn_label = "Đang xây"
-			btn_enabled = false
-		elif st_str == "UPGRADING":
-			btn_label = "Đang nâng"
-			btn_enabled = false
-		elif lvl >= int(b.get("max_level", 20)):
-			btn_label = "Tối đa"
-			btn_enabled = false
+			btn_skin = "gold"
 		else:
-			btn_label = "Nâng • %s" % fmt_num(int(b.get("upgrade_cost", 0)))
-			btn_action = "building_upgrade"
-			btn_enabled = bool(b.get("can_upgrade", false))
+			var cnt: int = int(prev.get("count", 1))
+			var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
+			var tag_cnt: String = "+%d" % cnt if cnt > 0 else upgrade_mode
+			btn_label = "Nâng %s\n%s" % [tag_cnt, cost_s]
+			btn_action = "building_upgrade_bulk"
+			btn_extra = upgrade_mode
+			btn_enabled = bool(prev.get("can_afford", false)) and cnt > 0
 
-		_btn(list, btn_skin, btn_label, 354, y + 44, 156, 66, dispatch_action.bind(btn_action, bid), btn_enabled, 17)
+		_btn(list, btn_skin, btn_label, 354, y + 36, 156, 82, dispatch_action.bind(btn_action, bid, btn_extra), btn_enabled, 15)
 	_restore_scroll(sc)
+
+
+func _render_facility_card(p: Control) -> void:
+	## Direct Facility Selection Card (instant build/upgrade with x1 / x10 / x100 / MAX, zero timers).
+	var b: Dictionary = {}
+	for row: Dictionary in buildings_vm:
+		if str(row.get("building_id", "")) == selected_building_id:
+			b = row
+			break
+	if b.is_empty() and _bound_root != null:
+		b = UIIntegrationAPI.get_building_details(_bound_root, selected_building_id, upgrade_mode)
+	if b.is_empty():
+		selected_building_id = ""
+		return
+
+	var shade := ColorRect.new()
+	shade.name = "CardBackdrop"
+	_put(p, shade, -2000, -2000, 4720, 5280)
+	shade.color = Color("180e0a55")
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hit(p, 0, 0, BASE_W, 740, close_facility_card, true)
+
+	var card := Control.new()
+	card.name = "FacilityCardRoot"
+	_put(p, card, 28, 742, 664, 352)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_skin(card, "panel", 0, 0, 664, 352)
+	_btn(card, "rose", "×", 590, 16, 56, 50, close_facility_card, true, 22)
+
+	var bid: String = str(b.get("building_id", selected_building_id))
+	var lvl: int = int(b.get("level", 1))
+	var st_str: String = str(b.get("state", "ACTIVE"))
+	var ips_s: String = str(b.get("income_per_sec_str", "0/s"))
+	var cap: int = int(b.get("capacity", 1))
+
+	_skin(card, "avatar", 26, 28, 108, 108)
+	_icon(card, str(BUILDING_ICONS.get(bid, "hammer")), 40, 42, 80, 80)
+	_label(card, "%s  •  Lv.%d" % [str(b.get("display_name", bid)), lvl], 148, 28, 430, 38, 21, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_label(card, "Thu nhập: +%s   •   Sức chứa: %d" % [ips_s, cap], 148, 70, 440, 32, 16, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_label(card, str(b.get("description", "")), 148, 102, 480, 44, 14, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+
+	# Quantity selector x1 | x10 | x100 | MAX
+	var modes: Array[String] = ["x1", "x10", "x100", "MAX"]
+	for mi: int in range(modes.size()):
+		var m_str: String = modes[mi]
+		_btn(card, "green" if upgrade_mode == m_str else "cream", m_str, 34.0 + float(mi) * 152.0, 164, 140, 44, set_upgrade_mode.bind(m_str), true, 16)
+
+	var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
+	if st_str == "AVAILABLE":
+		var c_str: String = str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
+		_btn(card, "gold", "Mở công trình ngay • %s xu" % c_str, 64, 232, 536, 76, dispatch_action.bind("building_construct", bid), bool(b.get("can_construct", false)), 20)
+	elif st_str == "LOCKED":
+		_btn(card, "gold", "Mở khóa công trình", 64, 232, 536, 76, dispatch_action.bind("building_unlock", bid), true, 20)
+	else:
+		var cnt: int = int(prev.get("count", 1))
+		var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
+		var next_ips: String = str(prev.get("next_ips_str", ips_s))
+		var btn_txt: String = "Nâng +%d cấp (%s xu)  →  +%s" % [cnt, cost_s, next_ips] if cnt > 0 else "Chưa đủ xu (%s)" % cost_s
+		_btn(card, "green", btn_txt, 48, 232, 568, 76, dispatch_action.bind("building_upgrade_bulk", bid, upgrade_mode), bool(prev.get("can_afford", false)) and cnt > 0, 18)
+
+	if not _toast_text.is_empty():
+		_label(card, _toast_text, 40, 314, 584, 30, 15, false)
 
 
 func _set_build_subtab(idx: int) -> void:
@@ -1081,13 +1207,12 @@ func _render_page_6_offline(modal: Control) -> void:
 		return
 
 	var elapsed_s: int = int(offline_vm.get("clamped_elapsed_sec", 0))
-	var coins_est: int = int(offline_vm.get("estimated_coins", 0))
-	var completed_b: Array = offline_vm.get("buildings_completed", [])
-	_label(modal, "Vắng mặt: %s" % fmt_duration_vn(elapsed_s), 90, 546, 540, 46, 24)
-	_label(modal, "Thu nhập tích lũy: +%s xu" % fmt_num(coins_est), 90, 602, 540, 50, 26)
-	if not completed_b.is_empty():
-		_label(modal, "Hoàn thành nâng cấp: %d công trình" % completed_b.size(), 90, 664, 540, 42, 18)
-	_btn(modal, "green", "Nhận • %s xu" % fmt_num(coins_est), 192, 760, 336, 84, dispatch_action.bind("offline_claim", "offline"), true, 22)
+	var coins_str: String = str(offline_vm.get("estimated_coins_str", fmt_num(int(offline_vm.get("estimated_coins", 0)))))
+	var ips_str: String = str(offline_vm.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
+	_label(modal, "Vắng mặt: %s" % fmt_duration_vn(elapsed_s), 90, 540, 540, 44, 23)
+	_label(modal, "Thu nhập tích lũy: +%s xu" % coins_str, 90, 592, 540, 50, 26)
+	_label(modal, "Tốc độ làng: +%s (60%% khi vắng mặt)" % ips_str, 90, 650, 540, 38, 17)
+	_btn(modal, "green", "Nhận • %s xu" % coins_str, 180, 754, 360, 84, dispatch_action.bind("offline_claim", "offline"), true, 22)
 
 
 func _render_page_7_settings(modal: Control) -> void:

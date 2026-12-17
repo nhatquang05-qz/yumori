@@ -30,17 +30,16 @@ func _run() -> void:
 	_assert(bool(rollback.get("clock_anomaly", false)) and int(rollback.get("estimated_coins", -1)) == 0, "Clock rollback not guarded!")
 	_assert(not off.has_pending_rewards() and off.claim_offline_rewards() == 0, "Clock rollback allowed claim!")
 
-	# 2. Normal 2-hour offline session + upgrading building completes offline
+	# 2. Normal 2-hour offline session after instant upgrade calculates BigNumber earnings cleanly
 	econ.add_currency("coins", 500, "seed", "off_seed")
-	bm.start_upgrade("reception", false) # 8s upgrade
+	bm.start_upgrade("reception", false) # Instant Cats & Soup upgrade -> Lv.2 immediately
 	var base_ts: int = 2000000
 	off.last_active_unix = base_ts
 	var summary_2h: Dictionary = off.evaluate_offline_progress(base_ts + 7200)
 	_assert(bool(summary_2h.get("eligible", false)), "2h offline session should be eligible.")
 	_assert(int(summary_2h.get("clamped_elapsed_sec", 0)) == 7200, "2h elapsed mismatch.")
 	_assert(int(summary_2h.get("estimated_coins", 0)) > 0, "2h offline coins should be > 0.")
-	_assert((summary_2h.get("buildings_completed", []) as Array).has("reception"), "Offline timer did not finish reception upgrade.")
-	_assert(bm.get_building("reception").current_level == 2, "Reception level not incremented offline.")
+	_assert(bm.get_building("reception").current_level == 2, "Reception level should be 2 after instant upgrade.")
 
 	# Claim once -> pays exact coins; second claim MUST return 0 (no duplicate reward!)
 	var coins_pre: int = econ.get_balance("coins")

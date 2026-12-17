@@ -33,12 +33,11 @@ moss_ochre_texture = "res://assets/concept_a/terrain/sand.png"
 [node name="HybridCamera3D" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 2.2)
 script = ExtResource("2_cam")
-default_ortho_size = 20.5
+default_ortho_size = 21.5
 min_ortho_size = 7.5
-max_ortho_size = 26.0
-world_bounds_xz = Rect2(-26, -26, 52, 52)
-rendered_world_bounds_xz = Rect2(-76, -76, 152, 152)
-rendered_world_bounds_uv = Rect2(-16.5, -20.5, 33, 44)
+world_bounds_xz = Rect2(-34, -34, 68, 68)
+rendered_world_bounds_xz = Rect2(-102, -102, 204, 204)
+rendered_world_bounds_uv = Rect2(-22, -23, 44, 50)
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 18, 0)
@@ -66,8 +65,8 @@ script = ExtResource("5_ipreg")
 [node name="GuestSpawner3D" type="Node" parent="."]
 script = ExtResource("6_spawner")
 concept_art = true
-max_concurrent_guests = 7
-initial_guest_count = 5
+max_concurrent_guests = 9
+initial_guest_count = 7
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 
@@ -94,6 +93,15 @@ deck_width = 1.8
 arch_height = 0.55
 artwork_width = 5.6
 
+[node name="Bridge_East_Wood" parent="WaterSystem/Bridges" instance=ExtResource("12_bridge")]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 2.828, 0, -5.94)
+concept_art = true
+bridge_texture_path = ""
+span_length = 5.6
+deck_width = 1.8
+arch_height = 0.55
+artwork_width = 5.6
+
 [node name="Buildings" type="Node3D" parent="."]
 
 [node name="MainOnsenPool3D" parent="Buildings" instance=ExtResource("10_onsen")]
@@ -110,7 +118,7 @@ collision_radius = 1.6
 nav_obstacle_radius = 2.0
 
 [node name="Watermill_A1" type="Node3D" parent="Buildings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.768, 0, -7.283)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.556, 0, -9.192)
 script = ExtResource("9_ip")
 point_id = "service_watermill"
 point_type = 5
@@ -142,14 +150,14 @@ nav_obstacle_radius = 0.55
 [node name="InterestPoints" type="Node3D" parent="."]
 
 [node name="Entrance_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 14.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.7, 0, 16.55)
 script = ExtResource("9_ip")
 point_id = "entrance_main"
 point_type = 0
 capacity = 6
 
 [node name="Exit_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 15.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.26, 0, 17.11)
 script = ExtResource("9_ip")
 point_id = "exit_main"
 point_type = 1

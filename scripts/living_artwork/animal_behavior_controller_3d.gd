@@ -13,13 +13,18 @@ extends Node
 signal behavior_state_changed(guest_id: String, state_name: String)
 signal service_interaction_completed(guest_id: String, point_id: String)
 signal guest_departed(guest_id: String)
+signal world_destination_arrived(guest_id: String, tag: String)
+signal stuck_recovered(guest_id: String, reason: String, pos: Vector3, target: Vector3)
 
 @export_range(0.1, 0.8, 0.05) var ai_tick_interval: float = 0.25
-@export_range(0.25, 1.0, 0.05) var arrival_distance: float = 0.42
+@export_range(0.25, 1.0, 0.05) var arrival_distance: float = 0.48
 @export_range(0.6, 2.5, 0.1) var separation_radius: float = 1.25
 @export_range(0.2, 2.5, 0.1) var separation_strength: float = 0.85
 @export_range(1.5, 5.0, 0.25) var stuck_timeout_sec: float = 2.4
 @export_range(0.15, 1.0, 0.05) var facing_flip_cooldown_sec: float = 0.45
+
+const WALK_ENTER_SPEED_MPS: float = 0.26
+const WALK_EXIT_SPEED_MPS: float = 0.12
 
 var guest_id: String = ""
 var fsm: AnimalStateMachine3D = AnimalStateMachine3D.new()
@@ -31,6 +36,13 @@ var completed_activities: int = 0
 var stuck_recoveries: int = 0
 var active: bool = false
 var journey_planner: Callable = Callable() # Optional resort director planner: func(guest_id, ctrl) -> bool
+var actual_speed_mps: float = 0.0
+var custom_destination_tag: String = ""
+var bridge_crossings_completed: int = 0
+
+var _is_walking_anim: bool = false
+var _last_frame_xz: Vector2 = Vector2.ZERO
+var _bridge_entry_x_sign: int = 0
 
 var _animal: HybridAnimal3D = null
 var _nav_agent: NavigationAgent3D = null
@@ -89,6 +101,7 @@ func setup(
 		fsm.state_changed.connect(_on_fsm_state_changed)
 
 	_last_progress_pos = _animal.position if _animal != null else Vector3.ZERO
+	_last_frame_xz = Vector2(_last_progress_pos.x, _last_progress_pos.z)
 
 
 func start_lifecycle(initial_state: AnimalStateMachine3D.State = AnimalStateMachine3D.State.ARRIVING) -> void:
@@ -96,6 +109,11 @@ func start_lifecycle(initial_state: AnimalStateMachine3D.State = AnimalStateMach
 	stay_elapsed_sec = 0.0
 	completed_activities = 0
 	stuck_recoveries = 0
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
+	custom_destination_tag = ""
+	if _animal != null:
+		_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
 	set_process(true)
 	_enter_state(initial_state)
 
@@ -103,7 +121,10 @@ func start_lifecycle(initial_state: AnimalStateMachine3D.State = AnimalStateMach
 func stop_lifecycle() -> void:
 	active = false
 	_velocity = Vector3.ZERO
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
 	_separation_vec = Vector3.ZERO
+	custom_destination_tag = ""
 	_release_bridge_lease()
 	_release_current_point()
 	set_process(false)
@@ -112,7 +133,50 @@ func stop_lifecycle() -> void:
 func command_leave() -> void:
 	if not active:
 		return
+	custom_destination_tag = ""
 	_enter_state(AnimalStateMachine3D.State.LEAVING)
+
+
+func command_go_to_world_position(
+	world_pos: Vector3,
+	tag: String = "",
+	move_state: AnimalStateMachine3D.State = AnimalStateMachine3D.State.MOVING_TO_TARGET,
+	timeout_sec: float = 34.0
+) -> bool:
+	## Sends this guest reliably to any navigable world destination with a completion tag.
+	if not active or _animal == null:
+		return false
+	_release_current_point()
+	custom_destination_tag = tag
+	_stuck_timer = 0.0
+	_last_progress_pos = _animal.position
+	fsm.transition_to(move_state, timeout_sec)
+	_set_nav_target(world_pos)
+	return true
+
+
+func command_wait_in_place(duration_sec: float = 2.5, anim_name: String = "idle") -> void:
+	if not active or _animal == null:
+		return
+	_release_bridge_lease()
+	_velocity = Vector3.ZERO
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
+	fsm.transition_to(AnimalStateMachine3D.State.WAITING, maxf(0.4, duration_sec))
+	_play_animal_anim(anim_name)
+
+
+func command_interact_in_place(duration_sec: float, anim_name: String = "idle", is_relaxing: bool = false, tag: String = "custom_service") -> void:
+	if not active or _animal == null:
+		return
+	_release_bridge_lease()
+	_velocity = Vector3.ZERO
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
+	custom_destination_tag = tag
+	_play_animal_anim(anim_name)
+	var st: AnimalStateMachine3D.State = AnimalStateMachine3D.State.RELAXING if is_relaxing else AnimalStateMachine3D.State.INTERACTING
+	fsm.transition_to(st, maxf(0.5, duration_sec))
 
 
 func command_go_to_point(point_id: String, move_state: AnimalStateMachine3D.State = AnimalStateMachine3D.State.MOVING_TO_TARGET) -> bool:
@@ -123,6 +187,7 @@ func command_go_to_point(point_id: String, move_state: AnimalStateMachine3D.Stat
 	if pt == null or not pt.enabled or not pt.has_available_slot(guest_id):
 		return false
 	_release_current_point()
+	custom_destination_tag = ""
 	if not pt.reserve(guest_id):
 		return false
 	current_point = pt
@@ -131,7 +196,6 @@ func command_go_to_point(point_id: String, move_state: AnimalStateMachine3D.Stat
 	_last_progress_pos = _animal.position
 	fsm.transition_to(move_state, 30.0)
 	_set_nav_target(pt.get_slot_world_position(guest_id))
-	_play_animal_anim("walk")
 	return true
 
 
@@ -183,6 +247,11 @@ func _process(delta: float) -> void:
 		_step_movement(dt)
 	else:
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-12.0 * dt))
+		actual_speed_mps = 0.0
+		_is_walking_anim = false
+		if _animal.current_state == "walk":
+			_play_animal_anim("idle")
+		_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
 
 
 func _run_staggered_tick(tick_dt: float) -> void:
@@ -209,16 +278,18 @@ func _run_staggered_tick(tick_dt: float) -> void:
 				elif current_point != null and current_point.point_type == InterestPoint3D.PointType.REST_POINT:
 					_enter_state(AnimalStateMachine3D.State.RELAXING)
 				else:
-					_choose_next_activity()
+					_enter_state(AnimalStateMachine3D.State.IDLE, 0.4)
 		AnimalStateMachine3D.State.INTERACTING, AnimalStateMachine3D.State.RELAXING:
 			if expired:
-				var finished_pid: String = current_point.point_id if current_point != null else ""
+				var finished_pid: String = current_point.point_id if current_point != null else custom_destination_tag
+				custom_destination_tag = ""
 				completed_activities += 1
+				_release_current_point()
 				if not finished_pid.is_empty():
 					service_interaction_completed.emit(guest_id, finished_pid)
-				_release_current_point()
-				# Brief calm pause between journey stages
-				_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(0.9, 1.8))
+				# Only enter IDLE if listener didn't immediately start the next leg of the journey
+				if fsm.current_state == AnimalStateMachine3D.State.INTERACTING or fsm.current_state == AnimalStateMachine3D.State.RELAXING:
+					_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(0.8, 1.5))
 		AnimalStateMachine3D.State.ARRIVING, AnimalStateMachine3D.State.WANDERING, AnimalStateMachine3D.State.MOVING_TO_TARGET, AnimalStateMachine3D.State.LEAVING:
 			_check_navigation_health(tick_dt)
 
@@ -240,6 +311,7 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			fsm.transition_to(AnimalStateMachine3D.State.ARRIVING, 24.0)
 			_set_nav_target(pt.get_slot_world_position(guest_id))
 			_play_animal_anim("walk")
+			_is_walking_anim = true
 
 		AnimalStateMachine3D.State.IDLE:
 			_release_bridge_lease()
@@ -260,7 +332,6 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 				return
 			fsm.transition_to(AnimalStateMachine3D.State.WANDERING, 26.0)
 			_set_nav_target(pt.get_slot_world_position(guest_id))
-			_play_animal_anim("walk")
 
 		AnimalStateMachine3D.State.MOVING_TO_TARGET:
 			_release_current_point()
@@ -274,7 +345,6 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 				return
 			fsm.transition_to(AnimalStateMachine3D.State.MOVING_TO_TARGET, 28.0)
 			_set_nav_target(pt.get_slot_world_position(guest_id))
-			_play_animal_anim("walk")
 
 		AnimalStateMachine3D.State.WAITING:
 			_velocity = Vector3.ZERO
@@ -319,7 +389,6 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 				_set_nav_target(exit_pt.get_slot_world_position(guest_id))
 			else:
 				_set_nav_target(Vector3(-1.5, 0.0, 9.2))
-			_play_animal_anim("walk")
 
 
 func _choose_next_activity() -> void:
@@ -339,6 +408,14 @@ func _choose_next_activity() -> void:
 
 func _on_arrived_at_target() -> void:
 	_velocity = Vector3.ZERO
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
+	_play_animal_anim("idle")
+	if not custom_destination_tag.is_empty():
+		var arrived_tag: String = custom_destination_tag
+		custom_destination_tag = ""
+		world_destination_arrived.emit(guest_id, arrived_tag)
+		return
 	match fsm.current_state:
 		AnimalStateMachine3D.State.ARRIVING:
 			if current_point != null and current_point.point_type == InterestPoint3D.PointType.SERVICE_POINT:
@@ -380,6 +457,7 @@ func _on_arrived_at_target() -> void:
 func _step_movement(dt: float) -> void:
 	if _path_wait_frames > 0:
 		_path_wait_frames -= 1
+		_sync_locomotion_animation(0.0, false)
 		return
 
 	var dist_xz: float = Vector2(_animal.position.x - _target_pos.x, _animal.position.z - _target_pos.z).length()
@@ -397,6 +475,19 @@ func _step_movement(dt: float) -> void:
 	var next_pos: Vector3 = _target_pos
 	if _nav_agent != null and _is_nav_map_ready(nav_map):
 		next_pos = _nav_agent.get_next_path_position()
+	var on_bridge_span: bool = false
+	if _active_bridge != null and is_instance_valid(_active_bridge):
+		var cur_bl: Vector3 = _active_bridge.to_local(_animal.position)
+		var tgt_bl: Vector3 = _active_bridge.to_local(_target_pos)
+		var half_s: float = _active_bridge.span_length * 0.5
+		if absf(cur_bl.x) <= half_s + 0.35 and absf(cur_bl.z) <= _active_bridge.deck_width * 0.65:
+			on_bridge_span = true
+			var cross_dir: float = 1.0 if tgt_bl.x >= cur_bl.x else -1.0
+			if _active_bridge.get_active_direction() != 0 and _active_bridge.is_guest_crossing(guest_id):
+				cross_dir = float(_active_bridge.get_active_direction())
+			# Follow clean centerline through bridge span to far bank — immune to 45-deg Recast voxel corners!
+			next_pos = _active_bridge.to_global(Vector3(cross_dir * (half_s + 1.1), 0.0, 0.0))
+
 	var to_next: Vector3 = next_pos - _animal.position
 	to_next.y = 0.0
 	if to_next.length_squared() < 0.0008:
@@ -409,18 +500,21 @@ func _step_movement(dt: float) -> void:
 	if desired_vel.length() > _move_speed * 1.15:
 		desired_vel = desired_vel.normalized() * (_move_speed * 1.15)
 
-	# Single-lane oncoming-guest bridge traffic control (WORLD.md): yield cleanly at bridge-head if opposite traffic is crossing!
+	# Single-lane oncoming-guest bridge traffic control: yield cleanly in IDLE animation when opposite traffic crosses!
 	if not _check_bridge_traffic_permission(_animal.position, desired_vel, dt):
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * dt))
-		_play_animal_anim("idle")
+		var curr_xz_y := Vector2(_animal.position.x, _animal.position.z)
+		var yield_spd: float = curr_xz_y.distance_to(_last_frame_xz) / maxf(dt, 0.001)
+		_last_frame_xz = curr_xz_y
+		_sync_locomotion_animation(yield_spd, false)
 		return
 
 	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-7.5 * dt))
 	var next_world: Vector3 = _animal.position + _velocity * dt
 	next_world.y = _animal.position.y
 
-	# Clamp XZ softly onto valid NavigationMesh (never pulling animals into water or obstacles)
-	if _is_nav_map_ready(nav_map):
+	# Clamp XZ softly onto valid NavigationMesh (skip while actively traversing bridge deck safe corridor!)
+	if not on_bridge_span and _is_nav_map_ready(nav_map):
 		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
 		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.25:
 			next_world.x = clamped.x
@@ -429,6 +523,12 @@ func _step_movement(dt: float) -> void:
 	# Keep crossing feet strictly inside the bridge's safe corridor between Rear & Front railings!
 	if _active_bridge != null and is_instance_valid(_active_bridge):
 		next_world = _active_bridge.clamp_to_safe_corridor(next_world)
+		var bl: Vector3 = _active_bridge.to_local(next_world)
+		if _bridge_entry_x_sign == 0 and absf(bl.x) > 0.4:
+			_bridge_entry_x_sign = -1 if bl.x < 0.0 else 1
+		elif _bridge_entry_x_sign != 0 and bl.x * float(_bridge_entry_x_sign) < -(_active_bridge.span_length * 0.5 + 0.15):
+			bridge_crossings_completed += 1
+			_bridge_entry_x_sign = 0
 
 	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
 	var target_y: float = _sample_walkable_elevation(next_world)
@@ -437,8 +537,29 @@ func _step_movement(dt: float) -> void:
 	else:
 		next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
 
+	var prev_xz := Vector2(_animal.position.x, _animal.position.z)
 	_animal.position = next_world
+	var inst_speed: float = Vector2(next_world.x, next_world.z).distance_to(prev_xz) / maxf(dt, 0.001)
+	_last_frame_xz = Vector2(next_world.x, next_world.z)
+	_sync_locomotion_animation(inst_speed, true)
 	_update_facing_from_velocity()
+
+
+func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
+	## True velocity-driven locomotion animation with hysteresis:
+	## Waiting or stationary animals NEVER walk in place!
+	actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
+	if not allow_walk:
+		_is_walking_anim = false
+		if _animal != null and _animal.current_state == "walk":
+			_play_animal_anim("idle")
+		return
+	if not _is_walking_anim and actual_speed_mps >= WALK_ENTER_SPEED_MPS and inst_speed >= WALK_EXIT_SPEED_MPS:
+		_is_walking_anim = true
+		_play_animal_anim("walk")
+	elif _is_walking_anim and (actual_speed_mps < WALK_EXIT_SPEED_MPS or inst_speed < 0.04):
+		_is_walking_anim = false
+		_play_animal_anim("idle")
 
 
 func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float) -> bool:
@@ -563,6 +684,7 @@ func _release_bridge_lease() -> void:
 	_active_bridge = null
 	_yielding_for_bridge = false
 	_bridge_yield_elapsed = 0.0
+	_bridge_entry_x_sign = 0
 
 
 func _sample_walkable_elevation(world_pos: Vector3) -> float:
@@ -581,57 +703,72 @@ func _sample_walkable_elevation(world_pos: Vector3) -> float:
 func _check_navigation_health(tick_dt: float) -> void:
 	# 1. Timeout safety if state takes too long
 	if fsm.state_duration_sec > 0.0 and fsm.state_elapsed_sec >= fsm.state_duration_sec:
-		_recover_from_stuck()
+		_recover_from_stuck("state_timeout")
 		return
 
 	# 2. Unreachable target check (only after get_next_path_position() has queried the synced nav map)
 	if _path_wait_frames == 0 and fsm.state_elapsed_sec >= 0.5 and _nav_agent != null and _is_nav_map_ready(_get_nav_map()) and not _nav_agent.is_target_reachable():
-		_recover_from_stuck()
+		_recover_from_stuck("target_unreachable")
 		return
 
-	# 3. Net displacement stuck detector
+	# 3. Net displacement stuck detector (distinguishes intentional bridge yield from true stall)
 	var moved: float = Vector2(_animal.position.x - _last_progress_pos.x, _animal.position.z - _last_progress_pos.z).length()
 	if moved >= 0.22:
 		_last_progress_pos = _animal.position
 		_stuck_timer = 0.0
-	else:
+	elif not _yielding_for_bridge or _bridge_yield_elapsed >= 4.5:
 		_stuck_timer += tick_dt
 		if _stuck_timer >= stuck_timeout_sec:
-			_recover_from_stuck()
+			_recover_from_stuck("bridge_congestion" if _yielding_for_bridge else "no_progress")
 
 
-func _recover_from_stuck() -> void:
+func _recover_from_stuck(reason: String = "no_progress") -> void:
 	stuck_recoveries += 1
 	_stuck_timer = 0.0
 	_velocity = Vector3.ZERO
+	actual_speed_mps = 0.0
+	_is_walking_anim = false
+	_play_animal_anim("idle")
 	_release_bridge_lease()
 	fsm.retry_count += 1
 
-	# Snap gently back to closest navigable point if slightly clipped
+	var fail_pos: Vector3 = _animal.position if _animal != null else Vector3.ZERO
+	var fail_target: Vector3 = _target_pos
+
+	# Snap gently back to closest navigable point if slightly clipped (preserving bridge deck elevation)
 	var nav_map: RID = _get_nav_map()
 	if _is_nav_map_ready(nav_map) and _animal != null:
 		var safe_pos: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, _animal.position)
 		safe_pos.y = _sample_walkable_elevation(safe_pos)
 		_animal.position = safe_pos
 		_last_progress_pos = safe_pos
+		_last_frame_xz = Vector2(safe_pos.x, safe_pos.z)
 
+	if stuck_recoveries >= 3:
+		push_warning("AnimalBehaviorController3D: Stuck recovery #%d guest=%s state=%s reason=%s pos=%s target=%s" % [
+			stuck_recoveries, guest_id, get_state_name(), reason, str(fail_pos), str(fail_target)
+		])
+
+	custom_destination_tag = ""
+	_release_current_point()
+	stuck_recovered.emit(guest_id, reason, fail_pos, fail_target)
+
+	# NEVER despawn an animal as a normal response to navigation failure!
 	if fsm.current_state == AnimalStateMachine3D.State.LEAVING:
-		# If unable to reach exit after retries, depart gracefully without freezing
-		if fsm.retry_count >= 2:
-			_release_current_point()
-			active = false
-			set_process(false)
-			guest_departed.emit(guest_id)
-			return
 		var exit_pt: InterestPoint3D = _pick_and_reserve([InterestPoint3D.PointType.EXIT])
 		if exit_pt != null:
+			fsm.transition_to(AnimalStateMachine3D.State.LEAVING, 34.0)
 			_set_nav_target(exit_pt.get_slot_world_position(guest_id))
+			return
+		_enter_state(AnimalStateMachine3D.State.IDLE, 1.5)
 		return
 
-	# Pick an alternate reachable target or rest briefly
-	_release_current_point()
+	# Let journey planner pick a different available facility, or wander to a reachable point
+	if journey_planner.is_valid():
+		if bool(journey_planner.call(guest_id, self)):
+			return
 	if fsm.retry_count >= 2:
-		_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.5, 2.8))
+		_enter_state(AnimalStateMachine3D.State.IDLE, _rng.randf_range(1.2, 2.2))
 	else:
 		_enter_state(AnimalStateMachine3D.State.WANDERING)
 

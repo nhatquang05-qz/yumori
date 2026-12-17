@@ -3,7 +3,7 @@ extends Node
 ## Offline-first local save manager using user:// storage.
 ## Supports atomic-style writes, backup fallback, and sequential save version migration.
 
-const CURRENT_SAVE_VERSION: int = 3
+const CURRENT_SAVE_VERSION: int = 4
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_FILE: String = "user://saves/save_data.json"
 const DEFAULT_BACKUP_FILE: String = "user://saves/save_data.bak"
@@ -99,6 +99,11 @@ func _create_default_economy_state() -> Dictionary:
 			"coins": 500,
 			"gems": 10,
 		},
+		"balances_bn": {
+			"coins": BigNumber.from_int(500).to_dict(),
+			"gems": BigNumber.from_int(10).to_dict(),
+		},
+		"total_earned_bn": BigNumber.zero().to_dict(),
 		"statistics": {
 			"total_revenue_coins": 0,
 			"revenue_by_service": {},
@@ -241,6 +246,38 @@ func _migrate_step(data: Dictionary, from_version: int) -> Dictionary:
 			# Migrate v2 -> v3: add Phase 3.4-4.0 containers non-destructively (never resets existing progress).
 			updated = _ensure_required_structure(updated)
 			updated["meta"]["save_version"] = 3
+		3:
+			# Migrate v3 -> v4: promote integer balances into authoritative BigNumber format non-destructively
+			# and auto-complete any stale v3 construction/upgrade timers for instant tycoon progression.
+			updated = _ensure_required_structure(updated)
+			if updated.has("state") and updated["state"] is Dictionary:
+				var st3: Dictionary = updated["state"] as Dictionary
+				if st3.has("economy") and st3["economy"] is Dictionary:
+					var econ3: Dictionary = st3["economy"] as Dictionary
+					var leg_bal: Dictionary = econ3.get("balances", {}) as Dictionary
+					if not econ3.has("balances_bn") or not (econ3["balances_bn"] is Dictionary):
+						var c_int: int = maxi(0, int(leg_bal.get("coins", 500)))
+						var g_int: int = maxi(0, int(leg_bal.get("gems", 10)))
+						econ3["balances_bn"] = {
+							"coins": BigNumber.from_int(c_int).to_dict(),
+							"gems": BigNumber.from_int(g_int).to_dict(),
+						}
+					if not econ3.has("total_earned_bn"):
+						var stats3: Dictionary = econ3.get("statistics", {}) as Dictionary
+						econ3["total_earned_bn"] = BigNumber.from_int(maxi(0, int(stats3.get("total_revenue_coins", 0)))).to_dict()
+				if st3.has("buildings") and st3["buildings"] is Dictionary:
+					var blds3: Dictionary = st3["buildings"] as Dictionary
+					for bid: Variant in blds3.keys():
+						if blds3[bid] is Dictionary:
+							var bd3: Dictionary = blds3[bid] as Dictionary
+							var s_str: String = str(bd3.get("state", "ACTIVE")).to_upper()
+							if s_str == "CONSTRUCTING" or s_str == "UPGRADING":
+								if s_str == "UPGRADING":
+									bd3["level"] = maxi(1, int(bd3.get("level", 1))) + 1
+								bd3["state"] = "ACTIVE"
+								bd3["timer_remaining_sec"] = 0.0
+								bd3["timer_total_sec"] = 0.0
+			updated["meta"]["save_version"] = 4
 		_:
 			push_warning("SaveManager: No explicit migration handler for version %d." % from_version)
 	return updated

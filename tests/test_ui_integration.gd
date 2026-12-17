@@ -95,10 +95,11 @@ func _run() -> void:
 	_assert(req_log.has("building_upgrade:reception"), "requested signal did not emit stable action code.")
 
 	econ.add_currency("coins", 5000, "fund", "ui_fund_1")
-	_assert(bool(ui.call("dispatch_action", "building_upgrade", "reception")), "Upgrade should succeed with sufficient coins.")
-	_assert(bm.get_building("reception").state == BuildingData.State.UPGRADING, "Reception did not enter UPGRADING.")
-	# Double-tap while UPGRADING rejected
-	_assert(not bool(ui.call("dispatch_action", "building_upgrade", "reception")), "Double-tap upgrade must be rejected.")
+	_assert(bool(ui.call("dispatch_action", "building_upgrade", "reception")), "Instant upgrade should succeed with sufficient coins.")
+	_assert(bm.get_building("reception").state == BuildingData.State.ACTIVE and bm.get_building("reception").current_level == 2, "Reception did not instantly level up to 2.")
+	# Bulk x10 instant upgrade works cleanly through UI action
+	_assert(bool(ui.call("dispatch_action", "building_upgrade_bulk", "reception", "x10")), "Bulk x10 upgrade via UI failed.")
+	_assert(bm.get_building("reception").current_level == 12, "Reception did not reach Lv.12 after x10 bulk upgrade.")
 
 	# 4. Staff upgrade via UI
 	_assert(bool(ui.call("dispatch_action", "staff_upgrade", "staff_cat_tea")), "Staff upgrade via UI failed.")
@@ -130,8 +131,8 @@ func _run() -> void:
 	_assert(int(tut.current_step) == 1, "Tutorial step did not advance to 1.")
 	_assert(not bool(ui.call("dispatch_action", "zone_unlock", "zone_northwest")), "Locked zone with unmet requirements unlocked!")
 
-	# Number formatting check
-	_assert(ui.fmt_num(12840) == "12.8K" and ui.fmt_num(1500000) == "1.50M", "fmt_num abbreviation mismatch.")
+	# Alphabetical idle currency formatting check (a, b, ..., z, aa, ...)
+	_assert(ui.fmt_num(12840) == "12.84a" and ui.fmt_num(1500000) == "1.5b", "fmt_num alphabetical abbreviation mismatch.")
 
 	# 9. Save & reload roundtrip
 	_assert(gm.save_current_state(), "Save after UI actions failed.")

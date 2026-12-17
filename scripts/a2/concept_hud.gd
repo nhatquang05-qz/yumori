@@ -46,6 +46,8 @@ const A2_ANIMAL_SHEETS: PackedStringArray = [
 ]
 
 const A2_DECOR_MAP: Dictionary = {
+	"private_bath": "building/private_tub",
+	"private": "building/private_tub",
 	"sakura": "nature/sakura_canopy_front",
 	"maple": "building/maple_canopy",
 	"bamboo": "nature/bamboo_stems",
@@ -139,7 +141,7 @@ func _load_tex(path: String) -> Texture2D:
 	for token: String in A2_DECOR_MAP.keys():
 		if key.contains(token):
 			return ConceptArt.texture(str(A2_DECOR_MAP[token]))
-	return null
+	return ConceptArt.texture("ui/build")
 
 
 func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float) -> TextureRect:

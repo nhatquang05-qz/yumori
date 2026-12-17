@@ -1,12 +1,11 @@
 extends Node
 
-## Offline Progression Manager (Phase 3.6).
-## - Tracks last_active_unix & last_save_unix
-## - Calculates capped offline revenue (max 8h, 60% efficiency) from active buildings ONLY
-## - Resolves offline construction & upgrade timers via BuildingManager
-## - Never fabricates EXP, animal discoveries, or quest progress
+## Offline Progression Manager (Arbitrary-Scale BigNumber Idle Tycoon + Save v4).
+## - Computes offline earnings strictly from saved facility levels & idle production rates
+##   (100% independent of guest movement frame simulation!)
+## - Supports BigNumber earnings beyond int64/float64 (z, aa, zz, aaa...)
 ## - Guards against clock rollback, negative time, duplicate claims, and mid-claim crash
-## - Exposes future Rewarded-Ad 2x claim hook without integrating any ad SDK
+## - Exposes future Rewarded-Ad 2x hook without integrating any ad SDK
 
 signal offline_summary_ready(summary: Dictionary)
 signal offline_rewards_claimed(coins_earned: int, doubled: bool, session_tx_id: String)
@@ -16,7 +15,7 @@ var last_active_unix: int = 0
 var last_save_unix: int = 0
 var pending_summary: Dictionary = {}
 
-var _claimed_session_ids: Dictionary = {} # session_tx_id -> true
+var _claimed_session_ids: Dictionary = {}
 var _claimed_order: Array[String] = []
 
 
@@ -26,7 +25,6 @@ func _ready() -> void:
 
 func record_activity(now_unix: int = -1) -> void:
 	var ts: int = now_unix if now_unix > 0 else int(Time.get_unix_time_from_system())
-	# Never move last_active_unix backwards if device clock rolled back
 	if ts > last_active_unix:
 		last_active_unix = ts
 
@@ -41,13 +39,14 @@ func evaluate_offline_progress(now_unix: int = -1) -> Dictionary:
 
 	var raw_elapsed: int = now_ts - last_active_unix
 	if raw_elapsed < 0:
-		# Device clock was moved backwards -> reject reward safely without crashing
 		return {
 			"eligible": false,
 			"clock_anomaly": true,
 			"raw_elapsed_sec": raw_elapsed,
 			"clamped_elapsed_sec": 0,
 			"estimated_coins": 0,
+			"estimated_coins_str": "0",
+			"estimated_coins_bn": BigNumber.zero().to_dict(),
 			"buildings_completed": [],
 			"session_tx_id": "",
 			"claimed": false,
@@ -57,56 +56,49 @@ func evaluate_offline_progress(now_unix: int = -1) -> Dictionary:
 	var min_sec: int = maxi(1, int(off_cfg.get("min_offline_seconds", 60)))
 	var max_sec: int = maxi(min_sec, int(off_cfg.get("max_offline_seconds", 28800)))
 	var efficiency: float = clampf(float(off_cfg.get("offline_efficiency", 0.60)), 0.05, 1.0)
-	var visits_per_min_cap: float = clampf(float(off_cfg.get("estimated_visits_per_minute_per_capacity", 0.35)), 0.05, 2.0)
 
 	if raw_elapsed < min_sec:
 		record_activity(now_ts)
 		return _empty_summary("below_minimum", now_ts)
 
 	var clamped_sec: int = mini(raw_elapsed, max_sec)
-	var elapsed_min: float = float(clamped_sec) / 60.0
-
-	# 1. Advance construction/upgrade timers first & record which buildings finished offline
 	var completed_buildings: Array[String] = []
+
+	# Calculate arbitrary-scale BigNumber offline earnings strictly from active facility production rates
+	var total_ips_bn: BigNumber = BigNumber.zero()
 	var bm: Node = _get_autoload("BuildingManager")
 	var rp: Node = _get_autoload("ResortProgressionManager")
 	if bm != null and bm.has_method("get_all_buildings"):
-		var before_states: Dictionary = {}
-		for bd: BuildingData in bm.call("get_all_buildings"):
-			before_states[bd.building_id] = bd.state
 		bm.call("advance_timers", float(clamped_sec))
 		for bd: BuildingData in bm.call("get_all_buildings"):
-			var prev: int = int(before_states.get(bd.building_id, BuildingData.State.LOCKED))
-			if (prev == BuildingData.State.CONSTRUCTING or prev == BuildingData.State.UPGRADING) and bd.state == BuildingData.State.ACTIVE:
-				completed_buildings.append(bd.building_id)
-
-	# 2. Estimate offline revenue strictly from ACTIVE unlocked buildings
-	var estimated_coins_f: float = 0.0
-	if bm != null and bm.has_method("get_all_buildings"):
-		for bd: BuildingData in bm.call("get_all_buildings"):
-			if bd.state != BuildingData.State.ACTIVE or bd.base_revenue <= 0:
+			if not bd.is_unlocked_and_active() or bd.base_income_per_sec <= 0.0:
 				continue
 			if rp != null and rp.has_method("is_zone_unlocked") and not bool(rp.call("is_zone_unlocked", bd.zone_id)):
 				continue
-			var eff_rev: int = int(bm.call("get_effective_revenue", bd.building_id))
-			var cap: int = bd.get_effective_capacity()
-			estimated_coins_f += float(eff_rev) * float(cap) * visits_per_min_cap * elapsed_min * efficiency
+			var fac_ips: BigNumber = bm.call("get_facility_income_per_sec_bn", bd.building_id) as BigNumber
+			total_ips_bn = total_ips_bn.add(fac_ips)
 
-	var estimated_coins: int = maxi(0, int(round(estimated_coins_f)))
+	var earned_bn: BigNumber = total_ips_bn.mul_float(float(clamped_sec) * efficiency)
+	var doubled_bn: BigNumber = earned_bn.mul_float(2.0)
+	var estimated_coins: int = maxi(0, earned_bn.to_int_clamped())
 	var tx_id: String = "offline:%d:%d" % [last_active_unix, now_ts]
 
 	if _claimed_session_ids.has(tx_id):
 		return _empty_summary("already_claimed", now_ts)
 
 	pending_summary = {
-		"eligible": estimated_coins > 0 or not completed_buildings.is_empty(),
+		"eligible": earned_bn.is_positive() or not completed_buildings.is_empty(),
 		"clock_anomaly": false,
 		"raw_elapsed_sec": raw_elapsed,
 		"clamped_elapsed_sec": clamped_sec,
 		"capped": raw_elapsed > max_sec,
 		"efficiency": efficiency,
+		"income_per_sec_str": total_ips_bn.format_rate(),
 		"estimated_coins": estimated_coins,
-		"doubled_coins": estimated_coins * 2,
+		"estimated_coins_str": earned_bn.format(),
+		"estimated_coins_bn": earned_bn.to_dict(),
+		"doubled_coins": doubled_bn.to_int_clamped(),
+		"doubled_coins_str": doubled_bn.format(),
 		"buildings_completed": completed_buildings,
 		"session_tx_id": tx_id,
 		"claimed": false,
@@ -123,37 +115,38 @@ func has_pending_rewards() -> bool:
 
 
 func claim_offline_rewards(double_via_ad: bool = false) -> int:
-	## Atomically pays offline coins, records claimed tx_id, advances timestamp, and persists immediately.
-	## Parameter `double_via_ad` is a future Rewarded Ads hook (no AdMob SDK integrated in Phase 3.6).
+	var paid_bn: BigNumber = claim_offline_rewards_bn(double_via_ad)
+	return paid_bn.to_int_clamped()
+
+
+func claim_offline_rewards_bn(double_via_ad: bool = false) -> BigNumber:
 	if not has_pending_rewards():
-		return 0
+		return BigNumber.zero()
 
 	var tx_id: String = str(pending_summary.get("session_tx_id", ""))
 	if tx_id.is_empty() or _claimed_session_ids.has(tx_id):
 		pending_summary["claimed"] = true
-		return 0
+		return BigNumber.zero()
 
-	var base_coins: int = maxi(0, int(pending_summary.get("estimated_coins", 0)))
-	var payout: int = base_coins * 2 if double_via_ad else base_coins
+	var base_bn: BigNumber = BigNumber.from_variant(pending_summary.get("estimated_coins_bn", pending_summary.get("estimated_coins", 0)))
+	var payout_bn: BigNumber = base_bn.mul_float(2.0) if double_via_ad else base_bn
 
-	# Mark claimed BEFORE saving so a crash mid-claim can never double-pay
 	_register_claimed_session(tx_id)
 	pending_summary["claimed"] = true
 	record_activity(int(pending_summary.get("to_unix", int(Time.get_unix_time_from_system()))))
 
-	if payout > 0:
+	if payout_bn.is_positive():
 		var econ: Node = _get_autoload("EconomyManager")
-		if econ != null and econ.has_method("add_currency"):
-			if not bool(econ.call("add_currency", "coins", payout, "offline_reward", tx_id)):
-				return 0
+		if econ != null and econ.has_method("add_currency_bn"):
+			if not bool(econ.call("add_currency_bn", "coins", payout_bn, "offline_reward", tx_id)):
+				return BigNumber.zero()
 
-	# Persist atomically alongside claimed state
 	var gm: Node = _get_autoload("GameManager")
 	if gm != null and gm.has_method("save_current_state") and bool(gm.get("is_initialized")):
 		gm.call("save_current_state")
 
-	offline_rewards_claimed.emit(payout, double_via_ad, tx_id)
-	return payout
+	offline_rewards_claimed.emit(payout_bn.to_int_clamped(), double_via_ad, tx_id)
+	return payout_bn
 
 
 func export_save_data() -> Dictionary:
@@ -205,6 +198,8 @@ func _empty_summary(reason: String, now_ts: int) -> Dictionary:
 		"raw_elapsed_sec": 0,
 		"clamped_elapsed_sec": 0,
 		"estimated_coins": 0,
+		"estimated_coins_str": "0",
+		"estimated_coins_bn": BigNumber.zero().to_dict(),
 		"buildings_completed": [],
 		"session_tx_id": "",
 		"claimed": false,
