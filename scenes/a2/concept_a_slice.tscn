@@ -142,14 +142,14 @@ nav_obstacle_radius = 0.55
 [node name="InterestPoints" type="Node3D" parent="."]
 
 [node name="Entrance_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.0, 0, 14.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 14.85)
 script = ExtResource("9_ip")
 point_id = "entrance_main"
 point_type = 0
 capacity = 6
 
 [node name="Exit_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.0, 0, 15.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 15.7)
 script = ExtResource("9_ip")
 point_id = "exit_main"
 point_type = 1
