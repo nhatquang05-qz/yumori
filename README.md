@@ -2,7 +2,7 @@
 
 Android-first, offline-first, portrait 9:16 isometric 2.5D game built with **Godot 4** and **GDScript**.
 
-## Tech Stack
+## Tech Stack 
 
 - **Engine**: Godot 4.4 (GL Compatibility Renderer)
 - **Language**: GDScript (statically typed)
