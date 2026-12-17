@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://cwd385hlqop10"]
 
-[ext_resource type="Script" path="res://scripts/core/boot.gd" id="1_boot"]
+[ext_resource type="Script" uid="uid://d0rms43d4qnsb" path="res://scripts/core/boot.gd" id="1_boot"]
 
 [node name="Boot" type="Node"]
 script = ExtResource("1_boot")

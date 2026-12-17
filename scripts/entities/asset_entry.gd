@@ -52,6 +52,7 @@ const EXPECTED_PATH_PREFIXES: Dictionary = {
 @export var atlas_region: Rect2i = Rect2i(0, 0, 0, 0)
 @export var nine_patch_margins: Dictionary = {}
 @export var animation: Dictionary = {}
+@export var fx_frames: Dictionary = {}
 
 
 static func from_dict(data: Dictionary) -> AssetEntry:
@@ -96,6 +97,9 @@ static func from_dict(data: Dictionary) -> AssetEntry:
 	if data.has("animation") and data["animation"] is Dictionary:
 		entry.animation = (data["animation"] as Dictionary).duplicate(true)
 
+	if data.has("fx_frames") and data["fx_frames"] is Dictionary:
+		entry.fx_frames = (data["fx_frames"] as Dictionary).duplicate(true)
+
 	return entry
 
 
@@ -125,6 +129,8 @@ func to_dict() -> Dictionary:
 		result["nine_patch_margins"] = nine_patch_margins.duplicate(true)
 	if not animation.is_empty():
 		result["animation"] = animation.duplicate(true)
+	if not fx_frames.is_empty():
+		result["fx_frames"] = fx_frames.duplicate(true)
 	return result
 
 

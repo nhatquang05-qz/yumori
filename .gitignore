@@ -1,6 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
 *.translation
+/Yumori-2.1-Godot/
 
 # Android & export artifacts
 /android/

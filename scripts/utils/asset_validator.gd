@@ -103,11 +103,16 @@ static func validate_registry_dict(
 		# 3. Path & naming checks.
 		_validate_path(entry, check_files_exist, issues)
 
-		# 4. Animation checks.
+		# 4. Animation & FX frame checks.
 		if item.has("animation") and item["animation"] is Dictionary:
-			_validate_animation(entry, check_files_exist, issues)
+			_validate_animation(entry, entry.animation, entry.asset_type == "character", check_files_exist, issues)
 		elif item.has("animation") and not (item["animation"] is Dictionary):
 			issues.append(_issue(CODE_INVALID_ANIMATION, entry.id, "'animation' metadata must be a JSON object."))
+
+		if item.has("fx_frames") and item["fx_frames"] is Dictionary:
+			_validate_animation(entry, entry.fx_frames, false, check_files_exist, issues)
+		elif item.has("fx_frames") and not (item["fx_frames"] is Dictionary):
+			issues.append(_issue(CODE_INVALID_ANIMATION, entry.id, "'fx_frames' metadata must be a JSON object."))
 
 	return issues
 
@@ -191,13 +196,18 @@ static func _validate_path(entry: AssetEntry, check_files_exist: bool, issues: A
 		issues.append(_issue(CODE_MISSING_FILE, entry.id, "Asset file not found: %s" % entry.path))
 
 
-static func _validate_animation(entry: AssetEntry, check_files_exist: bool, issues: Array[Dictionary]) -> void:
-	var anim: Dictionary = entry.animation
+static func _validate_animation(
+	entry: AssetEntry,
+	anim: Dictionary,
+	require_character_state: bool,
+	check_files_exist: bool,
+	issues: Array[Dictionary]
+) -> void:
 	var state: String = str(anim.get("state", ""))
 	var direction: String = str(anim.get("direction", ""))
 	var fps: float = float(anim.get("fps", 0.0))
 
-	if entry.asset_type == "character" and not CharacterAnimationBuilder.is_standard_state(state):
+	if require_character_state and not CharacterAnimationBuilder.is_standard_state(state):
 		issues.append(_issue(
 			CODE_INVALID_ANIMATION,
 			entry.id,

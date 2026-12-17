@@ -1,14 +1,5790 @@
 {
-	"version": 1,
-	"supported_texture_formats": ["png", "webp"],
-	"standard_character_animations": [
-		"idle",
-		"walk",
-		"sit",
-		"bath",
-		"eat",
-		"sleep",
-		"happy"
-	],
-	"assets": []
+  "version": 1,
+  "supported_texture_formats": [
+    "png",
+    "webp"
+  ],
+  "standard_character_animations": [
+    "idle",
+    "walk",
+    "sit",
+    "bath",
+    "eat",
+    "sleep",
+    "happy"
+  ],
+  "assets": [
+    {
+      "id": "env_terrain_resort",
+      "type": "terrain",
+      "path": "res://assets/environment/terrain/env_terrain_resort.png",
+      "size": {
+        "w": 941,
+        "h": 1672
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 2.2966507177033493,
+        "y": 2.2966507177033493
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "env_bg_mountains",
+      "type": "background",
+      "path": "res://assets/environment/background/env_bg_mountains.png",
+      "size": {
+        "w": 2172,
+        "h": 724
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "splash",
+      "type": "branding",
+      "path": "res://assets/branding/splash.png",
+      "size": {
+        "w": 941,
+        "h": 1672
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "bld_hot_spring_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_hot_spring_lv1.png",
+      "size": {
+        "w": 272,
+        "h": 203
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.55,
+        "y": 1.55
+      },
+      "foot_margin_px": 4,
+      "building_id": "hot_spring",
+      "level": 1
+    },
+    {
+      "id": "bld_hot_spring_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_hot_spring_lv5.png",
+      "size": {
+        "w": 287,
+        "h": 213
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.55,
+        "y": 1.55
+      },
+      "foot_margin_px": 4,
+      "building_id": "hot_spring",
+      "level": 5
+    },
+    {
+      "id": "bld_hot_spring_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_hot_spring_lv10.png",
+      "size": {
+        "w": 311,
+        "h": 229
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.55,
+        "y": 1.55
+      },
+      "foot_margin_px": 4,
+      "building_id": "hot_spring",
+      "level": 10
+    },
+    {
+      "id": "bld_hot_spring_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_hot_spring_lv15.png",
+      "size": {
+        "w": 307,
+        "h": 232
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.55,
+        "y": 1.55
+      },
+      "foot_margin_px": 4,
+      "building_id": "hot_spring",
+      "level": 15
+    },
+    {
+      "id": "bld_hot_spring_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_hot_spring_lv20.png",
+      "size": {
+        "w": 323,
+        "h": 289
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.55,
+        "y": 1.55
+      },
+      "foot_margin_px": 4,
+      "building_id": "hot_spring",
+      "level": 20
+    },
+    {
+      "id": "bld_reception_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_reception_lv1.png",
+      "size": {
+        "w": 245,
+        "h": 195
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "reception",
+      "level": 1
+    },
+    {
+      "id": "bld_reception_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_reception_lv5.png",
+      "size": {
+        "w": 282,
+        "h": 219
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "reception",
+      "level": 5
+    },
+    {
+      "id": "bld_reception_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_reception_lv10.png",
+      "size": {
+        "w": 303,
+        "h": 230
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "reception",
+      "level": 10
+    },
+    {
+      "id": "bld_reception_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_reception_lv15.png",
+      "size": {
+        "w": 302,
+        "h": 239
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "reception",
+      "level": 15
+    },
+    {
+      "id": "bld_reception_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_reception_lv20.png",
+      "size": {
+        "w": 329,
+        "h": 274
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "reception",
+      "level": 20
+    },
+    {
+      "id": "bld_tea_house_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_tea_house_lv1.png",
+      "size": {
+        "w": 228,
+        "h": 189
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "tea_house",
+      "level": 1
+    },
+    {
+      "id": "bld_tea_house_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_tea_house_lv5.png",
+      "size": {
+        "w": 288,
+        "h": 204
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "tea_house",
+      "level": 5
+    },
+    {
+      "id": "bld_tea_house_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_tea_house_lv10.png",
+      "size": {
+        "w": 307,
+        "h": 224
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "tea_house",
+      "level": 10
+    },
+    {
+      "id": "bld_tea_house_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_tea_house_lv15.png",
+      "size": {
+        "w": 309,
+        "h": 242
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "tea_house",
+      "level": 15
+    },
+    {
+      "id": "bld_tea_house_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_tea_house_lv20.png",
+      "size": {
+        "w": 336,
+        "h": 263
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "tea_house",
+      "level": 20
+    },
+    {
+      "id": "bld_guest_house_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_guest_house_lv1.png",
+      "size": {
+        "w": 256,
+        "h": 169
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "guest_house",
+      "level": 1
+    },
+    {
+      "id": "bld_guest_house_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_guest_house_lv5.png",
+      "size": {
+        "w": 276,
+        "h": 184
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "guest_house",
+      "level": 5
+    },
+    {
+      "id": "bld_guest_house_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_guest_house_lv10.png",
+      "size": {
+        "w": 283,
+        "h": 210
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "guest_house",
+      "level": 10
+    },
+    {
+      "id": "bld_guest_house_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_guest_house_lv15.png",
+      "size": {
+        "w": 300,
+        "h": 228
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "guest_house",
+      "level": 15
+    },
+    {
+      "id": "bld_guest_house_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_guest_house_lv20.png",
+      "size": {
+        "w": 312,
+        "h": 248
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "guest_house",
+      "level": 20
+    },
+    {
+      "id": "bld_massage_house_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_massage_house_lv1.png",
+      "size": {
+        "w": 229,
+        "h": 174
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "massage_house",
+      "level": 1
+    },
+    {
+      "id": "bld_massage_house_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_massage_house_lv5.png",
+      "size": {
+        "w": 265,
+        "h": 198
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "massage_house",
+      "level": 5
+    },
+    {
+      "id": "bld_massage_house_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_massage_house_lv10.png",
+      "size": {
+        "w": 289,
+        "h": 217
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "massage_house",
+      "level": 10
+    },
+    {
+      "id": "bld_massage_house_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_massage_house_lv15.png",
+      "size": {
+        "w": 300,
+        "h": 231
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "massage_house",
+      "level": 15
+    },
+    {
+      "id": "bld_massage_house_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_massage_house_lv20.png",
+      "size": {
+        "w": 322,
+        "h": 252
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "massage_house",
+      "level": 20
+    },
+    {
+      "id": "bld_souvenir_shop_lv1",
+      "type": "building",
+      "path": "res://assets/buildings/bld_souvenir_shop_lv1.png",
+      "size": {
+        "w": 226,
+        "h": 156
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "souvenir_shop",
+      "level": 1
+    },
+    {
+      "id": "bld_souvenir_shop_lv5",
+      "type": "building",
+      "path": "res://assets/buildings/bld_souvenir_shop_lv5.png",
+      "size": {
+        "w": 269,
+        "h": 185
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "souvenir_shop",
+      "level": 5
+    },
+    {
+      "id": "bld_souvenir_shop_lv10",
+      "type": "building",
+      "path": "res://assets/buildings/bld_souvenir_shop_lv10.png",
+      "size": {
+        "w": 287,
+        "h": 203
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "souvenir_shop",
+      "level": 10
+    },
+    {
+      "id": "bld_souvenir_shop_lv15",
+      "type": "building",
+      "path": "res://assets/buildings/bld_souvenir_shop_lv15.png",
+      "size": {
+        "w": 310,
+        "h": 228
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "souvenir_shop",
+      "level": 15
+    },
+    {
+      "id": "bld_souvenir_shop_lv20",
+      "type": "building",
+      "path": "res://assets/buildings/bld_souvenir_shop_lv20.png",
+      "size": {
+        "w": 323,
+        "h": 248
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1.07,
+        "y": 1.07
+      },
+      "foot_margin_px": 4,
+      "building_id": "souvenir_shop",
+      "level": 20
+    },
+    {
+      "id": "dec_sakura",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_sakura.png",
+      "size": {
+        "w": 288,
+        "h": 260
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_maple",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_maple.png",
+      "size": {
+        "w": 291,
+        "h": 251
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_bamboo",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_bamboo.png",
+      "size": {
+        "w": 254,
+        "h": 271
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_hydrangea",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_hydrangea.png",
+      "size": {
+        "w": 277,
+        "h": 218
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_stone_lantern",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_stone_lantern.png",
+      "size": {
+        "w": 229,
+        "h": 269
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_bench",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_bench.png",
+      "size": {
+        "w": 268,
+        "h": 267
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_bridge",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_bridge.png",
+      "size": {
+        "w": 304,
+        "h": 200
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_lantern",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_lantern.png",
+      "size": {
+        "w": 186,
+        "h": 276
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "env_water_koi",
+      "type": "water",
+      "path": "res://assets/environment/water/env_water_koi.png",
+      "size": {
+        "w": 301,
+        "h": 206
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "env_water_falls",
+      "type": "water",
+      "path": "res://assets/environment/water/env_water_falls.png",
+      "size": {
+        "w": 299,
+        "h": 247
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "env_water_creek",
+      "type": "water",
+      "path": "res://assets/environment/water/env_water_creek.png",
+      "size": {
+        "w": 295,
+        "h": 254
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "dec_jizo",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_jizo.png",
+      "size": {
+        "w": 264,
+        "h": 231
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_fence",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_fence.png",
+      "size": {
+        "w": 291,
+        "h": 194
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "dec_rocks",
+      "type": "decoration",
+      "path": "res://assets/decorations/dec_rocks.png",
+      "size": {
+        "w": 286,
+        "h": 202
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 4
+    },
+    {
+      "id": "env_fg_sakura",
+      "type": "foreground",
+      "path": "res://assets/environment/foreground/env_fg_sakura.png",
+      "size": {
+        "w": 295,
+        "h": 236
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "env_fg_bamboo",
+      "type": "foreground",
+      "path": "res://assets/environment/foreground/env_fg_bamboo.png",
+      "size": {
+        "w": 286,
+        "h": 258
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_coin",
+      "type": "ui",
+      "path": "res://assets/ui/ui_coin.png",
+      "size": {
+        "w": 199,
+        "h": 202
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_gem",
+      "type": "ui",
+      "path": "res://assets/ui/ui_gem.png",
+      "size": {
+        "w": 203,
+        "h": 181
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_heart",
+      "type": "ui",
+      "path": "res://assets/ui/ui_heart.png",
+      "size": {
+        "w": 207,
+        "h": 181
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_leaf",
+      "type": "ui",
+      "path": "res://assets/ui/ui_leaf.png",
+      "size": {
+        "w": 183,
+        "h": 190
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_water",
+      "type": "ui",
+      "path": "res://assets/ui/ui_water.png",
+      "size": {
+        "w": 164,
+        "h": 204
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_home",
+      "type": "ui",
+      "path": "res://assets/ui/ui_home.png",
+      "size": {
+        "w": 225,
+        "h": 195
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_hammer",
+      "type": "ui",
+      "path": "res://assets/ui/ui_hammer.png",
+      "size": {
+        "w": 198,
+        "h": 199
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_shop",
+      "type": "ui",
+      "path": "res://assets/ui/ui_shop.png",
+      "size": {
+        "w": 211,
+        "h": 193
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_bag",
+      "type": "ui",
+      "path": "res://assets/ui/ui_bag.png",
+      "size": {
+        "w": 210,
+        "h": 198
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_collection",
+      "type": "ui",
+      "path": "res://assets/ui/ui_collection.png",
+      "size": {
+        "w": 206,
+        "h": 201
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_quest",
+      "type": "ui",
+      "path": "res://assets/ui/ui_quest.png",
+      "size": {
+        "w": 190,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_trophy",
+      "type": "ui",
+      "path": "res://assets/ui/ui_trophy.png",
+      "size": {
+        "w": 214,
+        "h": 190
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_settings",
+      "type": "ui",
+      "path": "res://assets/ui/ui_settings.png",
+      "size": {
+        "w": 211,
+        "h": 206
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_mail",
+      "type": "ui",
+      "path": "res://assets/ui/ui_mail.png",
+      "size": {
+        "w": 199,
+        "h": 155
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_gift",
+      "type": "ui",
+      "path": "res://assets/ui/ui_gift.png",
+      "size": {
+        "w": 212,
+        "h": 210
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_green",
+      "type": "ui_ninepatch",
+      "path": "res://assets/ui/ui_green.png",
+      "size": {
+        "w": 237,
+        "h": 117
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0,
+      "nine_patch_margins": {
+        "left": 56,
+        "right": 56,
+        "top": 28,
+        "bottom": 28
+      }
+    },
+    {
+      "id": "ui_yellow",
+      "type": "ui_ninepatch",
+      "path": "res://assets/ui/ui_yellow.png",
+      "size": {
+        "w": 233,
+        "h": 117
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0,
+      "nine_patch_margins": {
+        "left": 56,
+        "right": 56,
+        "top": 28,
+        "bottom": 28
+      }
+    },
+    {
+      "id": "ui_pink",
+      "type": "ui_ninepatch",
+      "path": "res://assets/ui/ui_pink.png",
+      "size": {
+        "w": 232,
+        "h": 117
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0,
+      "nine_patch_margins": {
+        "left": 56,
+        "right": 56,
+        "top": 28,
+        "bottom": 28
+      }
+    },
+    {
+      "id": "ui_panel",
+      "type": "ui_ninepatch",
+      "path": "res://assets/ui/ui_panel.png",
+      "size": {
+        "w": 238,
+        "h": 205
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0,
+      "nine_patch_margins": {
+        "left": 56,
+        "right": 56,
+        "top": 86,
+        "bottom": 28
+      }
+    },
+    {
+      "id": "ui_hud",
+      "type": "ui",
+      "path": "res://assets/ui/ui_hud.png",
+      "size": {
+        "w": 255,
+        "h": 93
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_map",
+      "type": "ui",
+      "path": "res://assets/ui/ui_map.png",
+      "size": {
+        "w": 216,
+        "h": 185
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_friends",
+      "type": "ui",
+      "path": "res://assets/ui/ui_friends.png",
+      "size": {
+        "w": 226,
+        "h": 161
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_video",
+      "type": "ui",
+      "path": "res://assets/ui/ui_video.png",
+      "size": {
+        "w": 205,
+        "h": 181
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_crown",
+      "type": "ui",
+      "path": "res://assets/ui/ui_crown.png",
+      "size": {
+        "w": 211,
+        "h": 168
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "ui_calendar",
+      "type": "ui",
+      "path": "res://assets/ui/ui_calendar.png",
+      "size": {
+        "w": 204,
+        "h": 186
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "logo_yumori",
+      "type": "branding",
+      "path": "res://assets/branding/logo_yumori.png",
+      "size": {
+        "w": 821,
+        "h": 539
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "app_icon",
+      "type": "branding",
+      "path": "res://assets/branding/app_icon.png",
+      "size": {
+        "w": 598,
+        "h": 594
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 1,
+        "y": 1
+      },
+      "foot_margin_px": 0
+    },
+    {
+      "id": "fx_steam",
+      "type": "effect",
+      "path": "res://assets/effects/fx_steam.png",
+      "size": {
+        "w": 912,
+        "h": 276
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 0.45,
+        "y": 0.45
+      },
+      "foot_margin_px": 0,
+      "fx_frames": {
+        "state": "steam",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 228,
+          "h": 276
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "fx_ripple",
+      "type": "effect",
+      "path": "res://assets/effects/fx_ripple.png",
+      "size": {
+        "w": 1212,
+        "h": 190
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 0.45,
+        "y": 0.45
+      },
+      "foot_margin_px": 0,
+      "fx_frames": {
+        "state": "ripple",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 303,
+          "h": 190
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "fx_petal",
+      "type": "effect",
+      "path": "res://assets/effects/fx_petal.png",
+      "size": {
+        "w": 632,
+        "h": 134
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 0.45,
+        "y": 0.45
+      },
+      "foot_margin_px": 0,
+      "fx_frames": {
+        "state": "petal",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 158,
+          "h": 134
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "fx_firefly",
+      "type": "effect",
+      "path": "res://assets/effects/fx_firefly.png",
+      "size": {
+        "w": 784,
+        "h": 168
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": {
+        "x": 0.45,
+        "y": 0.45
+      },
+      "foot_margin_px": 0,
+      "fx_frames": {
+        "state": "firefly",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 196,
+          "h": 168
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_idle.png",
+      "size": {
+        "w": 444,
+        "h": 156
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 111,
+          "h": 156
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_walk.png",
+      "size": {
+        "w": 460,
+        "h": 155
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 115,
+          "h": 155
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_sit.png",
+      "size": {
+        "w": 456,
+        "h": 162
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 114,
+          "h": 162
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_bath.png",
+      "size": {
+        "w": 616,
+        "h": 161
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 161
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_eat.png",
+      "size": {
+        "w": 472,
+        "h": 159
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 118,
+          "h": 159
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_sleep.png",
+      "size": {
+        "w": 620,
+        "h": 154
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 155,
+          "h": 154
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_rabbit_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_rabbit_happy.png",
+      "size": {
+        "w": 524,
+        "h": 199
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 131,
+          "h": 199
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_idle.png",
+      "size": {
+        "w": 488,
+        "h": 143
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 122,
+          "h": 143
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_walk.png",
+      "size": {
+        "w": 516,
+        "h": 143
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 129,
+          "h": 143
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_sit.png",
+      "size": {
+        "w": 504,
+        "h": 137
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 126,
+          "h": 137
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_bath.png",
+      "size": {
+        "w": 612,
+        "h": 136
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 153,
+          "h": 136
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_eat.png",
+      "size": {
+        "w": 476,
+        "h": 139
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 119,
+          "h": 139
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_sleep.png",
+      "size": {
+        "w": 624,
+        "h": 136
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 136
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_cat_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_cat_happy.png",
+      "size": {
+        "w": 536,
+        "h": 190
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 134,
+          "h": 190
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_idle.png",
+      "size": {
+        "w": 600,
+        "h": 163
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 150,
+          "h": 163
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_walk.png",
+      "size": {
+        "w": 624,
+        "h": 160
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 160
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_sit.png",
+      "size": {
+        "w": 588,
+        "h": 161
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 147,
+          "h": 161
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_bath.png",
+      "size": {
+        "w": 664,
+        "h": 162
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 166,
+          "h": 162
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_eat.png",
+      "size": {
+        "w": 568,
+        "h": 158
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 142,
+          "h": 158
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_sleep.png",
+      "size": {
+        "w": 676,
+        "h": 134
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 169,
+          "h": 134
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_shiba_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_shiba_happy.png",
+      "size": {
+        "w": 604,
+        "h": 195
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 151,
+          "h": 195
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_idle.png",
+      "size": {
+        "w": 508,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 127,
+          "h": 144
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_walk.png",
+      "size": {
+        "w": 532,
+        "h": 140
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 133,
+          "h": 140
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_sit.png",
+      "size": {
+        "w": 508,
+        "h": 135
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 127,
+          "h": 135
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_bath.png",
+      "size": {
+        "w": 644,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 161,
+          "h": 132
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_eat.png",
+      "size": {
+        "w": 540,
+        "h": 133
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 135,
+          "h": 133
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_sleep.png",
+      "size": {
+        "w": 620,
+        "h": 120
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 155,
+          "h": 120
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hamster_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_hamster_happy.png",
+      "size": {
+        "w": 564,
+        "h": 179
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 141,
+          "h": 179
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_idle.png",
+      "size": {
+        "w": 488,
+        "h": 154
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 122,
+          "h": 154
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_walk.png",
+      "size": {
+        "w": 504,
+        "h": 149
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 126,
+          "h": 149
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_sit.png",
+      "size": {
+        "w": 512,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 128,
+          "h": 147
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_bath.png",
+      "size": {
+        "w": 604,
+        "h": 152
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 151,
+          "h": 152
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_eat.png",
+      "size": {
+        "w": 544,
+        "h": 149
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 149
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_sleep.png",
+      "size": {
+        "w": 588,
+        "h": 137
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 147,
+          "h": 137
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_duck_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_duck_happy.png",
+      "size": {
+        "w": 552,
+        "h": 197
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 138,
+          "h": 197
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_idle.png",
+      "size": {
+        "w": 596,
+        "h": 157
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 149,
+          "h": 157
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_walk.png",
+      "size": {
+        "w": 604,
+        "h": 149
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 151,
+          "h": 149
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_sit.png",
+      "size": {
+        "w": 616,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 147
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_bath.png",
+      "size": {
+        "w": 636,
+        "h": 152
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 159,
+          "h": 152
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_eat.png",
+      "size": {
+        "w": 604,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 151,
+          "h": 145
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_sleep.png",
+      "size": {
+        "w": 648,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 162,
+          "h": 138
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_squirrel_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_squirrel_happy.png",
+      "size": {
+        "w": 640,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 160,
+          "h": 196
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_idle.png",
+      "size": {
+        "w": 600,
+        "h": 152
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 150,
+          "h": 152
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_walk.png",
+      "size": {
+        "w": 588,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 147,
+          "h": 148
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_sit.png",
+      "size": {
+        "w": 584,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 146,
+          "h": 145
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_bath.png",
+      "size": {
+        "w": 672,
+        "h": 140
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 168,
+          "h": 140
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_eat.png",
+      "size": {
+        "w": 620,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 155,
+          "h": 145
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_sleep.png",
+      "size": {
+        "w": 616,
+        "h": 128
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 128
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_hedgehog_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_hedgehog_happy.png",
+      "size": {
+        "w": 616,
+        "h": 191
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 191
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_idle.png",
+      "size": {
+        "w": 548,
+        "h": 165
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 137,
+          "h": 165
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_walk.png",
+      "size": {
+        "w": 556,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 139,
+          "h": 148
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_sit.png",
+      "size": {
+        "w": 544,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 145
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_bath.png",
+      "size": {
+        "w": 660,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 165,
+          "h": 142
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_eat.png",
+      "size": {
+        "w": 564,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 141,
+          "h": 142
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_sleep.png",
+      "size": {
+        "w": 652,
+        "h": 134
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 163,
+          "h": 134
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_bear_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_bear_happy.png",
+      "size": {
+        "w": 616,
+        "h": 195
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 195
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_idle.png",
+      "size": {
+        "w": 720,
+        "h": 170
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 180,
+          "h": 170
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_walk.png",
+      "size": {
+        "w": 832,
+        "h": 158
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 208,
+          "h": 158
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_sit.png",
+      "size": {
+        "w": 688,
+        "h": 178
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 172,
+          "h": 178
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_bath.png",
+      "size": {
+        "w": 928,
+        "h": 174
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 232,
+          "h": 174
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_eat.png",
+      "size": {
+        "w": 728,
+        "h": 175
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 182,
+          "h": 175
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_sleep.png",
+      "size": {
+        "w": 900,
+        "h": 184
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 225,
+          "h": 184
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_otter_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_otter_happy.png",
+      "size": {
+        "w": 852,
+        "h": 233
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 213,
+          "h": 233
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_idle.png",
+      "size": {
+        "w": 512,
+        "h": 153
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 128,
+          "h": 153
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_walk.png",
+      "size": {
+        "w": 564,
+        "h": 159
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 141,
+          "h": 159
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_sit.png",
+      "size": {
+        "w": 504,
+        "h": 149
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 126,
+          "h": 149
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_bath.png",
+      "size": {
+        "w": 580,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 145,
+          "h": 147
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_eat.png",
+      "size": {
+        "w": 504,
+        "h": 153
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 126,
+          "h": 153
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_sleep.png",
+      "size": {
+        "w": 584,
+        "h": 133
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 146,
+          "h": 133
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_fox_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_fox_happy.png",
+      "size": {
+        "w": 524,
+        "h": 181
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 131,
+          "h": 181
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_idle.png",
+      "size": {
+        "w": 600,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 150,
+          "h": 147
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_walk.png",
+      "size": {
+        "w": 616,
+        "h": 146
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 146
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_sit.png",
+      "size": {
+        "w": 604,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 151,
+          "h": 147
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_bath.png",
+      "size": {
+        "w": 676,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 169,
+          "h": 148
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_eat.png",
+      "size": {
+        "w": 564,
+        "h": 143
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 141,
+          "h": 143
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_sleep.png",
+      "size": {
+        "w": 652,
+        "h": 131
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 163,
+          "h": 131
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_red_panda_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_red_panda_happy.png",
+      "size": {
+        "w": 628,
+        "h": 194
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 157,
+          "h": 194
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_idle.png",
+      "size": {
+        "w": 568,
+        "h": 154
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 142,
+          "h": 154
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_walk.png",
+      "size": {
+        "w": 580,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 145,
+          "h": 148
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_sit.png",
+      "size": {
+        "w": 556,
+        "h": 143
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 139,
+          "h": 143
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_bath.png",
+      "size": {
+        "w": 672,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 168,
+          "h": 142
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_eat.png",
+      "size": {
+        "w": 536,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 134,
+          "h": 142
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_sleep.png",
+      "size": {
+        "w": 644,
+        "h": 130
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 161,
+          "h": 130
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_capybara_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_capybara_happy.png",
+      "size": {
+        "w": 628,
+        "h": 190
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 157,
+          "h": 190
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_idle.png",
+      "size": {
+        "w": 504,
+        "h": 163
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 126,
+          "h": 163
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_walk.png",
+      "size": {
+        "w": 544,
+        "h": 163
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 163
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_sit.png",
+      "size": {
+        "w": 520,
+        "h": 151
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 130,
+          "h": 151
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_bath.png",
+      "size": {
+        "w": 624,
+        "h": 153
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 153
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_eat.png",
+      "size": {
+        "w": 544,
+        "h": 157
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 157
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_sleep.png",
+      "size": {
+        "w": 628,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 157,
+          "h": 138
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_panda_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_panda_happy.png",
+      "size": {
+        "w": 536,
+        "h": 195
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 134,
+          "h": 195
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_idle.png",
+      "size": {
+        "w": 608,
+        "h": 161
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 152,
+          "h": 161
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_walk.png",
+      "size": {
+        "w": 592,
+        "h": 155
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 148,
+          "h": 155
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_sit.png",
+      "size": {
+        "w": 600,
+        "h": 140
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 150,
+          "h": 140
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_bath.png",
+      "size": {
+        "w": 672,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 168,
+          "h": 144
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_eat.png",
+      "size": {
+        "w": 644,
+        "h": 155
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 161,
+          "h": 155
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_sleep.png",
+      "size": {
+        "w": 624,
+        "h": 133
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 133
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_koala_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_koala_happy.png",
+      "size": {
+        "w": 616,
+        "h": 188
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 154,
+          "h": 188
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_idle.png",
+      "size": {
+        "w": 648,
+        "h": 175
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 162,
+          "h": 175
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_walk.png",
+      "size": {
+        "w": 488,
+        "h": 163
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 122,
+          "h": 163
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_sit.png",
+      "size": {
+        "w": 500,
+        "h": 162
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 125,
+          "h": 162
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_bath.png",
+      "size": {
+        "w": 636,
+        "h": 154
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 159,
+          "h": 154
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_eat.png",
+      "size": {
+        "w": 544,
+        "h": 156
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 156
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_sleep.png",
+      "size": {
+        "w": 612,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 153,
+          "h": 145
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_deer_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_deer_happy.png",
+      "size": {
+        "w": 540,
+        "h": 197
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 135,
+          "h": 197
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_idle.png",
+      "size": {
+        "w": 492,
+        "h": 149
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 123,
+          "h": 149
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_walk.png",
+      "size": {
+        "w": 508,
+        "h": 139
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 127,
+          "h": 139
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_sit.png",
+      "size": {
+        "w": 540,
+        "h": 123
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 135,
+          "h": 123
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_bath.png",
+      "size": {
+        "w": 628,
+        "h": 126
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 157,
+          "h": 126
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_eat.png",
+      "size": {
+        "w": 552,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 138,
+          "h": 132
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_sleep.png",
+      "size": {
+        "w": 580,
+        "h": 126
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 145,
+          "h": 126
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_penguin_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_penguin_happy.png",
+      "size": {
+        "w": 528,
+        "h": 184
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 132,
+          "h": 184
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_idle.png",
+      "size": {
+        "w": 592,
+        "h": 153
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 148,
+          "h": 153
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_walk.png",
+      "size": {
+        "w": 624,
+        "h": 144
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 144
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_sit.png",
+      "size": {
+        "w": 608,
+        "h": 160
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 152,
+          "h": 160
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_bath.png",
+      "size": {
+        "w": 624,
+        "h": 156
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 156
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_eat.png",
+      "size": {
+        "w": 588,
+        "h": 151
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 147,
+          "h": 151
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_sleep.png",
+      "size": {
+        "w": 624,
+        "h": 139
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 156,
+          "h": 139
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_arctic_fox_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_arctic_fox_happy.png",
+      "size": {
+        "w": 592,
+        "h": 205
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 148,
+          "h": 205
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_idle.png",
+      "size": {
+        "w": 544,
+        "h": 151
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 136,
+          "h": 151
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_walk.png",
+      "size": {
+        "w": 552,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 138,
+          "h": 148
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_sit.png",
+      "size": {
+        "w": 548,
+        "h": 161
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 137,
+          "h": 161
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_bath.png",
+      "size": {
+        "w": 632,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 158,
+          "h": 147
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_eat.png",
+      "size": {
+        "w": 552,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 138,
+          "h": 148
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_sleep.png",
+      "size": {
+        "w": 632,
+        "h": 140
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 158,
+          "h": 140
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_polar_bear_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_polar_bear_happy.png",
+      "size": {
+        "w": 580,
+        "h": 204
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 145,
+          "h": 204
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_idle.png",
+      "size": {
+        "w": 652,
+        "h": 157
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 163,
+          "h": 157
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_walk.png",
+      "size": {
+        "w": 628,
+        "h": 147
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 157,
+          "h": 147
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_sit.png",
+      "size": {
+        "w": 640,
+        "h": 151
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 160,
+          "h": 151
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_bath.png",
+      "size": {
+        "w": 668,
+        "h": 140
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 167,
+          "h": 140
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_eat.png",
+      "size": {
+        "w": 640,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 160,
+          "h": 142
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_sleep.png",
+      "size": {
+        "w": 660,
+        "h": 139
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 165,
+          "h": 139
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_lop_rabbit_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_lop_rabbit_happy.png",
+      "size": {
+        "w": 640,
+        "h": 191
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 160,
+          "h": 191
+        },
+        "fps": 7,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_idle",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_idle.png",
+      "size": {
+        "w": 588,
+        "h": 157
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "idle",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 147,
+          "h": 157
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_walk",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_walk.png",
+      "size": {
+        "w": 552,
+        "h": 154
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "walk",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 138,
+          "h": 154
+        },
+        "fps": 8,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_sit",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_sit.png",
+      "size": {
+        "w": 576,
+        "h": 148
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sit",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 144,
+          "h": 148
+        },
+        "fps": 4,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_bath",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_bath.png",
+      "size": {
+        "w": 644,
+        "h": 143
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "bath",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 161,
+          "h": 143
+        },
+        "fps": 5,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_eat",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_eat.png",
+      "size": {
+        "w": 572,
+        "h": 145
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "eat",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 143,
+          "h": 145
+        },
+        "fps": 6,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_sleep",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_sleep.png",
+      "size": {
+        "w": 640,
+        "h": 142
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "sleep",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 160,
+          "h": 142
+        },
+        "fps": 3,
+        "loop": true
+      }
+    },
+    {
+      "id": "chr_tanuki_happy",
+      "type": "character",
+      "path": "res://assets/characters/chr_tanuki_happy.png",
+      "size": {
+        "w": 596,
+        "h": 192
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "scale": {
+        "x": 0.65,
+        "y": 0.65
+      },
+      "foot_margin_px": 6,
+      "animation": {
+        "state": "happy",
+        "columns": 4,
+        "rows": 1,
+        "frame_count": 4,
+        "frame_size": {
+          "w": 149,
+          "h": 192
+        },
+        "fps": 7,
+        "loop": true
+      }
+    }
+  ]
 }

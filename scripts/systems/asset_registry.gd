@@ -99,10 +99,19 @@ func get_entries_by_type(asset_type: String) -> Array[AssetEntry]:
 
 
 func get_building_entry(building_id: String, level: int = 1) -> AssetEntry:
+	var best_at_or_below: AssetEntry = null
+	var lowest_available: AssetEntry = null
 	for entry: AssetEntry in get_entries_by_type("building"):
-		if entry.building_id == building_id and entry.level == level:
+		if entry.building_id != building_id:
+			continue
+		if entry.level == level:
 			return entry
-	return null
+		if entry.level <= level:
+			if best_at_or_below == null or entry.level > best_at_or_below.level:
+				best_at_or_below = entry
+		if lowest_available == null or entry.level < lowest_available.level:
+			lowest_available = entry
+	return best_at_or_below if best_at_or_below != null else lowest_available
 
 
 func get_environment_layer_entries(layer_type: String) -> Array[AssetEntry]:
@@ -197,7 +206,9 @@ func apply_to_world_layer(
 func apply_to_building_slot(
 	slot_manager: BuildingSlotManager,
 	building_id: String,
-	level: int = 1
+	level: int = 1,
+	target_display_width: float = 0.0,
+	visual_offset: Vector2 = Vector2.ZERO
 ) -> Sprite2D:
 	if slot_manager == null:
 		return null
@@ -214,7 +225,49 @@ func apply_to_building_slot(
 		return null
 
 	var sprite: Sprite2D = slot.set_building_texture(tex, entry.foot_margin_px)
+	if slot.visual_anchor != null:
+		slot.visual_anchor.position = visual_offset
 	if sprite != null:
-		sprite.scale = entry.scale
+		if target_display_width > 0.0 and tex.get_width() > 0:
+			var uniform_scale: float = target_display_width / float(tex.get_width())
+			sprite.scale = Vector2(uniform_scale, uniform_scale)
+		else:
+			sprite.scale = entry.scale
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	return sprite
+
+
+func build_character_sprite_frames(asset_id: String, target_frames: SpriteFrames = null) -> SpriteFrames:
+	var entry: AssetEntry = get_entry(asset_id)
+	if entry == null or entry.animation.is_empty():
+		return target_frames
+	var sheet: Texture2D = load_texture(asset_id)
+	if sheet == null:
+		return target_frames
+	return CharacterAnimationBuilder.build_from_asset_entry(entry, sheet, target_frames)
+
+
+func build_fx_sprite_frames(asset_id: String) -> SpriteFrames:
+	var entry: AssetEntry = get_entry(asset_id)
+	if entry == null or entry.fx_frames.is_empty():
+		return null
+	var sheet: Texture2D = load_texture(asset_id)
+	if sheet == null:
+		return null
+
+	var fx: Dictionary = entry.fx_frames
+	var columns: int = int(fx.get("columns", 1))
+	var rows: int = int(fx.get("rows", 1))
+	var frame_count: int = int(fx.get("frame_count", columns * rows))
+	var fps: float = float(fx.get("fps", 6.0))
+	var loop: bool = bool(fx.get("loop", true))
+	var cell_size := Vector2i.ZERO
+	if fx.has("frame_size") and fx["frame_size"] is Dictionary:
+		var fs: Dictionary = fx["frame_size"]
+		cell_size = Vector2i(int(fs.get("w", fs.get("width", 0))), int(fs.get("h", fs.get("height", 0))))
+
+	var frames := SpriteFrames.new()
+	var ok: bool = CharacterAnimationBuilder.add_spritesheet_animation(
+		frames, &"default", sheet, columns, rows, frame_count, fps, loop, cell_size
+	)
+	return frames if ok else null

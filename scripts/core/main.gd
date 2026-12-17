@@ -35,6 +35,16 @@ func _setup_world_foundation() -> void:
 	asset_registry.load_from_json()
 	WorldCoordinates.enforce_y_sort_hierarchy(world_root)
 
+	WorldVisualLoader.load_world_visuals(
+		asset_registry,
+		terrain_layer,
+		water_layer,
+		entities_root,
+		building_slot_manager,
+		foreground_layer,
+		effects_layer
+	)
+
 	main_camera.ui_layer = ui_layer
 	main_camera.set_world_bounds(world_coordinates.world_bounds)
 	if not main_camera.world_tapped.is_connected(_on_world_tapped):

@@ -29,6 +29,14 @@
 - [x] **Asset Validator Tool**: Implemented `AssetValidator` (`scripts/utils/asset_validator.gd`) and CLI runner `tests/validate_assets.gd` checking missing files, duplicate IDs, invalid paths/extensions, invalid animation frames, and invalid metadata.
 - [x] **Documentation & Verification**: Created `docs/ASSET_SPECIFICATION.md`, verified asset pipeline with `tests/test_asset_pipeline.gd` and `tests/validate_assets.gd`, and passed full Phase 1.1 & 1.2 regression tests.
 
+## Phase 2.2: Official Artwork Integration (Yumori 2.1) — Completed
+
+- [x] **Source Isolation**: Added `Yumori-2.1-Godot/.gdignore` and added `/Yumori-2.1-Godot/` to `.gitignore`; preserved `project.godot` and kept source folder intact pending user confirmation.
+- [x] **Assets & Metadata Merged**: Integrated all **220** approved PNG textures into `assets/` (`branding`, `environment/*`, `buildings`, `characters`, `decorations`, `effects`, `ui`) and merged all 220 metadata entries into `data/asset_registry.json` with 0 conflicts.
+- [x] **Pipeline Extensions**: Added `fx_frames` support and validation in `AssetEntry`, `AssetRegistry`, and `AssetValidator`; added building milestone level fallback (`1, 5, 10, 15, 20`) and `build_character_sprite_frames()` / `build_fx_sprite_frames()` helpers.
+- [x] **World Visual Assembly**: Created data-driven `data/world_props.json` and `WorldVisualLoader` (`scripts/systems/world_visual_loader.gd`) wired into `Main` (`TerrainLayer`, `WaterLayer`, Y-sorted `WorldRoot/Entities`, unlocked `BuildingSlots`, `ForegroundLayer`, animated `EffectsLayer`).
+- [x] **Verification**: Verified all 220 textures, 560 character animation frames (20 guests × 7 states × 4 frames), 16 FX frames, `validate_assets.gd`, and full Phase 1.1–1.3 regression suites.
+
 ## Next Steps
 
-- Deliver `docs/ASSET_SPECIFICATION.md` to the artwork team and await approval for the next phase.
+- Confirm artwork integration in Godot Editor (F5) before removing the source `Yumori-2.1-Godot/` folder, then proceed to the next approved phase.
