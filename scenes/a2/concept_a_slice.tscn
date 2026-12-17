@@ -142,7 +142,7 @@ nav_obstacle_radius = 0.55
 [node name="InterestPoints" type="Node3D" parent="."]
 
 [node name="Entrance_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.0, 0, 15.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, 15.6)
 script = ExtResource("9_ip")
 point_id = "entrance_main"
 point_type = 0
@@ -172,7 +172,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, -5.65)
 script = ExtResource("9_ip")
 point_id = "scenic_waterfall"
 point_type = 4
-capacity = 2
 
 [node name="Wander_Plaza" type="Node3D" parent="InterestPoints"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0, 5.6)
