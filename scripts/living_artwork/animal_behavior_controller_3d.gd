@@ -75,9 +75,9 @@ func setup(
 	_ai_tick_accum = fmod(float(stagger_index) * 0.043, ai_tick_interval)
 
 	if _nav_agent != null:
-		_nav_agent.path_desired_distance = 0.75
-		_nav_agent.target_desired_distance = maxf(arrival_distance, 0.75)
-		_nav_agent.path_height_offset = 0.0
+		_nav_agent.path_desired_distance = 1.15
+		_nav_agent.target_desired_distance = maxf(arrival_distance, 0.85)
+		_nav_agent.path_height_offset = -0.5
 		_nav_agent.avoidance_enabled = false
 
 	if not fsm.state_changed.is_connected(_on_fsm_state_changed):
@@ -349,17 +349,34 @@ func _step_movement(dt: float) -> void:
 
 	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-7.5 * dt))
 	var next_world: Vector3 = _animal.position + _velocity * dt
-	next_world.y = 0.0
+	next_world.y = _animal.position.y
 
-	# Clamp movement softly onto valid NavigationMesh so separation never pushes an animal into obstacles
+	# Clamp XZ softly onto valid NavigationMesh (never pulling animals into water or obstacles)
 	if _is_nav_map_ready(nav_map):
 		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
-		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.2:
+		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.25:
 			next_world.x = clamped.x
 			next_world.z = clamped.z
 
+	# Sample exact ground / arched bridge deck elevation (eliminates Recast +0.5m Y offset & bridge stuttering!)
+	var target_y: float = _sample_walkable_elevation(next_world)
+	next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
+
 	_animal.position = next_world
 	_update_facing_from_velocity()
+
+
+func _sample_walkable_elevation(world_pos: Vector3) -> float:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return 0.0
+	var best_y: float = 0.0
+	for node: Node in tree.get_nodes_in_group("master_bridges_3d"):
+		if node.has_method("get_deck_elevation_at"):
+			var elev: float = float(node.call("get_deck_elevation_at", world_pos))
+			if elev > best_y:
+				best_y = elev
+	return best_y
 
 
 func _check_navigation_health(tick_dt: float) -> void:

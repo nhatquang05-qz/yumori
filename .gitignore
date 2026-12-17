@@ -3,6 +3,7 @@
 *.translation
 /Yumori-2.1-Godot/
 /Yumori-Onsen-2.4.2/
+/Yumori-Master-Asset-Pack/
 
 # Android & export artifacts
 /android/

@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/master_world/master_bridge_3d.gd" id="1"]
+
+[node name="MasterBridge3D" type="Node3D"]
+script = ExtResource("1")
+bridge_texture_path = "res://assets/master_world/props/wooden_bridge.png"
+span_length = 4.6
+deck_width = 2.0
+arch_height = 0.68
+artwork_width = 4.9

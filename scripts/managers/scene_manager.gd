@@ -4,7 +4,8 @@ extends Node
 ## Prevents overlapping transitions and validates scene paths before switching.
 
 const BOOT_SCENE_PATH: String = "res://scenes/boot/boot.tscn"
-const MAIN_SCENE_PATH: String = "res://scenes/world/main.tscn"
+const MAIN_SCENE_PATH: String = "res://scenes/master_world/master_onsen_world.tscn"
+const LEGACY_2D_MAIN_SCENE_PATH: String = "res://scenes/world/main.tscn"
 
 var _is_transitioning: bool = false
 var _current_scene_path: String = ""

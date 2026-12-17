@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/master_world/reception_booth_3d.gd" id="1"]
+
+[node name="ReceptionBooth3D" type="Node3D"]
+script = ExtResource("1")
+booth_width = 4.6

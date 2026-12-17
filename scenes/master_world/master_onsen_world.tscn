@@ -1,0 +1,476 @@
+[gd_scene load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scripts/master_world/master_onsen_world.gd" id="1_world"]
+[ext_resource type="Script" uid="uid://dl6v7e51pkbs7" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam"]
+[ext_resource type="Script" uid="uid://cnnugma4o02aq" path="res://scripts/hybrid_3d/hybrid_environment_3d.gd" id="3_env"]
+[ext_resource type="Script" path="res://scripts/systems/wind_manager.gd" id="4_wind"]
+[ext_resource type="Script" path="res://scripts/living_artwork/interest_point_registry_3d.gd" id="5_ipreg"]
+[ext_resource type="Script" path="res://scripts/living_artwork/guest_spawner_3d.gd" id="6_spawner"]
+[ext_resource type="Script" path="res://scripts/master_world/master_resort_director_3d.gd" id="7_director"]
+[ext_resource type="Script" path="res://scripts/master_world/master_river_3d.gd" id="8_river"]
+[ext_resource type="Script" path="res://scripts/living_artwork/living_artwork_prop_3d.gd" id="9_prop"]
+[ext_resource type="Script" path="res://scripts/living_artwork/interest_point_3d.gd" id="10_ip"]
+[ext_resource type="PackedScene" path="res://scenes/master_world/main_onsen_pool_3d.tscn" id="11_onsen"]
+[ext_resource type="PackedScene" path="res://scenes/master_world/reception_booth_3d.tscn" id="12_reception"]
+[ext_resource type="PackedScene" path="res://scenes/master_world/tea_house_3d.tscn" id="13_tea"]
+[ext_resource type="PackedScene" path="res://scenes/master_world/food_stall_3d.tscn" id="14_food"]
+[ext_resource type="PackedScene" path="res://scenes/master_world/master_bridge_3d.tscn" id="15_bridge"]
+[ext_resource type="PackedScene" path="res://scenes/living_artwork/living_sakura_25d.tscn" id="16_sakura"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_Master"]
+sky_top_color = Color(0.46, 0.68, 0.88, 1)
+sky_horizon_color = Color(0.84, 0.90, 0.88, 1)
+ground_bottom_color = Color(0.22, 0.34, 0.22, 1)
+ground_horizon_color = Color(0.46, 0.58, 0.42, 1)
+
+[sub_resource type="Sky" id="Sky_Master"]
+sky_material = SubResource("SkyMat_Master")
+
+[sub_resource type="Environment" id="Env_Master"]
+background_mode = 2
+sky = SubResource("Sky_Master")
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.97, 1, 1)
+ambient_light_energy = 0.44
+tonemap_mode = 0
+tonemap_exposure = 0.96
+glow_enabled = false
+
+[sub_resource type="LabelSettings" id="LabelSettings_Master"]
+font_size = 14
+outline_size = 3
+outline_color = Color(0.14, 0.11, 0.12, 0.88)
+
+[node name="MasterOnsenWorld" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="HybridCamera3D" type="Node3D" parent="."]
+script = ExtResource("2_cam")
+default_ortho_size = 17.5
+min_ortho_size = 8.0
+max_ortho_size = 30.0
+world_bounds_xz = Rect2(-19, -19, 38, 38)
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 18, 0)
+light_color = Color(0.99, 0.99, 1, 1)
+light_energy = 0.42
+shadow_enabled = true
+shadow_opacity = 0.35
+shadow_blur = 2.2
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_Master")
+
+[node name="HybridEnvironment3D" type="Node3D" parent="."]
+script = ExtResource("3_env")
+auto_advance_time = false
+
+[node name="WindManager" type="Node" parent="."]
+script = ExtResource("4_wind")
+base_strength = 1.0
+gust_strength = 0.3
+gust_frequency = 0.22
+wind_speed_scale = 1.0
+
+[node name="InterestPointRegistry3D" type="Node" parent="."]
+script = ExtResource("5_ipreg")
+
+[node name="GuestSpawner3D" type="Node" parent="."]
+script = ExtResource("6_spawner")
+max_concurrent_guests = 10
+initial_guest_count = 7
+
+[node name="MasterResortDirector3D" type="Node" parent="."]
+script = ExtResource("7_director")
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+
+[node name="TerrainMesh" type="MeshInstance3D" parent="NavigationRegion3D"]
+
+[node name="TerrainBody" type="StaticBody3D" parent="NavigationRegion3D/TerrainMesh"]
+
+[node name="WaterSystem" type="Node3D" parent="."]
+
+[node name="MasterRiver3D" type="Node3D" parent="WaterSystem"]
+script = ExtResource("8_river")
+river_width = 3.2
+flow_speed = 1.15
+
+[node name="Waterfall_NorthUpper" type="Node3D" parent="WaterSystem"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.8, -19.5)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/waterfall.png"
+world_width = 8.4
+living_mode = 3
+collision_radius = 2.4
+nav_obstacle_radius = 2.8
+
+[node name="Waterfall_NorthMid" type="Node3D" parent="WaterSystem"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.0, -14.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/environment/water/env_water_falls.png"
+world_width = 5.6
+living_mode = 3
+collision_radius = 1.6
+nav_obstacle_radius = 2.0
+
+[node name="KoiPond_SE" type="Node3D" parent="WaterSystem"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 0.0, 12.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/environment/water/env_water_koi.png"
+world_width = 6.2
+living_mode = 2
+lay_flat_on_ground = true
+cast_dynamic_shadow = false
+add_contact_shadow = false
+nav_obstacle_radius = 2.0
+
+[node name="Bridges" type="Node3D" parent="WaterSystem"]
+
+[node name="Bridge_Center" parent="WaterSystem/Bridges" instance=ExtResource("15_bridge")]
+transform = Transform3D(0.9816, 0, -0.1908, 0, 1, 0, 0.1908, 0, 0.9816, 4.65, 0, 4.2)
+bridge_texture_path = "res://assets/master_world/props/wooden_bridge.png"
+span_length = 5.8
+deck_width = 2.8
+arch_height = 0.55
+artwork_width = 5.6
+
+[node name="Bridge_SouthEast_Red" parent="WaterSystem/Bridges" instance=ExtResource("15_bridge")]
+transform = Transform3D(0.9588, 0, 0.284, 0, 1, 0, -0.284, 0, 0.9588, 4.85, 0, 12.5)
+bridge_texture_path = "res://assets/master_world/props/red_bridge.png"
+span_length = 5.8
+deck_width = 2.8
+arch_height = 0.55
+artwork_width = 5.8
+
+[node name="Buildings" type="Node3D" parent="."]
+
+[node name="MainOnsenPool3D" parent="Buildings" instance=ExtResource("11_onsen")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0, -4.6)
+
+[node name="Bathhouse_Back" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0, -9.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/bathhouse.png"
+world_width = 6.2
+collision_radius = 1.8
+nav_obstacle_radius = 2.2
+
+[node name="ReceptionBooth3D" parent="Buildings" instance=ExtResource("12_reception")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0, 1.8)
+
+[node name="TeaHouse3D" parent="Buildings" instance=ExtResource("13_tea")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0, 6.2)
+
+[node name="FoodStall3D" parent="Buildings" instance=ExtResource("14_food")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.4, 0, 9.6)
+
+[node name="EntranceGate_South" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0, 14.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/entrance.png"
+world_width = 5.2
+collision_radius = 0.0
+nav_obstacle_radius = 0.0
+
+[node name="Ryokan_East" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.2, 0, -4.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/ryokan.png"
+world_width = 8.4
+collision_radius = 2.6
+nav_obstacle_radius = 3.0
+
+[node name="MassageHouse_East" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 0, 2.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/massage.png"
+world_width = 5.4
+collision_radius = 1.6
+nav_obstacle_radius = 2.0
+
+[node name="FoxShrine_NE" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.2, 0.5, -14.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/fox_shrine.png"
+world_width = 5.6
+collision_radius = 1.8
+nav_obstacle_radius = 2.2
+
+[node name="Watermill_NW" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 0, -13.6)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/buildings/watermill.png"
+world_width = 5.4
+collision_radius = 1.6
+nav_obstacle_radius = 2.0
+
+[node name="ZenGarden_East" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 0, 0.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/zen_garden.png"
+world_width = 5.2
+lay_flat_on_ground = true
+cast_dynamic_shadow = false
+add_contact_shadow = false
+nav_obstacle_radius = 1.6
+
+[node name="Vegetation" type="Node3D" parent="."]
+
+[node name="Sakura_WestGarden1" parent="Vegetation" instance=ExtResource("16_sakura")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.6, 0, -3.2)
+tree_width = 5.2
+
+[node name="Sakura_WestGarden2" parent="Vegetation" instance=ExtResource("16_sakura")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.4, 0, 2.2)
+tree_width = 4.8
+
+[node name="Sakura_CenterOnsen" parent="Vegetation" instance=ExtResource("16_sakura")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0, -7.4)
+tree_width = 5.4
+
+[node name="Sakura_SouthWest" parent="Vegetation" instance=ExtResource("16_sakura")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0, 12.6)
+tree_width = 4.4
+
+[node name="WeepingSakura_SE" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.8, 0, 10.6)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/weeping_sakura.png"
+world_width = 5.4
+living_mode = 5
+collision_radius = 0.55
+nav_obstacle_radius = 0.85
+
+[node name="Maple_NE1" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.6, 0, -13.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_maple.png"
+world_width = 4.8
+living_mode = 1
+collision_radius = 0.5
+nav_obstacle_radius = 0.8
+sway_amplitude = 0.08
+emit_falling_leaves = true
+
+[node name="Maple_NE2" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.6, 0, -10.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_maple.png"
+world_width = 4.6
+living_mode = 1
+collision_radius = 0.5
+nav_obstacle_radius = 0.8
+sway_amplitude = 0.08
+emit_falling_leaves = true
+
+[node name="Maple_South" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0, 7.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_maple.png"
+world_width = 4.2
+living_mode = 1
+collision_radius = 0.45
+nav_obstacle_radius = 0.75
+sway_amplitude = 0.08
+emit_falling_leaves = true
+
+[node name="Bamboo_NW1" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.8, 0, -15.4)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/bamboo.png"
+world_width = 5.2
+living_mode = 4
+collision_radius = 0.7
+nav_obstacle_radius = 1.0
+
+[node name="Bamboo_NW2" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.2, 0, -18.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/bamboo.png"
+world_width = 5.0
+living_mode = 4
+collision_radius = 0.7
+nav_obstacle_radius = 1.0
+
+[node name="Bamboo_North" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 0, -18.6)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/bamboo.png"
+world_width = 4.8
+living_mode = 4
+collision_radius = 0.65
+nav_obstacle_radius = 0.95
+
+[node name="Pine_North" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 0, -18.2)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/pine.png"
+world_width = 5.6
+living_mode = 0
+collision_radius = 0.7
+nav_obstacle_radius = 1.0
+
+[node name="Hydrangea_Center1" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0, -1.6)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_hydrangea.png"
+world_width = 2.0
+living_mode = 5
+
+[node name="Hydrangea_GateL" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 0, 14.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_hydrangea.png"
+world_width = 2.1
+living_mode = 5
+
+[node name="Hydrangea_GateR" type="Node3D" parent="Vegetation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 14.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/decorations/dec_hydrangea.png"
+world_width = 2.1
+living_mode = 5
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Torii_NE" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 0, -10.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/torii.png"
+world_width = 4.2
+
+[node name="FoxStatue_NE" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 0, -12.6)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/fox_statue.png"
+world_width = 1.7
+collision_radius = 0.4
+nav_obstacle_radius = 0.6
+
+[node name="TeaTable_West" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.6, 0, 1.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/tea_table.png"
+world_width = 2.8
+collision_radius = 0.65
+nav_obstacle_radius = 0.9
+
+[node name="MossRocks_1" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0, -2.4)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/nature/moss_rocks.png"
+world_width = 2.6
+collision_radius = 0.7
+nav_obstacle_radius = 0.95
+
+[node name="StoneLantern_1" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0, 4.4)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/stone_lantern.png"
+world_width = 1.5
+collision_radius = 0.32
+nav_obstacle_radius = 0.5
+
+[node name="StoneLantern_2" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 9.8)
+script = ExtResource("9_prop")
+texture_path = "res://assets/master_world/props/stone_lantern.png"
+world_width = 1.5
+collision_radius = 0.32
+nav_obstacle_radius = 0.5
+
+[node name="InterestPoints" type="Node3D" parent="."]
+
+[node name="Entrance_SouthGate" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0, 16.4)
+script = ExtResource("10_ip")
+point_id = "entrance_main"
+point_type = 0
+capacity = 6
+
+[node name="Exit_SouthGate" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 0, 16.8)
+script = ExtResource("10_ip")
+point_id = "exit_main"
+point_type = 1
+capacity = 6
+
+[node name="Wander_CentralPlaza" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 3.6)
+script = ExtResource("10_ip")
+point_id = "wander_central_plaza"
+point_type = 2
+capacity = 3
+
+[node name="Wander_EastBridgeLanding" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 0, 4.2)
+script = ExtResource("10_ip")
+point_id = "wander_east_bridge"
+point_type = 2
+capacity = 2
+
+[node name="Wander_SouthWestLane" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0, 8.2)
+script = ExtResource("10_ip")
+point_id = "wander_sw_lane"
+point_type = 2
+capacity = 2
+
+[node name="Rest_SakuraPicnic" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.2, 0, 2.8)
+script = ExtResource("10_ip")
+point_id = "rest_sakura_picnic"
+point_type = 3
+capacity = 2
+interaction_duration_min = 4.5
+interaction_duration_max = 8.5
+preferred_animation = "sit"
+
+[node name="Rest_ZenGarden" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0, -1.8)
+script = ExtResource("10_ip")
+point_id = "rest_zen_garden"
+point_type = 3
+capacity = 2
+interaction_duration_min = 5.0
+interaction_duration_max = 8.5
+preferred_animation = "sleep"
+
+[node name="Scenic_Waterfall" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, -11.4)
+script = ExtResource("10_ip")
+point_id = "scenic_waterfall"
+point_type = 4
+capacity = 2
+interaction_duration_min = 3.5
+interaction_duration_max = 6.5
+preferred_animation = "happy"
+
+[node name="Scenic_KoiPond" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0, 11.4)
+script = ExtResource("10_ip")
+point_id = "scenic_koi_pond"
+point_type = 4
+capacity = 2
+interaction_duration_min = 3.5
+interaction_duration_max = 6.5
+preferred_animation = "happy"
+
+[node name="AnimalsRoot" type="Node3D" parent="."]
+
+[node name="EffectsRoot" type="Node3D" parent="."]
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HudLabel" type="Label" parent="UILayer"]
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 700.0
+offset_bottom = 78.0
+text = "Yumori Master Onsen Resort"
+label_settings = SubResource("LabelSettings_Master")

@@ -1,0 +1,304 @@
+class_name MasterOnsenWorld
+extends Node3D
+
+## Yumori — Official Master Map Reconstruction (2.5D Living Artwork in 3D Isometric Space).
+## Expansive multi-zone Japanese Mountain Onsen Resort matching vast_japanese_mountain_onsen_world_map.png:
+##  - Center: Main 8-Seat Onsen Pool + Bear Reception Booth
+##  - North: Multi-tier Waterfall & Mountain Cliffs feeding the wide River
+##  - Northwest: Bamboo Forest & Private Bath Pavilion
+##  - Northeast: Fox Shrine, Torii Gate & Autumn Maple Woods
+##  - West: Sakura Garden & Relaxation Zone
+##  - East: Ryokan Inn & Zen Rock Garden + Massage Pavilion
+##  - Southwest: Food Stall (Shiba Chef) & Shopping Lane
+##  - Southeast: Koi Pond & Tea House (Cat Tea Master)
+##  - South: Main Onsen Entrance Gate & Welcoming Plaza
+##
+## All buildings, bridges, rivers, vegetation, props, and InterestPoint3D markers live as
+## Editor-editable modular scenes in master_onsen_world.tscn (zero hardcoded world layouts in GDScript).
+
+const MASTER_TERRAIN_SHADER: String = "res://shaders/master_world/master_terrain.gdshader"
+const WOODLAND_TEX: String = "res://assets/master_world/terrain/woodland_floor.png"
+const MOSS_OCHRE_TEX: String = "res://assets/master_world/terrain/moss_ochre_ground.png"
+
+@onready var camera_rig: HybridCamera3D = $HybridCamera3D
+@onready var sun_light: DirectionalLight3D = $SunLight
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var env_3d: HybridEnvironment3D = $HybridEnvironment3D
+@onready var wind_manager: WindManager = $WindManager
+@onready var interest_point_registry: InterestPointRegistry3D = $InterestPointRegistry3D
+@onready var guest_spawner: GuestSpawner3D = $GuestSpawner3D
+@onready var resort_director: MasterResortDirector3D = $MasterResortDirector3D
+@onready var nav_region: NavigationRegion3D = $NavigationRegion3D
+@onready var terrain_mesh: MeshInstance3D = $NavigationRegion3D/TerrainMesh
+@onready var terrain_body: StaticBody3D = $NavigationRegion3D/TerrainMesh/TerrainBody
+@onready var river_3d: MasterRiver3D = $WaterSystem/MasterRiver3D
+@onready var bridges_root: Node3D = $WaterSystem/Bridges
+@onready var buildings_root: Node3D = $Buildings
+@onready var vegetation_root: Node3D = $Vegetation
+@onready var props_root: Node3D = $Props
+@onready var animals_root: Node3D = $AnimalsRoot
+@onready var effects_root: Node3D = $EffectsRoot
+@onready var hud_label: Label = $UILayer/HudLabel
+
+var _terrain_shader_mat: ShaderMaterial = null
+var _fireflies: GPUParticles3D = null
+var _phase_cycle_idx: int = 1
+var asset_registry: AssetRegistry = AssetRegistry.new()
+var animal_database: AnimalDatabase = AnimalDatabase.new()
+
+
+func _ready() -> void:
+	asset_registry.load_from_json()
+	animal_database.load_from_json()
+
+	_setup_multi_tier_terrain()
+	_register_scene_night_lights()
+	_bake_master_navigation_3d()
+
+	env_3d.setup(sun_light, world_env)
+	env_3d.set_time_phase(HybridEnvironment3D.TimePhase.DAY)
+	_apply_soft_daylight_calibration()
+	_setup_ambient_fireflies()
+
+	if wind_manager != null:
+		wind_manager.register_foliage_3d(self)
+
+	# Scan ALL Editor-placed InterestPoint3D nodes across the entire Master World (buildings + plazas!)
+	interest_point_registry.scan_container(self)
+
+	guest_spawner.guest_spawned.connect(func(_id: String, _sp: String) -> void: _refresh_hud())
+	guest_spawner.guest_left.connect(func(_id: String) -> void: _refresh_hud())
+	guest_spawner.setup(animals_root, interest_point_registry, asset_registry, animal_database)
+
+	var reception: ReceptionBooth3D = buildings_root.get_node_or_null("ReceptionBooth3D") as ReceptionBooth3D
+	var onsen: MainOnsenPool3D = buildings_root.get_node_or_null("MainOnsenPool3D") as MainOnsenPool3D
+	var tea: DiningStall3D = buildings_root.get_node_or_null("TeaHouse3D") as DiningStall3D
+	var ramen: DiningStall3D = buildings_root.get_node_or_null("FoodStall3D") as DiningStall3D
+	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen)
+
+	_refresh_hud()
+
+
+func _process(_delta: float) -> void:
+	if _fireflies != null and env_3d != null:
+		_fireflies.emitting = env_3d.night_factor > 0.15 or env_3d.current_phase == HybridEnvironment3D.TimePhase.DUSK
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var ke: InputEventKey = event as InputEventKey
+		match ke.keycode:
+			KEY_1:
+				wind_manager.set_wind_strength(0.0)
+				wind_manager.set_wind_speed(0.0)
+				_refresh_hud()
+			KEY_2:
+				wind_manager.set_wind_strength(1.0)
+				wind_manager.set_wind_speed(1.0)
+				_refresh_hud()
+			KEY_3:
+				wind_manager.set_wind_strength(1.7)
+				wind_manager.set_wind_speed(1.5)
+				_refresh_hud()
+			KEY_T:
+				_phase_cycle_idx = (_phase_cycle_idx + 1) % 4
+				env_3d.set_time_phase(_phase_cycle_idx as HybridEnvironment3D.TimePhase)
+				if _phase_cycle_idx == int(HybridEnvironment3D.TimePhase.DAY):
+					_apply_soft_daylight_calibration()
+				_refresh_hud()
+
+
+func apply_wind_state(_speed_scale: float, strength: float, _direction: Vector3) -> void:
+	if _terrain_shader_mat != null:
+		_terrain_shader_mat.set_shader_parameter("wind_strength", maxf(0.0, strength))
+
+
+func _setup_multi_tier_terrain() -> void:
+	# Expansive 88m x 88m hand-painted terrain (far beyond camera pan bounds so sky edges NEVER show!)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(88.0, 88.0)
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 24
+	terrain_mesh.mesh = plane
+
+	if ResourceLoader.exists(MASTER_TERRAIN_SHADER) and ResourceLoader.exists(WOODLAND_TEX) and ResourceLoader.exists(MOSS_OCHRE_TEX):
+		_terrain_shader_mat = ShaderMaterial.new()
+		_terrain_shader_mat.shader = load(MASTER_TERRAIN_SHADER) as Shader
+		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(WOODLAND_TEX))
+		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(MOSS_OCHRE_TEX))
+		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.085)
+		_terrain_shader_mat.set_shader_parameter("wind_strength", 1.0)
+		terrain_mesh.material_override = _terrain_shader_mat
+
+	if terrain_body.get_child_count() == 0:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(88.0, 0.2, 88.0)
+		col.shape = box
+		col.position = Vector3(0.0, -0.1, 0.0)
+		terrain_body.add_child(col)
+
+
+func _bake_master_navigation_3d() -> void:
+	## Builds a true 3D NavigationMesh from:
+	##  1. Walkable courtyard ground (with river & building/tree/onsen footprints carved out)
+	##  2. Real elevated arched bridge decks (MasterBridge3D) seamlessly connecting both river banks!
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.agent_radius = 0.50
+	nav_mesh.agent_height = 1.50
+	nav_mesh.agent_max_climb = 0.50
+	nav_mesh.agent_max_slope = 42.0
+	nav_mesh.cell_size = 0.25
+	nav_mesh.cell_height = 0.25
+
+	var source := NavigationMeshSourceGeometryData3D.new()
+	var h: float = 24.0
+	var ground_faces := PackedVector3Array([
+		Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h),
+		Vector3(-h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h),
+	])
+	source.add_faces(ground_faces, Transform3D.IDENTITY)
+
+	# Add elevated arched bridge decks so NavigationAgent3D climbs smoothly across the river
+	var bridge_centers: Array[Vector3] = []
+	if bridges_root != null:
+		for child: Node in bridges_root.get_children():
+			if child is MasterBridge3D:
+				var br: MasterBridge3D = child as MasterBridge3D
+				bridge_centers.append(br.global_position)
+				source.add_faces(br.get_walkable_nav_faces(), Transform3D.IDENTITY)
+
+	# Carve non-walkable river water (leaving wide clear openings under every bridge!)
+	if river_3d != null:
+		var water_polys: Array[PackedVector3Array] = river_3d.get_water_exclusion_polygons(bridge_centers, 4.0)
+		for wp: PackedVector3Array in water_polys:
+			source.add_projected_obstruction(wp, -0.5, 2.5, true)
+
+	# Carve real physical obstacles from buildings, Main Onsen, and vegetation
+	_carve_scene_obstacles_recursive(self, source)
+
+	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source)
+	nav_region.navigation_mesh = nav_mesh
+
+
+func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGeometryData3D) -> void:
+	if node is MainOnsenPool3D:
+		var pool: MainOnsenPool3D = node as MainOnsenPool3D
+		_add_circle_carve(source, pool.global_position, pool.pool_width * 0.34)
+	elif node is ReceptionBooth3D:
+		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
+	elif node is DiningStall3D:
+		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
+	elif node is LivingSakura25D:
+		_add_circle_carve(source, (node as Node3D).global_position, 0.85)
+	elif node is LivingArtworkProp3D:
+		var prop: LivingArtworkProp3D = node as LivingArtworkProp3D
+		if prop.nav_obstacle_radius > 0.05:
+			_add_circle_carve(source, prop.global_position, prop.nav_obstacle_radius)
+	for child: Node in node.get_children():
+		_carve_scene_obstacles_recursive(child, source)
+
+
+func _add_circle_carve(source: NavigationMeshSourceGeometryData3D, center: Vector3, radius: float) -> void:
+	var pts := PackedVector3Array()
+	const SEGS: int = 8
+	for i: int in range(SEGS):
+		var a: float = (float(i) / float(SEGS)) * TAU
+		pts.append(Vector3(center.x + cos(a) * radius, 0.0, center.z + sin(a) * radius))
+	source.add_projected_obstruction(pts, -0.5, 2.5, true)
+
+
+func _register_scene_night_lights() -> void:
+	for b: Node in buildings_root.get_children():
+		if b.has_method("get_night_light"):
+			var l: OmniLight3D = b.call("get_night_light") as OmniLight3D
+			if l != null:
+				env_3d.register_night_light(l)
+
+
+func _apply_soft_daylight_calibration() -> void:
+	if sun_light != null:
+		sun_light.light_color = Color(0.99, 0.99, 1.0, 1.0)
+		sun_light.light_energy = 0.42
+		sun_light.shadow_enabled = true
+		sun_light.shadow_opacity = 0.35
+		sun_light.shadow_blur = 2.2
+	if world_env != null and world_env.environment != null:
+		var env: Environment = world_env.environment
+		env.ambient_light_color = Color(0.95, 0.97, 1.0, 1.0)
+		env.ambient_light_energy = 0.44
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.tonemap_exposure = 0.96
+		env.glow_enabled = false
+
+
+func _setup_ambient_fireflies() -> void:
+	_fireflies = GPUParticles3D.new()
+	_fireflies.name = "AmbientFireflies3D"
+	_fireflies.position = Vector3(0.0, 1.6, 0.0)
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(18.0, 1.4, 18.0)
+	pmat.direction = Vector3(0.0, 1.0, 0.0)
+	pmat.spread = 180.0
+	pmat.gravity = Vector3(0.0, 0.03, 0.0)
+	pmat.initial_velocity_min = 0.12
+	pmat.initial_velocity_max = 0.30
+	pmat.scale_min = 0.12
+	pmat.scale_max = 0.20
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 0.96, 0.58, 0.0),
+		Color(1.0, 0.94, 0.52, 0.95),
+		Color(0.95, 0.86, 0.42, 0.85),
+		Color(0.92, 0.80, 0.35, 0.0),
+	])
+	var grad_tex := GradientTexture1D.new()
+	grad_tex.gradient = grad
+	pmat.color_ramp = grad_tex
+
+	const SIZE: int = 32
+	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var c: float = (float(SIZE) - 1.0) * 0.5
+	for y: int in range(SIZE):
+		for x: int in range(SIZE):
+			var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.9)
+			var a: float = clampf(pow(maxf(0.0, 1.0 - d), 2.2), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.97, 0.72, a))
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_texture = ImageTexture.create_from_image(img)
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.vertex_color_use_as_albedo = true
+	fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var fquad := QuadMesh.new()
+	fquad.size = Vector2(1.0, 1.0)
+	fquad.material = fmat
+
+	_fireflies.process_material = pmat
+	_fireflies.draw_pass_1 = fquad
+	_fireflies.amount = 18
+	_fireflies.lifetime = 4.5
+	_fireflies.preprocess = 2.0
+	_fireflies.fixed_fps = 30
+	_fireflies.visibility_aabb = AABB(Vector3(-24.0, -2.0, -24.0), Vector3(48.0, 6.0, 48.0))
+	_fireflies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fireflies.emitting = false
+	effects_root.add_child(_fireflies)
+
+
+func _refresh_hud() -> void:
+	if hud_label == null or wind_manager == null or env_3d == null:
+		return
+	var phases: Array[String] = ["MORNING", "DAY", "DUSK", "NIGHT"]
+	var p_name: String = phases[clampi(int(env_3d.current_phase), 0, 3)]
+	hud_label.text = (
+		"Yumori Master Onsen Resort — Drag: Pan | Wheel/Pinch: Zoom | 1/2/3: Wind | T: Time\n"
+		+ "Time: %s | Wind: %.1f | Active Guests: %d / %d" % [
+			p_name, wind_manager.base_strength, guest_spawner.get_active_guest_count(), guest_spawner.max_concurrent_guests
+		]
+	)
