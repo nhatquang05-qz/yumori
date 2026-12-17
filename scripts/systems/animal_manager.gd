@@ -9,6 +9,7 @@ signal animal_spawned(instance_id: String, species_id: String)
 signal animal_despawned(instance_id: String, species_id: String)
 signal animal_interacted(instance_id: String, species_id: String, state: String)
 signal animal_state_changed(instance_id: String, new_state: String)
+signal animal_ai_state_changed(instance_id: String, new_ai_state: String)
 
 const ANIMAL_ENTITY_SCENE_PATH: String = "res://scenes/characters/animal_entity.tscn"
 
@@ -19,6 +20,7 @@ var database: AnimalDatabase = AnimalDatabase.new()
 
 var _asset_registry: AssetRegistry = null
 var _entities_root: Node2D = null
+var _world_navigation: WorldNavigation = null
 var _entity_scene: PackedScene = null
 
 var _active_by_id: Dictionary = {}
@@ -27,9 +29,10 @@ var _species_bundle_cache: Dictionary = {}
 var _next_instance_seq: int = 1
 
 
-func setup(asset_registry: AssetRegistry, entities_root: Node2D) -> void:
+func setup(asset_registry: AssetRegistry, entities_root: Node2D, world_navigation: WorldNavigation = null) -> void:
 	_asset_registry = asset_registry
 	_entities_root = entities_root
+	_world_navigation = world_navigation
 	database.load_from_json(database_path)
 	if _entity_scene == null and ResourceLoader.exists(ANIMAL_ENTITY_SCENE_PATH):
 		_entity_scene = load(ANIMAL_ENTITY_SCENE_PATH) as PackedScene
@@ -101,6 +104,25 @@ func spawn_animal(
 	return entity
 
 
+func spawn_animal_with_ai(
+	species_id: String,
+	world_position: Vector2,
+	initial_ai_state: AnimalAIController.AIState = AnimalAIController.AIState.ARRIVING
+) -> AnimalEntity:
+	var safe_pos: Vector2 = world_position
+	if _world_navigation != null and not _world_navigation.is_point_walkable(safe_pos):
+		safe_pos = _world_navigation.get_closest_navigable_point(safe_pos)
+		if not _world_navigation.is_point_walkable(safe_pos):
+			safe_pos = _world_navigation.get_entrance_position()
+
+	var entity: AnimalEntity = spawn_animal(species_id, safe_pos, "idle")
+	if entity == null:
+		return null
+
+	entity.enable_ai(_world_navigation, self, initial_ai_state, _next_instance_seq)
+	return entity
+
+
 func despawn_animal(instance_id: String) -> bool:
 	if not _active_by_id.has(instance_id):
 		return false
@@ -152,6 +174,9 @@ func _acquire_entity() -> AnimalEntity:
 	created.interacted.connect(_on_entity_interacted)
 	created.state_changed.connect(_on_entity_state_changed)
 	_entities_root.add_child(created)
+	if created.ai_controller != null:
+		created.ai_controller.reached_exit.connect(_on_entity_reached_exit)
+		created.ai_controller.ai_state_changed.connect(_on_entity_ai_state_changed)
 	return created
 
 
@@ -199,3 +224,11 @@ func _on_entity_interacted(instance_id: String, species_id: String, state: Strin
 
 func _on_entity_state_changed(instance_id: String, new_state: String) -> void:
 	animal_state_changed.emit(instance_id, new_state)
+
+
+func _on_entity_ai_state_changed(instance_id: String, new_ai_state: String) -> void:
+	animal_ai_state_changed.emit(instance_id, new_ai_state)
+
+
+func _on_entity_reached_exit(instance_id: String) -> void:
+	despawn_animal(instance_id)

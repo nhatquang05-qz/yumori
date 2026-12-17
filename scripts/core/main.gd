@@ -24,6 +24,7 @@ const DEFAULT_MAP_MANIFEST_PATH: String = "res://data/world_map_manifest.json"
 @onready var world_navigation: WorldNavigation = $WorldNavigation
 @onready var environment_manager: EnvironmentManager = $EnvironmentManager
 @onready var animal_manager: AnimalManager = $AnimalManager
+@onready var guest_spawner: GuestSpawner = $GuestSpawner
 @onready var animal_debug_preview: AnimalDebugPreview = $AnimalDebugPreview
 @onready var camera_rig: Node2D = $CameraRig
 @onready var main_camera: WorldCamera = $CameraRig/Camera2D
@@ -108,7 +109,7 @@ func _setup_world_foundation() -> void:
 	if not environment_manager.time_phase_changed.is_connected(_on_time_phase_changed):
 		environment_manager.time_phase_changed.connect(_on_time_phase_changed)
 
-	animal_manager.setup(asset_registry, entities_root)
+	animal_manager.setup(asset_registry, entities_root, world_navigation)
 	if not animal_manager.animal_spawned.is_connected(_on_animal_spawned):
 		animal_manager.animal_spawned.connect(_on_animal_spawned)
 	if not animal_manager.animal_despawned.is_connected(_on_animal_despawned):
@@ -117,7 +118,10 @@ func _setup_world_foundation() -> void:
 		animal_manager.animal_interacted.connect(_on_animal_interacted)
 	if not animal_manager.animal_state_changed.is_connected(_on_animal_state_changed):
 		animal_manager.animal_state_changed.connect(_on_animal_state_changed)
+	if not animal_manager.animal_ai_state_changed.is_connected(_on_animal_ai_state_changed):
+		animal_manager.animal_ai_state_changed.connect(_on_animal_ai_state_changed)
 
+	guest_spawner.setup(animal_manager, world_navigation)
 	animal_debug_preview.setup(animal_manager, main_camera, debug_overlay, ui_layer)
 
 	debug_overlay.world_coordinates = world_coordinates
@@ -174,3 +178,7 @@ func _on_animal_interacted(instance_id: String, species_id: String, state: Strin
 
 func _on_animal_state_changed(instance_id: String, new_state: String) -> void:
 	EventBus.animal_state_changed.emit(instance_id, new_state)
+
+
+func _on_animal_ai_state_changed(instance_id: String, new_ai_state: String) -> void:
+	EventBus.animal_ai_state_changed.emit(instance_id, new_ai_state)

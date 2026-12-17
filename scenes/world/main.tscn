@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/systems/world_layer.gd" id="2_world_layer"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/systems/animal_manager.gd" id="8_animal_mgr"]
 [ext_resource type="Script" path="res://scripts/systems/animal_debug_preview.gd" id="9_animal_dbg"]
 [ext_resource type="PackedScene" path="res://onsen_242/onsen.tscn" id="10_onsen_map"]
+[ext_resource type="Script" path="res://scripts/systems/guest_spawner.gd" id="11_guest_spawner"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -73,6 +74,9 @@ script = ExtResource("7_env_mgr")
 
 [node name="AnimalManager" type="Node" parent="."]
 script = ExtResource("8_animal_mgr")
+
+[node name="GuestSpawner" type="Node" parent="."]
+script = ExtResource("11_guest_spawner")
 
 [node name="AnimalDebugPreview" type="Node" parent="."]
 script = ExtResource("9_animal_dbg")

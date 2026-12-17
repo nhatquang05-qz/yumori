@@ -77,6 +77,13 @@
 - [x] **Navigation, Water & Night Lighting**: Updated `data/world_config.json` (blocking off-bridge stream crossing while keeping bridge crossing walkable) and `data/environment_config.json` (hot spring steam anchored to `(91, -760)`, subtle stream ripples strictly inside water regions, 7 localized `PointLight2D` stone lanterns aligned to Onsen artwork + unlocked building windows).
 - [x] **Live Visual & Regression Verification**: Verified Day and Night live OpenGL Compatibility screenshots (hot spring, bridge crossing, reception, lanterns) and passed all 9 automated test suites.
 
+## Phase 3.2: Animal AI & Navigation — Completed
+
+- [x] **Navigation System (`NavigationRegion2D`)**: Upgraded `WorldNavigation` (`scripts/systems/world_navigation.gd`) to bake a real triangulated `NavigationPolygon` via `NavigationServer2D.bake_from_source_geometry_data()` from `data/world_config.json`, keeping stone walkways, building entrances, and the wooden bridge navigable while blocking water off-bridge, hot spring basin, and building footprints.
+- [x] **Animal AI State Machine**: Implemented `AnimalAIController` (`scripts/entities/animal_ai_controller.gd`) + `NavigationAgent2D` in `scenes/characters/animal_entity.tscn` with all 6 states (`ARRIVING`, `IDLE`, `WANDERING`, `MOVING_TO_TARGET`, `WAITING`, `LEAVING`), personality/species speed & rest variation, unreachable path & stuck recovery, smooth velocity steering, automatic `walk`/`idle` + horizontal facing sync, and staggered personal-space separation.
+- [x] **Guest Spawner**: Implemented `GuestSpawner` (`scripts/systems/guest_spawner.gd`) spawning guests at safe walkable entrance points with configurable random intervals, capacity limits, arrival at Reception, and automatic pooled despawn upon reaching the exit.
+- [x] **Performance & Live Visual Verification**: Verified staggered AI updates with 10, 20, and 30 simultaneous animals (`tests/test_animal_ai.gd`), inspected live Day & Night OpenGL Compatibility screenshots, and passed all 10 automated test suites.
+
 ## Next Steps
 
-- Ready to proceed to Phase 3.2 (Animal AI, pathfinding across the bridge, and resort behavior) once approved.
+- Await approval for Phase 3.3 / Phase 4 (Guest service interactions, building usage, or economy).

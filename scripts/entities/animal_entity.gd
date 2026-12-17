@@ -20,6 +20,8 @@ var current_building_id: String = ""
 
 @onready var character_sprite: AnimatedSprite2D = $CharacterSprite
 @onready var animation_controller: AnimalAnimationController = $AnimationController
+@onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
+@onready var ai_controller: AnimalAIController = $AIController
 @onready var interaction_banner: Label = $InteractionBanner
 
 var _banner_timer: float = 0.0
@@ -98,6 +100,8 @@ func reset_for_pool() -> void:
 		interaction_banner.visible = false
 	if animation_controller != null:
 		animation_controller.stop_and_reset()
+	if ai_controller != null:
+		ai_controller.stop_ai()
 	instance_id = ""
 	current_building_id = ""
 
@@ -121,6 +125,27 @@ func set_satisfaction(value: float) -> void:
 
 func set_energy(value: float) -> void:
 	energy = clampf(value, 0.0, 100.0)
+
+
+func enable_ai(
+	world_nav: WorldNavigation,
+	animal_manager: Node,
+	initial_ai_state: AnimalAIController.AIState = AnimalAIController.AIState.ARRIVING,
+	stagger_seed: int = 0
+) -> void:
+	if ai_controller == null:
+		return
+	ai_controller.setup(self, navigation_agent, world_nav, animal_manager, stagger_seed)
+	ai_controller.start_ai(initial_ai_state)
+
+
+func disable_ai() -> void:
+	if ai_controller != null:
+		ai_controller.stop_ai()
+
+
+func get_ai_state_name() -> String:
+	return ai_controller.get_ai_state_name() if ai_controller != null else "idle"
 
 
 func get_display_name() -> String:
