@@ -87,7 +87,7 @@ func get_dense_river_samples(subdivisions: int = 6) -> Array[Dictionary]:
 
 
 func build_river_mesh() -> void:
-	var samples: Array[Dictionary] = get_dense_river_samples(8)
+	var samples: Array[Dictionary] = get_dense_river_samples(10)
 	var count: int = samples.size()
 	if count < 2:
 		return
@@ -109,8 +109,8 @@ func build_river_mesh() -> void:
 		var p: Vector3 = s["pos"]
 		var r: Vector3 = s["right"]
 		var hw: float = float(s["width"]) * 0.5
-		left_w.append(Vector3(p.x - r.x * hw, 0.05, p.z - r.z * hw))
-		right_w.append(Vector3(p.x + r.x * hw, 0.05, p.z + r.z * hw))
+		left_w.append(Vector3(p.x - r.x * hw, 0.025, p.z - r.z * hw))
+		right_w.append(Vector3(p.x + r.x * hw, 0.025, p.z + r.z * hw))
 
 	for i: int in range(count - 1):
 		var v0: float = float(samples[i]["dist"]) * 0.16
@@ -128,7 +128,7 @@ func build_river_mesh() -> void:
 			mat.set_shader_parameter("uv_length", float(samples.back()["dist"]) * 0.16)
 		else:
 			mat.shader = load(RIVER_SHADER_PATH) as Shader
-		mat.render_priority = 0
+		mat.render_priority = -2 if concept_art else 0
 		mat.set_shader_parameter("flow_speed", flow_speed)
 		river_mesh_instance.material_override = mat
 
@@ -220,7 +220,7 @@ func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clea
 	for s: Dictionary in samples:
 		var p: Vector3 = s["pos"]
 		var r: Vector3 = s["right"]
-		var hw: float = float(s["width"]) * 0.54
+		var hw: float = float(s["width"]) * 0.58
 		left_pts.append(global_transform * (p - r * hw))
 		right_pts.append(global_transform * (p + r * hw))
 

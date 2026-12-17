@@ -126,11 +126,96 @@ func _run() -> void:
 						"%s z=%.1f target=%s exposed UV scenic valley border!" % [lbl, z, str(target)]
 					)
 
-	# 4. Verify autonomous guests spawned & navigating on expanded NavMesh
-	var spawner: GuestSpawner3D = world.get_node_or_null("GuestSpawner3D") as GuestSpawner3D
-	_assert(spawner != null and spawner.get_active_guest_count() >= 3, "Expected autonomous guests active in A2 production world.")
+	# 4. Verify Private Tub interior composite water shader & natural watercolor river shader
+	var tub_sp: Sprite3D = world.get_node_or_null("Buildings/PrivateBath_A2/Visuals/private_tub") as Sprite3D
+	_assert(tub_sp != null and tub_sp.material_override is ShaderMaterial, "PrivateBath_A2 must use concept_tub_water.gdshader.")
+	var river_surf: MeshInstance3D = world.get_node_or_null("WaterSystem/MasterRiver3D/RiverSurface") as MeshInstance3D
+	_assert(river_surf != null and river_surf.material_override is ShaderMaterial, "MasterRiver3D must use concept_stream.gdshader.")
 
-	# 5. Verify HUD modal blocks camera input
+	# 5. Multi-species simultaneous bidirectional bridge traffic test (4 species, opposing + following!)
+	var bridge: MasterBridge3D = world.get_node_or_null("WaterSystem/Bridges/Bridge_A1_Wood") as MasterBridge3D
+	var spawner: GuestSpawner3D = world.get_node_or_null("GuestSpawner3D") as GuestSpawner3D
+	var reg: InterestPointRegistry3D = world.get_node_or_null("InterestPointRegistry3D") as InterestPointRegistry3D
+	_assert(spawner != null and spawner.get_active_guest_count() >= 3, "Expected autonomous guests active in A2 production world.")
+	if bridge != null and spawner != null and reg != null:
+		spawner.max_concurrent_guests = 12
+		var bank_w := InterestPoint3D.new()
+		bank_w.point_id = "test_bridge_bank_w"
+		bank_w.capacity = 6
+		world.add_child(bank_w)
+		bank_w.global_position = bridge.to_global(Vector3(-5.2, 0.0, 0.0))
+		reg.register_point(bank_w)
+
+		var bank_e := InterestPoint3D.new()
+		bank_e.point_id = "test_bridge_bank_e"
+		bank_e.capacity = 6
+		world.add_child(bank_e)
+		bank_e.global_position = bridge.to_global(Vector3(5.2, 0.0, 0.0))
+		reg.register_point(bank_e)
+
+		var test_specs: Array[Dictionary] = [
+			{"sp": "shiba",    "start": bridge.to_global(Vector3(-4.6, 0.0, -0.4)), "target": "test_bridge_bank_e", "dir":  1},
+			{"sp": "capybara", "start": bridge.to_global(Vector3(-5.8, 0.0,  0.4)), "target": "test_bridge_bank_e", "dir":  1},
+			{"sp": "rabbit",   "start": bridge.to_global(Vector3( 4.6, 0.0, -0.4)), "target": "test_bridge_bank_w", "dir": -1},
+			{"sp": "otter",    "start": bridge.to_global(Vector3( 5.8, 0.0,  0.4)), "target": "test_bridge_bank_w", "dir": -1},
+		]
+		var t_animals: Array[HybridAnimal3D] = []
+		var t_ctrls: Array[AnimalBehaviorController3D] = []
+		var t_crossed: Array[bool] = [false, false, false, false]
+		var max_elev_err: float = 0.0
+		var max_rail_err: float = 0.0
+		for ts: Dictionary in test_specs:
+			var a: HybridAnimal3D = spawner.spawn_guest_at(str(ts["sp"]), ts["start"] as Vector3, AnimalStateMachine3D.State.IDLE)
+			_assert(a != null, "Failed to spawn bridge stress guest " + str(ts["sp"]))
+			if a != null:
+				var c: AnimalBehaviorController3D = spawner.get_controller_for_animal(a)
+				c.journey_planner = Callable()
+				c.start_lifecycle(AnimalStateMachine3D.State.IDLE)
+				c.command_go_to_point(str(ts["target"]))
+				t_animals.append(a)
+				t_ctrls.append(c)
+
+		for _tick in range(720):
+			await physics_frame
+			var all_done: bool = true
+			for idx: int in range(t_animals.size()):
+				if t_crossed[idx]:
+					continue
+				var a: HybridAnimal3D = t_animals[idx]
+				var loc: Vector3 = bridge.to_local(a.global_position)
+				var d_sign: int = int(test_specs[idx]["dir"])
+				if absf(loc.x) < bridge.span_length * 0.5:
+					var expected_y: float = bridge.get_deck_elevation_at(a.global_position)
+					max_elev_err = maxf(max_elev_err, absf(expected_y - a.global_position.y))
+					max_rail_err = maxf(max_rail_err, absf(loc.z) - bridge.get_safe_corridor_half_width())
+				if loc.x * float(d_sign) > bridge.span_length * 0.5 + 0.90:
+					t_crossed[idx] = true
+					t_ctrls[idx].stop_lifecycle()
+				else:
+					all_done = false
+			if all_done:
+				break
+
+		var crossed_count: int = 0
+		for ok: bool in t_crossed:
+			if ok:
+				crossed_count += 1
+		for idx: int in range(t_animals.size()):
+			if not t_crossed[idx]:
+				var a: HybridAnimal3D = t_animals[idx]
+				var c: AnimalBehaviorController3D = t_ctrls[idx]
+				print("STALLED_GUEST idx=%d sp=%s state=%s loc=%s target=%s yielding=%s y_el=%.2f" % [
+					idx, a.species_id, c.get_state_name(), str(bridge.to_local(a.global_position)),
+					str(bridge.to_local(c._target_pos)), str(c._yielding_for_bridge), c._bridge_yield_elapsed
+				])
+		_assert(crossed_count == 4, "Multi-species bidirectional bridge crossing stalled: %d/4 crossed." % crossed_count)
+		_assert(max_elev_err < 0.05, "Animal elevation drifted off bridge deck: %.4f" % max_elev_err)
+		_assert(max_rail_err < 0.02, "Animal clipped outside safe bridge railing corridor: %.4f" % max_rail_err)
+		print("BRIDGE_STRESS_4WAY crossed=%d/4 max_elev_err=%.4f max_rail_err=%.4f yields=%d" % [
+			crossed_count, max_elev_err, max_rail_err, bridge.get_yield_count()
+		])
+
+	# 6. Verify HUD modal blocks camera input
 	var hud: CanvasLayer = world.get_node_or_null("YumoriUI") as CanvasLayer
 	_assert(hud != null and not bool(hud.get("demo")), "YumoriUI must run with demo=false.")
 	if hud != null and cam_rig != null:

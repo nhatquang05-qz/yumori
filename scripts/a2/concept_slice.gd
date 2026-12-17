@@ -169,15 +169,15 @@ func _build_slice_layout_mask() -> ImageTexture:
 	var img: Image = Image.create(RES, RES, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.0, 0.0, 0.0, 0.0))
 
-	# Full cohesive village walkway network matching Art/02_Master_Map.png
+	# Full cohesive village walkway network with spacious open Reception courtyard
 	var segs: Array[Array] = [
-		[_uv_to_world(-1.8, 20.5), _uv_to_world(-1.6, 15.2), 1.45], # South Gate -> Reception
-		[_uv_to_world(-1.6, 15.2), _uv_to_world(0.5, 11.4),  1.40], # Reception -> South Plaza
-		[_uv_to_world(0.5, 11.4),  _uv_to_world(0.5, 7.2),   1.45], # South Plaza -> Center Plaza
-		[_uv_to_world(0.5, 11.4),  _uv_to_world(4.2, 14.8),  1.25], # South Plaza -> Koi Pond & Bench
+		[_uv_to_world(-0.6, 21.8), _uv_to_world(-0.6, 15.4), 1.65], # South Gate -> Wide Reception Forecourt
+		[_uv_to_world(-0.6, 15.4), _uv_to_world(0.5, 11.2),  1.50], # Reception -> South Plaza
+		[_uv_to_world(0.5, 11.2),  _uv_to_world(0.5, 7.2),   1.45], # South Plaza -> Center Plaza
+		[_uv_to_world(0.5, 12.4),  _uv_to_world(4.8, 15.0),  1.30], # Reception Plaza -> Koi Pond & Bench
 		[_uv_to_world(0.5, 7.2),   _uv_to_world(-2.8, 7.6),  1.35], # Center Plaza -> Ramen Front
 		[_uv_to_world(0.5, 7.2),   _uv_to_world(3.4, 7.4),   1.35], # Center Plaza -> Tea Pavilion
-		[_uv_to_world(3.4, 7.4),   _uv_to_world(4.8, 12.2),  1.20], # Tea Pavilion -> Koi Pond
+		[_uv_to_world(3.4, 7.4),   _uv_to_world(5.0, 12.4),  1.20], # Tea Pavilion -> Koi Pond
 		[_uv_to_world(0.5, 7.2),   _uv_to_world(2.1, 2.0),   1.40], # Center Plaza -> Bridge East End
 		[_uv_to_world(-2.1, 1.5),  _uv_to_world(-3.5, 0.2),  1.40], # Bridge West End -> Onsen Approach
 		[_uv_to_world(-3.5, 0.2),  _uv_to_world(-1.4, -1.8), 1.40], # Approach -> Main Onsen Steps
@@ -193,6 +193,9 @@ func _build_slice_layout_mask() -> ImageTexture:
 		var a: Vector3 = seg[0]
 		var b: Vector3 = seg[1]
 		_paint_seg(img, RES, EXT, Vector2(a.x, a.z), Vector2(b.x, b.z), float(seg[2]), 0)
+	# Welcoming open sandy forecourt directly in front of Reception Desk
+	var rec_plaza: Vector3 = _uv_to_world(-0.6, 15.6)
+	_paint_circle(img, RES, EXT, Vector2(rec_plaza.x, rec_plaza.z), 2.6, 0, 0.90)
 
 	if ramen_kitchen != null:
 		_paint_circle(img, RES, EXT, Vector2(ramen_kitchen.global_position.x, ramen_kitchen.global_position.z), 3.4, 1, 0.95)
@@ -267,66 +270,44 @@ func _build_landscape() -> void:
 	var garden: Node3D = $Vegetation
 	garden.rotation.y = PI / 4.0
 
-	# --- 1. HERO & VILLAGE SAKURA TREES (anchored trunks + wind-deformed back/front canopies) ---
+	# --- 1. LANDMARK SAKURA TREES (natural sparse placement with generous grassy negative space!) ---
 	var sakura_specs: Array[Dictionary] = [
 		{"pos": Vector3(-5.0, 0.0, -3.8),  "scale": 1.00, "carve": 0.95}, # Hero Onsen Sakura
-		{"pos": Vector3(-9.6, 0.0, -9.4),  "scale": 1.05, "carve": 0.95}, # West Ryokan Sakura
-		{"pos": Vector3(-8.4, 0.0,  7.6),  "scale": 0.96, "carve": 0.90}, # Southwest Ramen Sakura
-		{"pos": Vector3(-6.2, 0.0, 17.8),  "scale": 1.02, "carve": 0.95}, # South-West Gate Sakura
-		{"pos": Vector3( 1.4, 0.0, 20.4),  "scale": 0.96, "carve": 0.95}, # South-East Gate Sakura (clear of Koi Pond!)
-		{"pos": Vector3( 9.8, 0.0,  6.4),  "scale": 1.04, "carve": 0.95}, # East Tea Sakura
-		{"pos": Vector3( 9.6, 0.0, 15.2),  "scale": 0.95, "carve": 0.90}, # Far-SE Koi Sakura
-		{"pos": Vector3(-11.8, 0.0, -0.4), "scale": 1.08, "carve": 0.0},  # West Valley Frame
-		{"pos": Vector3(-12.6, 0.0, 12.6), "scale": 1.06, "carve": 0.0},  # SW Valley Frame
-		{"pos": Vector3(12.4, 0.0, -0.6),  "scale": 1.05, "carve": 0.0},  # East Valley Frame
-		{"pos": Vector3(-2.6, 0.0, -18.2), "scale": 1.02, "carve": 0.0},  # North Ridge Sakura
+		{"pos": Vector3(-9.8, 0.0, -10.8), "scale": 0.96, "carve": 0.90}, # NW Ryokan Courtyard Sakura
+		{"pos": Vector3(-8.8, 0.0, 14.2),  "scale": 0.94, "carve": 0.90}, # SW Garden Sakura (well clear of Reception!)
+		{"pos": Vector3(10.8, 0.0,  1.8),  "scale": 0.98, "carve": 0.90}, # East Meadow Sakura (clear of Tea & Koi!)
 	]
 	for spec: Dictionary in sakura_specs:
 		_add_sakura_tree(garden, spec["pos"] as Vector3, float(spec["scale"]), float(spec["carve"]))
 
-	# --- 2. AUTUMN MAPLE TREES (anchored trunks + wind-swaying maple canopies around NE Shrine & Cliffs) ---
+	# --- 2. AUTUMN MAPLE TREES (2 calm hillside accents near NE Shrine & Waterfall Ridge) ---
 	var maple_specs: Array[Dictionary] = [
-		{"pos": Vector3( 8.6, 0.0, -13.4), "scale": 1.05, "carve": 0.85}, # NE Shrine Maple
-		{"pos": Vector3( 2.8, 0.0, -15.6), "scale": 0.96, "carve": 0.80}, # North Cliff Maple
-		{"pos": Vector3(10.6, 0.0,  -6.4), "scale": 1.02, "carve": 0.85}, # East Watermill Maple
-		{"pos": Vector3(13.2, 0.0, -11.8), "scale": 1.08, "carve": 0.0},  # Outer NE Frame Maple
-		{"pos": Vector3(-13.4, 0.0, -14.2),"scale": 1.00, "carve": 0.0},  # Outer NW Frame Maple
+		{"pos": Vector3( 8.6, 0.0, -13.6), "scale": 1.02, "carve": 0.85}, # NE Shrine Maple
+		{"pos": Vector3(11.4, 0.0,  -6.2), "scale": 0.95, "carve": 0.80}, # East Waterfall Ridge Maple
 	]
 	for mspec: Dictionary in maple_specs:
 		_add_maple_tree(garden, mspec["pos"] as Vector3, float(mspec["scale"]), float(mspec["carve"]))
 
-	# --- 3. BAMBOO GROVES (anchored stems + flexible wind-driven leaves framing the valley) ---
+	# --- 3. BAMBOO CLUSTERS (small irregular natural groves — zero perimeter walls!) ---
 	var bamboo_positions: Array[Vector3] = [
-		# Waterfall & North-East bamboo (shifted clear of Fox Shrine Torii gate!)
-		Vector3(7.4, 0, -9.6), Vector3(8.6, 0, -9.4), Vector3(9.6, 0, -9.6),
-		# Dense North mountain ridge behind Ryokan / Private Bath / Shrine
-		Vector3(-9.8, 0, -16.8), Vector3(-7.6, 0, -17.4), Vector3(-5.2, 0, -17.8),
-		Vector3(-1.8, 0, -17.2), Vector3( 0.6, 0, -17.6), Vector3( 3.0, 0, -17.8),
-		Vector3( 7.6, 0, -17.4), Vector3( 9.8, 0, -16.8), Vector3(11.8, 0, -15.6),
-		# West valley bamboo screen (dry land north & south of stream)
-		Vector3(-10.8, 0, -13.6), Vector3(-11.4, 0, -6.2), Vector3(-12.2, 0, 1.0),
-		Vector3(-11.6, 0, 9.6), Vector3(-10.6, 0, 17.8), Vector3(-8.8, 0, 21.4),
-		# East valley bamboo screen
-		Vector3(10.6, 0, -9.8), Vector3(11.8, 0, -3.4), Vector3(11.8, 0, 2.8),
-		Vector3(12.2, 0, 10.6), Vector3(11.0, 0, 18.8), Vector3(8.2, 0, 21.6),
-		# South valley border clusters
-		Vector3(-5.2, 0, 22.0), Vector3(1.2, 0, 22.2), Vector3(5.2, 0, 21.8),
+		Vector3(7.6, 0, -9.6), Vector3(8.8, 0, -9.2), # Waterfall / NE ridge cluster
+		Vector3(-2.4, 0, -16.8),                      # North backdrop accent behind Private Bath
+		Vector3(-8.6, 0, -16.4), Vector3(-10.4, 0, -14.8), # NW cluster behind Ryokan
+		Vector3(-10.8, 0, 7.6),                       # Subtle West garden accent
+		Vector3(9.6, 0, 17.6),                        # Subtle SE Koi garden accent
 	]
 	for bp: Vector3 in bamboo_positions:
-		ConceptArt.card(garden, "nature/bamboo_stems", 4.1, bp)
-		foliage.append(ConceptArt.cloth_or_foliage(garden, "nature/bamboo_leaves", Vector2(2.85, 2.95), bp + Vector3(0.0, 1.72, 0.08)))
+		ConceptArt.card(garden, "nature/bamboo_stems", 4.0, bp)
+		foliage.append(ConceptArt.cloth_or_foliage(garden, "nature/bamboo_leaves", Vector2(2.8, 2.9), bp + Vector3(0.0, 1.7, 0.08)))
 
-	# --- 4. JAPANESE PINES (framing cliffs, shrine hillside, and outer valley rim — zero bare horizon!) ---
+	# --- 4. SCATTERED JAPANESE PINES (sparse asymmetrical hillside accents — wide open meadow space!) ---
 	var pine_positions: Array[Vector4] = [
-		# (u, v, width, carve_radius)
-		Vector4(-13.8, -17.8, 4.4, 0.0), Vector4(-14.6, -9.6, 4.5, 0.0), Vector4(-15.2, -2.6, 4.6, 0.0),
-		Vector4(-15.0,   6.4, 4.5, 0.0), Vector4(-14.4, 15.2, 4.4, 0.0), Vector4(-11.6, 22.2, 4.6, 0.0),
-		Vector4( 14.0, -17.6, 4.5, 0.0), Vector4( 14.8, -8.4, 4.6, 0.0), Vector4( 15.2,  0.4, 4.5, 0.0),
-		Vector4( 14.8,   9.6, 4.5, 0.0), Vector4( 13.8, 17.8, 4.4, 0.0), Vector4( 10.8, 22.4, 4.6, 0.0),
-		Vector4( -6.8, -20.8, 4.8, 0.0), Vector4(  0.0, -21.2, 4.8, 0.0), Vector4(  6.8, -20.8, 4.8, 0.0),
-		Vector4( -4.2,  24.2, 4.6, 0.0), Vector4(  4.2,  24.2, 4.6, 0.0), Vector4(  0.0,  24.8, 4.6, 0.0),
-		Vector4(  8.8,  -9.2, 3.3, 0.75), # Scenic pine near waterfall ridge
-		Vector4( -8.4,  -1.8, 3.2, 0.75), # Scenic pine west of Onsen
+		Vector4(-13.6, -15.8, 4.1, 0.0),
+		Vector4( 13.2, -14.2, 4.0, 0.0),
+		Vector4(-13.2,  -1.2, 3.8, 0.0),
+		Vector4( 13.8,   8.8, 3.9, 0.0),
+		Vector4( -8.4,  21.6, 3.8, 0.0),
+		Vector4(  6.4,  21.4, 3.9, 0.0),
 	]
 	for pp: Vector4 in pine_positions:
 		var p_loc := Vector3(pp.x, 0.0, pp.y)
@@ -334,16 +315,20 @@ func _build_landscape() -> void:
 		if pp.w > 0.0:
 			_register_uv_obstacle(pp.x, pp.y, pp.w)
 
-	# --- 5. GROUND COVER: GRASS TUFTS (wind-bending), GRASS/PATH/CREEK PATCHES, AZALEAS, ROCKS, FERNS ---
-	for i: int in range(44):
-		var side: float = -1.0 if i % 2 == 0 else 1.0
-		var foot := Vector3(side * (7.2 + 3.4 * absf(sin(i * 2.13))), 0.0, -16.5 + float(i) * 0.88)
-		foliage.append(ConceptArt.cloth_or_foliage(garden, "nature/grass_tuft_%02d" % (i % 3 + 1), Vector2(1.05, 1.05), foot))
+	# --- 5. GROUND COVER: SUBTLE NATURAL GRASS TUFTS, PATCHES, AZALEAS, ROCKS, FERNS ---
+	var grass_spots: Array[Vector3] = [
+		Vector3(-7.4, 0, -7.2), Vector3(-8.6, 0, -0.4), Vector3(-7.6, 0, 6.2), Vector3(-6.8, 0, 12.6),
+		Vector3(-5.2, 0, 18.8), Vector3(-11.2, 0, -4.6), Vector3(-11.6, 0, 12.4),
+		Vector3( 7.4, 0, -2.2), Vector3( 8.2, 0,  4.8), Vector3( 7.6, 0, 10.6), Vector3( 8.4, 0, 16.4),
+		Vector3( 3.4, 0, 19.6), Vector3(11.4, 0, -1.8), Vector3(11.8, 0, 13.4),
+		Vector3(-3.6, 0, -15.6), Vector3( 3.2, 0, -15.4), Vector3( 1.2, 0, 18.4), Vector3(-3.8, 0, 11.4),
+	]
+	for gi: int in range(grass_spots.size()):
+		foliage.append(ConceptArt.cloth_or_foliage(garden, "nature/grass_tuft_%02d" % (gi % 3 + 1), Vector2(1.0, 1.0), grass_spots[gi]))
 
 	for gp: Vector3 in [
-		Vector3(-7.4, 0.02, 12.2), Vector3(7.4, 0.02, 11.4), Vector3(-6.8, 0.02, -9.2),
-		Vector3(2.8, 0.02, -8.8), Vector3(-7.6, 0.02, 1.8), Vector3(7.2, 0.02, 1.8),
-		Vector3(2.4, 0.02, 16.4), Vector3(-5.8, 0.02, 14.8),
+		Vector3(-7.4, 0.02, 11.2), Vector3(7.6, 0.02, 10.4), Vector3(-7.2, 0.02, -8.2),
+		Vector3(2.8, 0.02, -8.8), Vector3(2.4, 0.02, 17.6),
 	]:
 		var gpatch := ConceptArt.card(garden, "terrain/grass_patch", 2.3, gp, Vector2(0.5, 0.5))
 		gpatch.rotation.x = -PI * 0.5
@@ -357,11 +342,10 @@ func _build_landscape() -> void:
 	creek_p.rotation.x = -PI * 0.5
 
 	for foot: Vector3 in [
-		Vector3(-5.4, 0, 4.7), Vector3(3.7, 0, 3.1), Vector3(-2.4, 0, -6.4), Vector3(6.65, 0, 10.4),
-		Vector3(-7.8, 0, -11.4), Vector3(3.4, 0, -12.6), Vector3(7.6, 0, -11.2), Vector3(7.2, 0, 15.2),
-		Vector3(-4.6, 0, 16.4), Vector3(1.4, 0, 17.6), Vector3(-8.6, 0, 4.2), Vector3(8.4, 0, 4.6),
+		Vector3(-5.4, 0, 4.7), Vector3(3.7, 0, 3.1), Vector3(-2.4, 0, -6.4), Vector3(6.8, 0, 10.4),
+		Vector3(-7.8, 0, -11.4), Vector3(3.4, 0, -12.6), Vector3(7.8, 0, 14.8), Vector3(-5.2, 0, 17.4),
 	]:
-		ConceptArt.card(garden, "terrain/azalea", 1.38, foot)
+		ConceptArt.card(garden, "terrain/azalea", 1.35, foot)
 
 	# Waterfall rocks & continuous animated water sheet
 	ConceptArt.card(garden, "water/falls_rocks_static", 4.6, Vector3(5.45, 0, -7.55))
@@ -374,17 +358,16 @@ func _build_landscape() -> void:
 
 	for at: Vector3 in [
 		Vector3(-4.7, 0, -6.6), Vector3(1.6, 0, -7.1), Vector3(3.2, 0, -5.6),
-		Vector3(-5.8, 0, 5.5), Vector3(3.9, 0, 4.8), Vector3(-4.45, 0, 13.6), Vector3(4.5, 0, 13.9),
-		Vector3(-8.2, 0, -12.6), Vector3(2.8, 0, -13.4), Vector3(8.0, 0, -10.8),
-		Vector3(7.6, 0, 12.8), Vector3(-5.4, 0, 18.6), Vector3(2.2, 0, 19.2),
+		Vector3(-5.8, 0, 5.5), Vector3(3.9, 0, 4.8), Vector3(-5.6, 0, 14.6),
+		Vector3(-8.4, 0, -12.6), Vector3(8.0, 0, -10.8), Vector3(8.0, 0, 12.6),
 	]:
-		ConceptArt.card(garden, "terrain/moss_rock", 1.55, at)
-		ConceptArt.card(garden, "water/bank_fern", 1.7, at + Vector3(0.27, 0, 0.3))
+		ConceptArt.card(garden, "terrain/moss_rock", 1.50, at)
+		ConceptArt.card(garden, "water/bank_fern", 1.65, at + Vector3(0.25, 0, 0.28))
 
 	for at: Vector3 in [
-		Vector3(0.3, 0.03, 12.8), Vector3(1.0, 0.03, 7.2), Vector3(-3.7, 0.03, 0.8),
-		Vector3(-1.0, 0.03, -5.55), Vector3(-1.8, 0.03, 16.4), Vector3(-4.4, 0.03, -9.8),
-		Vector3(2.8, 0.03, 14.4),
+		Vector3(-0.6, 0.03, 17.2), Vector3(0.4, 0.03, 11.8), Vector3(1.0, 0.03, 7.2),
+		Vector3(-3.7, 0.03, 0.8), Vector3(-1.0, 0.03, -5.55), Vector3(-4.4, 0.03, -9.8),
+		Vector3(2.8, 0.03, 14.6),
 	]:
 		var steps := ConceptArt.card(garden, "terrain/steps", 1.45, at)
 		steps.rotation.x = -PI * 0.5
@@ -501,22 +484,19 @@ func _build_private_bamboo_bath() -> void:
 	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3(-2.15, 0.0, -0.35))
 	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3( 2.15, 0.0, -0.35))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_onsen", Vector2(0.56, 0.68), Vector3(-2.15, 0.92, -0.26), true)
-	# Cedar Private Tub + animated surface water neatly tucked inside the upper wooden rim + steam
-	ConceptArt.card(vis, "building/private_tub", 3.6, Vector3.ZERO)
-	var water := ConceptArt.card(vis, "onsen/bath_surface", 2.15, Vector3(0.0, 1.48, 0.14), Vector2(0.5, 0.53))
-	water.rotation.x = -PI * 0.5
-	water.scale.y = 0.62
-	var bmat := ShaderMaterial.new()
-	bmat.shader = preload("res://shaders/master_world/concept_bath.gdshader")
-	bmat.set_shader_parameter("paint", water.texture)
-	bmat.set_shader_parameter("surface_mask", ConceptArt.texture("onsen/bath_surface_mask"))
-	water.material_override = bmat
+	# Cedar Private Tub with composite interior water shader (strictly below rim & occluded by front wooden staves!)
+	var tub_card := ConceptArt.card(vis, "building/private_tub", 3.6, Vector3.ZERO)
+	var tub_mat := ShaderMaterial.new()
+	tub_mat.shader = preload("res://shaders/master_world/concept_tub_water.gdshader")
+	tub_mat.set_shader_parameter("tub_tex", ConceptArt.texture("building/private_tub"))
+	tub_mat.set_shader_parameter("water_tex", ConceptArt.texture("onsen/bath_surface"))
+	tub_card.material_override = tub_mat
 
 	ConceptArt.card(vis, "garden/towel", 0.54, Vector3(1.55, 0.0, 0.85))
 	ConceptArt.card(vis, "garden/bucket", 0.62, Vector3(-1.55, 0.0, 0.85))
 	ConceptArt.card(vis, "building/basket", 0.68, Vector3(1.95, 0.0, 0.45))
 
-	var steam := _make_a2_steam_particles("PrivateBathSteam", Vector3(0.0, 1.65, 0.0), 5, 1.05)
+	var steam := _make_a2_steam_particles("PrivateBathSteam", Vector3(0.0, 1.55, 0.05), 5, 0.95)
 	vis.add_child(steam)
 
 	ConceptArt.blocker(vis, "PrivateTubCollision", Vector3(0.0, 0.7, 0.0), Vector3(3.1, 1.4, 1.8))
@@ -634,7 +614,7 @@ func _build_south_entrance_and_plaza() -> void:
 	var bldg_root: Node3D = $Buildings
 	var gate := Node3D.new()
 	gate.name = "EntranceGate_A2"
-	gate.position = _uv_to_world(-1.8, 19.8, 0.0)
+	gate.position = _uv_to_world(-0.6, 19.6, 0.0)
 	bldg_root.add_child(gate)
 	_landmark_nodes["entrance"] = gate
 
@@ -643,20 +623,20 @@ func _build_south_entrance_and_plaza() -> void:
 	vis.rotation.y = PI / 4.0
 	gate.add_child(vis)
 
-	# Wooden entrance arch with 2 separate pillar colliders so arriving/departing guests walk RIGHT THROUGH!
-	ConceptArt.card(vis, "building/entry_frame", 4.3, Vector3.ZERO)
-	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.72, 0.84), Vector3(-0.46, 2.52, 0.08), true)
-	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.72, 0.84), Vector3( 0.46, 2.52, 0.08), true)
+	# Spacious wooden entrance arch 6.0m south of Reception — leaves Reception desk 100% clear & visible!
+	ConceptArt.card(vis, "building/entry_frame", 4.2, Vector3.ZERO)
+	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.70, 0.82), Vector3(-0.46, 2.48, 0.08), true)
+	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.70, 0.82), Vector3( 0.46, 2.48, 0.08), true)
 	ConceptArt.blocker(vis, "GatePillarLeft", Vector3(-1.45, 1.2, 0.0), Vector3(0.32, 2.4, 0.32))
 	ConceptArt.blocker(vis, "GatePillarRight", Vector3(1.45, 1.2, 0.0), Vector3(0.32, 2.4, 0.32))
-	ConceptArt.card(vis, "village/stone_lantern", 1.35, Vector3(-2.35, 0.0, 0.65))
-	ConceptArt.card(vis, "village/stone_lantern", 1.35, Vector3( 2.35, 0.0, 0.65))
-	ConceptArt.card(vis, "garden/bamboo_fence", 2.2, Vector3(-3.85, 0.0, 0.25))
-	ConceptArt.card(vis, "garden/bamboo_fence", 2.2, Vector3( 3.85, 0.0, 0.25))
+	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3(-2.35, 0.0, 0.55))
+	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3( 2.35, 0.0, 0.55))
+	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3(-3.85, 0.0, 0.25))
+	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3( 3.85, 0.0, 0.25))
 
-	# Notice board & cozy stump near Reception plaza
-	ConceptArt.card(vis, "garden/notice_board", 1.85, Vector3(-3.25, 0.0, -3.45))
-	ConceptArt.card(vis, "garden/stump", 1.15, Vector3(3.15, 0.0, -2.65))
+	# Notice board set cleanly to the left of the welcome path; cozy stump off by the Koi garden edge
+	ConceptArt.card(vis, "garden/notice_board", 1.78, Vector3(-3.85, 0.0, -3.25))
+	ConceptArt.card(vis, "garden/stump", 1.12, Vector3(8.2, 0.0, -3.6))
 
 
 func _register_uv_obstacle(u: float, v: float, radius: float) -> void:

@@ -126,6 +126,9 @@ func _configure_concept_frames() -> bool:
 	_foot_margins["idle"] = 15
 	sprite_3d.sprite_frames = frames
 	sprite_3d.pixel_size = 0.0064
+	sprite_3d.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite_3d.alpha_scissor_threshold = 0.35
 	sprite_3d.shaded = false
 	return set_state("idle", true)
 

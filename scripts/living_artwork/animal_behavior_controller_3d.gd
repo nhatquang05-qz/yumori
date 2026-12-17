@@ -242,6 +242,7 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			_play_animal_anim("walk")
 
 		AnimalStateMachine3D.State.IDLE:
+			_release_bridge_lease()
 			_velocity = Vector3.ZERO
 			var dur: float = custom_duration if custom_duration > 0.0 else _rng.randf_range(1.8, 4.2)
 			_look_around_timer = _rng.randf_range(1.2, 2.4)
@@ -283,6 +284,7 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			_play_animal_anim("idle")
 
 		AnimalStateMachine3D.State.INTERACTING:
+			_release_bridge_lease()
 			_velocity = Vector3.ZERO
 			var dur: float = custom_duration
 			if dur <= 0.0:
@@ -297,6 +299,7 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 			fsm.transition_to(AnimalStateMachine3D.State.INTERACTING, dur)
 
 		AnimalStateMachine3D.State.RELAXING:
+			_release_bridge_lease()
 			_velocity = Vector3.ZERO
 			var dur: float = custom_duration
 			if dur <= 0.0:
@@ -456,29 +459,56 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 		if absf(loc.x) <= half_span + extension and absf(loc.z) <= br.deck_width * 0.65:
 			found_bridge = br
 			break
-		# Approaching bridge-head zone (between half_span+0.15 and half_span+1.15) moving onto the deck
+		# Approaching bridge-head zone (between half_span+0.15 and half_span+1.15) genuinely heading ONTO the deck
 		if absf(loc.x) <= half_span + 1.15 and absf(loc.z) <= 1.25:
-			var local_vel_x: float = desired_vel.dot(br.global_transform.basis.x.normalized())
-			var moving_onto_deck: bool = (loc.x < 0.0 and local_vel_x > 0.15) or (loc.x > 0.0 and local_vel_x < -0.15)
+			var axis_x_br: Vector3 = br.global_transform.basis.x.normalized()
+			var axis_z_br: Vector3 = br.global_transform.basis.z.normalized()
+			var local_vel_x: float = desired_vel.dot(axis_x_br)
+			var local_vel_z: float = desired_vel.dot(axis_z_br)
+			var toward_deck_x: bool = (loc.x < 0.0 and local_vel_x > 0.15) or (loc.x > 0.0 and local_vel_x < -0.15)
+			var target_loc: Vector3 = br.to_local(_target_pos)
+			var target_crosses_or_on_bridge: bool = (loc.x * target_loc.x < 0.0) or (absf(target_loc.x) <= half_span + 0.25 and absf(target_loc.z) <= br.deck_width * 0.75)
+			var moving_onto_deck: bool = toward_deck_x and target_crosses_or_on_bridge and absf(local_vel_x) >= absf(local_vel_z) * 0.45
 			if moving_onto_deck:
 				approaching_bridge = br
 				approach_dir = 1 if loc.x < 0.0 else -1
 				break
 
 	if found_bridge != null:
+		var loc_on: Vector3 = found_bridge.to_local(curr_pos)
+		var half_span_on: float = found_bridge.span_length * 0.5
+		var axis_x: Vector3 = found_bridge.global_transform.basis.x.normalized()
+		var vel_proj: float = desired_vel.dot(axis_x)
+		if absf(vel_proj) < 0.08:
+			vel_proj = (_target_pos - curr_pos).dot(axis_x)
+		var dir_on: int = 1 if vel_proj >= 0.0 else -1
+		var already_on_deck: bool = absf(loc_on.x) < half_span_on - 0.10
 		if _active_bridge != found_bridge:
 			_release_bridge_lease()
 			_active_bridge = found_bridge
-		var dir_on: int = 1 if desired_vel.dot(found_bridge.global_transform.basis.x.normalized()) >= 0.0 else -1
 		if not found_bridge.request_crossing(guest_id, dir_on):
+			# Never freeze an animal that is already partway across the bridge deck — let it clear the span!
+			if already_on_deck or found_bridge.is_guest_crossing(guest_id):
+				_yielding_for_bridge = false
+				_bridge_yield_elapsed = 0.0
+				return true
 			_yielding_for_bridge = true
+			_bridge_yield_elapsed += dt
+			if _bridge_yield_elapsed < 5.5:
+				_stuck_timer = 0.0
+			if _bridge_yield_elapsed >= 6.5:
+				_yielding_for_bridge = false
+				_bridge_yield_elapsed = 0.0
+				_play_animal_anim("walk")
+				return true
 			return false
 		_yielding_for_bridge = false
 		_bridge_yield_elapsed = 0.0
 		return true
 
 	if approaching_bridge != null:
-		if approaching_bridge.request_crossing(guest_id, approach_dir):
+		var same_dir_crowded: bool = _is_bridge_entry_crowded(approaching_bridge, curr_pos, approach_dir)
+		if not same_dir_crowded and approaching_bridge.request_crossing(guest_id, approach_dir):
 			if _active_bridge != approaching_bridge:
 				_release_bridge_lease()
 				_active_bridge = approaching_bridge
@@ -490,21 +520,41 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 		else:
 			_yielding_for_bridge = true
 			_bridge_yield_elapsed += dt
-			_stuck_timer = 0.0
-			if approaching_bridge.concept_art:
-				var shoulder := approaching_bridge.get_wait_world_position(approach_dir)
-				_animal.position = curr_pos.move_toward(shoulder, _move_speed * dt)
-				return false
-			# Safety timeout prevents any rare deadlock
-			if _bridge_yield_elapsed >= 8.0:
+			if _bridge_yield_elapsed < 8.5:
+				_stuck_timer = 0.0
+			# Safety timeout prevents permanent deadlock even in concept_art mode!
+			if _bridge_yield_elapsed >= 9.5:
 				_yielding_for_bridge = false
 				_bridge_yield_elapsed = 0.0
 				_play_animal_anim("walk")
 				return true
+			if approaching_bridge.concept_art:
+				var shoulder := approaching_bridge.get_wait_world_position(approach_dir)
+				_animal.position = curr_pos.move_toward(shoulder, _move_speed * dt)
 			return false
 
 	_release_bridge_lease()
 	return true
+
+
+func _is_bridge_entry_crowded(br: MasterBridge3D, curr_pos: Vector3, approach_dir: int) -> bool:
+	## Keeps same-direction animals spaced single-file across the narrow bridge without letting
+	## two waiting guests on the bank mutually block each other!
+	if not _peers_provider.is_valid() or _animal == null:
+		return false
+	var my_loc: Vector3 = br.to_local(curr_pos)
+	var half_span: float = br.span_length * 0.5
+	for peer_var: Variant in _peers_provider.call():
+		var peer: HybridAnimal3D = peer_var as HybridAnimal3D
+		if peer == null or peer == _animal or not is_instance_valid(peer):
+			continue
+		var p_loc: Vector3 = br.to_local(peer.global_position)
+		# Only yield to a peer that is ACTUALLY ON THE BRIDGE DECK strictly ahead of us
+		if absf(p_loc.x) < half_span - 0.15 and absf(p_loc.z) <= br.deck_width * 0.55:
+			var ahead_dist: float = (p_loc.x - my_loc.x) * float(approach_dir)
+			if ahead_dist > 0.20 and ahead_dist < 1.35:
+				return true
+	return false
 
 
 func _release_bridge_lease() -> void:
@@ -554,13 +604,14 @@ func _recover_from_stuck() -> void:
 	stuck_recoveries += 1
 	_stuck_timer = 0.0
 	_velocity = Vector3.ZERO
+	_release_bridge_lease()
 	fsm.retry_count += 1
 
 	# Snap gently back to closest navigable point if slightly clipped
 	var nav_map: RID = _get_nav_map()
 	if _is_nav_map_ready(nav_map) and _animal != null:
 		var safe_pos: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, _animal.position)
-		safe_pos.y = 0.0
+		safe_pos.y = _sample_walkable_elevation(safe_pos)
 		_animal.position = safe_pos
 		_last_progress_pos = safe_pos
 

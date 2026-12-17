@@ -31,9 +31,9 @@ woodland_texture = "res://assets/concept_a/terrain/lawn.png"
 moss_ochre_texture = "res://assets/concept_a/terrain/sand.png"
 
 [node name="HybridCamera3D" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 2.2)
 script = ExtResource("2_cam")
-default_ortho_size = 19.5
+default_ortho_size = 20.5
 min_ortho_size = 7.5
 max_ortho_size = 26.0
 world_bounds_xz = Rect2(-26, -26, 52, 52)
@@ -126,7 +126,7 @@ script = ExtResource("16_tea")
 concept_art = true
 
 [node name="ReceptionBooth3D" parent="Buildings" instance=ExtResource("11_rec")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.192, 0, 11.738)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.19, 0, 10.04)
 concept_art = true
 
 [node name="StoneLantern_A1" type="Node3D" parent="Buildings"]
@@ -142,14 +142,14 @@ nav_obstacle_radius = 0.55
 [node name="InterestPoints" type="Node3D" parent="."]
 
 [node name="Entrance_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, 15.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.0, 0, 14.85)
 script = ExtResource("9_ip")
 point_id = "entrance_main"
 point_type = 0
 capacity = 6
 
 [node name="Exit_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.8, 0, 16.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.0, 0, 15.7)
 script = ExtResource("9_ip")
 point_id = "exit_main"
 point_type = 1

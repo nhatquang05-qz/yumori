@@ -18,7 +18,7 @@ const ARCH_STEPS: int = 16
 const AGENT_RADIUS_M: float = 0.50
 const EDGE_SAFETY_MARGIN_M: float = 0.12
 const NAV_CORRIDOR_HALF_W: float = 0.95
-const CROSSING_LEASE_TIMEOUT_SEC: float = 12.0
+const CROSSING_LEASE_TIMEOUT_SEC: float = 8.0
 
 @export var concept_art := false
 @export var bridge_style: BridgeStyle = BridgeStyle.WOOD
@@ -83,11 +83,13 @@ func get_arch_collision_faces() -> PackedVector3Array:
 
 
 func get_walkable_nav_faces() -> PackedVector3Array:
-	## Flat corridor nav faces at y=0 aligned strictly along the bridge's centerline
-	## (NAV_CORRIDOR_HALF_W=0.95 minus agent_radius=0.50 -> walkable |z|<=0.45 strictly between Rear -0.70 and Front +0.70!).
+	## Flat corridor nav faces at y=0 aligned strictly along the bridge's centerline.
+	## Wide enough (0.95m half-width -> 0.90m baked corridor after agent_radius=0.50) so diagonal Yaw=45
+	## Recast voxelization NEVER pinches or breaks bridge connectivity; clamp_to_safe_corridor() keeps
+	## walking feet strictly inside the narrow visual railings.
 	var faces := PackedVector3Array()
-	var half_l: float = span_length * 0.5 + 1.25
-	var half_w: float = deck_width * 0.5 - EDGE_SAFETY_MARGIN_M if concept_art else NAV_CORRIDOR_HALF_W
+	var half_l: float = span_length * 0.5 + 1.50
+	var half_w: float = maxf(deck_width * 0.5, NAV_CORRIDOR_HALF_W)
 	var a: Vector3 = global_transform * Vector3(-half_l, 0.0, -half_w)
 	var b: Vector3 = global_transform * Vector3( half_l, 0.0, -half_w)
 	var c: Vector3 = global_transform * Vector3( half_l, 0.0,  half_w)
@@ -131,6 +133,16 @@ func release_crossing(guest_id: String) -> void:
 	_active_crossers.erase(guest_id)
 	if _active_crossers.is_empty():
 		_active_direction = 0
+
+
+func is_guest_crossing(guest_id: String) -> bool:
+	_prune_expired_crossers(Time.get_ticks_msec())
+	return _active_crossers.has(guest_id)
+
+
+func get_active_direction() -> int:
+	_prune_expired_crossers(Time.get_ticks_msec())
+	return _active_direction
 
 
 func get_active_crosser_count() -> int:
