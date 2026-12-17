@@ -6,6 +6,7 @@ extends Node3D
 ## smooth exponential damping, strict XZ world-bounds clamping, and ground raycasting.
 
 signal ground_tapped(world_position: Vector3, screen_position: Vector2)
+signal camera_interacted(kind: String)
 
 @export_group("Orthographic Zoom")
 @export_range(4.0, 40.0, 0.5) var default_ortho_size: float = 16.0
@@ -115,6 +116,14 @@ func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false) -> void
 
 	_target_rig_pos = _clamp_rig_position(_target_rig_pos + world_delta)
 	if immediate:
+		position = _target_rig_pos
+	if screen_delta.length_squared() > 9.0:
+		camera_interacted.emit("pan")
+
+
+func focus_world_position(world_pos: Vector3, instant: bool = false) -> void:
+	_target_rig_pos = _clamp_rig_position(Vector3(world_pos.x, 0.0, world_pos.z))
+	if instant:
 		position = _target_rig_pos
 
 

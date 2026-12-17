@@ -1,0 +1,136 @@
+{
+	"music": {
+		"day": {
+			"path_stem": "res://assets/audio/music/bgm_onsen_day",
+			"bus": "Music",
+			"loop": true,
+			"volume_db": -6.0
+		},
+		"night": {
+			"path_stem": "res://assets/audio/music/bgm_onsen_night",
+			"bus": "Music",
+			"loop": true,
+			"volume_db": -6.0
+		},
+		"menu": {
+			"path_stem": "res://assets/audio/music/bgm_menu_cozy",
+			"bus": "Music",
+			"loop": true,
+			"volume_db": -6.0
+		}
+	},
+	"ambience": {
+		"amb_stream": {
+			"path_stem": "res://assets/audio/ambience/amb_stream_waterfall",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -10.0,
+			"max_distance": 18.0
+		},
+		"amb_onsen": {
+			"path_stem": "res://assets/audio/ambience/amb_onsen_water",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -11.0,
+			"max_distance": 15.0
+		},
+		"amb_birds_day": {
+			"path_stem": "res://assets/audio/ambience/amb_day_birds",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -14.0,
+			"max_distance": 26.0
+		},
+		"amb_night_env": {
+			"path_stem": "res://assets/audio/ambience/amb_night_crickets",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -13.0,
+			"max_distance": 26.0
+		}
+	},
+	"services": {
+		"svc_tea_house": {
+			"path_stem": "res://assets/audio/services/svc_tea_kettle",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -12.0,
+			"max_distance": 12.0
+		},
+		"svc_food_stall": {
+			"path_stem": "res://assets/audio/services/svc_ramen_simmer",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -12.0,
+			"max_distance": 12.0
+		},
+		"svc_watermill": {
+			"path_stem": "res://assets/audio/services/svc_watermill_wheel",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -11.0,
+			"max_distance": 14.0
+		},
+		"svc_chime": {
+			"path_stem": "res://assets/audio/services/svc_wind_chime",
+			"bus": "Ambience",
+			"loop": true,
+			"volume_db": -14.0,
+			"max_distance": 10.0
+		}
+	},
+	"ui": {
+		"ui_click": {
+			"path_stem": "res://assets/audio/ui/ui_wood_click",
+			"bus": "UI",
+			"volume_db": -4.0
+		},
+		"ui_modal_open": {
+			"path_stem": "res://assets/audio/ui/ui_panel_open",
+			"bus": "UI",
+			"volume_db": -5.0
+		},
+		"ui_modal_close": {
+			"path_stem": "res://assets/audio/ui/ui_panel_close",
+			"bus": "UI",
+			"volume_db": -5.0
+		}
+	},
+	"gameplay": {
+		"sfx_coins": {
+			"path_stem": "res://assets/audio/gameplay/sfx_coins_earn",
+			"bus": "SFX",
+			"volume_db": -4.0
+		},
+		"sfx_upgrade": {
+			"path_stem": "res://assets/audio/gameplay/sfx_building_upgrade",
+			"bus": "SFX",
+			"volume_db": -3.0
+		},
+		"sfx_zone_unlock": {
+			"path_stem": "res://assets/audio/gameplay/sfx_zone_unlock",
+			"bus": "SFX",
+			"volume_db": -2.0
+		},
+		"sfx_quest_complete": {
+			"path_stem": "res://assets/audio/gameplay/sfx_quest_complete",
+			"bus": "SFX",
+			"volume_db": -3.0
+		},
+		"sfx_animal_discover": {
+			"path_stem": "res://assets/audio/gameplay/sfx_animal_discover",
+			"bus": "SFX",
+			"volume_db": -3.0
+		},
+		"sfx_decor_place": {
+			"path_stem": "res://assets/audio/gameplay/sfx_decor_place",
+			"bus": "SFX",
+			"volume_db": -4.0
+		},
+		"sfx_decor_recall": {
+			"path_stem": "res://assets/audio/gameplay/sfx_decor_recall",
+			"bus": "SFX",
+			"volume_db": -5.0
+		}
+	}
+}

@@ -12,6 +12,8 @@ const VALID_LANGUAGES: Array[String] = ["en", "vi", "ja"]
 
 var music_volume: float = 1.0
 var sfx_volume: float = 1.0
+var ambience_volume: float = 1.0
+var muted: bool = false
 var graphics_quality: String = "HIGH"
 var fps_limit: int = 60
 var language: String = "en"
@@ -23,7 +25,7 @@ func set_music_volume(val: float) -> void:
 	music_volume = clampf(val, 0.0, 1.0)
 	var am: Node = _get_autoload("AudioManager")
 	if am != null and am.has_method("set_bus_volume"):
-		am.call("set_bus_volume", "BGM", music_volume)
+		am.call("set_bus_volume", "Music", music_volume)
 	settings_changed.emit("music_volume", music_volume)
 
 
@@ -32,7 +34,24 @@ func set_sfx_volume(val: float) -> void:
 	var am: Node = _get_autoload("AudioManager")
 	if am != null and am.has_method("set_bus_volume"):
 		am.call("set_bus_volume", "SFX", sfx_volume)
+		am.call("set_bus_volume", "UI", sfx_volume)
 	settings_changed.emit("sfx_volume", sfx_volume)
+
+
+func set_ambience_volume(val: float) -> void:
+	ambience_volume = clampf(val, 0.0, 1.0)
+	var am: Node = _get_autoload("AudioManager")
+	if am != null and am.has_method("set_bus_volume"):
+		am.call("set_bus_volume", "Ambience", ambience_volume)
+	settings_changed.emit("ambience_volume", ambience_volume)
+
+
+func set_muted(is_muted: bool) -> void:
+	muted = is_muted
+	var am: Node = _get_autoload("AudioManager")
+	if am != null and am.has_method("set_bus_muted"):
+		am.call("set_bus_muted", "Master", muted)
+	settings_changed.emit("muted", muted)
 
 
 func set_graphics_quality(quality: String) -> void:
@@ -71,6 +90,8 @@ func export_settings() -> Dictionary:
 	return {
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
+		"ambience_volume": ambience_volume,
+		"muted": muted,
 		"graphics_quality": graphics_quality,
 		"fps_limit": fps_limit,
 		"language": language,
@@ -84,6 +105,8 @@ func apply_settings(data: Dictionary) -> void:
 		return
 	set_music_volume(float(data.get("music_volume", 1.0)))
 	set_sfx_volume(float(data.get("sfx_volume", 1.0)))
+	set_ambience_volume(float(data.get("ambience_volume", 1.0)))
+	set_muted(bool(data.get("muted", false)))
 	set_graphics_quality(str(data.get("graphics_quality", "HIGH")))
 	set_fps_limit(int(data.get("fps_limit", 60)))
 	set_language(str(data.get("language", "en")))

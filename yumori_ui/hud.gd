@@ -264,10 +264,30 @@ func refresh(root: Node) -> void:
 
 
 func show_page(n: int) -> void:
+	var p_prev: int = page
 	_save_current_scroll()
 	var opening_new: bool = (n >= 0 and page != n)
 	page = n
 	_toast_text = ""
+
+	# Event-driven UI audio (never restarts background music!)
+	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if am != null and am.has_method("play_ui_sfx"):
+		if n >= 0 and p_prev < 0:
+			am.call("play_ui_sfx", "ui_modal_open")
+		elif n < 0 and p_prev >= 0:
+			am.call("play_ui_sfx", "ui_modal_close")
+		elif n != p_prev:
+			am.call("play_ui_sfx", "ui_click")
+
+	# Notify TutorialManager on page views (event-driven, zero polling)
+	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
+	if tut != null and tut.has_method("notify_event"):
+		if n == 3:
+			tut.call("notify_event", "collection_opened")
+		elif n == 4:
+			tut.call("notify_event", "quests_opened")
+
 	if not demo and _bound_root != null:
 		refresh(_bound_root)
 		if opening_new:
@@ -287,6 +307,9 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 		return false
 	_action_in_flight = true
 	requested.emit(action, id)
+	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if am_act != null and am_act.has_method("play_ui_sfx"):
+		am_act.call("play_ui_sfx", "ui_click")
 
 	var ok: bool = false
 	var msg: String = ""
@@ -360,6 +383,14 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 			"setting_sfx":
 				if set_mgr != null:
 					set_mgr.call("set_sfx_volume", clampf(float(extra), 0.0, 1.0))
+					ok = true
+			"setting_ambience":
+				if set_mgr != null and set_mgr.has_method("set_ambience_volume"):
+					set_mgr.call("set_ambience_volume", clampf(float(extra), 0.0, 1.0))
+					ok = true
+			"setting_muted":
+				if set_mgr != null and set_mgr.has_method("set_muted"):
+					set_mgr.call("set_muted", not bool(set_mgr.get("muted")))
 					ok = true
 			"setting_quality":
 				if set_mgr != null:
@@ -627,6 +658,10 @@ func render(animate_open: bool = false) -> void:
 		_label(p, nav_labels[i], nx + 3, 1192, 129, 36, 18)
 		_hit(p, nx, 1112, 135, 137, show_page.bind(nav_pages[i]))
 
+	# Non-blocking Bear Receptionist guided tutorial banner when active & no modal open
+	if page < 0 and not demo and not bool(tutorial_vm.get("completed", true)):
+		_render_guided_tutorial_banner(p)
+
 	if page < 0 or page >= TITLES.size():
 		return
 
@@ -819,6 +854,10 @@ func _render_page_1_buildings(modal: Control) -> void:
 
 func _set_build_subtab(idx: int) -> void:
 	build_subtab = clampi(idx, 0, 1)
+	if build_subtab == 1 and _bound_root != null:
+		var tut: Node = _bound_root.get_node_or_null("TutorialManager")
+		if tut != null and tut.has_method("notify_event"):
+			tut.call("notify_event", "decor_tab_opened")
 	render(false)
 
 
@@ -1058,24 +1097,28 @@ func _render_page_7_settings(modal: Control) -> void:
 	sc.add_child(list)
 
 	const ROW_H: float = 114.0
-	list.custom_minimum_size = Vector2(524, 7.0 * ROW_H + 16.0)
+	list.custom_minimum_size = Vector2(524, 9.0 * ROW_H + 16.0)
 
 	# Row 0: Music Volume Slider
 	_render_slider_row(list, 0, "Nhạc nền", float(settings_vm.get("music_volume", 1.0)), "setting_music")
 	# Row 1: SFX Volume Slider
 	_render_slider_row(list, 1, "Âm thanh hiệu ứng", float(settings_vm.get("sfx_volume", 1.0)), "setting_sfx")
-	# Row 2: Graphics Quality
+	# Row 2: Ambience Volume Slider
+	_render_slider_row(list, 2, "Môi trường tự nhiên", float(settings_vm.get("ambience_volume", 1.0)), "setting_ambience")
+	# Row 3: Master Mute Toggle
+	_render_toggle_row(list, 3, "Tắt toàn bộ âm thanh", "Bật" if bool(settings_vm.get("muted", false)) else "Tắt", "setting_muted")
+	# Row 4: Graphics Quality
 	var q_map: Dictionary = {"HIGH": "Cao", "MEDIUM": "Trung bình", "LOW": "Thấp"}
-	_render_toggle_row(list, 2, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
-	# Row 3: FPS Limit
-	_render_toggle_row(list, 3, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
-	# Row 4: Language
+	_render_toggle_row(list, 4, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
+	# Row 5: FPS Limit
+	_render_toggle_row(list, 5, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
+	# Row 6: Language
 	var l_map: Dictionary = {"vi": "Tiếng Việt", "en": "English", "ja": "日本語"}
-	_render_toggle_row(list, 4, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "en")), "English")), "setting_language")
-	# Row 5: Vibration
-	_render_toggle_row(list, 5, "Rung phản hồi", "Bật" if bool(settings_vm.get("vibration_enabled", true)) else "Tắt", "setting_vibration")
-	# Row 6: Reduced Motion
-	_render_toggle_row(list, 6, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
+	_render_toggle_row(list, 6, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "en")), "English")), "setting_language")
+	# Row 7: Vibration
+	_render_toggle_row(list, 7, "Rung phản hồi", "Bật" if bool(settings_vm.get("vibration_enabled", true)) else "Tắt", "setting_vibration")
+	# Row 8: Reduced Motion
+	_render_toggle_row(list, 8, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
 
 	_restore_scroll(sc)
 
@@ -1101,12 +1144,42 @@ func _render_toggle_row(list: Control, idx: int, title: String, btn_text: String
 	_btn(list, "gold", btn_text, 344, y + 20, 162, 62, dispatch_action.bind(action, action), true, 17)
 
 
+func _render_guided_tutorial_banner(p: Control) -> void:
+	## Bear Receptionist guided first-time banner using official UI artwork (non-blocking, never covers targets).
+	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
+	if tut == null or not tut.has_method("get_step_meta"):
+		return
+	var meta: Dictionary = tut.call("get_step_meta") as Dictionary
+	var step_idx: int = int(tutorial_vm.get("step", 0))
+	var hl_nav: int = int(meta.get("highlight_nav", -1))
+
+	# Highlight target bottom nav button cleanly without blocking clicks
+	if hl_nav >= 0 and hl_nav < 5:
+		var hx: float = 15.0 + 139.0 * float(hl_nav)
+		var ring: Control = _skin(p, "gold", hx - 4, 1104, 143, 18)
+		_label(ring, "▼", 0, -4, 143, 22, 15, false)
+
+	# Cozy Bear Receptionist speech card positioned safely above bottom bar (y=918..1084)
+	_skin(p, "paper", 26, 916, 668, 174)
+	_skin(p, "avatar", 38, 938, 122, 122)
+	_icon(p, "bear", 50, 948, 98, 98)
+	_label(p, "Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 168, 926, 360, 32, 16, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_label(p, str(meta.get("text", "")), 168, 958, 496, 68, 16, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+
+	var can_next: bool = bool(meta.get("can_manual_next", false))
+	if can_next:
+		_btn(p, "green", "Tiếp tục", 374, 1030, 150, 46, dispatch_action.bind("tutorial_next", "next"), true, 16)
+	_btn(p, "gold", "Bỏ qua", 534, 1030, 134, 46, dispatch_action.bind("tutorial_skip", "skip"), true, 15)
+
+
 func _render_page_8_tutorial(modal: Control) -> void:
-	var step_idx: int = clampi(int(tutorial_vm.get("step", 0)), 0, TUTORIAL_TEXTS.size() - 1)
+	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
+	var meta: Dictionary = tut.call("get_step_meta") as Dictionary if (tut != null and tut.has_method("get_step_meta")) else {}
+	var step_idx: int = clampi(int(tutorial_vm.get("step", 0)), 0, 9)
 	var done: bool = bool(tutorial_vm.get("completed", false))
-	_icon(modal, "capybara", 220, 298, 280, 260)
-	_label(modal, "Bước %d / %d" % [step_idx + 1, TUTORIAL_TEXTS.size()], 90, 566, 540, 38, 18)
-	_label(modal, TUTORIAL_TEXTS[step_idx], 86, 612, 548, 146, 21, false, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_icon(modal, "bear", 220, 298, 280, 260)
+	_label(modal, "Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 90, 566, 540, 38, 18)
+	_label(modal, str(meta.get("text", "Chào mừng bạn đến với Yumori!")), 86, 612, 548, 146, 21, false, HORIZONTAL_ALIGNMENT_CENTER, true)
 	if done:
 		_btn(modal, "green", "Đóng", 214, 800, 292, 78, show_page.bind(-1), true, 22)
 	else:

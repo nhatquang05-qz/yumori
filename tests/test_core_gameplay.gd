@@ -59,7 +59,7 @@ func _run() -> void:
 	# 1. Guest arrives, discovers species, completes Tea House service -> Coins + EXP + Staff EXP + Quest
 	_assert(cm.record_animal_visit("shiba"), "Shiba first visit should discover species.")
 	tut.complete_step_if_current(tut.Step.WELCOME)
-	tut.complete_step_if_current(tut.Step.OBSERVE_FIRST_GUEST)
+	tut.complete_step_if_current(tut.Step.CAMERA_PAN_ZOOM)
 
 	var coins_0: int = econ.get_balance("coins")
 	var earned: int = econ.record_service_completed("service_tea_house", "e2e_v1", Vector3.ZERO)

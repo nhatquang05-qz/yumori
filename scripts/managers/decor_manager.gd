@@ -286,6 +286,12 @@ func place_decor(decor_id: String, world_pos: Vector3, rotation_y: float = 0.0, 
 		_schedule_navmesh_rebake()
 		_persist_decor_to_save()
 		decor_changed.emit()
+		var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+		if am != null and am.has_method("play_gameplay_sfx"):
+			am.call("play_gameplay_sfx", "sfx_decor_place")
+		var tut: Node = get_tree().get_root().get_node_or_null("TutorialManager") if get_tree() != null else null
+		if tut != null and tut.has_method("notify_event"):
+			tut.call("notify_event", "decor_placed")
 	return iid
 
 
@@ -312,6 +318,9 @@ func move_decor(instance_id: String, new_pos: Vector3, new_hook_id: String = "")
 	_schedule_navmesh_rebake()
 	_persist_decor_to_save()
 	decor_changed.emit()
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am != null and am.has_method("play_gameplay_sfx"):
+		am.call("play_gameplay_sfx", "sfx_decor_recall")
 	return true
 
 
@@ -328,6 +337,9 @@ func recall_decor(instance_id: String) -> bool:
 	_schedule_navmesh_rebake()
 	_persist_decor_to_save()
 	decor_changed.emit()
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am != null and am.has_method("play_gameplay_sfx"):
+		am.call("play_gameplay_sfx", "sfx_decor_recall")
 	return true
 
 

@@ -52,6 +52,7 @@ var _expansion_anim_t: float = 0.0
 var _nav_rebake_queued: bool = false
 var milestone_visuals: BuildingMilestoneVisuals = null
 var decor_manager: DecorManager = null
+var spatial_audio: WorldSpatialAudio3D = null
 var asset_registry: AssetRegistry = AssetRegistry.new()
 var animal_database: AnimalDatabase = AnimalDatabase.new()
 
@@ -106,6 +107,18 @@ func _ready() -> void:
 	decor_manager.setup(self)
 	if camera_rig != null and not camera_rig.ground_tapped.is_connected(_on_ground_tapped):
 		camera_rig.ground_tapped.connect(_on_ground_tapped)
+	if camera_rig != null and not camera_rig.camera_interacted.is_connected(_on_camera_interacted):
+		camera_rig.camera_interacted.connect(_on_camera_interacted)
+
+	var tut: Node = get_tree().get_root().get_node_or_null("TutorialManager")
+	if tut != null and tut.has_signal("tutorial_focus_requested") and not tut.tutorial_focus_requested.is_connected(_on_tutorial_focus_requested):
+		tut.tutorial_focus_requested.connect(_on_tutorial_focus_requested)
+
+	# Phase 4.4 Spatial 3D Audio (isometric listener + capped 3D emitters + day/night music)
+	spatial_audio = WorldSpatialAudio3D.new()
+	spatial_audio.name = "WorldSpatialAudio3D"
+	add_child(spatial_audio)
+	spatial_audio.setup(self)
 
 	if hud_label != null:
 		hud_label.visible = false # Dev debug overlay toggled via F3
@@ -249,6 +262,26 @@ func _flush_navmesh_rebake() -> void:
 func _on_ground_tapped(world_pos: Vector3, _screen_pos: Vector2) -> void:
 	if decor_manager != null and decor_manager.is_preview_active():
 		decor_manager.confirm_preview_at(world_pos)
+
+
+func _on_camera_interacted(kind: String) -> void:
+	var tut: Node = get_tree().get_root().get_node_or_null("TutorialManager") if get_tree() != null else null
+	if tut != null and tut.has_method("notify_event"):
+		tut.call("notify_event", "camera_zoomed" if kind == "zoom" else "camera_moved")
+
+
+func _on_tutorial_focus_requested(target_key: String) -> void:
+	if camera_rig == null:
+		return
+	var set_mgr: Node = get_tree().get_root().get_node_or_null("SettingsManager") if get_tree() != null else null
+	var instant: bool = set_mgr != null and bool(set_mgr.get("reduced_motion"))
+	var target_node: Node3D = null
+	if target_key == "reception":
+		target_node = buildings_root.get_node_or_null("ReceptionBooth3D") as Node3D
+	elif target_key == "main_onsen":
+		target_node = buildings_root.get_node_or_null("MainOnsenPool3D") as Node3D
+	if target_node != null:
+		camera_rig.focus_world_position(target_node.global_position, instant)
 
 
 func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGeometryData3D) -> void:
