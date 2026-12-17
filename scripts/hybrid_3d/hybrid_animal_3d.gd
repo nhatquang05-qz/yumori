@@ -105,7 +105,7 @@ func _configure_concept_frames() -> bool:
 	var frames := SpriteFrames.new()
 	frames.remove_animation(&"default")
 	_fps_overrides.clear()
-	for action: String in ["walk", "prep", "work", "serve", "drink", "eat", "bath", "soup"]:
+	for action: String in ["walk", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
 		var path := "animals/chr_%s_%s" % [species_id, action]
 		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
 			continue

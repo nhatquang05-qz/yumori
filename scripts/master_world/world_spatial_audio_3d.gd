@@ -13,13 +13,13 @@ extends Node3D
 @export_range(1, 8, 1) var max_concurrent_sources: int = 4
 
 var listener: AudioListener3D = null
-var _world: MasterOnsenWorld = null
+var _world: Node3D = null
 var _sources: Array[Dictionary] = [] # [{ "id", "category", "player": AudioStreamPlayer3D, "time_filter": "any"|"day"|"night" }]
 var _update_accum: float = 0.0
 var _is_night: bool = false
 
 
-func setup(world: MasterOnsenWorld) -> void:
+func setup(world: Node3D) -> void:
 	_world = world
 	_setup_listener()
 	_register_world_emitters()
@@ -30,9 +30,10 @@ func setup(world: MasterOnsenWorld) -> void:
 func _process(delta: float) -> void:
 	if _world == null:
 		return
-	if listener != null and _world.camera_rig != null:
+	var rig: Node3D = _world.get("camera_rig") as Node3D
+	if listener != null and rig != null:
 		# Place isometric listener at camera rig focal position (slightly elevated at y=2.5m)
-		listener.global_position = _world.camera_rig.global_position + Vector3(0.0, 2.5, 0.0)
+		listener.global_position = rig.global_position + Vector3(0.0, 2.5, 0.0)
 
 	_update_accum += minf(delta, 0.05)
 	if _update_accum >= 0.35:
@@ -63,20 +64,24 @@ func _setup_listener() -> void:
 
 func _register_world_emitters() -> void:
 	var specs: Array[Dictionary] = [
-		{"id": "amb_stream",    "cat": "ambience", "node": "WaterSystem/Waterfall_NorthMid", "filter": "any"},
-		{"id": "amb_onsen",     "cat": "ambience", "node": "Buildings/MainOnsenPool3D",      "filter": "any"},
-		{"id": "svc_tea_house", "cat": "services", "node": "Buildings/TeaHouse3D",           "filter": "any"},
-		{"id": "svc_food_stall","cat": "services", "node": "Buildings/FoodStall3D",          "filter": "any"},
-		{"id": "svc_watermill", "cat": "services", "node": "Buildings/Watermill_NW",         "filter": "any"},
-		{"id": "svc_chime",     "cat": "services", "node": "Buildings/ReceptionBooth3D",     "filter": "any"},
-		{"id": "amb_birds_day", "cat": "ambience", "node": "Vegetation/Sakura_CenterOnsen",  "filter": "day"},
-		{"id": "amb_night_env", "cat": "ambience", "node": "WaterSystem/KoiPond_SE",         "filter": "night"},
+		{"id": "amb_stream",    "cat": "ambience", "nodes": ["WaterSystem/Waterfall_NorthMid", "WaterSystem/MasterRiver3D"], "filter": "any"},
+		{"id": "amb_onsen",     "cat": "ambience", "nodes": ["Buildings/MainOnsenPool3D"],                                   "filter": "any"},
+		{"id": "svc_tea_house", "cat": "services", "nodes": ["Buildings/WalkableTeaPavilion3D", "Buildings/TeaHouse3D"],     "filter": "any"},
+		{"id": "svc_food_stall","cat": "services", "nodes": ["Buildings/WalkableRamenKitchen3D", "Buildings/FoodStall3D"],   "filter": "any"},
+		{"id": "svc_watermill", "cat": "services", "nodes": ["Buildings/Watermill_A1", "Buildings/Watermill_NW"],            "filter": "any"},
+		{"id": "svc_chime",     "cat": "services", "nodes": ["Buildings/ReceptionBooth3D"],                                  "filter": "any"},
+		{"id": "amb_birds_day", "cat": "ambience", "nodes": ["Vegetation/Sakura_CenterOnsen", "Vegetation"],                 "filter": "day"},
+		{"id": "amb_night_env", "cat": "ambience", "nodes": ["Buildings/KoiPond_A2", "WaterSystem/KoiPond_SE"],              "filter": "night"},
 	]
 	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 	var cat: Dictionary = am.call("get_catalog") if (am != null and am.has_method("get_catalog")) else {}
 
 	for sp: Dictionary in specs:
-		var target: Node3D = _world.get_node_or_null(str(sp["node"])) as Node3D
+		var target: Node3D = null
+		for npath: String in (sp["nodes"] as Array):
+			target = _world.get_node_or_null(npath) as Node3D
+			if target != null:
+				break
 		var pos: Vector3 = target.global_position if target != null else Vector3.ZERO
 		var sec: Dictionary = cat.get(str(sp["cat"]), {}) as Dictionary
 		var entry: Dictionary = sec.get(str(sp["id"]), {}) as Dictionary
@@ -103,9 +108,13 @@ func _register_world_emitters() -> void:
 
 
 func _sync_time_phase() -> void:
-	if _world == null or _world.env_3d == null:
+	if _world == null:
 		return
-	var night_now: bool = _world.env_3d.current_phase == HybridEnvironment3D.TimePhase.NIGHT or _world.env_3d.current_phase == HybridEnvironment3D.TimePhase.DUSK
+	var env_node: Node = _world.get("env_3d") as Node
+	if env_node == null:
+		return
+	var phase: int = int(env_node.get("current_phase"))
+	var night_now: bool = phase == HybridEnvironment3D.TimePhase.NIGHT or phase == HybridEnvironment3D.TimePhase.DUSK
 	_is_night = night_now
 	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 	if am != null and am.has_method("play_music_state"):

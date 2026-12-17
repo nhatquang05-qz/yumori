@@ -465,3 +465,10 @@ func _build_concept_pool() -> void:
 	water.material_override = bath
 	var tip := Vector3(-pool_width * 0.29, 0.09, -pool_width * 0.09)
 	ConceptArt.card(layers, "onsen/bath_spout_bamboo", pool_width * 0.70, tip, Vector2(0.615, 0.66))
+	# Charming floating yuzu citrus & bathhouse towel/bucket/basket accents on the stone rim
+	for yz: Vector3 in [Vector3(-1.35, 0.12, 0.45), Vector3(1.15, 0.12, -0.25), Vector3(0.25, 0.12, 0.72)]:
+		var yuzu := ConceptArt.card(layers, "garden/yuzu", 0.34, yz, Vector2(0.5, 0.5))
+		yuzu.name = "FloatingYuzu"
+	ConceptArt.card(layers, "garden/bucket", 0.66, Vector3(-2.45, 0.08, 1.15))
+	ConceptArt.card(layers, "garden/towel", 0.56, Vector3(-2.85, 0.12, 1.28))
+	ConceptArt.card(layers, "building/basket", 0.72, Vector3(2.55, 0.08, -0.88))

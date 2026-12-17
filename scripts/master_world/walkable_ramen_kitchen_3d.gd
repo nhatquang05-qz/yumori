@@ -596,6 +596,11 @@ func _build_concept_kitchen() -> void:
 	roof.scale.y = 1.44
 	for i in range(4):
 		ConceptArt.cloth_or_foliage(kitchen_root, "garden/noren_flap_%02d" % (i + 1), Vector2(0.54, 0.7), Vector3(-0.84 + i * 0.56, 2.93, 0.53), true)
+	# Authentic A2 kitchen prep & counter props (keep clear of dynamic work-surface cutouts)
+	ConceptArt.card(kitchen_root, "food/food_vegetables", 0.52, Vector3(-1.92, 1.38, -1.82), Vector2(0.5, 0.55))
+	ConceptArt.card(kitchen_root, "food/food_noodles_raw", 0.44, Vector3(-1.35, 1.38, -1.82), Vector2(0.5, 0.55))
+	ConceptArt.card(kitchen_root, "food/food_ladle", 0.36, Vector3(1.76, 0.92, -1.16), Vector2(0.5, 0.55))
+	ConceptArt.card(kitchen_root, "food/food_tray", 0.56, Vector3(-1.98, 0.72, 0.66), Vector2(0.5, 0.65))
 	ConceptArt.blocker(kitchen_root, "RearWall", Vector3(0, 0.65, -1.95), Vector3(5, 1.3, 0.18))
 	for x: float in [-1.45, 1.15]:
 		ConceptArt.blocker(kitchen_root, "WorkBench", Vector3(x, 0.4, -1.39), Vector3(1.48, 0.8, 0.62))

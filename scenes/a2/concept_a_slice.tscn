@@ -31,12 +31,14 @@ woodland_texture = "res://assets/concept_a/terrain/lawn.png"
 moss_ochre_texture = "res://assets/concept_a/terrain/sand.png"
 
 [node name="HybridCamera3D" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, 1.4)
 script = ExtResource("2_cam")
-default_ortho_size = 21.0
+default_ortho_size = 19.5
 min_ortho_size = 7.5
-max_ortho_size = 32.0
-world_bounds_xz = Rect2(-14, -14, 28, 28)
+max_ortho_size = 26.0
+world_bounds_xz = Rect2(-26, -26, 52, 52)
+rendered_world_bounds_xz = Rect2(-76, -76, 152, 152)
+rendered_world_bounds_uv = Rect2(-16.5, -20.5, 33, 44)
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 18, 0)
@@ -64,8 +66,8 @@ script = ExtResource("5_ipreg")
 [node name="GuestSpawner3D" type="Node" parent="."]
 script = ExtResource("6_spawner")
 concept_art = true
-max_concurrent_guests = 4
-initial_guest_count = 2
+max_concurrent_guests = 7
+initial_guest_count = 5
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 
@@ -140,14 +142,14 @@ nav_obstacle_radius = 0.55
 [node name="InterestPoints" type="Node3D" parent="."]
 
 [node name="Entrance_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.0, 0, 15.6)
 script = ExtResource("9_ip")
 point_id = "entrance_main"
 point_type = 0
 capacity = 6
 
 [node name="Exit_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 0, 13.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.8, 0, 16.5)
 script = ExtResource("9_ip")
 point_id = "exit_main"
 point_type = 1
@@ -163,6 +165,19 @@ capacity = 3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 2)
 script = ExtResource("9_ip")
 point_id = "wander_a1_west"
+capacity = 3
+
+[node name="Scenic_Waterfall" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, -5.65)
+script = ExtResource("9_ip")
+point_id = "scenic_waterfall"
+point_type = 4
+capacity = 2
+
+[node name="Wander_Plaza" type="Node3D" parent="InterestPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0, 5.6)
+script = ExtResource("9_ip")
+point_id = "wander_central_plaza"
 capacity = 3
 
 [node name="AnimalsRoot" type="Node3D" parent="."]

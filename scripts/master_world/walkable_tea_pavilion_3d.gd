@@ -541,6 +541,17 @@ func _build_concept_pavilion() -> void:
 		table.scale.y = 1.32
 		ConceptArt.blocker(pavilion_root, "Table", at + Vector3.UP * 0.32, Vector3(1.27, 0.64, 0.5))
 	_add_marker("SideEntry", Vector3(-2.9, 0, -0.45))
+	# Gently swaying A2 glass wind chime suspended from the right roof eave
+	var chime := HingedMechanism3D.new()
+	chime.name = "TeaWindChime"
+	chime.mode = HingedMechanism3D.Mode.LANTERN
+	chime.axis = Vector3.BACK
+	chime.radians_per_sec = 1.45
+	chime.reach_degrees = 6.5
+	chime.phase = 1.3
+	chime.position = Vector3(2.22, 2.72, 0.64)
+	pavilion_root.add_child(chime)
+	ConceptArt.card(chime, "garden/wind_chime", 0.58, Vector3.ZERO, Vector2(0.5, 0.08))
 	for x: float in [-1.9, 1.9]:
 		ConceptArt.blocker(pavilion_root, "RoofPost", Vector3(x, 1.3, 0.65), Vector3(0.20, 2.6, 0.2))
 	ConceptArt.blocker(pavilion_root, "Shelf", Vector3(-1.63, 0.65, -1.40), Vector3(1.1, 1.3, 0.5))

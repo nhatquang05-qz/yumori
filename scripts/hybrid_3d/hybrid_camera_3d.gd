@@ -17,6 +17,9 @@ signal camera_interacted(kind: String)
 
 @export_group("Pan & Bounds")
 @export var world_bounds_xz: Rect2 = Rect2(-18.0, -18.0, 36.0, 36.0)
+@export var use_footprint_bounds: bool = true
+@export var rendered_world_bounds_xz: Rect2 = Rect2(-64.0, -64.0, 128.0, 128.0)
+@export var rendered_world_bounds_uv: Rect2 = Rect2()
 @export_range(1.0, 25.0, 0.5) var pan_smoothing: float = 14.0
 @export_range(2.0, 48.0, 1.0) var drag_threshold_px: float = 12.0
 @export_range(0.2, 3.0, 0.05) var pan_speed_multiplier: float = 1.0
@@ -49,10 +52,32 @@ func _ready() -> void:
 		ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)
 	)
 	_ensure_camera()
-	_target_ortho_size = clampf(default_ortho_size, min_ortho_size, max_ortho_size)
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.connect(_on_viewport_size_changed)
+	var eff_max: float = get_effective_max_ortho_size()
+	var eff_min: float = minf(min_ortho_size, eff_max)
+	_target_ortho_size = clampf(default_ortho_size, eff_min, eff_max)
 	camera.size = _target_ortho_size
-	_target_rig_pos = _clamp_rig_position(position)
-	position = _target_rig_pos
+	_target_rig_pos = _clamp_rig_position_for_size(position, _target_ortho_size)
+	position = _clamp_rig_position_for_size(_target_rig_pos, camera.size)
+
+
+func _on_viewport_size_changed() -> void:
+	recalculate_bounds(true)
+
+
+func recalculate_bounds(clamp_immediately: bool = true) -> void:
+	if camera == null:
+		return
+	var eff_max: float = get_effective_max_ortho_size()
+	var eff_min: float = minf(min_ortho_size, eff_max)
+	_target_ortho_size = clampf(_target_ortho_size, eff_min, eff_max)
+	if clamp_immediately:
+		camera.size = clampf(camera.size, eff_min, eff_max)
+	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos, _target_ortho_size)
+	if clamp_immediately:
+		position = _clamp_rig_position_for_size(position, camera.size)
 
 
 func _process(delta: float) -> void:
@@ -62,12 +87,14 @@ func _process(delta: float) -> void:
 	var pan_alpha: float = 1.0 - exp(-pan_smoothing * dt)
 	var zoom_alpha: float = 1.0 - exp(-zoom_smoothing * dt)
 
-	_target_ortho_size = clampf(_target_ortho_size, min_ortho_size, max_ortho_size)
-	camera.size = lerpf(camera.size, _target_ortho_size, zoom_alpha)
+	var eff_max: float = get_effective_max_ortho_size()
+	var eff_min: float = minf(min_ortho_size, eff_max)
+	_target_ortho_size = clampf(_target_ortho_size, eff_min, eff_max)
+	camera.size = clampf(lerpf(camera.size, _target_ortho_size, zoom_alpha), eff_min, eff_max)
 
-	_target_rig_pos = _clamp_rig_position(_target_rig_pos)
+	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos, _target_ortho_size)
 	position = position.lerp(_target_rig_pos, pan_alpha)
-	position = _clamp_rig_position(position)
+	position = _clamp_rig_position_for_size(position, camera.size)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -114,29 +141,35 @@ func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false) -> void
 		+ cam_forward * (screen_delta.y * units_per_px * forward_scale)
 	) * pan_speed_multiplier
 
-	_target_rig_pos = _clamp_rig_position(_target_rig_pos + world_delta)
+	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos + world_delta, _target_ortho_size)
 	if immediate:
-		position = _target_rig_pos
+		position = _clamp_rig_position_for_size(_target_rig_pos, camera.size)
 	if screen_delta.length_squared() > 9.0:
 		camera_interacted.emit("pan")
 
 
 func focus_world_position(world_pos: Vector3, instant: bool = false) -> void:
-	_target_rig_pos = _clamp_rig_position(Vector3(world_pos.x, 0.0, world_pos.z))
+	_target_rig_pos = _clamp_rig_position_for_size(Vector3(world_pos.x, 0.0, world_pos.z), _target_ortho_size)
 	if instant:
-		position = _target_rig_pos
+		var curr_size: float = camera.size if camera != null else _target_ortho_size
+		position = _clamp_rig_position_for_size(_target_rig_pos, curr_size)
 
 
 func zoom_to_size(new_size: float, immediate: bool = false) -> void:
-	_target_ortho_size = clampf(new_size, min_ortho_size, max_ortho_size)
+	var eff_max: float = get_effective_max_ortho_size()
+	var eff_min: float = minf(min_ortho_size, eff_max)
+	_target_ortho_size = clampf(new_size, eff_min, eff_max)
+	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos, _target_ortho_size)
 	if immediate and camera != null:
 		camera.size = _target_ortho_size
+		position = _clamp_rig_position_for_size(position, camera.size)
 
 
 func focus_xz(target_xz: Vector3, immediate: bool = false) -> void:
-	_target_rig_pos = _clamp_rig_position(Vector3(target_xz.x, 0.0, target_xz.z))
+	_target_rig_pos = _clamp_rig_position_for_size(Vector3(target_xz.x, 0.0, target_xz.z), _target_ortho_size)
 	if immediate:
-		position = _target_rig_pos
+		var curr_size: float = camera.size if camera != null else _target_ortho_size
+		position = _clamp_rig_position_for_size(_target_rig_pos, curr_size)
 
 
 func screen_to_ground_xz(screen_pos: Vector2, ground_y: float = 0.0) -> Vector3:
@@ -150,6 +183,183 @@ func screen_to_ground_xz(screen_pos: Vector2, ground_y: float = 0.0) -> Vector3:
 	return ray_origin + ray_dir * t
 
 
+func raycast_ground(screen_pos: Vector2) -> Dictionary:
+	if camera == null or not is_inside_tree():
+		return {"hit": false, "position": Vector3.ZERO}
+	var origin: Vector3 = camera.project_ray_origin(screen_pos)
+	var dir: Vector3 = camera.project_ray_normal(screen_pos)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 240.0)
+		var res: Dictionary = space.intersect_ray(q)
+		if not res.is_empty():
+			return {"hit": true, "position": res.get("position", Vector3.ZERO), "collider": res.get("collider", null)}
+	return {"hit": true, "position": screen_to_ground_xz(screen_pos, 0.0), "collider": null}
+
+
+func get_visible_ground_corners(ground_y: float = 0.0) -> PackedVector3Array:
+	var vp: Vector2 = _get_viewport_size()
+	return PackedVector3Array([
+		screen_to_ground_xz(Vector2(0.0, 0.0), ground_y),
+		screen_to_ground_xz(Vector2(vp.x, 0.0), ground_y),
+		screen_to_ground_xz(Vector2(vp.x, vp.y), ground_y),
+		screen_to_ground_xz(Vector2(0.0, vp.y), ground_y),
+	])
+
+
+func get_visible_ground_bounds_xz(ground_y: float = 0.0) -> Rect2:
+	var corners: PackedVector3Array = get_visible_ground_corners(ground_y)
+	if corners.is_empty():
+		return Rect2(position.x, position.z, 0.0, 0.0)
+	var min_x: float = corners[0].x
+	var max_x: float = corners[0].x
+	var min_z: float = corners[0].z
+	var max_z: float = corners[0].z
+	for c: Vector3 in corners:
+		min_x = minf(min_x, c.x)
+		max_x = maxf(max_x, c.x)
+		min_z = minf(min_z, c.z)
+		max_z = maxf(max_z, c.z)
+	return Rect2(Vector2(min_x, min_z), Vector2(max_x - min_x, max_z - min_z))
+
+
+func are_visible_corners_within_rendered_bounds(tolerance: float = 0.05) -> bool:
+	if rendered_world_bounds_xz.size.x <= 0.0 or rendered_world_bounds_xz.size.y <= 0.0:
+		return true
+	var corners: PackedVector3Array = get_visible_ground_corners(0.0)
+	for c: Vector3 in corners:
+		if c.x < rendered_world_bounds_xz.position.x - tolerance or c.x > rendered_world_bounds_xz.end.x + tolerance:
+			return false
+		if c.z < rendered_world_bounds_xz.position.y - tolerance or c.z > rendered_world_bounds_xz.end.y + tolerance:
+			return false
+	return true
+
+
+func get_ground_half_extents_for_size(ortho_size: float, vp_size: Vector2 = Vector2.ZERO) -> Vector2:
+	var vp: Vector2 = vp_size if (vp_size.x > 0.0 and vp_size.y > 0.0) else _get_viewport_size()
+	var aspect: float = maxf(vp.x, 1.0) / maxf(vp.y, 1.0)
+	var keep_width: bool = camera != null and camera.keep_aspect == Camera3D.KEEP_WIDTH
+	var half_h_cam: float = (ortho_size * 0.5) / aspect if keep_width else (ortho_size * 0.5)
+	var half_w_cam: float = (ortho_size * 0.5) if keep_width else (ortho_size * 0.5) * aspect
+
+	var pitch_rad: float = deg_to_rad(clampf(absf(isometric_pitch_deg), 5.0, 89.0))
+	var sin_pitch: float = maxf(sin(pitch_rad), 0.1)
+	var cam_right: Vector3
+	var cam_fwd: Vector3
+	if camera != null:
+		cam_right = camera.transform.basis.x
+		cam_right.y = 0.0
+		cam_right = cam_right.normalized() if cam_right.length_squared() > 0.0001 else Vector3(1.0, 0.0, 0.0)
+		cam_fwd = -camera.transform.basis.z
+		cam_fwd.y = 0.0
+		cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.0001 else Vector3(0.0, 0.0, -1.0)
+	else:
+		var yaw_rad: float = deg_to_rad(isometric_yaw_deg)
+		cam_right = Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
+		cam_fwd = Vector3(-sin(yaw_rad), 0.0, -cos(yaw_rad))
+
+	var half_ground_fwd: float = half_h_cam / sin_pitch
+	var half_x: float = half_w_cam * absf(cam_right.x) + half_ground_fwd * absf(cam_fwd.x)
+	var half_z: float = half_w_cam * absf(cam_right.z) + half_ground_fwd * absf(cam_fwd.z)
+	return Vector2(half_x, half_z)
+
+
+func get_effective_max_ortho_size(vp_size: Vector2 = Vector2.ZERO) -> float:
+	if not use_footprint_bounds:
+		return max_ortho_size
+	var limit: float = max_ortho_size
+	if rendered_world_bounds_xz.size.x > 0.0 and rendered_world_bounds_xz.size.y > 0.0:
+		var unit_ext: Vector2 = get_ground_half_extents_for_size(1.0, vp_size)
+		var max_by_x: float = (rendered_world_bounds_xz.size.x * 0.5) / maxf(unit_ext.x, 0.0001)
+		var max_by_z: float = (rendered_world_bounds_xz.size.y * 0.5) / maxf(unit_ext.y, 0.0001)
+		limit = minf(limit, maxf(minf(max_by_x, max_by_z) - 0.05, 1.0))
+	if rendered_world_bounds_uv.size.x > 0.0 and rendered_world_bounds_uv.size.y > 0.0:
+		var unit_uv: Vector2 = get_uv_half_extents_for_size(1.0, vp_size)
+		var max_by_u: float = (rendered_world_bounds_uv.size.x * 0.5) / maxf(unit_uv.x, 0.0001)
+		var max_by_v: float = (rendered_world_bounds_uv.size.y * 0.5) / maxf(unit_uv.y, 0.0001)
+		limit = minf(limit, maxf(minf(max_by_u, max_by_v) - 0.05, 1.0))
+	return limit
+
+
+func get_uv_half_extents_for_size(ortho_size: float, vp_size: Vector2 = Vector2.ZERO) -> Vector2:
+	var vp: Vector2 = vp_size if (vp_size.x > 0.0 and vp_size.y > 0.0) else _get_viewport_size()
+	var aspect: float = maxf(vp.x, 1.0) / maxf(vp.y, 1.0)
+	var keep_width: bool = camera != null and camera.keep_aspect == Camera3D.KEEP_WIDTH
+	var half_h_cam: float = (ortho_size * 0.5) / aspect if keep_width else (ortho_size * 0.5)
+	var half_w_cam: float = (ortho_size * 0.5) if keep_width else (ortho_size * 0.5) * aspect
+	var pitch_rad: float = deg_to_rad(clampf(absf(isometric_pitch_deg), 5.0, 89.0))
+	var sin_pitch: float = maxf(sin(pitch_rad), 0.1)
+	return Vector2(half_w_cam, half_h_cam / sin_pitch)
+
+
+func _world_to_camera_uv(pos: Vector3) -> Vector2:
+	var yaw_rad: float = deg_to_rad(isometric_yaw_deg)
+	var right_xz := Vector2(cos(yaw_rad), -sin(yaw_rad))
+	var down_xz := Vector2(sin(yaw_rad), cos(yaw_rad))
+	var p2 := Vector2(pos.x, pos.z)
+	return Vector2(p2.dot(right_xz), p2.dot(down_xz))
+
+
+func _camera_uv_to_world(uv: Vector2) -> Vector3:
+	var yaw_rad: float = deg_to_rad(isometric_yaw_deg)
+	var right_xz := Vector2(cos(yaw_rad), -sin(yaw_rad))
+	var down_xz := Vector2(sin(yaw_rad), cos(yaw_rad))
+	var p2: Vector2 = right_xz * uv.x + down_xz * uv.y
+	return Vector3(p2.x, 0.0, p2.y)
+
+
+func are_visible_corners_within_uv_bounds(tolerance: float = 0.05) -> bool:
+	if rendered_world_bounds_uv.size.x <= 0.0 or rendered_world_bounds_uv.size.y <= 0.0:
+		return true
+	var corners: PackedVector3Array = get_visible_ground_corners(0.0)
+	for c: Vector3 in corners:
+		var uv: Vector2 = _world_to_camera_uv(c)
+		if uv.x < rendered_world_bounds_uv.position.x - tolerance or uv.x > rendered_world_bounds_uv.end.x + tolerance:
+			return false
+		if uv.y < rendered_world_bounds_uv.position.y - tolerance or uv.y > rendered_world_bounds_uv.end.y + tolerance:
+			return false
+	return true
+
+
+func get_valid_center_rect_for_size(ortho_size: float, vp_size: Vector2 = Vector2.ZERO) -> Rect2:
+	var min_x: float = world_bounds_xz.position.x
+	var max_x: float = world_bounds_xz.end.x
+	var min_z: float = world_bounds_xz.position.y
+	var max_z: float = world_bounds_xz.end.y
+
+	if use_footprint_bounds and rendered_world_bounds_xz.size.x > 0.0 and rendered_world_bounds_xz.size.y > 0.0:
+		var half_ext: Vector2 = get_ground_half_extents_for_size(ortho_size, vp_size)
+		var fp_min_x: float = rendered_world_bounds_xz.position.x + half_ext.x
+		var fp_max_x: float = rendered_world_bounds_xz.end.x - half_ext.x
+		var fp_min_z: float = rendered_world_bounds_xz.position.y + half_ext.y
+		var fp_max_z: float = rendered_world_bounds_xz.end.y - half_ext.y
+		if fp_min_x > fp_max_x:
+			var cx: float = rendered_world_bounds_xz.get_center().x
+			fp_min_x = cx
+			fp_max_x = cx
+		if fp_min_z > fp_max_z:
+			var cz: float = rendered_world_bounds_xz.get_center().y
+			fp_min_z = cz
+			fp_max_z = cz
+
+		if world_bounds_xz.size.x > 0.0 and world_bounds_xz.size.y > 0.0:
+			var inter_min_x: float = maxf(min_x, fp_min_x)
+			var inter_max_x: float = minf(max_x, fp_max_x)
+			var inter_min_z: float = maxf(min_z, fp_min_z)
+			var inter_max_z: float = minf(max_z, fp_max_z)
+			min_x = inter_min_x if inter_min_x <= inter_max_x else clampf(world_bounds_xz.get_center().x, fp_min_x, fp_max_x)
+			max_x = inter_max_x if inter_min_x <= inter_max_x else min_x
+			min_z = inter_min_z if inter_min_z <= inter_max_z else clampf(world_bounds_xz.get_center().y, fp_min_z, fp_max_z)
+			max_z = inter_max_z if inter_min_z <= inter_max_z else min_z
+		else:
+			min_x = fp_min_x
+			max_x = fp_max_x
+			min_z = fp_min_z
+			max_z = fp_max_z
+
+	return Rect2(Vector2(min_x, min_z), Vector2(maxf(max_x - min_x, 0.0), maxf(max_z - min_z, 0.0)))
+
+
 func _ensure_camera() -> void:
 	camera = get_node_or_null("Camera3D") as Camera3D
 	if camera == null:
@@ -160,7 +370,7 @@ func _ensure_camera() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = default_ortho_size
 	camera.near = 0.1
-	camera.far = 160.0
+	camera.far = 220.0
 	camera.rotation_degrees = Vector3(isometric_pitch_deg, isometric_yaw_deg, 0.0)
 	var back_dir: Vector3 = camera.transform.basis.z
 	camera.position = back_dir * camera_distance
@@ -255,10 +465,27 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 
 func _clamp_rig_position(pos: Vector3) -> Vector3:
+	var curr_size: float = camera.size if camera != null else _target_ortho_size
+	return _clamp_rig_position_for_size(pos, curr_size)
+
+
+func _clamp_rig_position_for_size(pos: Vector3, ortho_size: float) -> Vector3:
+	var out: Vector3 = pos
+	if use_footprint_bounds and rendered_world_bounds_uv.size.x > 0.0 and rendered_world_bounds_uv.size.y > 0.0:
+		var half_uv: Vector2 = get_uv_half_extents_for_size(ortho_size)
+		var u_min: float = rendered_world_bounds_uv.position.x + half_uv.x
+		var u_max: float = rendered_world_bounds_uv.end.x - half_uv.x
+		var v_min: float = rendered_world_bounds_uv.position.y + half_uv.y
+		var v_max: float = rendered_world_bounds_uv.end.y - half_uv.y
+		var uv: Vector2 = _world_to_camera_uv(out)
+		uv.x = rendered_world_bounds_uv.get_center().x if u_min > u_max else clampf(uv.x, u_min, u_max)
+		uv.y = rendered_world_bounds_uv.get_center().y if v_min > v_max else clampf(uv.y, v_min, v_max)
+		out = _camera_uv_to_world(uv)
+	var valid: Rect2 = get_valid_center_rect_for_size(ortho_size)
 	return Vector3(
-		clampf(pos.x, world_bounds_xz.position.x, world_bounds_xz.end.x),
+		clampf(out.x, valid.position.x, valid.end.x),
 		0.0,
-		clampf(pos.z, world_bounds_xz.position.y, world_bounds_xz.end.y)
+		clampf(out.z, valid.position.y, valid.end.y)
 	)
 
 
