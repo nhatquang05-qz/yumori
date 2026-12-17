@@ -15,3 +15,6 @@ signal save_loaded(data: Dictionary)
 signal save_migrated(from_version: int, to_version: int)
 
 signal audio_settings_changed(bus_name: String, volume_linear: float, muted: bool)
+
+signal world_tapped(world_position: Vector2)
+signal building_slot_selected(slot_id: String)
