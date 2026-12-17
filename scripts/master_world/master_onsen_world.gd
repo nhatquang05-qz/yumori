@@ -49,6 +49,9 @@ var _phase_cycle_idx: int = 1
 var _shrine_bell: Sprite3D = null
 var _koi_sprites: Array[Sprite3D] = []
 var _expansion_anim_t: float = 0.0
+var _nav_rebake_queued: bool = false
+var milestone_visuals: BuildingMilestoneVisuals = null
+var decor_manager: DecorManager = null
 var asset_registry: AssetRegistry = AssetRegistry.new()
 var animal_database: AnimalDatabase = AnimalDatabase.new()
 
@@ -89,6 +92,21 @@ func _ready() -> void:
 			exp_stations.append(n as ExpansionStation3D)
 	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen, exp_stations)
 	_connect_economy_signals()
+
+	# Phase 4.2 Building Milestone Visuals (event-driven on building_upgraded + initial load)
+	milestone_visuals = BuildingMilestoneVisuals.new()
+	milestone_visuals.name = "BuildingMilestoneVisuals"
+	add_child(milestone_visuals)
+	milestone_visuals.setup(self)
+
+	# Phase 4.3 Modular Resort DecorManager (preview, place, move, recall, batched NavMesh, SaveManager)
+	decor_manager = DecorManager.new()
+	decor_manager.name = "DecorManager"
+	add_child(decor_manager)
+	decor_manager.setup(self)
+	if camera_rig != null and not camera_rig.ground_tapped.is_connected(_on_ground_tapped):
+		camera_rig.ground_tapped.connect(_on_ground_tapped)
+
 	if hud_label != null:
 		hud_label.visible = false # Dev debug overlay toggled via F3
 	if yumori_ui != null:
@@ -108,6 +126,15 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if decor_manager != null and decor_manager.is_preview_active() and camera_rig != null:
+		if event is InputEventMouseMotion:
+			var hit: Dictionary = camera_rig.raycast_ground((event as InputEventMouseMotion).position)
+			if bool(hit.get("hit", false)):
+				decor_manager.update_preview_world_pos(hit["position"] as Vector3)
+		elif event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+			decor_manager.cancel_preview()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke: InputEventKey = event as InputEventKey
 		match ke.keycode:
@@ -207,6 +234,23 @@ func _bake_master_navigation_3d() -> void:
 	nav_region.navigation_mesh = nav_mesh
 
 
+func schedule_navmesh_rebake() -> void:
+	if _nav_rebake_queued:
+		return
+	_nav_rebake_queued = true
+	call_deferred("_flush_navmesh_rebake")
+
+
+func _flush_navmesh_rebake() -> void:
+	_nav_rebake_queued = false
+	_bake_master_navigation_3d()
+
+
+func _on_ground_tapped(world_pos: Vector3, _screen_pos: Vector2) -> void:
+	if decor_manager != null and decor_manager.is_preview_active():
+		decor_manager.confirm_preview_at(world_pos)
+
+
 func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGeometryData3D) -> void:
 	if node is MainOnsenPool3D:
 		var pool: MainOnsenPool3D = node as MainOnsenPool3D
@@ -217,6 +261,10 @@ func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGe
 		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
 	elif node is LivingSakura25D:
 		_add_circle_carve(source, (node as Node3D).global_position, 0.85)
+	elif node is DecorProp3D:
+		for c: Dictionary in (node as DecorProp3D).get_nav_carve_circles():
+			_add_circle_carve(source, c["center"] as Vector3, float(c["radius"]))
+		return
 	elif node is ExpansionStation3D:
 		var st: ExpansionStation3D = node as ExpansionStation3D
 		if st.nav_obstacle_radius > 0.05:

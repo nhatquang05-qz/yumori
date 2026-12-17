@@ -161,6 +161,20 @@
 - [x] **Signal-Driven Architecture & All 10 Pages Wired**: Connected all manager signals from `docs/UI_INTEGRATION_API.md` with per-frame coalescing (`schedule_refresh()` -> `call_deferred`, zero per-frame polling). Replaced label-parsed demo actions with stable `requested(action, id)` codes, double-tap guard, and verified manager execution across all 10 pages (0: Profile/EXP/Fame, 1: Buildings details/capacity/revenue/duration/construct/upgrade, 2: Staff assignment/upgrade, 3: Collection `species_id`/portraits/visits/one-time reward, 4: Daily + Progression Quests, 5: Achievements, 6: One-time Offline Claim, 7: Settings sliders & toggles, 8: Real 8-step `TutorialManager`, 9: 9-Zone Unlock requirements).
 - [x] **Verification**: Passed `tests/test_ui_integration.gd`, `tests/test_master_world.gd`, `tests/test_core_gameplay.gd`, `tests/test_economy.gd`, and `tests/test_foundation.gd` (**5/5 PASS**), plus live OpenGL Compatibility desktop renders at 9:16 (`540×960`, matching `720×1280`) and 20:9 (`450×1000`, matching `1080×2400`) portrait aspect ratios. Not yet tested on a physical Android device.
 
+## Yumori 4.2 (Milestone Upgrade Visuals) & 4.3 (Modular Resort Decor) — Completed
+
+- [x] **Clean Asset Import**: Isolated `Yumori-Resort/` with `.gdignore` and `.gitignore`; copied `res://yumori_resort/` (`catalog.json`, 32 building milestone PNGs, 16 decor PNGs) without modifying `project.godot` or resetting saves.
+- [x] **Phase 4.2 — Building Milestone Visuals (Lv.5 / 10 / 15 / 20)**:
+  - Created `ResortCatalog` (`scripts/systems/resort_catalog.gd`) reading `res://yumori_resort/catalog.json` relative paths, resolving highest completed milestone `<= level` (0 for Lv.1–4 and `watermill`, preserved after save load).
+  - Created signal-driven `BuildingMilestoneVisuals` (`scripts/master_world/building_milestone_visuals.gd`) hooked to `BuildingManager.building_upgraded` (zero polling) with explicit per-building, per-milestone transforms using `AtlasTexture` roof/rim crowns so counters, staff, noren, animated water, 8 bath seats, and foreground rocks are never covered.
+  - Added current milestone thumbnail + Before → After next-milestone preview in `YumoriUI` Page 1 (`yumori_ui/hud.gd`).
+- [x] **Phase 4.3 — Modular Resort Decoration (16 Items)**:
+  - Created `DecorProp3D` (`scripts/master_world/decor_prop_3d.gd`), `decor_water_masked.gdshader`, and `DecorManager` (`scripts/managers/decor_manager.gd`) hosted in `MasterOnsenWorld` with live ground-raycast preview, place, move, and recall (zero invented prices or coin deductions).
+  - Enforced real world-space placement validation: blocks river water, bridges, service/queue lanes, locked zones, overlapping world/decor objects, and Entrance Gate doorway; `torii` uses two separate pillar colliders (`LeftPillar`/`RightPillar`, center walkable); `picnic`, `zen`, and `chime` are non-blocking; `chime` attaches strictly to designated Chime Hooks on building eaves.
+  - Implemented catalog motions (`wind` root-anchored, `swing` around hook, `light` warm night `OmniLight3D`, `ripples`/`flow` water-masked UV shader) respecting `SettingsManager.reduced_motion` and `graphics_quality`; batched NavMesh rebake after confirmation; `SaveManager` persistence (`id`, `instance_id`, `position`, `rotation_y`, `hook_id`, defaulting to `[]` on legacy saves).
+  - Added `Trang trí (16)` sub-tab in `YumoriUI` Page 1 (`Đặt` / `Thu hồi`).
+- [x] **Verification**: Passed `tests/test_resort_upgrades_and_decor.gd`, `tests/test_master_world.gd`, `tests/test_ui_integration.gd`, `tests/test_building_management.gd`, and `tests/test_save_migration.gd` (**5/5 PASS**), plus live OpenGL Compatibility screenshots inspecting Lv.20 milestone overlays, placed decor, and UI Before/After + Trang trí tab.
+
 ## Next Steps
 
-- Press **F5** in Godot Editor to test full interactive gameplay + Official Yumori UI, then run on-device Android verification (touch feel, notch/safe-area, and FPS profiling).
+- Fine-tune remaining off-camera milestone roof alignments (`souvenir_shop`, `private_bath`, `massage_house`, `guest_house`) interactively in Godot Editor if desired, and run on-device Android verification.

@@ -80,6 +80,8 @@ const NINE_PATCH_MARGINS: Dictionary = {
 }
 
 var page: int = -1
+var build_subtab: int = 0 # 0 = Công trình (4.2), 1 = Trang trí (4.3)
+var resort_catalog: ResortCatalog = ResortCatalog.new()
 var canvas: Control = null
 var data: Dictionary = {}
 var profile_data: Dictionary = {}
@@ -332,6 +334,25 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 			"zone_unlock":
 				ok = rp != null and bool(rp.call("unlock_zone", id))
 				msg = "Đã mở khóa khu vực mới!" if ok else "Chưa đủ cấp, khách hoặc xu"
+			"decor_preview":
+				var dm: Node = _get_decor_manager()
+				if dm != null and dm.has_method("start_placement_preview"):
+					ok = bool(dm.call("start_placement_preview", id))
+					if ok:
+						show_page(-1)
+						msg = "Chạm lên bãi đất hoặc móc treo để đặt!"
+			"decor_recall":
+				var dm_r: Node = _get_decor_manager()
+				if dm_r != null and dm_r.has_method("get_first_instance_id_for_decor"):
+					var iid: String = str(dm_r.call("get_first_instance_id_for_decor", id))
+					if not iid.is_empty():
+						ok = bool(dm_r.call("recall_decor", iid))
+						msg = "Đã thu hồi trang trí!" if ok else "Không thể thu hồi"
+			"decor_cancel":
+				var dm_c: Node = _get_decor_manager()
+				if dm_c != null and dm_c.has_method("cancel_preview"):
+					dm_c.call("cancel_preview")
+					ok = true
 			"setting_music":
 				if set_mgr != null:
 					set_mgr.call("set_music_volume", clampf(float(extra), 0.0, 1.0))
@@ -700,6 +721,14 @@ func _render_page_0_profile(modal: Control) -> void:
 
 
 func _render_page_1_buildings(modal: Control) -> void:
+	# Sub-tab bar: Công trình (4.2) vs Trang trí (4.3) — leaves clean gap before close button ×
+	_btn(modal, "green" if build_subtab == 0 else "gold", "Công trình", 104, 240, 214, 44, _set_build_subtab.bind(0), true, 17)
+	_btn(modal, "green" if build_subtab == 1 else "gold", "Trang trí (16)", 334, 240, 214, 44, _set_build_subtab.bind(1), true, 17)
+
+	if build_subtab == 1:
+		_render_page_1_decor_subtab(modal)
+		return
+
 	var sc: ScrollContainer = _make_scroll(modal)
 	var list := Control.new()
 	list.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -710,29 +739,52 @@ func _render_page_1_buildings(modal: Control) -> void:
 		_label(list, "Chưa có dữ liệu công trình", 0, 90, 520, 60, 21)
 		return
 
-	const ROW_H: float = 158.0
+	const ROW_H: float = 166.0
 	list.custom_minimum_size = Vector2(524, float(buildings_vm.size()) * ROW_H + 12.0)
 	for i: int in range(buildings_vm.size()):
 		var b: Dictionary = buildings_vm[i]
 		var bid: String = str(b.get("building_id", ""))
+		var lvl: int = int(b.get("level", 1))
 		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 148)
-		_icon(list, str(BUILDING_ICONS.get(bid, "hammer")), 18, y + 26, 86, 88)
+		_skin(list, "paper", 0, y, 524, 156)
 
-		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), int(b.get("level", 1))]
-		_label(list, title_s, 110, y + 14, 240, 38, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
+		# Current milestone thumbnail (or default icon for Lv.1-4 / watermill)
+		var cur_tex_path: String = resort_catalog.get_building_milestone_path(bid, lvl)
+		if not cur_tex_path.is_empty() and ResourceLoader.exists(cur_tex_path):
+			var tr := TextureRect.new()
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture = _load_tex(cur_tex_path)
+			_put(list, tr, 16, y + 24, 88, 92)
+		else:
+			_icon(list, str(BUILDING_ICONS.get(bid, "hammer")), 18, y + 26, 86, 88)
+
+		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
+		_label(list, title_s, 110, y + 12, 240, 34, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 		var rev: int = int(b.get("effective_revenue", 0))
 		var dur: float = float(b.get("effective_duration", 5.5))
 		var cap: int = int(b.get("capacity", 1))
 		var max_cap: int = int(b.get("max_physical_capacity", cap))
 		var stats_s: String = "Sức chứa %d/%d • %s • %.1fs" % [cap, max_cap, ("+%s xu" % fmt_num(rev)) if rev > 0 else "Cảnh quan", dur]
-		_label(list, stats_s, 110, y + 54, 242, 36, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_label(list, stats_s, 110, y + 48, 242, 32, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
 
+		# Before -> After milestone preview strip (4.2)
+		var next_m: Dictionary = resort_catalog.get_building_next_milestone_info(bid, lvl)
 		var st_str: String = str(b.get("state", "ACTIVE"))
 		var rem: float = float(b.get("timer_remaining_sec", 0.0))
+		var cur_tier: int = ResortCatalog.resolve_milestone_tier(lvl)
 		var sub_s: String = "Còn %.0fs" % rem if rem > 0.1 else _translate_building_state(st_str)
-		_label(list, sub_s, 110, y + 92, 238, 32, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
+		if not next_m.is_empty() and rem <= 0.1:
+			sub_s = "Mốc: Lv.%d → Lv.%d" % [maxi(1, cur_tier), int(next_m["tier"])]
+			var next_path: String = str(next_m.get("path", ""))
+			if ResourceLoader.exists(next_path):
+				var ntr := TextureRect.new()
+				ntr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ntr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ntr.texture = _load_tex(next_path)
+				_put(list, ntr, 294, y + 84, 52, 52)
+		_label(list, sub_s, 110, y + 88, 184, 34, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 		var btn_label: String = ""
 		var btn_action: String = ""
@@ -753,7 +805,7 @@ func _render_page_1_buildings(modal: Control) -> void:
 		elif st_str == "UPGRADING":
 			btn_label = "Đang nâng"
 			btn_enabled = false
-		elif int(b.get("level", 1)) >= int(b.get("max_level", 20)):
+		elif lvl >= int(b.get("max_level", 20)):
 			btn_label = "Tối đa"
 			btn_enabled = false
 		else:
@@ -761,7 +813,58 @@ func _render_page_1_buildings(modal: Control) -> void:
 			btn_action = "building_upgrade"
 			btn_enabled = bool(b.get("can_upgrade", false))
 
-		_btn(list, btn_skin, btn_label, 354, y + 40, 156, 66, dispatch_action.bind(btn_action, bid), btn_enabled, 17)
+		_btn(list, btn_skin, btn_label, 354, y + 44, 156, 66, dispatch_action.bind(btn_action, bid), btn_enabled, 17)
+	_restore_scroll(sc)
+
+
+func _set_build_subtab(idx: int) -> void:
+	build_subtab = clampi(idx, 0, 1)
+	render(false)
+
+
+func _get_decor_manager() -> Node:
+	var p: Node = get_parent()
+	if p != null:
+		return p.get_node_or_null("DecorManager")
+	return null
+
+
+func _render_page_1_decor_subtab(modal: Control) -> void:
+	var sc: ScrollContainer = _make_scroll(modal)
+	var list := Control.new()
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(list)
+
+	var items: Array[Dictionary] = resort_catalog.get_all_decor_items()
+	if items.is_empty():
+		list.custom_minimum_size = Vector2(520, 240)
+		_label(list, "Chưa có dữ liệu trang trí", 0, 90, 520, 60, 21)
+		return
+
+	var dm: Node = _get_decor_manager()
+	const ROW_H: float = 148.0
+	list.custom_minimum_size = Vector2(524, float(items.size()) * ROW_H + 12.0)
+
+	for i: int in range(items.size()):
+		var item: Dictionary = items[i]
+		var did: String = str(item.get("id", ""))
+		var y: float = float(i) * ROW_H
+		_skin(list, "paper", 0, y, 524, 138)
+
+		var tr := TextureRect.new()
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = _load_tex(str(item.get("texture_path", "")))
+		_put(list, tr, 18, y + 20, 86, 92)
+
+		var placed_cnt: int = int(dm.call("get_placed_count_for_id", did)) if (dm != null and dm.has_method("get_placed_count_for_id")) else 0
+		_label(list, str(item.get("display_name", did)), 112, y + 16, 232, 36, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var tag: String = "Gắn móc mái" if bool(item.get("attach_hook", false)) else ("Không chặn đường" if not bool(item.get("blocks_nav", true)) else "Đặt trên đất")
+		_label(list, "%s • Đã đặt: %d" % [tag, placed_cnt], 112, y + 58, 236, 32, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+		_btn(list, "green", "Đặt", 354, y + 18, 152, 48, dispatch_action.bind("decor_preview", did), true, 16)
+		if placed_cnt > 0:
+			_btn(list, "gold", "Thu hồi", 354, y + 74, 152, 46, dispatch_action.bind("decor_recall", did), true, 15)
 	_restore_scroll(sc)
 
 

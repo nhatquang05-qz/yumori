@@ -1,0 +1,178 @@
+{
+  "reception": {
+    "5": "buildings/reception_5.png",
+    "10": "buildings/reception_10.png",
+    "15": "buildings/reception_15.png",
+    "20": "buildings/reception_20.png"
+  },
+  "main_onsen": {
+    "5": "buildings/main_onsen_5.png",
+    "10": "buildings/main_onsen_10.png",
+    "15": "buildings/main_onsen_15.png",
+    "20": "buildings/main_onsen_20.png"
+  },
+  "tea_house": {
+    "5": "buildings/tea_house_5.png",
+    "10": "buildings/tea_house_10.png",
+    "15": "buildings/tea_house_15.png",
+    "20": "buildings/tea_house_20.png"
+  },
+  "food_stall": {
+    "5": "buildings/food_stall_5.png",
+    "10": "buildings/food_stall_10.png",
+    "15": "buildings/food_stall_15.png",
+    "20": "buildings/food_stall_20.png"
+  },
+  "souvenir_shop": {
+    "5": "buildings/souvenir_shop_5.png",
+    "10": "buildings/souvenir_shop_10.png",
+    "15": "buildings/souvenir_shop_15.png",
+    "20": "buildings/souvenir_shop_20.png"
+  },
+  "private_bath": {
+    "5": "buildings/private_bath_5.png",
+    "10": "buildings/private_bath_10.png",
+    "15": "buildings/private_bath_15.png",
+    "20": "buildings/private_bath_20.png"
+  },
+  "massage_house": {
+    "5": "buildings/massage_house_5.png",
+    "10": "buildings/massage_house_10.png",
+    "15": "buildings/massage_house_15.png",
+    "20": "buildings/massage_house_20.png"
+  },
+  "guest_house": {
+    "5": "buildings/guest_house_5.png",
+    "10": "buildings/guest_house_10.png",
+    "15": "buildings/guest_house_15.png",
+    "20": "buildings/guest_house_20.png"
+  },
+  "sakura": {
+    "file": "decor/sakura.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "wind"
+  },
+  "bonsai": {
+    "file": "decor/bonsai.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "wind"
+  },
+  "bamboo": {
+    "file": "decor/bamboo.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "wind"
+  },
+  "maple": {
+    "file": "decor/maple.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "wind"
+  },
+  "hydrangea": {
+    "file": "decor/hydrangea.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "wind"
+  },
+  "stone_lantern": {
+    "file": "decor/stone_lantern.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "light"
+  },
+  "torii": {
+    "file": "decor/torii.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "tanuki": {
+    "file": "decor/tanuki.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "bench": {
+    "file": "decor/bench.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "tea_table": {
+    "file": "decor/tea_table.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "parasol": {
+    "file": "decor/parasol.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "picnic": {
+    "file": "decor/picnic.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "pond": {
+    "file": "decor/pond.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "ripples"
+  },
+  "waterfall": {
+    "file": "decor/waterfall.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "flow"
+  },
+  "zen": {
+    "file": "decor/zen.png",
+    "pivot": [
+      0.5,
+      1
+    ],
+    "motion": "none"
+  },
+  "chime": {
+    "file": "decor/chime.png",
+    "pivot": [
+      0.5,
+      0
+    ],
+    "motion": "swing"
+  }
+}
