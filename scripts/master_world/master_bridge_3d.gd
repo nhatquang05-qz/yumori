@@ -98,6 +98,26 @@ func get_walkable_nav_faces() -> PackedVector3Array:
 	return faces
 
 
+func get_railing_nav_obstructions() -> Array[PackedVector3Array]:
+	## Carves solid NavMesh barriers directly along the Rear (-Z) and Front (+Z) railings
+	## so Recast NEVER shortcuts sideways through a bridge railing from the riverbanks!
+	var polys: Array[PackedVector3Array] = []
+	var half_x: float = span_length * 0.5 + 0.35
+	var inner_z: float = maxf(deck_width * 0.5, NAV_CORRIDOR_HALF_W) + 0.05
+	var outer_z: float = inner_z + 1.35
+	for side: float in [-1.0, 1.0]:
+		var z0: float = side * inner_z
+		var z1: float = side * outer_z
+		var poly := PackedVector3Array([
+			global_transform * Vector3(-half_x, 0.0, z0),
+			global_transform * Vector3( half_x, 0.0, z0),
+			global_transform * Vector3( half_x, 0.0, z1),
+			global_transform * Vector3(-half_x, 0.0, z1),
+		])
+		polys.append(poly)
+	return polys
+
+
 func get_safe_corridor_half_width(agent_radius: float = AGENT_RADIUS_M) -> float:
 	## Effective walkable half-width after subtracting guest collision radius & rail safety margin.
 	if concept_art:

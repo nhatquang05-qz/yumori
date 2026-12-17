@@ -39,16 +39,16 @@ func setup(world: Node3D) -> void:
 	add_child(_panel_layer)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.06, 0.04, 0.78)
+	bg.color = Color(0.08, 0.06, 0.04, 0.80)
 	bg.position = Vector2(12, 128)
-	bg.size = Vector2(440, 380)
+	bg.size = Vector2(540, 520)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_layer.add_child(bg)
 
 	_stats_label = Label.new()
 	_stats_label.position = Vector2(20, 134)
-	_stats_label.size = Vector2(424, 368)
-	_stats_label.add_theme_font_size_override("font_size", 13)
+	_stats_label.size = Vector2(524, 508)
+	_stats_label.add_theme_font_size_override("font_size", 12)
 	_stats_label.add_theme_color_override("font_color", Color("fff3d4"))
 	_stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_layer.add_child(_stats_label)
@@ -143,11 +143,22 @@ func _redraw() -> void:
 				im.surface_add_vertex(qp)
 				im.surface_add_vertex(qp + Vector3.UP * 0.9)
 			var u: Dictionary = util[iid] as Dictionary
-			if shown < 10:
-				lines_text.append("  %s: occ=%d/%d q=%d visits=%d" % [
-					iid, int(u["occupied"]), int(u["capacity"]), int(u["queued"]), int(u["completed_visits"])
+			if shown < 12:
+				lines_text.append("  %s: occ=%d/%d res=%d q=%d/%d vis=%d w=%.1fs stale=%.0fs stf=%s nf=%d" % [
+					iid, int(u["occupied"]), int(u["capacity"]), int(u["reserved"]),
+					int(u["queued"]), int(u["queue_capacity"]), int(u["completed_visits"]),
+					float(u["avg_wait_sec"]), float(u["time_since_last_visit_sec"]),
+					"Y" if bool(u["staff_available"]) else "N", int(u["nav_failures"])
 				])
 				shown += 1
+		var recent_sel: Array[Dictionary] = reg.get_recent_selection_diagnostics(3)
+		if not recent_sel.is_empty():
+			lines_text.append("RECENT SELECTIONS:")
+			for s_row: Dictionary in recent_sel:
+				lines_text.append("  t=%.1f %s -> %s (score=%.1f, cands=%d)" % [
+					float(s_row["t"]), str(s_row["guest"]), str(s_row["selected"]),
+					float(s_row["score"]), int(s_row["candidates"])
+				])
 
 	im.surface_end()
 	if _stats_label != null:

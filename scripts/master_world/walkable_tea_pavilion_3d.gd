@@ -115,7 +115,11 @@ func place_tea_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["state"] = "ORDERED"
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
-		animal.global_position = Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
+		# Place seated guest deterministically above flat cushion (y=0.065) & wooden deck (y=0.03) -> zero Z-fighting!
+		var seat_y: float = 0.095 if concept_art else 0.0
+		animal.global_position = Vector3(seat_points[idx].global_position.x, seat_y, seat_points[idx].global_position.z)
+		if animal.contact_shadow != null:
+			animal.contact_shadow.visible = false
 		animal.set_state("idle" if concept_art else "sit", true)
 	_job_queue.append({"kind": "SERVE", "visit_id": visit_id, "seat_idx": idx})
 	_log("TEA_ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
@@ -139,6 +143,11 @@ func cancel_visit(visit_id: String) -> bool:
 			_return_to_shelf()
 	if idx < cup_sprites.size() and cup_sprites[idx] != null:
 		cup_sprites[idx].visible = false
+	var prev_anim: HybridAnimal3D = seat_records[idx]["animal"] as HybridAnimal3D
+	if prev_anim != null and is_instance_valid(prev_anim):
+		if prev_anim.contact_shadow != null:
+			prev_anim.contact_shadow.visible = true
+		prev_anim.global_position.y = 0.0
 	seat_records[idx]["state"] = "FREE"
 	seat_records[idx]["visit_id"] = ""
 	seat_records[idx]["animal"] = null
@@ -180,6 +189,9 @@ func _process(delta: float) -> void:
 					cup_sprites[i].show()
 				_pay_completed_visit(vid)
 				if anim != null and is_instance_valid(anim):
+					if anim.contact_shadow != null:
+						anim.contact_shadow.visible = true
+					anim.global_position.y = 0.0
 					anim.show_status_badge("heart", 1.5)
 				_log("TEA_DRINK_DONE ticket=%s seat=%d -> QUEUE_CLEAR" % [vid, i + 1])
 				_job_queue.append({"kind": "CLEAR", "visit_id": vid, "seat_idx": i})
@@ -457,10 +469,23 @@ func _build_pavilion_layout() -> void:
 	marker_tray = _add_marker("TrayPickup", Vector3(-1.52, 0.0, 0.12) if concept_art else Vector3(-0.65, 0.0, -0.15))
 	marker_around_table = _add_marker("AroundTableWaypoint", Vector3(-0.35, 0.0, 0.35))
 
-	# 5. Two Tea Cushions & Tabletop Cup Anchors around GuestTeaTable
+	# 5. Two Tea Cushions & Tabletop Cup Anchors squarely ON the wooden pavilion floor (zero overhang, zero Z-fighting!)
+	# Both cushions lie FLAT on the deck (y=0.065, above floor y=0.03), while seated guests sit cleanly at y=0.095.
 	var seat_cfgs: Array[Dictionary] = [
-		{"seat_pos": Vector3(0.95, 0.0, -0.35), "prop_pos": Vector3(0.50 if concept_art else 0.75, 0.60, 0.42), "serve_pos": Vector3(-0.10, 0.0, 0.15)},
-		{"seat_pos": Vector3(0.95, 0.0, 1.38),  "prop_pos": Vector3(0.50 if concept_art else 1.12, 0.60, 0.68), "serve_pos": Vector3(-0.10, 0.0, 0.95)},
+		{
+			"seat_pos": Vector3(0.96, 0.0, -0.10) if concept_art else Vector3(0.95, 0.0, -0.35),
+			"prop_pos": Vector3(0.50 if concept_art else 0.75, 0.60, 0.42),
+			"serve_pos": Vector3(-0.10, 0.0, 0.15),
+			"entry_pos": Vector3(0.96, 0.0, -0.65),
+			"exit_pos": Vector3(0.15, 0.0, -0.55),
+		},
+		{
+			"seat_pos": Vector3(0.96, 0.0, 0.96) if concept_art else Vector3(0.95, 0.0, 1.38),
+			"prop_pos": Vector3(0.50 if concept_art else 1.12, 0.60, 0.68),
+			"serve_pos": Vector3(-0.10, 0.0, 0.95),
+			"entry_pos": Vector3(0.96, 0.0, 1.65),
+			"exit_pos": Vector3(0.25, 0.0, 1.65),
+		},
 	]
 	seat_points.clear()
 	table_prop_anchors.clear()
@@ -475,7 +500,14 @@ func _build_pavilion_layout() -> void:
 		var sv_pos: Vector3 = cfg["serve_pos"]
 
 		if cushion_tex != null:
-			pavilion_root.add_child(_make_prop_sprite("TeaCushion_%d" % (i + 1), cushion_tex, 0.0022, Vector3(sp_pos.x, 0.14, sp_pos.z)))
+			if concept_art:
+				# Flat cushion on wooden deck (y=0.065) -> NEVER coplanar with upright BILLBOARD_FIXED_Y seated animals!
+				var cush := ConceptArt.card(pavilion_root, "garden/cushion", 0.92, Vector3(sp_pos.x, 0.065, sp_pos.z), Vector2(0.5, 0.5))
+				cush.name = "TeaCushion_%d" % (i + 1)
+				cush.rotation.x = -PI * 0.5
+				cush.render_priority = 0
+			else:
+				pavilion_root.add_child(_make_prop_sprite("TeaCushion_%d" % (i + 1), cushion_tex, 0.0022, Vector3(sp_pos.x, 0.14, sp_pos.z)))
 		table_prop_anchors.append(_add_marker("TableProp_%d" % (i + 1), pr_pos))
 		serve_markers.append(_add_marker("ServePoint_%d" % (i + 1), sv_pos))
 

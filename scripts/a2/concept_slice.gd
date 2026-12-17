@@ -36,13 +36,36 @@ var _dynamic_facility_carves: Dictionary = {}  # building_id -> { pos, radius }
 ##   2 = SECONDARY_ACTIVITY (Different facility type for rich variety)
 ##   3 = REST_OR_EXPLORE (Scenic / Koi / Shrine / East Garden across bridges)
 ##   4 = EXIT_VILLAGE
-var _guest_stage: Dictionary = {}          # guest_id -> int
-var _guest_visited_types: Dictionary = {}  # guest_id -> Array[String]
-var _guest_active_plan: Dictionary = {}    # guest_id -> Dictionary (phase, building_id, facility_type, slot_type, slot_index, visit_id, station, service_id, target_pos, started_service)
-var _visit_to_guest: Dictionary = {}       # visit_id -> guest_id
-var _guest_bath_tweens: Dictionary = {}    # guest_id -> Tween
+var _guest_stage: Dictionary = {}             # guest_id -> int
+var _guest_visited_types: Dictionary = {}     # guest_id -> Array[String]
+var _guest_visited_instances: Dictionary = {} # guest_id -> Array[String]
+var _guest_failed_instances: Dictionary = {}  # guest_id -> Array[String]
+var _guest_active_plan: Dictionary = {}       # guest_id -> Dictionary
+var _visit_to_guest: Dictionary = {}          # visit_id -> guest_id
+var _guest_bath_tweens: Dictionary = {}       # guest_id -> Tween
+var _active_tub_bathers: Dictionary = {}      # guest_id -> { animal, base_pos, phase }
+var _reception_2: ReceptionBooth3D = null
 var _journey_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav_rebake_queued: bool = false
+
+## Measured 10-vertex irregular interior turquoise water polygon of koi_pond.png (in KoiPond_A2/Visuals XZ space, safe margin from rocks & lily pads)
+const _KOI_WATER_POLY: PackedVector2Array = [
+	Vector2(-0.22, 0.16), Vector2( 0.42, 0.18), Vector2( 0.62, 0.42),
+	Vector2( 0.68, 0.74), Vector2( 0.56, 1.06), Vector2( 0.24, 1.26),
+	Vector2(-0.18, 1.24), Vector2(-0.66, 1.06), Vector2(-1.02, 0.74),
+	Vector2(-0.82, 0.36),
+]
+
+## Species-aware Bamboo Tub soaking offsets (in PrivateBath/Visuals local space, strictly between Back z=-0.16 & Front Rim z=+0.20)
+const _TUB_SPECIES_OFFSETS: Dictionary = {
+	"capybara": Vector3(0.0, 0.70, 0.02),
+	"rabbit":   Vector3(0.0, 0.78, 0.02),
+	"otter":    Vector3(0.0, 0.74, 0.02),
+	"tanuki":   Vector3(0.0, 0.76, 0.02),
+	"shiba":    Vector3(0.0, 0.78, 0.02),
+	"cat":      Vector3(0.0, 0.80, 0.02),
+	"bear":     Vector3(0.0, 0.68, 0.02),
+}
 
 
 func _ready() -> void:
@@ -70,6 +93,8 @@ func _ready() -> void:
 		station.service_cancelled.connect(_on_diner_finished)
 	if reception_booth != null and not reception_booth.ticket_issued.is_connected(_on_reception_ticket_issued):
 		reception_booth.ticket_issued.connect(_on_reception_ticket_issued)
+	if _reception_2 != null and not _reception_2.ticket_issued.is_connected(_on_reception_ticket_issued):
+		_reception_2.ticket_issued.connect(_on_reception_ticket_issued)
 
 	_connect_building_manager_signals()
 
@@ -104,6 +129,7 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_koi_time += dt
 	_update_swimming_koi()
+	_update_tub_bather_bob()
 
 
 func _make_guest(species: String) -> HybridAnimal3D:
@@ -168,7 +194,7 @@ func _on_diner_finished(ticket: String, _seat: int) -> void:
 		_guest_active_plan.erase(gid)
 		if facility_registry != null and not bid.is_empty():
 			facility_registry.mark_service_completed(bid, gid)
-		_advance_guest_after_facility(gid, ftype)
+		_advance_guest_after_facility(gid, ftype, bid)
 
 
 # ==============================================================================
@@ -252,9 +278,14 @@ func _build_slice_layout_mask() -> ImageTexture:
 		[_uv_to_world(-6.2, -10.4), _uv_to_world(-0.4, -10.0), 1.35], # Ryokan #1 -> Private Bath #1
 		[_uv_to_world(-0.4, -10.0), _uv_to_world(3.6, -9.2), 1.30], # Private Bath #1 -> Private Bath #2
 		[_uv_to_world(3.6, -9.2), _uv_to_world(2.8, -2.2), 1.30], # Private Bath #2 -> East Bridge West End!
-		[_uv_to_world(3.6, -9.2), _uv_to_world(6.2, -12.2), 1.25], # Private Bath #2 -> Fox Shrine Stairs
+		[_uv_to_world(3.6, -9.2), _uv_to_world(8.2, -11.6), 1.25], # Private Bath #2 -> Unobstructed Fox Shrine Stairs
+		# Dedicated Mountain Onsen West Waiting Terrace (completely off Bridge_A1_Wood!)
+		[_uv_to_world(-4.8, 0.2), _uv_to_world(-6.2, -1.8), 1.45], # West Bridge Exit -> Onsen Waiting Area
 		# Route 3 (East Loop): Reception -> Koi Pond -> Tea #1 -> East Garden -> East Bridge -> Wellness & Inn #2!
 		[_uv_to_world(-0.6, 15.6), _uv_to_world(5.2, 16.8), 1.40], # Forecourt -> Koi Pond Bench
+		# Relocated Open South-East Village Exit Boulevard (100% clear of gate, rocks, and waterfall!)
+		[_uv_to_world(0.6, 17.0), _uv_to_world(4.6, 19.8), 1.55],
+		[_uv_to_world(4.6, 19.8), _uv_to_world(4.6, 23.0), 1.55],
 		[_uv_to_world(5.2, 16.8), _uv_to_world(10.0, 13.6), 1.35], # Koi Pond -> East Welcome Desk (Reception #2)
 		[_uv_to_world(3.6, 8.0), _uv_to_world(10.0, 7.6), 1.35], # Tea #1 -> East Tea #2 Promenade
 		[_uv_to_world(10.0, 13.6), _uv_to_world(10.0, 7.6), 1.35], # Reception #2 -> East Tea #2
@@ -311,6 +342,9 @@ func _bake_slice_navigation() -> void:
 		if br != null:
 			bridge_centers.append(br.global_position)
 			source.add_faces(br.get_walkable_nav_faces(), Transform3D.IDENTITY)
+			# Carve solid railing barriers so Recast NEVER shortcuts sideways through bridge railings!
+			for rail_poly: PackedVector3Array in br.get_railing_nav_obstructions():
+				source.add_projected_obstruction(rail_poly, -0.5, 2.5, true)
 
 	if river_3d != null:
 		river_3d.build_shoreline_rocks_and_collision(bridge_centers, 2.3)
@@ -318,7 +352,7 @@ func _bake_slice_navigation() -> void:
 			source.add_projected_obstruction(wp, -0.5, 2.5, true)
 
 	if main_onsen != null:
-		_carve_circle(source, main_onsen.global_position, main_onsen.pool_width * 0.34)
+		_carve_circle(source, main_onsen.global_position, main_onsen.pool_width * 0.39)
 	if reception_booth != null:
 		_carve_circle(source, reception_booth.global_position, 1.25)
 	var bathhouse: Node3D = get_node_or_null("Buildings/Bathhouse_A1") as Node3D
@@ -382,9 +416,9 @@ func _build_landscape() -> void:
 	for mspec: Dictionary in maple_specs:
 		_add_maple_tree(garden, mspec["pos"] as Vector3, float(mspec["scale"]), float(mspec["carve"]))
 
-	# --- 3. BAMBOO CLUSTERS (small irregular natural groves, zero perimeter wall) ---
+	# --- 3. BAMBOO CLUSTERS (small irregular natural groves — clear of Fox Shrine stairs & Exit!) ---
 	var bamboo_positions: Array[Vector3] = [
-		Vector3(8.8, 0, -10.8), Vector3(10.0, 0, -10.4),
+		Vector3(11.6, 0, -11.4), Vector3(12.8, 0, -11.0),
 		Vector3(-2.6, 0, -16.8),
 		Vector3(-12.2, 0, -15.8), Vector3(-13.8, 0, -14.2),
 		Vector3(16.2, 0, 1.2),
@@ -647,12 +681,28 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	ConceptArt.card(vis, "garden/bamboo_fence", 1.95, Vector3(-2.05, 0.0, -0.35))
 	ConceptArt.card(vis, "garden/bamboo_fence", 1.95, Vector3( 2.05, 0.0, -0.35))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_onsen", Vector2(0.54, 0.65), Vector3(-2.05, 0.88, -0.26), true)
-	var tub_card := ConceptArt.card(vis, "building/private_tub", 3.5, Vector3.ZERO)
-	var tub_mat := ShaderMaterial.new()
-	tub_mat.shader = preload("res://shaders/master_world/concept_tub_water.gdshader")
-	tub_mat.set_shader_parameter("tub_tex", ConceptArt.texture("building/private_tub"))
-	tub_mat.set_shader_parameter("water_tex", ConceptArt.texture("onsen/bath_surface"))
-	tub_card.material_override = tub_mat
+
+	# 2-Layer Composite Cedar Tub:
+	#   1) Back wall + animated interior water (z = -0.16, layer_mode = 0)
+	#   2) Bathing animal placed strictly between z=-0.16 and z=+0.20 (species-aware height!)
+	#   3) Front cedar rim & lower staves occluder (z = +0.20, layer_mode = 1)
+	var tub_back := ConceptArt.card(vis, "building/private_tub", 3.5, Vector3(0.0, 0.0, -0.16))
+	tub_back.name = "private_tub"
+	var tub_back_mat := ShaderMaterial.new()
+	tub_back_mat.shader = preload("res://shaders/master_world/concept_tub_water.gdshader")
+	tub_back_mat.set_shader_parameter("tub_tex", ConceptArt.texture("building/private_tub"))
+	tub_back_mat.set_shader_parameter("water_tex", ConceptArt.texture("onsen/bath_surface"))
+	tub_back_mat.set_shader_parameter("layer_mode", 0)
+	tub_back.material_override = tub_back_mat
+
+	var tub_front := ConceptArt.card(vis, "building/private_tub", 3.5, Vector3(0.0, 0.0, 0.20))
+	tub_front.name = "TubFrontRim"
+	var tub_front_mat := ShaderMaterial.new()
+	tub_front_mat.shader = preload("res://shaders/master_world/concept_tub_water.gdshader")
+	tub_front_mat.set_shader_parameter("tub_tex", ConceptArt.texture("building/private_tub"))
+	tub_front_mat.set_shader_parameter("water_tex", ConceptArt.texture("onsen/bath_surface"))
+	tub_front_mat.set_shader_parameter("layer_mode", 1)
+	tub_front.material_override = tub_front_mat
 
 	ConceptArt.card(vis, "garden/towel", 0.52, Vector3(1.50, 0.0, 0.82))
 	ConceptArt.card(vis, "garden/bucket", 0.60, Vector3(-1.50, 0.0, 0.82))
@@ -660,7 +710,7 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	vis.add_child(_make_a2_steam_particles("PrivateBathSteam_" + bid, Vector3(0.0, 1.50, 0.05), 5, 0.92))
 	ConceptArt.blocker(vis, "PrivateTubCollision", Vector3(0.0, 0.7, 0.0), Vector3(2.9, 1.4, 1.7))
 
-	var soak_world: Vector3 = p_bath.position + _uv_to_world(0.0, 0.04, 1.08)
+	var soak_world: Vector3 = vis.to_global(_TUB_SPECIES_OFFSETS["capybara"] as Vector3)
 	_register_facility_visual(bid, p_bath, plot_vis, vis, "private_bath", entrance_uv, 1.75, 2.7, soak_world)
 
 	var ip := InterestPoint3D.new()
@@ -675,6 +725,27 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	p_bath.add_child(ip)
 
 
+func _add_facility_staff_sprite(vis: Node3D, species_id: String, local_pos: Vector3) -> Sprite3D:
+	## Places an authentic Concept A2 standing staff actor inside a staffed facility (0 non-A2 textures!).
+	var sp := Sprite3D.new()
+	sp.name = "FacilityStaff_" + species_id
+	var sheet: Texture2D = ConceptArt.texture("animals/chr_%s_walk" % species_id)
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = Rect2(256, 0, 256, 256)
+	atlas.filter_clip = true
+	sp.texture = atlas
+	sp.pixel_size = 0.0064
+	sp.centered = false
+	sp.offset = Vector2(-128.0, -15.0)
+	sp.position = local_pos
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.35
+	sp.shaded = false
+	vis.add_child(sp)
+	return sp
+
+
 func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2, starter: bool) -> void:
 	var root_n := Node3D.new()
 	root_n.name = node_name
@@ -687,7 +758,10 @@ func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entr
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "village/reception", 3.9, Vector3.ZERO)
+	ConceptArt.card(vis, "building/reception_roof", 4.1, Vector3(0.0, 0.0, -0.22))
+	_add_facility_staff_sprite(vis, "tanuki", Vector3(0.0, 0.32, 0.05))
+	var desk := ConceptArt.card(vis, "building/reception_desk", 4.1 * 0.64, Vector3(0.0, 0.0, 0.56))
+	desk.scale.y = 0.72
 	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.75, 0.72), Vector3(-0.75, 1.72, 0.35), true)
 	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.75, 0.72), Vector3( 0.75, 1.72, 0.35), true)
 	ConceptArt.card(vis, "building/basket", 0.74, Vector3(-1.35, 0.0, 0.72))
@@ -722,8 +796,11 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 	root_n.add_child(vis)
 
 	ConceptArt.card(vis, "village/bathhouse", 4.6, Vector3.ZERO)
-	ConceptArt.card(vis, "garden/cushion", 0.95, Vector3(-0.75, 0.02, 1.25))
-	ConceptArt.card(vis, "garden/cushion", 0.95, Vector3( 0.75, 0.02, 1.25))
+	_add_facility_staff_sprite(vis, "rabbit", Vector3(0.0, 0.05, 0.65))
+	var c1 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3(-0.75, 0.05, 1.25), Vector2(0.5, 0.5))
+	c1.rotation.x = -PI * 0.5
+	var c2 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3( 0.75, 0.05, 1.25), Vector2(0.5, 0.5))
+	c2.rotation.x = -PI * 0.5
 	ConceptArt.card(vis, "garden/towel", 0.52, Vector3(-1.55, 0.0, 0.75))
 	ConceptArt.blocker(vis, "MassageFootprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
 
@@ -742,22 +819,22 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 
 
 func _build_reception_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
+	## Instantiates a real ReceptionBooth3D (concept_art = true) with layered roof, animated 4-frame
+	## bowing Otter clerk, and foreground counter so newly unlocked receptions ALWAYS have staff!
 	var root_n := Node3D.new()
 	root_n.name = node_name
 	root_n.position = _uv_to_world(uv_pos.x, uv_pos.y, 0.0)
 	$Buildings.add_child(root_n)
 
 	var plot_vis: Node3D = _make_expansion_plot(root_n)
-	var vis := Node3D.new()
-	vis.name = "Visuals"
-	vis.rotation.y = PI / 4.0
-	root_n.add_child(vis)
+	var booth := preload("res://scenes/master_world/reception_booth_3d.tscn").instantiate() as ReceptionBooth3D
+	booth.name = "ReceptionBooth2_Actor"
+	booth.concept_art = true
+	booth.booth_width = 4.4
+	root_n.add_child(booth)
+	_reception_2 = booth
 
-	ConceptArt.card(vis, "village/reception", 4.1, Vector3.ZERO)
-	ConceptArt.card(vis, "village/stone_lantern", 1.15, Vector3(1.65, 0.0, 0.45))
-	ConceptArt.blocker(vis, "Rec2Footprint", Vector3(0.0, 0.9, 0.0), Vector3(2.8, 1.8, 1.5))
-
-	_register_facility_visual(bid, root_n, plot_vis, vis, "reception", entrance_uv, 1.55, 2.7)
+	_register_facility_visual(bid, root_n, plot_vis, booth, "reception", entrance_uv, 1.55, 2.7)
 
 
 func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
@@ -797,6 +874,7 @@ func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	root_n.add_child(vis)
 
 	ConceptArt.card(vis, "ramen/ramen_posts_roof", 4.6, Vector3.ZERO)
+	_add_facility_staff_sprite(vis, "cat", Vector3(-0.4, 0.05, 0.35))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.74, 0.72), Vector3(-0.7, 1.85, 0.45), true)
 	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.74, 0.72), Vector3( 0.7, 1.85, 0.45), true)
 	ConceptArt.card(vis, "village/bench", 2.1, Vector3(0.0, 0.0, 1.45))
@@ -819,17 +897,22 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 	root_n.add_child(vis)
 
 	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.4, Vector3.ZERO)
-	ConceptArt.card(vis, "garden/cushion", 0.92, Vector3(-0.85, 0.02, 1.2))
-	ConceptArt.card(vis, "garden/cushion", 0.92, Vector3( 0.85, 0.02, 1.2))
+	_add_facility_staff_sprite(vis, "bear", Vector3(-0.6, 0.05, 0.15))
+	var tc1 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3(-0.75, 0.05, 1.05), Vector2(0.5, 0.5))
+	tc1.rotation.x = -PI * 0.5
+	var tc2 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3( 0.75, 0.05, 1.05), Vector2(0.5, 0.5))
+	tc2.rotation.x = -PI * 0.5
 	ConceptArt.blocker(vis, "Tea2Footprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
 
 	_register_facility_visual(bid, root_n, plot_vis, vis, "tea", entrance_uv, 1.85, 2.9)
 
 
 func _build_fox_shrine_and_torii() -> void:
+	## Positioned slightly east-northeast (U=8.4, V=-14.8) so the Torii & stairs descend onto open dry meadow
+	## completely clear of the waterfall rocks (U=6.2, V=-8.4)!
 	var shrine := Node3D.new()
 	shrine.name = "FoxShrine_A2"
-	shrine.position = _uv_to_world(6.4, -15.4, 0.0)
+	shrine.position = _uv_to_world(8.4, -14.8, 0.0)
 	$Buildings.add_child(shrine)
 	_landmark_nodes["fox_shrine"] = shrine
 
@@ -847,7 +930,7 @@ func _build_fox_shrine_and_torii() -> void:
 	var stairs := ConceptArt.card(vis, "garden/stairs", 2.35, Vector3(-0.2, 0.02, 4.25))
 	stairs.rotation.x = -PI * 0.28
 	ConceptArt.blocker(vis, "ShrineCollision", Vector3(0.0, 1.0, -0.2), Vector3(3.4, 2.0, 1.8))
-	_register_uv_obstacle(6.4, -15.4, 1.85)
+	_register_uv_obstacle(8.4, -14.8, 1.85)
 
 	var ip := InterestPoint3D.new()
 	ip.name = "FoxShrineScenicPoint"
@@ -857,7 +940,7 @@ func _build_fox_shrine_and_torii() -> void:
 	ip.interaction_duration_min = 3.0
 	ip.interaction_duration_max = 4.8
 	ip.preferred_animation = "idle"
-	ip.position = _uv_to_world(6.2, -12.0, 0.0) - shrine.position
+	ip.position = _uv_to_world(8.2, -11.4, 0.0) - shrine.position
 	shrine.add_child(ip)
 
 
@@ -873,19 +956,43 @@ func _build_koi_pond_and_bench() -> void:
 	vis.rotation.y = PI / 4.0
 	pond.add_child(vis)
 
-	var pond_card := ConceptArt.card(vis, "village/koi_pond", 5.2, Vector3(0.0, 0.05, 0.0), Vector2(0.5, 0.54))
-	pond_card.rotation.x = -PI * 0.5
-	pond_card.scale.y = 1.15
+	# 2-Layer Underwater Koi Pond:
+	#   1) Pond base & animated water bed (y = 0.05)
+	#   2) Koi fish swimming strictly inside measured irregular water polygon (y = 0.068)
+	#   3) Foreground rocks, lily pads & translucent water glaze occluder (y = 0.088)
+	var pond_tex: Texture2D = ConceptArt.texture("village/koi_pond")
+	var pond_base := ConceptArt.card(vis, "village/koi_pond", 5.2, Vector3(0.0, 0.05, 0.0), Vector2(0.5, 0.54))
+	pond_base.name = "KoiPondBase"
+	pond_base.rotation.x = -PI * 0.5
+	pond_base.scale.y = 1.15
+	var base_mat := ShaderMaterial.new()
+	base_mat.shader = preload("res://shaders/master_world/concept_koi_pond.gdshader")
+	base_mat.set_shader_parameter("pond_tex", pond_tex)
+	base_mat.set_shader_parameter("layer_mode", 0)
+	pond_base.material_override = base_mat
 
+	var pond_fg := ConceptArt.card(vis, "village/koi_pond", 5.2, Vector3(0.0, 0.088, 0.0), Vector2(0.5, 0.54))
+	pond_fg.name = "KoiPondSurfaceFG"
+	pond_fg.rotation.x = -PI * 0.5
+	pond_fg.scale.y = 1.15
+	pond_fg.render_priority = 2
+	var fg_mat := ShaderMaterial.new()
+	fg_mat.shader = preload("res://shaders/master_world/concept_koi_pond.gdshader")
+	fg_mat.set_shader_parameter("pond_tex", pond_tex)
+	fg_mat.set_shader_parameter("layer_mode", 1)
+	pond_fg.material_override = fg_mat
+
+	# Two smoothly curving Koi strictly centered inside the measured water interior (z in +0.16..+1.26, x in -1.02..+0.68)!
 	var koi_cfgs: Array[Dictionary] = [
-		{"rx": 0.96, "rz": 0.46, "speed": 0.46, "phase": 0.2, "scale": 0.92, "center": Vector3(-0.18, 0.13, 0.05)},
-		{"rx": 0.80, "rz": 0.40, "speed": -0.39, "phase": 3.4, "scale": 0.80, "center": Vector3(0.24, 0.135, -0.06)},
+		{"rx": 0.50, "rz": 0.28, "speed": 0.42, "phase": 0.3, "scale": 0.80, "center": Vector3(-0.14, 0.068, 0.72)},
+		{"rx": 0.42, "rz": 0.24, "speed": -0.36, "phase": 3.5, "scale": 0.72, "center": Vector3(-0.08, 0.070, 0.66)},
 	]
 	for ki: int in range(koi_cfgs.size()):
 		var cfg: Dictionary = koi_cfgs[ki]
 		var koi := ConceptArt.card(vis, "garden/koi", float(cfg["scale"]), cfg["center"] as Vector3, Vector2(0.5, 0.5))
 		koi.name = "SwimmingKoi_%d" % (ki + 1)
 		koi.rotation.x = -PI * 0.5
+		koi.modulate = Color(0.95, 0.99, 0.98, 0.97) # Clear natural underwater visibility beneath water glaze
 		koi.render_priority = 1
 		_koi_entries.append({
 			"node": koi,
@@ -980,7 +1087,7 @@ func _build_south_entrance_and_plaza() -> void:
 	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3(-2.35, 0.0, 0.55))
 	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3( 2.35, 0.0, 0.55))
 	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3(-3.85, 0.0, 0.25))
-	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3( 3.85, 0.0, 0.25))
+	# Keep east side of entrance completely open for the relocated South-East Departure Boulevard!
 	ConceptArt.card(vis, "garden/notice_board", 1.78, Vector3(-3.85, 0.0, -3.25))
 	ConceptArt.card(vis, "garden/stump", 1.12, Vector3(8.6, 0.0, -3.6))
 
@@ -1000,13 +1107,50 @@ func _update_swimming_koi() -> void:
 		var spd: float = float(entry["speed"])
 		var ph: float = float(entry["phase"])
 		var a: float = _koi_time * spd + ph
-		var x: float = cos(a) * rx
-		var z: float = sin(a) * rz + sin(a * 2.0) * (rz * 0.16)
+		var pt2 := Vector2(center.x + cos(a) * rx, center.z + sin(a) * rz + sin(a * 2.0) * (rz * 0.14))
+		pt2 = _clamp_point_inside_koi_water(pt2, Vector2(center.x, center.z))
 		var dx: float = -sin(a) * rx * spd
-		var dz: float = (cos(a) * rz + cos(a * 2.0) * (rz * 0.32)) * spd
-		koi.position = Vector3(center.x + x, center.y, center.z + z)
+		var dz: float = (cos(a) * rz + cos(a * 2.0) * (rz * 0.28)) * spd
+		koi.position = Vector3(pt2.x, center.y, pt2.y)
 		var heading: float = atan2(dx, -dz)
 		koi.rotation.y = heading + sin(_koi_time * 5.2 + ph) * 0.08
+
+
+func _clamp_point_inside_koi_water(pt: Vector2, interior_center: Vector2) -> Vector2:
+	if Geometry2D.is_point_in_polygon(pt, _KOI_WATER_POLY):
+		return pt
+	var best: Vector2 = interior_center
+	var best_d: float = INF
+	var n: int = _KOI_WATER_POLY.size()
+	for i: int in range(n):
+		var seg_pt: Vector2 = Geometry2D.get_closest_point_to_segment(pt, _KOI_WATER_POLY[i], _KOI_WATER_POLY[(i + 1) % n])
+		var d: float = seg_pt.distance_squared_to(pt)
+		if d < best_d:
+			best_d = d
+			best = seg_pt
+	return best.lerp(interior_center, 0.12)
+
+
+func _update_tub_bather_bob() -> void:
+	for gid: Variant in _active_tub_bathers.keys():
+		var rec: Dictionary = _active_tub_bathers[gid] as Dictionary
+		var anim: HybridAnimal3D = rec.get("animal", null) as HybridAnimal3D
+		if anim == null or not is_instance_valid(anim):
+			continue
+		if bool(rec.get("settled", false)):
+			var bp: Vector3 = rec.get("base_pos", anim.global_position) as Vector3
+			var ph: float = float(rec.get("phase", 0.0))
+			anim.global_position.y = bp.y + sin(_koi_time * 1.65 + ph) * 0.018
+
+
+func get_tub_soak_world_position(building_id: String, species_id: String) -> Vector3:
+	## Computes species-aware immersion point strictly between TubBackAndWater (z=-0.16) and TubFrontRim (z=+0.20).
+	var finfo: Dictionary = _facility_nodes.get(building_id, {}) as Dictionary
+	var vis: Node3D = finfo.get("built_vis", null) as Node3D
+	var local_off: Vector3 = _TUB_SPECIES_OFFSETS.get(species_id, Vector3(0.0, 0.76, 0.02)) as Vector3
+	if vis != null and is_instance_valid(vis):
+		return vis.to_global(local_off)
+	return finfo.get("soak_pos", Vector3.ZERO) as Vector3
 
 
 func _setup_waterfall_and_mill_effects() -> void:
@@ -1133,23 +1277,29 @@ func _register_all_facilities_in_registry() -> void:
 		_facility_nodes["reception"] = {"root": reception_booth, "pos": reception_booth.global_position, "type": "reception", "tap_radius": 2.7}
 
 	if main_onsen != null:
-		var ons_ent: Vector3 = main_onsen.entry_point.global_position if main_onsen.entry_point != null else (main_onsen.global_position + Vector3(0.0, 0.0, 2.6))
+		# Dedicated Mountain Onsen approach & waiting queue on the West-North stone terrace:
+		# strictly >= 3.4m away from MainOnsenPool3D center (outside OnsenPerimeterCollision)
+		# AND >= 3.4m away from Bridge_A1_Wood west bridge-head so queues NEVER block bridge transit!
+		var ons_ent: Vector3 = _uv_to_world(-5.4, -0.4, 0.0)
+		if main_onsen.entry_point != null:
+			main_onsen.entry_point.global_position = ons_ent
 		var ons_q: Array[Vector3] = [
-			ons_ent + _uv_to_world(-0.9, 0.8, 0.0),
-			ons_ent + _uv_to_world( 0.9, 0.8, 0.0),
+			_uv_to_world(-6.4, -0.4, 0.0),
+			_uv_to_world(-6.9, -1.6, 0.0),
+			_uv_to_world(-6.6, -2.9, 0.0),
 		]
 		var ons_slots: Array[Dictionary] = [
 			{"pos": ons_ent, "anim": "bath", "seat_idx": 0},
-			{"pos": ons_ent + _uv_to_world(-0.55, 0.2, 0.0), "anim": "bath", "seat_idx": 1},
-			{"pos": ons_ent + _uv_to_world( 0.55, 0.2, 0.0), "anim": "bath", "seat_idx": 2},
-			{"pos": ons_ent + _uv_to_world( 0.0,  0.4, 0.0), "anim": "bath", "seat_idx": 3},
+			{"pos": _uv_to_world(-5.7, -1.2, 0.0), "anim": "bath", "seat_idx": 1},
+			{"pos": _uv_to_world(-5.8, -2.1, 0.0), "anim": "bath", "seat_idx": 2},
+			{"pos": _uv_to_world(-5.5, -2.9, 0.0), "anim": "bath", "seat_idx": 3},
 		]
 		facility_registry.register_facility({
 			"instance_id": "main_onsen", "facility_type": "public_onsen", "world_node": main_onsen,
 			"world_pos": main_onsen.global_position,
 			"service_point_id": "service_main_onsen", "entrance_pos": ons_ent, "exit_pos": ons_ent,
 			"queue_positions": ons_q, "service_slots": ons_slots,
-			"service_duration": 5.2, "unlocked": true,
+			"service_duration": 5.2, "unlocked": true, "staff_available": true,
 		})
 		_facility_nodes["main_onsen"] = {"root": main_onsen, "pos": main_onsen.global_position, "type": "public_onsen", "tap_radius": 3.4}
 
@@ -1203,8 +1353,8 @@ func _register_all_facilities_in_registry() -> void:
 				{"pos": ent + _uv_to_world( 0.65, 0.0, 0.0), "anim": anim_s, "seat_idx": 1},
 			]
 		var q_slots: Array[Vector3] = [
-			ent + _uv_to_world(-0.85, 1.15, 0.0),
-			ent + _uv_to_world( 0.85, 1.15, 0.0),
+			ent + _uv_to_world(-0.95, 1.25, 0.0),
+			ent + _uv_to_world( 0.95, 1.25, 0.0),
 		]
 		var dur: float = 4.4 if ftype in ["private_bath", "public_onsen", "massage", "inn"] else 3.4
 		facility_registry.register_facility({
@@ -1213,7 +1363,8 @@ func _register_all_facilities_in_registry() -> void:
 			"service_point_id": "service_" + bid, "entrance_pos": ent,
 			"exit_pos": ent + _uv_to_world(0.0, 0.9, 0.0),
 			"queue_positions": q_slots, "service_slots": slots,
-			"service_duration": dur, "unlocked": unlocked_now,
+			"service_duration": dur, "unlocked": unlocked_now, "operational": unlocked_now,
+			"staff_available": true,
 		})
 
 
@@ -1256,20 +1407,29 @@ func _on_building_state_changed(building_id: String, new_state: String) -> void:
 
 
 func _sync_facility_visual_and_registry(building_id: String, is_active: bool) -> void:
+	## Complete 10-step newly-unlocked facility activation lifecycle:
+	## activates visuals + staff actor, registers operational & staff state, rebakes NavMesh, refreshes UI.
+	if _facility_nodes.has(building_id):
+		var info: Dictionary = _facility_nodes[building_id]
+		var built_vis: Node3D = info.get("built_vis", null) as Node3D
+		var plot_vis: Node3D = info.get("plot_vis", null) as Node3D
+		if built_vis != null:
+			built_vis.visible = is_active
+			if is_active and built_vis is ReceptionBooth3D:
+				var clerk_sp: Node = built_vis.get_node_or_null("LayeredVisuals/Clerk")
+				if clerk_sp is CanvasItem or clerk_sp is Node3D:
+					(clerk_sp as Node3D).visible = true
+		if plot_vis != null:
+			plot_vis.visible = not is_active
+		var carve_r: float = float(info.get("carve_radius", 1.7)) if is_active else 0.95
+		_dynamic_facility_carves[building_id] = {"pos": info.get("pos", Vector3.ZERO), "radius": carve_r}
+		_queue_nav_rebake()
 	if facility_registry != null:
 		facility_registry.set_facility_unlocked(building_id, is_active)
-	if not _facility_nodes.has(building_id):
-		return
-	var info: Dictionary = _facility_nodes[building_id]
-	var built_vis: Node3D = info.get("built_vis", null) as Node3D
-	var plot_vis: Node3D = info.get("plot_vis", null) as Node3D
-	if built_vis != null:
-		built_vis.visible = is_active
-	if plot_vis != null:
-		plot_vis.visible = not is_active
-	var carve_r: float = float(info.get("carve_radius", 1.7)) if is_active else 0.95
-	_dynamic_facility_carves[building_id] = {"pos": info.get("pos", Vector3.ZERO), "radius": carve_r}
-	_queue_nav_rebake()
+		facility_registry.set_facility_staff_available(building_id, is_active)
+		facility_registry.set_facility_reachable(building_id, true)
+	if yumori_ui != null and yumori_ui.has_method("schedule_refresh"):
+		yumori_ui.call("schedule_refresh")
 
 
 # ==============================================================================
@@ -1333,6 +1493,8 @@ func _wire_autonomous_guest_journey() -> void:
 			_hook_autonomous_controller(ctrl)
 			_guest_stage[gid] = initial_stages[idx % initial_stages.size()]
 			_guest_visited_types[gid] = []
+			_guest_visited_instances[gid] = []
+			_guest_failed_instances[gid] = []
 			_plan_autonomous_step(gid, ctrl)
 		idx += 1
 	_sync_guest_count_stat()
@@ -1346,6 +1508,8 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 		_hook_autonomous_controller(ctrl)
 		_guest_stage[guest_id] = 0
 		_guest_visited_types[guest_id] = []
+		_guest_visited_instances[guest_id] = []
+		_guest_failed_instances[guest_id] = []
 		_plan_autonomous_step(guest_id, ctrl)
 
 
@@ -1353,6 +1517,8 @@ func _on_autonomous_guest_left(guest_id: String) -> void:
 	_cleanup_autonomous_visit(guest_id, false)
 	_guest_stage.erase(guest_id)
 	_guest_visited_types.erase(guest_id)
+	_guest_visited_instances.erase(guest_id)
+	_guest_failed_instances.erase(guest_id)
 	_sync_guest_count_stat()
 
 
@@ -1425,8 +1591,16 @@ func _reserve_and_dispatch_facility(
 	var ex_typed: Array[String] = []
 	for t: Variant in excluded_types:
 		ex_typed.append(str(t))
-	var empty_inst: Array[String] = []
-	var res: Dictionary = facility_registry.select_best_facility(guest_id, animal.global_position, allowed_types, ex_typed, empty_inst, animal.species_id)
+	var recent_inst: Array[String] = []
+	for ri: Variant in _guest_visited_instances.get(guest_id, []):
+		recent_inst.append(str(ri))
+	var failed_inst: Array[String] = []
+	for fi: Variant in _guest_failed_instances.get(guest_id, []):
+		failed_inst.append(str(fi))
+	var nav_map: RID = get_world_3d().navigation_map if is_inside_tree() else RID()
+	var res: Dictionary = facility_registry.select_best_facility(
+		guest_id, animal.global_position, allowed_types, ex_typed, recent_inst, animal.species_id, failed_inst, nav_map
+	)
 	if not bool(res.get("ok", false)):
 		return false
 
@@ -1451,7 +1625,8 @@ func _reserve_and_dispatch_facility(
 	if ctrl.command_go_to_world_position(target_pos, "fac_" + bid):
 		return true
 
-	# Destination unreachable right now -> release reservation cleanly
+	# Destination unreachable right now -> record nav failure & release reservation cleanly
+	facility_registry.record_nav_failure(bid)
 	facility_registry.release_guest(guest_id)
 	_guest_active_plan.erase(guest_id)
 	return false
@@ -1503,11 +1678,12 @@ func _begin_facility_service(
 	facility_registry.occupy_reserved_slot(bid, guest_id)
 	plan["started_service"] = true
 
-	# 1. Reception #1 (animated bear clerk issuing ticket)
-	if bid == "reception" and reception_booth != null and not reception_booth.busy:
-		if reception_booth.start_serving(vid):
+	# 1. Reception #1 or Reception #2 (both have real animated bowing Otter clerk!)
+	if (bid == "reception" or bid == "reception_2"):
+		var r_booth: ReceptionBooth3D = reception_booth if bid == "reception" else _reception_2
+		if r_booth != null and not r_booth.busy and r_booth.start_serving(vid):
 			_visit_to_guest[vid] = guest_id
-			plan["station"] = reception_booth
+			plan["station"] = r_booth
 			_guest_active_plan[guest_id] = plan
 			ctrl.command_interact_in_place(2.8, "idle")
 			return
@@ -1540,14 +1716,21 @@ func _begin_facility_service(
 			return
 		ctrl.start_lifecycle(AnimalStateMachine3D.State.IDLE)
 
-	# 5. Private Bamboo Baths (1, 2, 3) & Secondary Onsen #2 — real in-tub soaking animation!
+	# 5. Private Bamboo Baths (1, 2, 3) & Secondary Onsen #2 — species-aware 3-layer immersed soaking!
 	if ftype == "private_bath" or bid == "main_onsen_2":
-		var finfo: Dictionary = _facility_nodes.get(bid, {})
-		var soak_pos: Vector3 = finfo.get("soak_pos", Vector3.ZERO) as Vector3
+		var soak_pos: Vector3 = get_tub_soak_world_position(bid, animal.species_id) if ftype == "private_bath" else (_facility_nodes.get(bid, {}).get("soak_pos", Vector3.ZERO) as Vector3)
 		if soak_pos != Vector3.ZERO:
 			plan["return_pos"] = animal.global_position
 			_guest_active_plan[guest_id] = plan
-			_tween_guest_position(guest_id, animal, soak_pos, 0.35)
+			if animal.contact_shadow != null:
+				animal.contact_shadow.visible = false
+			var bather_rec: Dictionary = {"animal": animal, "base_pos": soak_pos, "phase": _journey_rng.randf() * TAU, "settled": false}
+			_active_tub_bathers[guest_id] = bather_rec
+			var tw: Tween = _tween_guest_position(guest_id, animal, soak_pos, 0.35)
+			tw.tween_callback(func() -> void:
+				if _active_tub_bathers.has(guest_id):
+					(_active_tub_bathers[guest_id] as Dictionary)["settled"] = true
+			)
 			var use_bath_anim: bool = animal.species_id in ["capybara", "rabbit", "otter"]
 			ctrl.command_interact_in_place(dur, "bath" if use_bath_anim else "idle")
 			return
@@ -1557,7 +1740,7 @@ func _begin_facility_service(
 	ctrl.command_interact_in_place(dur, "idle")
 
 
-func _tween_guest_position(guest_id: String, animal: HybridAnimal3D, target_pos: Vector3, dur: float) -> void:
+func _tween_guest_position(guest_id: String, animal: HybridAnimal3D, target_pos: Vector3, dur: float) -> Tween:
 	if _guest_bath_tweens.has(guest_id):
 		var old_tw: Tween = _guest_bath_tweens[guest_id] as Tween
 		if old_tw != null and is_instance_valid(old_tw):
@@ -1565,6 +1748,7 @@ func _tween_guest_position(guest_id: String, animal: HybridAnimal3D, target_pos:
 	var tw: Tween = create_tween()
 	tw.tween_property(animal, "global_position", target_pos, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_guest_bath_tweens[guest_id] = tw
+	return tw
 
 
 func _on_reception_ticket_issued(visit_id: String) -> void:
@@ -1573,11 +1757,14 @@ func _on_reception_ticket_issued(visit_id: String) -> void:
 	var gid: String = str(_visit_to_guest[visit_id])
 	_visit_to_guest.erase(visit_id)
 	var plan: Dictionary = _guest_active_plan.get(gid, {})
-	if str(plan.get("building_id", "")) == "reception":
-		_award_economy_revenue("service_reception", visit_id, reception_booth.global_position)
-		facility_registry.mark_service_completed("reception", gid)
+	var bid: String = str(plan.get("building_id", ""))
+	if bid == "reception" or bid == "reception_2":
+		var r_booth: ReceptionBooth3D = reception_booth if bid == "reception" else _reception_2
+		var r_pos: Vector3 = r_booth.global_position if r_booth != null else Vector3.ZERO
+		_award_economy_revenue("service_" + bid, visit_id, r_pos)
+		facility_registry.mark_service_completed(bid, gid)
 		_guest_active_plan.erase(gid)
-		_advance_guest_after_facility(gid, "reception")
+		_advance_guest_after_facility(gid, "reception", bid)
 
 
 func _on_autonomous_state_changed(guest_id: String, state_name: String) -> void:
@@ -1617,9 +1804,12 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_guest_active_plan.erase(guest_id)
 		_visit_to_guest.erase(vid)
 
+		_active_tub_bathers.erase(guest_id)
 		if st == main_onsen and main_onsen != null:
 			main_onsen.leave_bath(guest_id, animal)
 		if plan.has("return_pos") and animal != null and is_instance_valid(animal):
+			if animal.contact_shadow != null:
+				animal.contact_shadow.visible = true
 			_tween_guest_position(guest_id, animal, plan["return_pos"] as Vector3, 0.25)
 			animal.set_state("idle", true)
 
@@ -1627,7 +1817,7 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_award_economy_revenue(sid, vid, pos_v)
 		if facility_registry != null and not bid.is_empty():
 			facility_registry.mark_service_completed(bid, guest_id)
-		_advance_guest_after_facility(guest_id, ftype)
+		_advance_guest_after_facility(guest_id, ftype, bid)
 		return
 
 	# Completed a scenic / rest point -> ready to depart cleanly!
@@ -1635,11 +1825,15 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_guest_stage[guest_id] = 4
 
 
-func _advance_guest_after_facility(guest_id: String, completed_type: String) -> void:
+func _advance_guest_after_facility(guest_id: String, completed_type: String, completed_bid: String = "") -> void:
 	var visited: Array = _guest_visited_types.get(guest_id, [])
 	if not completed_type.is_empty() and not visited.has(completed_type):
 		visited.append(completed_type)
 		_guest_visited_types[guest_id] = visited
+	var visited_i: Array = _guest_visited_instances.get(guest_id, [])
+	if not completed_bid.is_empty() and not visited_i.has(completed_bid):
+		visited_i.append(completed_bid)
+		_guest_visited_instances[guest_id] = visited_i
 
 	var cur_stage: int = int(_guest_stage.get(guest_id, 0))
 	if cur_stage <= 0:
@@ -1661,19 +1855,35 @@ func _advance_guest_after_facility(guest_id: String, completed_type: String) -> 
 
 
 func _on_guest_stuck_recovered(guest_id: String, _reason: String, _pos: Vector3, _target: Vector3) -> void:
-	## Never despawn stuck guests! Cleanly release reservations and pick a fresh reachable destination.
-	_cleanup_autonomous_visit(guest_id, false)
+	## Never despawn stuck guests! Record nav failure, release reservations, and pick a fresh reachable destination.
 	var ctrl: AnimalBehaviorController3D = guest_spawner.active_controllers.get(guest_id, null) as AnimalBehaviorController3D
+	if ctrl != null and is_instance_valid(ctrl) and ctrl.current_point != null and ctrl.current_point.point_id.begins_with("bridge_stress_"):
+		return
+	if _guest_active_plan.has(guest_id):
+		var failed_bid: String = str((_guest_active_plan[guest_id] as Dictionary).get("building_id", ""))
+		if not failed_bid.is_empty():
+			if facility_registry != null:
+				facility_registry.record_nav_failure(failed_bid)
+			var fl: Array = _guest_failed_instances.get(guest_id, [])
+			if not fl.has(failed_bid):
+				fl.append(failed_bid)
+				_guest_failed_instances[guest_id] = fl
+	_cleanup_autonomous_visit(guest_id, false)
 	if ctrl != null and is_instance_valid(ctrl):
 		_plan_autonomous_step(guest_id, ctrl)
 
 
 func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
+	_active_tub_bathers.erase(guest_id)
 	if _guest_bath_tweens.has(guest_id):
 		var tw: Tween = _guest_bath_tweens[guest_id] as Tween
 		if tw != null and is_instance_valid(tw):
 			tw.kill()
 		_guest_bath_tweens.erase(guest_id)
+	var ctrl_c: AnimalBehaviorController3D = guest_spawner.active_controllers.get(guest_id, null) as AnimalBehaviorController3D if guest_spawner != null else null
+	var anim_c: HybridAnimal3D = ctrl_c.get_parent() as HybridAnimal3D if (ctrl_c != null and is_instance_valid(ctrl_c)) else null
+	if anim_c != null and is_instance_valid(anim_c) and anim_c.contact_shadow != null:
+		anim_c.contact_shadow.visible = true
 	if not _guest_active_plan.has(guest_id):
 		if facility_registry != null:
 			facility_registry.release_guest(guest_id)
@@ -1688,11 +1898,9 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 		return
 	var st: Variant = plan.get("station", null)
 	if st == main_onsen and main_onsen != null:
-		var ctrl: AnimalBehaviorController3D = guest_spawner.active_controllers.get(guest_id, null) as AnimalBehaviorController3D
-		var animal: HybridAnimal3D = ctrl.get_parent() as HybridAnimal3D if (ctrl != null and is_instance_valid(ctrl)) else null
-		main_onsen.leave_bath(guest_id, animal)
-	elif st == reception_booth and reception_booth != null:
-		reception_booth.cancel_serving(vid)
+		main_onsen.leave_bath(guest_id, anim_c)
+	elif st is ReceptionBooth3D:
+		(st as ReceptionBooth3D).cancel_serving(vid)
 	elif st != null and is_instance_valid(st) and st.has_method("cancel_visit"):
 		st.call("cancel_visit", vid)
 

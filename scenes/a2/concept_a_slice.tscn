@@ -157,7 +157,7 @@ point_type = 0
 capacity = 6
 
 [node name="Exit_A1" type="Node3D" parent="InterestPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.26, 0, 17.11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.67, 0, 12.16)
 script = ExtResource("9_ip")
 point_id = "exit_main"
 point_type = 1
