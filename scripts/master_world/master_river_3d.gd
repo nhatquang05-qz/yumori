@@ -17,6 +17,7 @@ const MOSS_ROCKS_PATH: String = "res://assets/master_world/nature/moss_rocks.png
 ## Waypoints flowing from North Waterfall Plunge Basin -> North Stone Bridge (5.0, -9.2)
 ## -> Center Wood Bridge (5.6, 4.6) -> SE Red Bridge (8.2, 10.2) -> Southern Valley Outflow.
 ## Notice at each bridge crossing the tangent is (+0.707, 0, +0.707), EXACTLY 90 deg to Yaw=+45 bridges!
+@export var concept_art := false
 @export var river_waypoints: PackedVector3Array = PackedVector3Array([
 	Vector3(0.4, 0.04, -17.2),
 	Vector3(1.6, 0.04, -13.6),
@@ -118,9 +119,15 @@ func build_river_mesh() -> void:
 
 	river_mesh_instance.mesh = st_water.commit()
 	river_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if ResourceLoader.exists(RIVER_SHADER_PATH):
+	if concept_art or ResourceLoader.exists(RIVER_SHADER_PATH):
 		var mat := ShaderMaterial.new()
-		mat.shader = load(RIVER_SHADER_PATH) as Shader
+		if concept_art:
+			mat.shader = preload("res://shaders/master_world/concept_stream.gdshader")
+			mat.set_shader_parameter("bed", ConceptArt.texture("terrain/stream_bed"))
+			mat.set_shader_parameter("glints", ConceptArt.texture("terrain/stream_glints"))
+			mat.set_shader_parameter("uv_length", float(samples.back()["dist"]) * 0.16)
+		else:
+			mat.shader = load(RIVER_SHADER_PATH) as Shader
 		mat.render_priority = 0
 		mat.set_shader_parameter("flow_speed", flow_speed)
 		river_mesh_instance.material_override = mat
@@ -143,8 +150,8 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 	add_child(river_collision_body)
 
 	var samples: Array[Dictionary] = get_dense_river_samples(3)
-	var bank_tex: Texture2D = load(BANK_TEX_PATH) as Texture2D if ResourceLoader.exists(BANK_TEX_PATH) else null
-	var rock_tex: Texture2D = load(MOSS_ROCKS_PATH) as Texture2D if ResourceLoader.exists(MOSS_ROCKS_PATH) else null
+	var bank_tex: Texture2D = ConceptArt.texture("water/bank_fern") if concept_art else ConceptArt.optional_texture(BANK_TEX_PATH)
+	var rock_tex: Texture2D = ConceptArt.texture("terrain/moss_rock") if concept_art else ConceptArt.optional_texture(MOSS_ROCKS_PATH)
 
 	for i: int in range(1, samples.size() - 2):
 		var s: Dictionary = samples[i]
@@ -261,15 +268,18 @@ func _create_rock_collision_foam(local_pos: Vector3) -> CPUParticles3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mat.albedo_color = Color(0.94, 0.99, 1.0, 0.42)
-	const F_SZ: int = 16
-	var fimg: Image = Image.create(F_SZ, F_SZ, false, Image.FORMAT_RGBA8)
-	var fc: float = (float(F_SZ) - 1.0) * 0.5
-	for fy: int in range(F_SZ):
-		for fx: int in range(F_SZ):
-			var fd: float = sqrt(pow(float(fx) - fc, 2.0) + pow(float(fy) - fc, 2.0)) / (fc * 0.92)
-			var fa: float = 0.0 if fd >= 1.0 else (1.0 - fd) * (1.0 - fd) * 0.55
-			fimg.set_pixel(fx, fy, Color(1.0, 1.0, 1.0, fa))
-	mat.albedo_texture = ImageTexture.create_from_image(fimg)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("water/foam")
+	else:
+		const F_SZ: int = 16
+		var fimg: Image = Image.create(F_SZ, F_SZ, false, Image.FORMAT_RGBA8)
+		var fc: float = (float(F_SZ) - 1.0) * 0.5
+		for fy: int in range(F_SZ):
+			for fx: int in range(F_SZ):
+				var fd: float = sqrt(pow(float(fx) - fc, 2.0) + pow(float(fy) - fc, 2.0)) / (fc * 0.92)
+				var fa: float = 0.0 if fd >= 1.0 else (1.0 - fd) * (1.0 - fd) * 0.55
+				fimg.set_pixel(fx, fy, Color(1.0, 1.0, 1.0, fa))
+		mat.albedo_texture = ImageTexture.create_from_image(fimg)
 	q.material = mat
 	foam.mesh = q
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -293,16 +303,19 @@ func _build_waterfall_plunge_mist() -> void:
 	_plunge_mist.initial_velocity_min = 0.35
 	_plunge_mist.initial_velocity_max = 0.75
 
-	const SIZE: int = 32
-	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var c: float = (float(SIZE) - 1.0) * 0.5
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
-			var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.45
-			img.set_pixel(x, y, Color(0.94, 0.98, 1.0, a))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("water/mist")
+	else:
+		const SIZE: int = 32
+		var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		var c: float = (float(SIZE) - 1.0) * 0.5
+		for y: int in range(SIZE):
+			for x: int in range(SIZE):
+				var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
+				var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.45
+				img.set_pixel(x, y, Color(0.94, 0.98, 1.0, a))
+		mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

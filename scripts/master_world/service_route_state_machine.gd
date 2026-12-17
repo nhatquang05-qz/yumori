@@ -21,7 +21,7 @@ var _radius: float = 0.22
 
 
 func start(ticket: String, steps: Array[StringName], points: Array[Vector3], tolerance: float = 0.22) -> bool:
-	if ticket.is_empty() or not _id.is_empty() or steps.is_empty() or points.size() != steps.size() or tolerance <= 0.0:
+	if ticket.is_empty() or not _id.is_empty() or steps.is_empty() or points.size() != steps.size() or not is_finite(tolerance) or tolerance <= 0.0:
 		return false
 	for i: int in range(points.size()):
 		if not points[i].is_finite():

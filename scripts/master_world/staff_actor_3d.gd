@@ -6,6 +6,8 @@ extends Node3D
 ## genuinely walk across kitchen/pavilion floors from Entry -> Prep -> Cook -> Pass -> Clear,
 ## carry hand-anchored props, face workstations, and NEVER teleport or sit frozen between two halves of a sprite.
 
+signal route_blocked
+
 signal arrived_at_target(tag: StringName, feet_world: Vector3)
 
 const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tscn"
@@ -14,6 +16,9 @@ const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tsc
 @export var walk_speed: float = 2.45
 @export var arrival_tolerance: float = 0.14
 
+var concept_art := false
+var carrying_dish := false
+var _blocked_time := 0.0
 var animal: HybridAnimal3D = null
 var hand_prop_sprite: Sprite3D = null
 var is_walking: bool = false
@@ -37,7 +42,11 @@ func setup_species(p_species_id: String, asset_registry: AssetRegistry, animal_d
 	var packed: PackedScene = load(HYBRID_ANIMAL_SCENE) as PackedScene
 	animal = packed.instantiate() as HybridAnimal3D
 	add_child(animal)
-	animal.configure(sp, asset_registry, "idle")
+	animal.concept_art = concept_art
+	if not animal.configure(sp, asset_registry, "idle"):
+		animal.queue_free()
+		animal = null
+		return false
 	animal.ai_active = false
 
 	# Hand prop anchor attached to actor so carried bowl/tray/kettle moves smoothly with staff!
@@ -67,7 +76,7 @@ func walk_along_path(world_waypoints: Array[Vector3], tag: StringName) -> void:
 		is_walking = false
 		return
 	is_walking = true
-	_play_anim("walk")
+	_play_anim("serve" if concept_art and carrying_dish else "walk")
 
 
 func walk_to(world_target: Vector3, tag: StringName) -> void:
@@ -84,6 +93,8 @@ func perform_action(anim_name: String, duration_sec: float, face_world_pos: Vect
 
 
 func cancel_all() -> void:
+	_blocked_time = 0.0
+	carrying_dish = false
 	is_walking = false
 	_waypoints.clear()
 	_wp_idx = 0
@@ -126,7 +137,17 @@ func get_feet_world_position() -> Vector3:
 	return Vector3(global_position.x, 0.0, global_position.z)
 
 
+func _physics_process(delta: float) -> void:
+	if concept_art:
+		_advance(delta)
+
+
 func _process(delta: float) -> void:
+	if not concept_art:
+		_advance(delta)
+
+
+func _advance(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if is_walking and _wp_idx < _waypoints.size():
 		var target: Vector3 = _waypoints[_wp_idx]
@@ -134,6 +155,14 @@ func _process(delta: float) -> void:
 		var to_t: Vector3 = target - curr
 		to_t.y = 0.0
 		var dist: float = to_t.length()
+		if concept_art and not is_segment_clear(curr, target):
+			# A sliding panel may still be clearing the opening during the first few ticks.
+			_blocked_time += dt
+			if _blocked_time > 0.55:
+				cancel_all()
+				route_blocked.emit()
+			return
+		_blocked_time = 0.0
 		if dist <= arrival_tolerance:
 			global_position = Vector3(target.x, 0.0, target.z)
 			_wp_idx += 1
@@ -162,5 +191,22 @@ func _process(delta: float) -> void:
 func _play_anim(anim_name: String) -> void:
 	if animal == null:
 		return
+	if concept_art and anim_name == "happy":
+		anim_name = "idle"
 	if not animal.set_state(anim_name):
 		animal.set_state("idle")
+
+
+## Evaluate the staff footprint against the furniture bodies, including initial overlaps.
+func is_segment_clear(from: Vector3, to: Vector3) -> bool:
+	var shape := SphereShape3D.new()
+	shape.radius = 0.22
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = ConceptArt.SERVICE_LAYER
+	query.transform.origin = from + Vector3.UP * 0.32
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	query.motion = to - from
+	return space.cast_motion(query)[0] >= 0.9999

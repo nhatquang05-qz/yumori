@@ -10,6 +10,9 @@ signal guest_left(guest_id: String)
 
 const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tscn"
 
+@export var concept_art := false
+const CONCEPT_GUESTS: Array[String] = ["shiba", "capybara", "rabbit", "otter", "tanuki"]
+
 @export var spawning_enabled: bool = true
 @export_range(1, 30, 1) var max_concurrent_guests: int = 8
 @export_range(0, 12, 1) var initial_guest_count: int = 6
@@ -63,6 +66,8 @@ func _process(delta: float) -> void:
 
 func spawn_initial_guests() -> void:
 	var preferred_species: Array[String] = ["capybara", "shiba", "rabbit", "red_panda", "cat", "duck", "fox", "otter"]
+	if concept_art:
+		preferred_species = CONCEPT_GUESTS
 	var count: int = mini(initial_guest_count, max_concurrent_guests)
 	for i: int in range(count):
 		var sp_id: String = preferred_species[i] if i < preferred_species.size() else _pick_random_species()
@@ -112,6 +117,7 @@ func spawn_guest_at(
 	var animal: HybridAnimal3D = _animal_packed.instantiate() as HybridAnimal3D
 	animal.position = _clamp_to_navmesh(world_pos)
 	_animals_root.add_child(animal)
+	animal.concept_art = concept_art
 	if not animal.configure(sp, _asset_registry, "idle"):
 		animal.queue_free()
 		return null
@@ -179,6 +185,8 @@ func _clamp_to_navmesh(pos: Vector3) -> Vector3:
 
 
 func _pick_random_species() -> String:
+	if concept_art:
+		return CONCEPT_GUESTS[_rng.randi_range(0, CONCEPT_GUESTS.size() - 1)]
 	if get_tree() != null:
 		var cm: Node = get_tree().get_root().get_node_or_null("AnimalCollectionManager")
 		if cm != null and cm.has_method("pick_weighted_species"):

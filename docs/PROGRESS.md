@@ -221,6 +221,48 @@
     - Because official `SceneManager.MAIN_SCENE_PATH` and `project.godot` were never altered, rollback of the A1 slice is non-destructive: `git checkout -- scripts/ shaders/ docs/PROGRESS.md` and remove untracked `scenes/a1/`, `scripts/a1/`, `docs/a1/`, `tests/test_a1_slice_and_service.gd`, `scripts/master_world/{hinged_mechanism_3d,service_route_state_machine,staff_actor_3d,walkable_ramen_kitchen_3d,walkable_tea_pavilion_3d}.gd`.
   - *Remaining / Unverified*: Physical Android device profiling, MP4 runtime video encoding (`ffmpeg` absent on host), missing Concept A watercolor separated art layers (`docs/a1/ASSET_AUDIT.md`), and rolling out independent walkable staff actors to remaining stalls (`Reception`, `Souvenir`, `Massage`, `Inn`) once Concept A art layers arrive.
 
+## A2 Concept A artwork review on dev ? 2026-12-17
+
+**Isolated review scene.** Open `res://scenes/a2/concept_a_slice.tscn` and press F6. Tap the kitchen or pavilion to place a tanuki order, or the reception desk to see the greeting. This extends the A1 world and uses its camera, navigation, guest spawner, service routes, managers and save format. The review scene seats test diners directly and populates three bath slots. It does not run the Master Map resort director.
+
+The starting commit matched `df45c89a0bf247a767aa1ecbd682f544b2da20d1`. The only local input was the untracked A2 package. Reviewed Concept A, both catalogs, A1 audit and A2 prop notes. Verified all 132 PNGs against the manifest and source bytes, including canvas sizes and 20 four-frame animal sheets. Pivots were adjusted in the projected scene. The two source packages and review evidence have Godot import exclusions. Catalogs and the trial project stay outside the runtime.
+
+- Ramen uses an independent sliding door, prep bench, hearth, front counter, stools and roof. The cat walks to Prep, Cook and the seat-specific Pass. Cropping the work surface during actions and hiding the extra bowl/stool during eating avoids duplicated props.
+- Tea uses the shelf, brew point, tray pickup and a route around the table. The bear carries the illustrated tray. A separate kettle turns about the handle with a ribbon to the cup. Both stations test swept staff clearance against furniture and cancel blocked jobs. Clearing uses the original seat ticket with a `#clear` suffix.
+- The deck uses the same 16 arch segments as collision, with separate near/far rails, one abutment per bank and radius-aware limits. Opposing guests wait off the centerline. The onsen separates back stones, masked water and front rim, with contact rings at bathers and the left spout.
+- Wind moves the subdivided canopies, grass and bamboo leaves. The noren is pinned at the top. The kitchen lamp, door and mill wheel use hinges. Stream glints move along arc length over a fixed bed. The falls use a separate flowing sheet, mist and splash particles. Frame animation is confined to animals.
+
+### Automated checks
+
+Godot 4.4.1 on Windows passed 33/33 `tests/test*.gd` suites with isolated user directories. A1 and Master Map still assert the production scene using the running SceneManager autoload. Capacity and deliberately corrupt-save tests produced their expected warnings.
+
+- `tests/test_a1_slice_and_service.gd` recorded 20 crossings each way, zero drops or rail clips, 0.0000 m maximum foot error, 21.8 m of chef travel and 6.1 m of bear travel.
+- `tests/test_a2_concept.gd` recorded 20 opposing pairs, 0.0000 m maximum foot error and 1.102 m minimum center separation headless. All 31 deck rays hit the deck within 2 mm. Tests cover both side openings, counter and tea table obstruction, one payout per finished order, cooking/pouring cancellation, queue recovery on seat two and cancellation during clearing. A save round trip restores the economy after spending one coin. Live orders across app restarts were not tested.
+- Texture checks traversed the world, animation atlases, materials, particles, ten HUD pages and decor tab. No external PNG appeared in those checks. Run `Godot.exe --headless --fixed-fps 24 --script res://tests/test_a2_concept.gd` after import with an isolated APPDATA. For capture, set YUMORI_CAPTURE to an empty external directory, omit --headless and use `--rendering-method gl_compatibility --resolution 540x960 --disable-vsync`.
+
+### Rendered review
+
+[OpenGL video](a2/QA.mp4) runs 3 min 00.75 s at a fixed simulation rate of 24 fps, 540 ? 960, with 4,338 decoded frames. This scripted recording on an RTX 3050 Ti is not a performance measurement. The default scene also ran separately for 600 frames with normal spawning. The final extra tea collision checks and HUD lookup cleanup were tested after the recording.
+
+| Time | Evidence |
+|---|---|
+| 0?4 s | [Empty world](a2/screenshots/empty.png), [portrait HUD](a2/screenshots/portrait.png), [bath and foot occlusion](a2/screenshots/bath.png) |
+| 4?21 s | Gameplay zoom 11.2, [cooking](a2/screenshots/cook.png), [eating](a2/screenshots/eat.png), cleanup and [cancel](a2/screenshots/cancel_ramen.png) |
+| 21?34 s | [Tray](a2/screenshots/tray.png), [pour](a2/screenshots/pour.png), [drink](a2/screenshots/drink.png), cleanup and [cancel](a2/screenshots/cancel_tea.png) |
+| 34?37 s | Two payments raised coins from 500 to 545. [Spent one coin](a2/screenshots/before_reload.png), then [restored 545](a2/screenshots/reload.png) |
+| 37 s to end | [Bridge](a2/screenshots/bridge.png) with 20 trips each way, opposing traffic in every pair, minimum center separation 1.101 m and maximum sampled foot error 0.0000 m |
+
+The wider stream bends removed the visible fold below the bridge. The bear is partly hidden by the left post when returning to the shelf. The tea lanterns and bathhouse cloth are baked into the roofs. The bamboo spout has contact rings but lacks a separate falling stream. The outer terrain is sparse. Mobile touch and physical Android performance remain unverified.
+
+### Art still needed and release boundary
+
+[Coverage](a2/COVERAGE.csv) lists 512 dependency and supply records. The 255 missing rows include roles across the wider game. They are not a count of unique illustrations needed for this slice. Sizes for missing art are proposed production targets based on old canvases, the audit or the per-frame convention. Pivot UV is relative to each frame. Multiple paths in one cell are separated by a vertical bar.
+
+- `integrated` means mapped in the review scene. `partial` describes an incomplete role. `available-unwired` marks possible matches pending placement or preview checks. `pack-only` records unused supplied variants. `legacy-only` marks resources outside this replacement. The shared theme supplies font and colors. Vertex weights replace the old wind mask.
+- Supply `tea_roof_without_lanterns.png` 1024 ? 1024 (0.50, 0.88), `bathhouse_frame.png` 512 ? 512 (0.50, 0.94), `bath_spout_stream.png` 256 ? 256 (0.50, 0.04), `tea_table_clear.png` 512 ? 512 (0.50, 0.94) and `food_ramen_empty.png` 256 ? 256 (0.50, 0.55). Only the wood of the supplied service table is used at tea. The bowl shown for clearing still contains ramen.
+- Walking sheets supply a held standing pose while dedicated idle, seat and directional poses are missing. Reception can bow but cannot hand over a painted ticket. Mill staff and ticket actions need `chr_otter_mill.png` and `chr_reception_ticket.png`, each 1024 ? 256 with four cells at (0.50, 0.94).
+- A2 uses plain HUD surfaces and leaves missing illustration slots empty. Collection portraits, staff and status icons, nine-patches, decor previews/placement and 32 building milestone canvases remain incomplete. F5 Master Map, the A1 sample, the legacy worlds, their collection, decor and upgrade previews retain the original art. No scene switch or mixed release.
+
 ## Next Steps
 
-- Deliver the separated Concept A watercolor art layers specified in `docs/a1/ASSET_AUDIT.md`, sign off visual QA on `scenes/a1/a1_sample_slice.tscn`, run physical Android QA + supply licensed audio assets (`docs/AUDIO_ASSET_CATALOG.md`), then expand A1 layout & walkable staff actors across the full Master Map.
+Complete the missing illustrations and verify saved decor, building milestones, collection, service interactions and mobile framing before considering a main-scene switch. Physical Android QA and licensed audio remain open.

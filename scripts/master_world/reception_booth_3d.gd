@@ -15,6 +15,7 @@ const BOOTH_TEX: String = "res://assets/master_world/reception/booth.png"
 const CLERK_TEX: String = "res://assets/master_world/reception/clerk.png"
 const STAFF_SHADER: String = "res://shaders/master_world/master_staff_noren.gdshader"
 
+@export var concept_art := false
 @export var booth_width: float = 4.6
 @export var isometric_yaw_deg: float = 45.0
 
@@ -74,6 +75,8 @@ func cancel_serving(visit_id: String) -> void:
 
 
 func get_clerk_frame() -> int:
+	if concept_art:
+		return $LayeredVisuals/Clerk.frame
 	if _staff_mat == null:
 		return 0
 	return int(_staff_mat.get_shader_parameter("current_frame"))
@@ -84,6 +87,8 @@ func get_night_light() -> OmniLight3D:
 
 
 func _set_clerk_frame(frame_idx: int) -> void:
+	if concept_art:
+		$LayeredVisuals/Clerk.frame = frame_idx
 	if _staff_mat != null:
 		_staff_mat.set_shader_parameter("current_frame", clampi(frame_idx, 0, 3))
 
@@ -94,6 +99,15 @@ func _build_layered_booth() -> void:
 	root.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	add_child(root)
 
+	if concept_art:
+		ConceptArt.card(root, "building/reception_roof", booth_width, Vector3(0, 0, -0.2))
+		var clerk := ConceptArt.card(root, "animals/chr_reception_bow", 6.3, Vector3(0, 0.47, 0))
+		clerk.hframes = 4
+		clerk.offset = Vector2(0, 112)
+		clerk.name = "Clerk"
+		var desk := ConceptArt.card(root, "building/reception_desk", booth_width * 0.64, Vector3(0, 0, 0.6))
+		desk.scale.y = 0.72
+		return
 	var booth_tex: Texture2D = load(BOOTH_TEX) as Texture2D
 	var clerk_tex: Texture2D = load(CLERK_TEX) as Texture2D
 	if booth_tex == null:

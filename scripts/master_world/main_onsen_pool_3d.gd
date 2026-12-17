@@ -13,6 +13,7 @@ const POOL_TEX_PATH: String = "res://assets/master_world/onsen/pool.png"
 const POOL_FG_PATH: String = "res://assets/master_world/onsen/pool_fg_rim.png"
 const WATER_SHADER_PATH: String = "res://shaders/living_artwork/living_water_25d.gdshader"
 
+@export var concept_art := false
 @export var pool_width: float = 9.2
 @export var isometric_yaw_deg: float = 45.0
 
@@ -140,6 +141,8 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 
 		var ripple: MeshInstance3D = _create_ripple_ring()
 		add_child(ripple)
+		if concept_art:
+			ripple.rotation.y = deg_to_rad(isometric_yaw_deg)
 		ripple.global_position = Vector3(seat_pos.x, global_position.y + 0.095, seat_pos.z)
 
 		var collar: MeshInstance3D = _create_water_collar_ring()
@@ -208,6 +211,9 @@ func _is_seat_taken(seat_idx: int) -> bool:
 
 
 func _build_pool_layers() -> void:
+	if concept_art:
+		_build_concept_pool()
+		return
 	if not ResourceLoader.exists(POOL_TEX_PATH):
 		return
 	var tex: Texture2D = load(POOL_TEX_PATH) as Texture2D
@@ -322,7 +328,7 @@ func _build_steam() -> void:
 	_steam_particles = CPUParticles3D.new()
 	_steam_particles.name = "OnsenSteam"
 	_steam_particles.position = Vector3(0.0, 0.45, 0.0)
-	_steam_particles.amount = 14
+	_steam_particles.amount = 6 if concept_art else 14
 	_steam_particles.lifetime = 3.4
 	_steam_particles.preprocess = 1.2
 	_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -333,18 +339,23 @@ func _build_steam() -> void:
 	_steam_particles.initial_velocity_min = 0.28
 	_steam_particles.initial_velocity_max = 0.52
 
-	const SIZE: int = 64
-	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var c: float = (float(SIZE) - 1.0) * 0.5
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
-			var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.35
-			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("terrain/steam")
+	else:
+		const SIZE: int = 64
+		var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		var c: float = (float(SIZE) - 1.0) * 0.5
+		for y: int in range(SIZE):
+			for x: int in range(SIZE):
+				var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
+				var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.35
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+		mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX if concept_art else BaseMaterial3D.BLEND_MODE_ADD
+	if concept_art:
+		mat.albedo_color.a = 0.25
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -378,23 +389,26 @@ func _build_spout_ripples() -> void:
 
 
 func _create_ripple_ring() -> MeshInstance3D:
-	const SIZE: int = 64
-	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var c: float = (float(SIZE) - 1.0) * 0.5
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			var r: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / c
-			var ring: float = exp(-pow((r - 0.78) / 0.09, 2.0))
-			img.set_pixel(x, y, Color(0.95, 0.99, 1.0, ring))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("water/ripple")
+	else:
+		const SIZE: int = 64
+		var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		var c: float = (float(SIZE) - 1.0) * 0.5
+		for y: int in range(SIZE):
+			for x: int in range(SIZE):
+				var r: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / c
+				var ring: float = exp(-pow((r - 0.78) / 0.09, 2.0))
+				img.set_pixel(x, y, Color(0.95, 0.99, 1.0, ring))
+		mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.38)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1.45, 1.45)
+	pm.size = Vector2(1.9, 4.0) if concept_art else Vector2(1.45, 1.45)
 	mi.mesh = pm
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -403,25 +417,51 @@ func _create_ripple_ring() -> MeshInstance3D:
 
 func _create_water_collar_ring() -> MeshInstance3D:
 	## Soft bubbly foam collar hugging the animal right where its torso meets the hot spring surface.
-	const SIZE: int = 64
-	var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var c: float = (float(SIZE) - 1.0) * 0.5
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			var r: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / c
-			var band: float = exp(-pow((r - 0.58) / 0.16, 2.0)) * 0.75
-			img.set_pixel(x, y, Color(0.86, 0.97, 0.99, band))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("water/ripple")
+	else:
+		const SIZE: int = 64
+		var img: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		var c: float = (float(SIZE) - 1.0) * 0.5
+		for y: int in range(SIZE):
+			for x: int in range(SIZE):
+				var r: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / c
+				var band: float = exp(-pow((r - 0.58) / 0.16, 2.0)) * 0.75
+				img.set_pixel(x, y, Color(0.86, 0.97, 0.99, band))
+		mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mat.albedo_color = Color(0.95, 0.99, 1.0, 0.55)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1.18, 0.92)
+	pm.size = Vector2(1.45, 2.1) if concept_art else Vector2(1.18, 0.92)
 	mi.mesh = pm
 	mi.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+func _build_concept_pool() -> void:
+	var layers := Node3D.new()
+	layers.name = "BathLayers"
+	layers.rotation.y = deg_to_rad(isometric_yaw_deg)
+	add_child(layers)
+	# Each canvas has independent margins. Put the stone arcs on their respective shores.
+	var back := ConceptArt.card(layers, "onsen/bath_rim_back", pool_width, Vector3(0, 0.09, 0), Vector2(0.5, 0.58))
+	var water := ConceptArt.card(layers, "onsen/bath_surface", pool_width * 1.04, Vector3(0, 0.08, 0), Vector2(0.5, 0.53))
+	var front := ConceptArt.card(layers, "onsen/bath_rim_front", pool_width, Vector3(0, 0.14, 0), Vector2(0.5, 0.53))
+	for layer in [back, water, front]:
+		layer.rotation.x = -PI * 0.5
+	back.scale.y = 0.88
+	front.scale.y = 0.94
+	water.scale.y = 1.48
+	var bath := ShaderMaterial.new()
+	bath.shader = preload("res://shaders/master_world/concept_bath.gdshader")
+	bath.set_shader_parameter("paint", water.texture)
+	bath.set_shader_parameter("surface_mask", ConceptArt.texture("onsen/bath_surface_mask"))
+	water.material_override = bath
+	var tip := Vector3(-pool_width * 0.29, 0.09, -pool_width * 0.09)
+	ConceptArt.card(layers, "onsen/bath_spout_bamboo", pool_width * 0.70, tip, Vector2(0.615, 0.66))

@@ -18,6 +18,7 @@ const CUP_TEX_PATH: String = "res://assets/master_world/dining/cup.png"
 const POT_TEX_PATH: String = "res://assets/master_world/dining/pot.png"
 const LANTERN_TEX_PATH: String = "res://assets/master_world/dining/lantern.png"
 
+@export var concept_art := false
 @export var isometric_yaw_deg: float = 45.0
 @export var server_species_id: String = "bear" # Matches Art/01_Concept_A.png Bear tea server
 @export var brew_duration_sec: float = 1.2
@@ -44,6 +45,7 @@ var seat_records: Array[Dictionary] = []
 var route_fsm: ServiceRouteStateMachine = ServiceRouteStateMachine.new()
 var _job_queue: Array[Dictionary] = []
 var _active_job: Dictionary = {}
+var _pour_target := Vector3.ZERO
 var _cup_tex: Texture2D = null
 var _pot_tex: Texture2D = null
 var _event_log: Array[String] = []
@@ -51,8 +53,8 @@ var _event_log: Array[String] = []
 
 func _ready() -> void:
 	add_to_group("walkable_tea_pavilions")
-	_cup_tex = load(CUP_TEX_PATH) as Texture2D if ResourceLoader.exists(CUP_TEX_PATH) else null
-	_pot_tex = load(POT_TEX_PATH) as Texture2D if ResourceLoader.exists(POT_TEX_PATH) else null
+	_cup_tex = ConceptArt.texture("food/tea_cup_empty") if concept_art else ConceptArt.optional_texture(CUP_TEX_PATH)
+	_pot_tex = null if concept_art else ConceptArt.optional_texture(POT_TEX_PATH)
 	_build_pavilion_layout()
 	route_fsm.walk_to.connect(_on_route_walk_to)
 	route_fsm.interact.connect(_on_route_interact)
@@ -64,12 +66,20 @@ func setup_staff(asset_registry: AssetRegistry, animal_database: AnimalDatabase)
 		server_actor = StaffActor3D.new()
 		server_actor.name = "BearTeaServer3D"
 		add_child(server_actor)
+	server_actor.concept_art = concept_art
 	var ok: bool = server_actor.setup_species(server_species_id, asset_registry, animal_database)
 	if ok and marker_shelf != null:
 		server_actor.global_position = Vector3(marker_shelf.global_position.x, 0.0, marker_shelf.global_position.z)
 		if not server_actor.arrived_at_target.is_connected(_on_staff_arrived):
 			server_actor.arrived_at_target.connect(_on_staff_arrived)
+	if ok and concept_art and not server_actor.route_blocked.is_connected(_on_route_blocked):
+		server_actor.route_blocked.connect(_on_route_blocked)
 	return ok
+
+
+func _on_route_blocked() -> void:
+	if not _active_job.is_empty():
+		cancel_visit(str(_active_job["visit_id"]))
 
 
 func has_free_seat() -> bool:
@@ -106,7 +116,7 @@ func place_tea_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
 		animal.global_position = Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
-		animal.set_state("sit", true)
+		animal.set_state("idle" if concept_art else "sit", true)
 	_job_queue.append({"kind": "SERVE", "visit_id": visit_id, "seat_idx": idx})
 	_log("TEA_ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	_try_dispatch_next()
@@ -121,7 +131,7 @@ func cancel_visit(visit_id: String) -> bool:
 		if str(_job_queue[qi].get("visit_id", "")) == visit_id:
 			_job_queue.remove_at(qi)
 	if str(_active_job.get("visit_id", "")) == visit_id:
-		route_fsm.cancel(visit_id)
+		route_fsm.cancel(route_fsm.get_active_ticket())
 		_active_job.clear()
 		_set_kettle_pouring(false, Vector3.ZERO)
 		if server_actor != null:
@@ -149,6 +159,13 @@ func _process(delta: float) -> void:
 	if pour_kettle_hinge != null and tea_stream_mesh != null:
 		tea_stream_mesh.visible = pour_kettle_hinge.visible and (absf(pour_kettle_hinge.angle) > deg_to_rad(14.0))
 
+		if concept_art and tea_stream_mesh.visible:
+			var lip := pavilion_root.to_local(pour_kettle_hinge.to_global(Vector3(0.35, 0.051, 0)))
+			var delta_to_lip := lip - _pour_target
+			tea_stream_mesh.position = (_pour_target + lip) * 0.5
+			tea_stream_mesh.rotation.z = atan2(-delta_to_lip.x, delta_to_lip.y)
+			tea_stream_mesh.scale.y = delta_to_lip.length()
+
 	for i: int in range(seat_records.size()):
 		var rec: Dictionary = seat_records[i]
 		if str(rec["state"]) == "DRINKING":
@@ -158,12 +175,15 @@ func _process(delta: float) -> void:
 				var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
 				rec["state"] = "NEEDS_CLEAR"
 				rec["animal"] = null
+				if concept_art:
+					cup_sprites[i].texture = _cup_tex
+					cup_sprites[i].show()
 				_pay_completed_visit(vid)
 				if anim != null and is_instance_valid(anim):
 					anim.show_status_badge("heart", 1.5)
 				_log("TEA_DRINK_DONE ticket=%s seat=%d -> QUEUE_CLEAR" % [vid, i + 1])
-				service_completed.emit(vid, i)
 				_job_queue.append({"kind": "CLEAR", "visit_id": vid, "seat_idx": i})
+				service_completed.emit(vid, i)
 				_try_dispatch_next()
 
 
@@ -183,12 +203,15 @@ func _try_dispatch_next() -> void:
 			Vector3(marker_brew.global_position.x, 0.0, marker_brew.global_position.z),
 			Vector3(serve_markers[seat_idx].global_position.x, 0.0, serve_markers[seat_idx].global_position.z),
 		]
+		if concept_art:
+			steps.insert(2, &"tray")
+			pts.insert(2, marker_tray.global_position)
 		if not route_fsm.start(vid, steps, pts, 0.24):
-			_active_job.clear()
+			cancel_visit(vid)
 	elif kind == "CLEAR":
 		var sp: Vector3 = Vector3(serve_markers[seat_idx].global_position.x, 0.0, serve_markers[seat_idx].global_position.z)
 		if not route_fsm.start(vid + "#clear", [&"clear"], [sp], 0.24):
-			_active_job.clear()
+			cancel_visit(vid)
 
 
 func _on_route_walk_to(ticket: String, step: StringName, target: Vector3) -> void:
@@ -220,26 +243,40 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 			_log("TEA_ACTION ticket=%s step=get_kettle" % ticket)
 			server_actor.perform_action("happy", 0.55, marker_shelf.global_position + Vector3(0, 0, -0.6), func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
-					server_actor.set_carried_prop(_pot_tex, 0.0019)
+					if concept_art:
+						pavilion_root.get_node("tea_tray").show()
+					else:
+						server_actor.set_carried_prop(_pot_tex, 0.0019)
 					route_fsm.finish(ticket, &"shelf")
 			)
 		&"brew":
 			_log("TEA_ACTION ticket=%s step=brew_tea" % ticket)
 			server_actor.perform_action("happy", brew_duration_sec, marker_brew.global_position + Vector3(0, 0, -0.6), func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
-					server_actor.set_carried_prop(_pot_tex, 0.0022)
+					if not concept_art:
+						server_actor.set_carried_prop(_pot_tex, 0.0022)
 					route_fsm.finish(ticket, &"brew")
 			)
+		&"tray":
+			pavilion_root.get_node("tea_tray").hide()
+			server_actor.carrying_dish = true
+			route_fsm.finish(ticket, step)
 		&"deliver":
 			_log("TEA_ACTION ticket=%s step=place_cup_and_pour seat=%d" % [ticket, seat_idx + 1])
 			var prop_local: Vector3 = table_prop_anchors[seat_idx].position
+			_pour_target = prop_local + Vector3.UP * 0.14
+			server_actor.carrying_dish = false
+			if concept_art:
+				cup_sprites[seat_idx].texture = _cup_tex
 			if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 				cup_sprites[seat_idx].visible = true
 			server_actor.set_carried_prop(null)
-			_set_kettle_pouring(true, prop_local + Vector3(0.32, 0.44, 0.04))
+			_set_kettle_pouring(true, _pour_target + Vector3(-0.245, 0.35, 0.02) if concept_art else prop_local + Vector3(0.32, 0.44, 0.04))
 			server_actor.perform_action("happy", pour_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
 				_set_kettle_pouring(false, Vector3.ZERO)
 				if route_fsm.get_active_ticket() == ticket:
+					if concept_art:
+						cup_sprites[seat_idx].texture = ConceptArt.texture("food/tea_cup_full")
 					route_fsm.finish(ticket, &"deliver")
 			)
 		&"clear":
@@ -265,11 +302,16 @@ func _on_route_handed_over(ticket: String) -> void:
 			rec["drink_timer"] = 0.0
 			var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
 			if anim != null and is_instance_valid(anim):
-				if not anim.set_state("eat", true):
+				if not anim.set_state("drink" if concept_art else "eat", true) and not concept_art:
 					anim.set_state("sit", true)
+			if concept_art and is_instance_valid(anim) and anim.current_state == "drink":
+				cup_sprites[seat_idx].hide()
 			_log("TEA_SERVED ticket=%s seat=%d (guest drinking)" % [ticket, seat_idx + 1])
 			tea_served.emit(ticket, seat_idx)
 	elif kind == "CLEAR" and seat_idx >= 0 and seat_idx < seat_records.size():
+		var expected := str(seat_records[seat_idx]["visit_id"]) + "#clear"
+		if expected != ticket or seat_records[seat_idx]["state"] != "NEEDS_CLEAR":
+			return
 		seat_records[seat_idx]["state"] = "FREE"
 		seat_records[seat_idx]["visit_id"] = ""
 		seat_records[seat_idx]["animal"] = null
@@ -283,6 +325,8 @@ func _on_route_handed_over(ticket: String) -> void:
 
 
 func _return_to_shelf() -> void:
+	if concept_art:
+		pavilion_root.get_node("tea_tray").show()
 	if server_actor != null and marker_shelf != null and marker_around_table != null:
 		server_actor.walk_along_path([
 			Vector3(marker_around_table.global_position.x, 0.0, marker_around_table.global_position.z),
@@ -321,6 +365,8 @@ func _find_free_seat() -> int:
 
 
 func _find_seat_by_visit(visit_id: String) -> int:
+	if visit_id.is_empty():
+		return -1
 	for i: int in range(seat_records.size()):
 		if str(seat_records[i]["visit_id"]) == visit_id:
 			return i
@@ -339,8 +385,10 @@ func _build_pavilion_layout() -> void:
 	pavilion_root.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	add_child(pavilion_root)
 
-	var table_tex: Texture2D = load(TABLE_TEX_PATH) as Texture2D if ResourceLoader.exists(TABLE_TEX_PATH) else null
-	var cushion_tex: Texture2D = load(CUSHION_TEX_PATH) as Texture2D if ResourceLoader.exists(CUSHION_TEX_PATH) else null
+	if concept_art:
+		_build_concept_pavilion()
+	var table_tex: Texture2D = null if concept_art else ConceptArt.optional_texture(TABLE_TEX_PATH)
+	var cushion_tex: Texture2D = ConceptArt.texture("garden/cushion") if concept_art else ConceptArt.optional_texture(CUSHION_TEX_PATH)
 
 	# 1. Brew table (back-left) & Guest Tea Table (center-right) with clear walking lane around it!
 	if table_tex != null:
@@ -348,7 +396,7 @@ func _build_pavilion_layout() -> void:
 		pavilion_root.add_child(_make_prop_sprite("GuestTeaTable", table_tex, 0.0030, Vector3(0.95, 0.36, 0.55)))
 
 	# 2. Hanging swinging lantern
-	if ResourceLoader.exists(LANTERN_TEX_PATH):
+	if not concept_art and ResourceLoader.exists(LANTERN_TEX_PATH):
 		hanging_lantern = HingedMechanism3D.new()
 		hanging_lantern.name = "TeaLanternHinge"
 		hanging_lantern.mode = HingedMechanism3D.Mode.LANTERN
@@ -369,7 +417,11 @@ func _build_pavilion_layout() -> void:
 	pour_kettle_hinge.radians_per_sec = 3.2
 	pour_kettle_hinge.visible = false
 	pavilion_root.add_child(pour_kettle_hinge)
-	if _pot_tex != null:
+	if concept_art:
+		var kettle := ConceptArt.card(pour_kettle_hinge, "food/tea_kettle_hinged", 0.49, Vector3.ZERO, Vector2(0.22, 0.45))
+		kettle.flip_h = true
+		pour_kettle_hinge.axis = Vector3.FORWARD
+	elif _pot_tex != null:
 		pour_kettle_hinge.add_child(_make_prop_sprite("PourKettleSprite", _pot_tex, 0.0018, Vector3(-0.14, 0.0, 0.0)))
 
 	tea_stream_mesh = MeshInstance3D.new()
@@ -386,18 +438,29 @@ func _build_pavilion_layout() -> void:
 	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tea_stream_mesh.material_override = tmat
 	tea_stream_mesh.visible = false
-	pour_kettle_hinge.add_child(tea_stream_mesh)
+	if concept_art:
+		pavilion_root.add_child(tea_stream_mesh)
+		var ribbon := QuadMesh.new()
+		ribbon.size = Vector2(0.075, 1)
+		tea_stream_mesh.mesh = ribbon
+		tmat.albedo_texture = ConceptArt.texture("water/tea_stream")
+		tmat.uv1_scale = Vector3(0.3, 0.87, 1)
+		tmat.uv1_offset = Vector3(0.35, 0.06, 0)
+		tmat.albedo_color = Color.WHITE
+		tmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	else:
+		pour_kettle_hinge.add_child(tea_stream_mesh)
 
 	# 4. Walking route markers (never passing through GuestTeaTable!)
-	marker_shelf = _add_marker("KettleShelf", Vector3(-1.85, 0.0, -0.45))
-	marker_brew = _add_marker("BrewPoint", Vector3(-1.15, 0.0, -0.35))
-	marker_tray = _add_marker("TrayPickup", Vector3(-0.65, 0.0, -0.15))
+	marker_shelf = _add_marker("KettleShelf", Vector3(-1.55 if concept_art else -1.85, 0.0, -0.45))
+	marker_brew = _add_marker("BrewPoint", Vector3(-0.95 if concept_art else -1.15, 0.0, -0.35))
+	marker_tray = _add_marker("TrayPickup", Vector3(-1.52, 0.0, 0.12) if concept_art else Vector3(-0.65, 0.0, -0.15))
 	marker_around_table = _add_marker("AroundTableWaypoint", Vector3(-0.35, 0.0, 0.35))
 
 	# 5. Two Tea Cushions & Tabletop Cup Anchors around GuestTeaTable
 	var seat_cfgs: Array[Dictionary] = [
-		{"seat_pos": Vector3(0.95, 0.0, -0.35), "prop_pos": Vector3(0.75, 0.60, 0.42), "serve_pos": Vector3(-0.10, 0.0, 0.15)},
-		{"seat_pos": Vector3(0.95, 0.0, 1.38),  "prop_pos": Vector3(1.12, 0.60, 0.68), "serve_pos": Vector3(-0.10, 0.0, 0.95)},
+		{"seat_pos": Vector3(0.95, 0.0, -0.35), "prop_pos": Vector3(0.50 if concept_art else 0.75, 0.60, 0.42), "serve_pos": Vector3(-0.10, 0.0, 0.15)},
+		{"seat_pos": Vector3(0.95, 0.0, 1.38),  "prop_pos": Vector3(0.50 if concept_art else 1.12, 0.60, 0.68), "serve_pos": Vector3(-0.10, 0.0, 0.95)},
 	]
 	seat_points.clear()
 	table_prop_anchors.clear()
@@ -461,3 +524,23 @@ func _make_prop_sprite(sname: String, tex: Texture2D, px_size: float, local_pos:
 	sp.shaded = true
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return sp
+
+
+func _build_concept_pavilion() -> void:
+	var floor_card := ConceptArt.card(pavilion_root, "village/tea_pavilion_floor", 5.55, Vector3(0, 0.03, 1.8), Vector2(0.5, 0.88))
+	floor_card.rotation.x = -PI * 0.5
+	ConceptArt.card(pavilion_root, "village/tea_pavilion_posts_roof", 5.45, Vector3(0, 0, 0.65), Vector2(0.5, 0.88))
+	ConceptArt.card(pavilion_root, "building/shelves", 1.35, Vector3(-1.63, 0, -1.33))
+	ConceptArt.card(pavilion_root, "food/tea_tray", 0.48, Vector3(-1.32, 0.64, -0.75), Vector2(0.5, 0.65))
+	# The supplied service table has a ramen bowl painted on top. Use only its wooden base.
+	for at in [Vector3(-0.8, 0, -1.0), Vector3(0.96, 0, 0.58)]:
+		var table := ConceptArt.card(pavilion_root, "ramen/service_table", 1.65, at)
+		table.region_enabled = true
+		table.region_rect = Rect2(0, 335, 512, 177)
+		table.offset.y = 57
+		table.scale.y = 1.32
+		ConceptArt.blocker(pavilion_root, "Table", at + Vector3.UP * 0.32, Vector3(1.27, 0.64, 0.5))
+	_add_marker("SideEntry", Vector3(-2.9, 0, -0.45))
+	for x: float in [-1.9, 1.9]:
+		ConceptArt.blocker(pavilion_root, "RoofPost", Vector3(x, 1.3, 0.65), Vector3(0.20, 2.6, 0.2))
+	ConceptArt.blocker(pavilion_root, "Shelf", Vector3(-1.63, 0.65, -1.40), Vector3(1.1, 1.3, 0.5))

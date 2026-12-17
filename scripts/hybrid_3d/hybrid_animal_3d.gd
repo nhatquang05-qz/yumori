@@ -14,6 +14,7 @@ const UI_ICON_DIR: String = "res://yumori_ui/art/"
 @export var move_speed_3d: float = 2.4
 @export var arrival_distance: float = 0.45
 
+var concept_art: bool = false
 var species_id: String = ""
 var species_data: AnimalSpeciesData = null
 var current_state: String = "idle"
@@ -59,6 +60,9 @@ func configure(
 	move_speed_3d = clampf(p_species_data.move_speed / 28.0, 1.4, 3.6)
 	_fps_overrides = p_species_data.animation_fps.duplicate()
 
+	if concept_art:
+		return _configure_concept_frames()
+
 	var frames := SpriteFrames.new()
 	if frames.has_animation(&"default") and frames.get_frame_count(&"default") == 0:
 		frames.remove_animation(&"default")
@@ -93,6 +97,37 @@ func configure(
 
 	set_state(initial_state, true)
 	return true
+
+
+## Staff and supported visitors share the normal HybridAnimal3D state and foot-anchor API.
+## A standing hold uses the stationary second exposure of the supplied walk sheet.
+func _configure_concept_frames() -> bool:
+	var frames := SpriteFrames.new()
+	frames.remove_animation(&"default")
+	_fps_overrides.clear()
+	for action: String in ["walk", "prep", "work", "serve", "drink", "eat", "bath", "soup"]:
+		var path := "animals/chr_%s_%s" % [species_id, action]
+		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
+			continue
+		var sheet := ConceptArt.texture(path)
+		frames.add_animation(action)
+		frames.set_animation_speed(action, 7 if action == "walk" or action == "serve" else 4)
+		_foot_margins[action] = 15
+		for index in range(4):
+			var cell := AtlasTexture.new()
+			cell.atlas = sheet
+			cell.region = Rect2(index * 256, 0, 256, 256)
+			cell.filter_clip = true
+			frames.add_frame(action, cell)
+	if not frames.has_animation(&"walk"):
+		return false
+	frames.add_animation(&"idle")
+	frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
+	_foot_margins["idle"] = 15
+	sprite_3d.sprite_frames = frames
+	sprite_3d.pixel_size = 0.0064
+	sprite_3d.shaded = false
+	return set_state("idle", true)
 
 
 func set_state(state: String, force_restart: bool = false) -> bool:
@@ -142,6 +177,8 @@ func set_waterline_submersion(enabled: bool, _clip_bottom_ratio: float = 0.28) -
 
 func show_status_badge(icon_key: String, duration: float = 1.6) -> void:
 	## Subtle, cozy diegetic icon floating briefly above the guest (e.g. "water", "heart", "quest", "shop").
+	if concept_art:
+		return # The A2 pack has no service-status badges.
 	var path: String = UI_ICON_DIR + "ui_" + icon_key + ".png"
 	if not ResourceLoader.exists(path):
 		return

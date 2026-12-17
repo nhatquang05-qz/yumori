@@ -44,7 +44,7 @@ func _run_all() -> void:
 			econ.call("reset_to_new_game_defaults")
 
 	# 0. Official scene untouched (Step 5)
-	_assert(SceneManager.MAIN_SCENE_PATH == "res://scenes/master_world/master_onsen_world.tscn", "Official MAIN_SCENE_PATH must stay master_onsen_world.tscn.")
+	_assert(get_root().get_node("SceneManager").MAIN_SCENE_PATH == "res://scenes/master_world/master_onsen_world.tscn", "Official MAIN_SCENE_PATH must stay master_onsen_world.tscn.")
 
 	# 1. ServiceRouteStateMachine unit checks (parity with Yumori_A1/Godot/check.gd)
 	_test_service_route_fsm()

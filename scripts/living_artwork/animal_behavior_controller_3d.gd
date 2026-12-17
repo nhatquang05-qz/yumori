@@ -429,7 +429,10 @@ func _step_movement(dt: float) -> void:
 
 	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
 	var target_y: float = _sample_walkable_elevation(next_world)
-	next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
+	if _active_bridge != null and _active_bridge.concept_art:
+		next_world.y = target_y
+	else:
+		next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
 
 	_animal.position = next_world
 	_update_facing_from_velocity()
@@ -448,7 +451,9 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 			continue
 		var loc: Vector3 = br.to_local(curr_pos)
 		var half_span: float = br.span_length * 0.5
-		if absf(loc.x) <= half_span + 0.15 and absf(loc.z) <= br.deck_width * 0.65:
+		var leaving := _active_bridge == br and loc.x * desired_vel.dot(br.global_basis.x) > 0.0
+		var extension := 1.6 if br.concept_art and leaving else 0.15
+		if absf(loc.x) <= half_span + extension and absf(loc.z) <= br.deck_width * 0.65:
 			found_bridge = br
 			break
 		# Approaching bridge-head zone (between half_span+0.15 and half_span+1.15) moving onto the deck
@@ -465,7 +470,9 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 			_release_bridge_lease()
 			_active_bridge = found_bridge
 		var dir_on: int = 1 if desired_vel.dot(found_bridge.global_transform.basis.x.normalized()) >= 0.0 else -1
-		found_bridge.request_crossing(guest_id, dir_on)
+		if not found_bridge.request_crossing(guest_id, dir_on):
+			_yielding_for_bridge = true
+			return false
 		_yielding_for_bridge = false
 		_bridge_yield_elapsed = 0.0
 		return true
@@ -484,6 +491,10 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 			_yielding_for_bridge = true
 			_bridge_yield_elapsed += dt
 			_stuck_timer = 0.0
+			if approaching_bridge.concept_art:
+				var shoulder := approaching_bridge.get_wait_world_position(approach_dir)
+				_animal.position = curr_pos.move_toward(shoulder, _move_speed * dt)
+				return false
 			# Safety timeout prevents any rare deadlock
 			if _bridge_yield_elapsed >= 8.0:
 				_yielding_for_bridge = false

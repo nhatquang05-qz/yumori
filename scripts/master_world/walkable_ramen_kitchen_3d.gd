@@ -24,6 +24,7 @@ const NOREN_TEX_PATH: String = "res://assets/master_world/dining/red_noren.png"
 const LANTERN_TEX_PATH: String = "res://assets/master_world/dining/lantern.png"
 const STAFF_NOREN_SHADER: String = "res://shaders/master_world/master_staff_noren.gdshader"
 
+@export var concept_art := false
 @export var isometric_yaw_deg: float = 45.0
 @export var staff_species_id: String = "cat" # Matches Art/01_Concept_A.png Calico Cat Chef (or "shiba")
 @export var prep_duration_sec: float = 1.2
@@ -62,8 +63,8 @@ var _event_log: Array[String] = []
 
 func _ready() -> void:
 	add_to_group("walkable_ramen_kitchens")
-	_bowl_tex = load(BOWL_TEX_PATH) as Texture2D if ResourceLoader.exists(BOWL_TEX_PATH) else null
-	_pot_tex = load(POT_TEX_PATH) as Texture2D if ResourceLoader.exists(POT_TEX_PATH) else null
+	_bowl_tex = ConceptArt.texture("food/food_ramen") if concept_art else ConceptArt.optional_texture(BOWL_TEX_PATH)
+	_pot_tex = null if concept_art else ConceptArt.optional_texture(POT_TEX_PATH)
 	_build_kitchen_layout()
 	_wire_route_signals()
 
@@ -73,12 +74,20 @@ func setup_staff(asset_registry: AssetRegistry, animal_database: AnimalDatabase)
 		staff_actor = StaffActor3D.new()
 		staff_actor.name = "ChefActor3D"
 		add_child(staff_actor)
+	staff_actor.concept_art = concept_art
 	var ok: bool = staff_actor.setup_species(staff_species_id, asset_registry, animal_database)
 	if ok and marker_entry != null:
 		staff_actor.global_position = Vector3(marker_entry.global_position.x, 0.0, marker_entry.global_position.z)
 		if not staff_actor.arrived_at_target.is_connected(_on_staff_arrived):
 			staff_actor.arrived_at_target.connect(_on_staff_arrived)
+	if ok and concept_art and not staff_actor.route_blocked.is_connected(_on_route_blocked):
+		staff_actor.route_blocked.connect(_on_route_blocked)
 	return ok
+
+
+func _on_route_blocked() -> void:
+	if not _active_job.is_empty():
+		cancel_visit(str(_active_job["visit_id"]))
 
 
 func has_free_seat() -> bool:
@@ -123,7 +132,7 @@ func place_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
 		animal.global_position = Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
-		animal.set_state("sit", true) # Wait seated calmly; NEVER start 'eat' until bowl arrives!
+		animal.set_state("idle" if concept_art else "sit", true) # Wait seated calmly; NEVER start 'eat' until bowl arrives!
 	_order_queue.append({"kind": "COOK", "visit_id": visit_id, "seat_idx": idx})
 	_log("ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	order_started.emit(visit_id, idx)
@@ -143,15 +152,18 @@ func cancel_visit(visit_id: String) -> bool:
 			_order_queue.remove_at(qi)
 	# Abort active route if chef is currently cooking/clearing this visit
 	if str(_active_job.get("visit_id", "")) == visit_id:
-		route_fsm.cancel(visit_id)
+		route_fsm.cancel(route_fsm.get_active_ticket())
 		_active_job.clear()
 		if staff_actor != null:
+			_set_work_surface(&"")
 			staff_actor.cancel_all()
 			_return_staff_to_entry()
 		_set_pot_steam_cooking(false)
 	# Clear tabletop prop & free seat lock cleanly (0 Coins paid!)
 	if idx < seat_bowl_sprites.size() and seat_bowl_sprites[idx] != null:
 		seat_bowl_sprites[idx].visible = false
+	if concept_art:
+		kitchen_root.get_node("Stool_%d" % (idx + 1)).show()
 	seat_records[idx]["state"] = "FREE"
 	seat_records[idx]["visit_id"] = ""
 	seat_records[idx]["animal"] = null
@@ -171,7 +183,11 @@ func _process(delta: float) -> void:
 	# Update sliding side door based on staff proximity to Entry
 	if entry_door != null and staff_actor != null and marker_entry != null:
 		var d_entry: float = staff_actor.get_feet_world_position().distance_to(Vector3(marker_entry.global_position.x, 0.0, marker_entry.global_position.z))
-		entry_door.set_opened(d_entry < 1.15)
+		if concept_art:
+			var feet := kitchen_root.to_local(staff_actor.global_position)
+			entry_door.set_opened(feet.x > 1.28 or (staff_actor.is_walking and not route_fsm.is_busy()))
+		else:
+			entry_door.set_opened(d_entry < 1.15)
 
 	# Tick seated guests who are actively eating their delivered ramen
 	for i: int in range(seat_records.size()):
@@ -184,12 +200,15 @@ func _process(delta: float) -> void:
 				rec["state"] = "NEEDS_CLEAR"
 				rec["animal"] = null
 				# Award revenue strictly ONCE on genuine completion via EconomyManager!
+				if concept_art:
+					kitchen_root.get_node("Stool_%d" % (i + 1)).show()
+					seat_bowl_sprites[i].show()
 				_pay_completed_visit(vid)
 				if anim != null and is_instance_valid(anim):
 					anim.show_status_badge("heart", 1.5)
 				_log("EAT_DONE ticket=%s seat=%d -> QUEUE_CLEAR" % [vid, i + 1])
-				service_completed.emit(vid, i)
 				_order_queue.append({"kind": "CLEAR", "visit_id": vid, "seat_idx": i})
+				service_completed.emit(vid, i)
 				_try_dispatch_next_job()
 
 
@@ -216,17 +235,18 @@ func _try_dispatch_next_job() -> void:
 			Vector3(clear_markers[seat_idx].global_position.x, 0.0, clear_markers[seat_idx].global_position.z),
 		]
 		if not route_fsm.start(vid, steps, pts, 0.24):
-			_active_job.clear()
+			cancel_visit(vid)
 	elif kind == "CLEAR":
 		var clear_pt: Vector3 = Vector3(clear_markers[seat_idx].global_position.x, 0.0, clear_markers[seat_idx].global_position.z)
 		if not route_fsm.start(vid + "#clear", [&"clear"], [clear_pt], 0.24):
-			_active_job.clear()
+			cancel_visit(vid)
 
 
 func _on_route_walk_to(ticket: String, step: StringName, target: Vector3) -> void:
 	if staff_actor == null:
 		return
 	_log("STAFF_WALK ticket=%s step=%s to=(%.1f,%.1f)" % [ticket, str(step), target.x, target.z])
+	_set_work_surface(&"")
 	staff_actor.walk_to(target, step)
 
 
@@ -244,28 +264,34 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 	if staff_actor == null:
 		return
 	var seat_idx: int = int(_active_job.get("seat_idx", 0))
+	_set_work_surface(step)
 	match step:
 		&"prep":
 			_log("STAFF_ACTION ticket=%s step=prep" % ticket)
-			staff_actor.perform_action("happy", prep_duration_sec, marker_prep.global_position + Vector3(0, 0, -0.8), func() -> void:
+			staff_actor.perform_action("prep" if concept_art else "happy", prep_duration_sec, marker_prep.global_position + Vector3(0, 0, -0.8), func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
-					staff_actor.set_carried_prop(_bowl_tex, 0.0018)
+					if not concept_art:
+						staff_actor.set_carried_prop(_bowl_tex, 0.0018)
 					route_fsm.finish(ticket, &"prep")
 			)
 		&"cook":
 			_log("STAFF_ACTION ticket=%s step=cook (pot steam boost)" % ticket)
 			_set_pot_steam_cooking(true)
-			staff_actor.perform_action("happy", cook_duration_sec, marker_cook.global_position + Vector3(0, 0, -0.8), func() -> void:
+			staff_actor.perform_action("work" if concept_art else "happy", cook_duration_sec, marker_cook.global_position + Vector3(0, 0, -0.8), func() -> void:
 				_set_pot_steam_cooking(false)
 				if route_fsm.get_active_ticket() == ticket:
-					staff_actor.set_carried_prop(_bowl_tex, 0.0022)
+					if concept_art:
+						staff_actor.carrying_dish = true
+					else:
+						staff_actor.set_carried_prop(_bowl_tex, 0.0022)
 					route_fsm.finish(ticket, &"cook")
 			)
 		&"pass":
 			_log("STAFF_ACTION ticket=%s step=pass -> Seat %d" % [ticket, seat_idx + 1])
 			var prop_world: Vector3 = seat_prop_anchors[seat_idx].global_position
-			staff_actor.perform_action("happy", pass_duration_sec, prop_world, func() -> void:
+			staff_actor.perform_action("serve" if concept_art else "happy", pass_duration_sec, prop_world, func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
+					staff_actor.carrying_dish = false
 					staff_actor.set_carried_prop(null)
 					route_fsm.finish(ticket, &"pass")
 			)
@@ -298,9 +324,15 @@ func _on_route_handed_over(ticket: String) -> void:
 			if anim != null and is_instance_valid(anim):
 				if not anim.set_state("eat", true):
 					anim.set_state("sit", true)
+			if concept_art and is_instance_valid(anim) and anim.current_state == "eat":
+				seat_bowl_sprites[seat_idx].hide()
+				kitchen_root.get_node("Stool_%d" % (seat_idx + 1)).hide()
 			_log("DELIVERED ticket=%s seat=%d (guest starts eating; 0 Coins yet)" % [ticket, seat_idx + 1])
 			dish_delivered.emit(ticket, seat_idx)
 	elif kind == "CLEAR" and seat_idx >= 0 and seat_idx < seat_records.size():
+		var expected := str(seat_records[seat_idx]["visit_id"]) + "#clear"
+		if expected != ticket or seat_records[seat_idx]["state"] != "NEEDS_CLEAR":
+			return
 		seat_records[seat_idx]["state"] = "FREE"
 		seat_records[seat_idx]["visit_id"] = ""
 		seat_records[seat_idx]["animal"] = null
@@ -342,6 +374,8 @@ func _find_free_seat() -> int:
 
 
 func _find_seat_by_visit(visit_id: String) -> int:
+	if visit_id.is_empty():
+		return -1
 	for i: int in range(seat_records.size()):
 		if str(seat_records[i]["visit_id"]) == visit_id:
 			return i
@@ -360,12 +394,10 @@ func _build_kitchen_layout() -> void:
 	kitchen_root.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	add_child(kitchen_root)
 
-	# Note: Missing Concept A watercolor open-kitchen architectural walls/prep/stove layers are formally
-	# specified in docs/a1/ASSET_AUDIT.md. Here we compose ONLY real official repo artwork props
-	# (table, pot, stools, red_noren, swinging lantern) around the true walkable interior coordinates!
-
 	# 1. Prep bench & Stove props in back row (z = -1.15)
-	var table_tex: Texture2D = load(TABLE_TEX_PATH) as Texture2D if ResourceLoader.exists(TABLE_TEX_PATH) else null
+	if concept_art:
+		_build_concept_kitchen()
+	var table_tex: Texture2D = null if concept_art else ConceptArt.optional_texture(TABLE_TEX_PATH)
 	if table_tex != null:
 		kitchen_root.add_child(_make_prop_sprite("PrepBenchProp", table_tex, 0.0026, Vector3(-1.55, 0.42, -1.15)))
 		kitchen_root.add_child(_make_prop_sprite("StoveBenchProp", table_tex, 0.0026, Vector3(1.25, 0.42, -1.15)))
@@ -374,10 +406,10 @@ func _build_kitchen_layout() -> void:
 
 	# 2. Front serving counter tables (3 seats along z = +0.55)
 	var seat_xs: Array[float] = [-1.45, 0.0, 1.45]
-	var stool_tex: Texture2D = load(STOOL_TEX_PATH) as Texture2D if ResourceLoader.exists(STOOL_TEX_PATH) else null
+	var stool_tex: Texture2D = ConceptArt.texture("ramen/ramen_stool") if concept_art else ConceptArt.optional_texture(STOOL_TEX_PATH)
 
 	# 3. Top-pinned swaying Red Noren curtain above back/counter line (continuous wind shader, NO flipbook!)
-	if ResourceLoader.exists(NOREN_TEX_PATH) and ResourceLoader.exists(STAFF_NOREN_SHADER):
+	if not concept_art and ResourceLoader.exists(NOREN_TEX_PATH) and ResourceLoader.exists(STAFF_NOREN_SHADER):
 		var noren_mi := MeshInstance3D.new()
 		noren_mi.name = "KitchenNoren"
 		noren_mi.mesh = LivingArtworkProp3D.build_subdivided_quad(3.6, 0.95, 8, 4)
@@ -392,18 +424,19 @@ func _build_kitchen_layout() -> void:
 		kitchen_root.add_child(noren_mi)
 
 	# 4. Hanging Swinging Lantern attached to HingedMechanism3D at top hook pivot (z = +0.60, right post)
-	if ResourceLoader.exists(LANTERN_TEX_PATH):
-		hanging_lantern = HingedMechanism3D.new()
-		hanging_lantern.name = "HangingLanternHinge"
-		hanging_lantern.mode = HingedMechanism3D.Mode.LANTERN
-		hanging_lantern.axis = Vector3.BACK
-		hanging_lantern.radians_per_sec = 1.15
-		hanging_lantern.reach_degrees = 4.5
-		hanging_lantern.phase = 0.7
-		hanging_lantern.position = Vector3(2.25, 2.55, 0.55)
-		kitchen_root.add_child(hanging_lantern)
-		var l_sp: Sprite3D = _make_prop_sprite("LanternSprite", load(LANTERN_TEX_PATH) as Texture2D, 0.0024, Vector3(0.0, -0.36, 0.0))
-		hanging_lantern.add_child(l_sp)
+	hanging_lantern = HingedMechanism3D.new()
+	hanging_lantern.name = "HangingLanternHinge"
+	hanging_lantern.mode = HingedMechanism3D.Mode.LANTERN
+	hanging_lantern.axis = Vector3.BACK
+	hanging_lantern.radians_per_sec = 1.15
+	hanging_lantern.reach_degrees = 4.5
+	hanging_lantern.phase = 0.7
+	hanging_lantern.position = Vector3(2.25, 3.1 if concept_art else 2.55, 0.55)
+	kitchen_root.add_child(hanging_lantern)
+	if concept_art:
+		ConceptArt.card(hanging_lantern, "building/lantern_hanging", 0.85, Vector3.ZERO, Vector2(0.5, 0.04))
+	elif ResourceLoader.exists(LANTERN_TEX_PATH):
+		hanging_lantern.add_child(_make_prop_sprite("LanternSprite", load(LANTERN_TEX_PATH), 0.0024, Vector3(0, -0.36, 0)))
 
 	# 5. Sliding Side Entry Door Mechanism on right side (x = +2.35, z = -0.35)
 	entry_door = HingedMechanism3D.new()
@@ -414,6 +447,12 @@ func _build_kitchen_layout() -> void:
 	entry_door.radians_per_sec = 2.4
 	entry_door.position = Vector3(2.35, 0.0, -0.35)
 	kitchen_root.add_child(entry_door)
+	if concept_art:
+		entry_door.slide_distance = 1.05
+		entry_door.radians_per_sec = 5.5
+		var door := ConceptArt.card(entry_door, "building/building_sliding_door", 0.88, Vector3.ZERO, Vector2(0.5, 0.96))
+		door.rotation.y = deg_to_rad(-65.0)
+		ConceptArt.blocker(entry_door, "SlidingPanel", Vector3(0, 0.72, 0), Vector3(0.10, 1.44, 0.82))
 
 	# 6. Dynamic Pot Steam Particles (intensifies during Cook!)
 	pot_steam = CPUParticles3D.new()
@@ -431,7 +470,7 @@ func _build_kitchen_layout() -> void:
 	kitchen_root.add_child(pot_steam)
 
 	# 7. Distinct Staff Walking Foot Markers (Entry, Prep, Cook, Pass) — generous walkable lane (0.83m depth!)
-	marker_entry = _add_marker("Entry", Vector3(2.35, 0.0, -0.55))
+	marker_entry = _add_marker("Entry", Vector3(3.05 if concept_art else 2.35, 0.0, -0.55))
 	marker_prep = _add_marker("Prep", Vector3(-1.45, 0.0, -0.65))
 	marker_cook = _add_marker("Cook", Vector3(1.15, 0.0, -0.65))
 	marker_pass = _add_marker("Pass", Vector3(0.0, 0.0, 0.18))
@@ -447,6 +486,8 @@ func _build_kitchen_layout() -> void:
 		var sx: float = seat_xs[i]
 		if table_tex != null:
 			kitchen_root.add_child(_make_prop_sprite("CounterTable_%d" % (i + 1), table_tex, 0.0025, Vector3(sx, 0.36, 0.62)))
+		if concept_art:
+			ConceptArt.blocker(kitchen_root, "StoolLegs", Vector3(sx, 0.17, 1.32), Vector3(0.36, 0.34, 0.36))
 		if stool_tex != null:
 			kitchen_root.add_child(_make_prop_sprite("Stool_%d" % (i + 1), stool_tex, 0.0022, Vector3(sx, 0.22, 1.32)))
 
@@ -516,18 +557,23 @@ func _make_prop_sprite(sname: String, tex: Texture2D, px_size: float, local_pos:
 
 
 func _create_soft_steam_quad() -> QuadMesh:
-	const SZ: int = 32
-	var img: Image = Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
-	var c: float = (float(SZ) - 1.0) * 0.5
-	for y: int in range(SZ):
-		for x: int in range(SZ):
-			var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
-			var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.44
-			img.set_pixel(x, y, Color(1.0, 0.98, 0.95, a))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(img)
+	if concept_art:
+		mat.albedo_texture = ConceptArt.texture("terrain/steam")
+	else:
+		const SZ: int = 32
+		var img: Image = Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+		var c: float = (float(SZ) - 1.0) * 0.5
+		for y: int in range(SZ):
+			for x: int in range(SZ):
+				var d: float = sqrt(pow(float(x) - c, 2.0) + pow(float(y) - c, 2.0)) / (c * 0.92)
+				var a: float = 0.0 if d >= 1.0 else (1.0 - d) * (1.0 - d) * 0.44
+				img.set_pixel(x, y, Color(1.0, 0.98, 0.95, a))
+		mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX if concept_art else BaseMaterial3D.BLEND_MODE_ADD
+	if concept_art:
+		mat.albedo_color.a = 0.32
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -535,3 +581,40 @@ func _create_soft_steam_quad() -> QuadMesh:
 	q.size = Vector2(0.55, 0.55)
 	q.material = mat
 	return q
+
+
+func _build_concept_kitchen() -> void:
+	var floor_card := ConceptArt.card(kitchen_root, "ramen/ramen_floor", 5.8, Vector3(0, 0.028, 1.4), Vector2(0.5, 0.88))
+	floor_card.rotation.x = -PI * 0.5
+	floor_card.scale.y = 1.8
+	ConceptArt.card(kitchen_root, "ramen/ramen_back_wall_shelves", 5.6, Vector3(0, 0, -1.95), Vector2(0.5, 0.84))
+	ConceptArt.card(kitchen_root, "ramen/ramen_prep_bench", 1.7, Vector3(-1.45, 0, -1.25), Vector2(0.5, 0.88))
+	ConceptArt.card(kitchen_root, "ramen/ramen_stove_hearth", 1.55, Vector3(1.15, 0, -1.25), Vector2(0.5, 0.88))
+	var counter := ConceptArt.card(kitchen_root, "ramen/ramen_counter_front", 4.65, Vector3(0, 0, 0.7), Vector2(0.5, 0.92))
+	counter.scale.y = 0.55
+	var roof := ConceptArt.card(kitchen_root, "ramen/ramen_posts_roof", 5.8, Vector3(0, 0, 0.5), Vector2(0.5, 0.95))
+	roof.scale.y = 1.44
+	for i in range(4):
+		ConceptArt.cloth_or_foliage(kitchen_root, "garden/noren_flap_%02d" % (i + 1), Vector2(0.54, 0.7), Vector3(-0.84 + i * 0.56, 2.93, 0.53), true)
+	ConceptArt.blocker(kitchen_root, "RearWall", Vector3(0, 0.65, -1.95), Vector3(5, 1.3, 0.18))
+	for x: float in [-1.45, 1.15]:
+		ConceptArt.blocker(kitchen_root, "WorkBench", Vector3(x, 0.4, -1.39), Vector3(1.48, 0.8, 0.62))
+	ConceptArt.blocker(kitchen_root, "ServiceCounter", Vector3(0, 0.4, 0.76), Vector3(4.2, 0.8, 0.46))
+	for x: float in [-2.48, 2.48]:
+		ConceptArt.blocker(kitchen_root, "RoofPost", Vector3(x, 1.3, 0.52), Vector3(0.18, 2.6, 0.18))
+
+
+func _set_work_surface(step: StringName) -> void:
+	if not concept_art or staff_actor == null or staff_actor.animal == null:
+		return
+	for station: String in ["prep", "cook"]:
+		var bench := kitchen_root.get_node("ramen_prep_bench" if station == "prep" else "ramen_stove_hearth") as Sprite3D
+		var cut := 260 if station == "prep" else 283
+		var working := step == StringName(station)
+		bench.region_enabled = working
+		bench.region_rect = Rect2(0, cut, 512, 512 - cut)
+		bench.offset.y = (0.88 - 0.5) * 512.0 - (cut * 0.5 if working else 0.0)
+	var sprite := staff_actor.animal.sprite_3d
+	sprite.position = Vector3.ZERO
+	if step == &"prep" or step == &"cook":
+		sprite.position = kitchen_root.global_basis * Vector3(0, 0.44, -0.40)

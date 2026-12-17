@@ -13,9 +13,9 @@ extends Node3D
 ## NOTE (Step 5): Does NOT replace SceneManager.MAIN_SCENE_PATH (master_onsen_world.tscn) until missing
 ## Concept A watercolor art layers listed in docs/a1/ASSET_AUDIT.md are delivered & signed off.
 
-const MASTER_TERRAIN_SHADER: String = "res://shaders/master_world/master_terrain.gdshader"
-const WOODLAND_TEX: String = "res://assets/master_world/terrain/woodland_floor.png"
-const MOSS_OCHRE_TEX: String = "res://assets/master_world/terrain/moss_ochre_ground.png"
+@export_file("*.gdshader") var terrain_shader: String = "res://shaders/master_world/master_terrain.gdshader"
+@export_file("*.png") var woodland_texture: String = "res://assets/master_world/terrain/woodland_floor.png"
+@export_file("*.png") var moss_ochre_texture: String = "res://assets/master_world/terrain/moss_ochre_ground.png"
 
 @onready var camera_rig: HybridCamera3D = $HybridCamera3D
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -103,7 +103,15 @@ func _setup_concept_a_stream() -> void:
 		return
 	river_3d.river_width = 2.65
 	river_3d.flow_speed = 0.88
-	river_3d.river_waypoints = PackedVector3Array([
+	river_3d.river_waypoints = _stream_waypoints()
+	river_3d.build_river_mesh()
+	var plunge: Node3D = river_3d.get_node_or_null("WaterfallPlungeFoam") as Node3D
+	if plunge != null:
+		plunge.position = _uv_to_world(5.0, -5.6, 0.25)
+
+
+func _stream_waypoints() -> PackedVector3Array:
+	return PackedVector3Array([
 		_uv_to_world( 5.4, -7.2, 0.04),
 		_uv_to_world( 5.0, -4.8, 0.04),
 		_uv_to_world( 4.6, -2.0, 0.04), # Touches Watermill wheel on right!
@@ -115,10 +123,6 @@ func _setup_concept_a_stream() -> void:
 		_uv_to_world(-8.5,  3.8, 0.04),
 		_uv_to_world(-14.5, 4.2, 0.04), # Exits cleanly off left margin!
 	])
-	river_3d.build_river_mesh()
-	var plunge: Node3D = river_3d.get_node_or_null("WaterfallPlungeFoam") as Node3D
-	if plunge != null:
-		plunge.position = _uv_to_world(5.0, -5.6, 0.25)
 
 
 func _setup_terrain() -> void:
@@ -128,11 +132,11 @@ func _setup_terrain() -> void:
 	plane.subdivide_depth = 16
 	terrain_mesh.mesh = plane
 
-	if ResourceLoader.exists(MASTER_TERRAIN_SHADER) and ResourceLoader.exists(WOODLAND_TEX) and ResourceLoader.exists(MOSS_OCHRE_TEX):
+	if ResourceLoader.exists(terrain_shader) and ResourceLoader.exists(woodland_texture) and ResourceLoader.exists(moss_ochre_texture):
 		_terrain_shader_mat = ShaderMaterial.new()
-		_terrain_shader_mat.shader = load(MASTER_TERRAIN_SHADER) as Shader
-		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(WOODLAND_TEX))
-		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(MOSS_OCHRE_TEX))
+		_terrain_shader_mat.shader = load(terrain_shader) as Shader
+		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(woodland_texture))
+		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(moss_ochre_texture))
 		_terrain_shader_mat.set_shader_parameter("layout_mask", _build_slice_layout_mask())
 		_terrain_shader_mat.set_shader_parameter("mask_world_extent", 32.0)
 		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.09)

@@ -1,0 +1,513 @@
+id,old_path,new_png,scene,status,missing
+app_icon,res://assets/branding/app_icon.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+logo_yumori,res://assets/branding/logo_yumori.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+splash,res://assets/branding/splash.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_guest_house_lv1,res://assets/buildings/bld_guest_house_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_guest_house_lv10,res://assets/buildings/bld_guest_house_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_guest_house_lv15,res://assets/buildings/bld_guest_house_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_guest_house_lv20,res://assets/buildings/bld_guest_house_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_guest_house_lv5,res://assets/buildings/bld_guest_house_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_hot_spring_lv1,res://assets/buildings/bld_hot_spring_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_hot_spring_lv10,res://assets/buildings/bld_hot_spring_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_hot_spring_lv15,res://assets/buildings/bld_hot_spring_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_hot_spring_lv20,res://assets/buildings/bld_hot_spring_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_hot_spring_lv5,res://assets/buildings/bld_hot_spring_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_massage_house_lv1,res://assets/buildings/bld_massage_house_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_massage_house_lv10,res://assets/buildings/bld_massage_house_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_massage_house_lv15,res://assets/buildings/bld_massage_house_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_massage_house_lv20,res://assets/buildings/bld_massage_house_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_massage_house_lv5,res://assets/buildings/bld_massage_house_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_reception_lv1,res://assets/buildings/bld_reception_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_reception_lv10,res://assets/buildings/bld_reception_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_reception_lv15,res://assets/buildings/bld_reception_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_reception_lv20,res://assets/buildings/bld_reception_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_reception_lv5,res://assets/buildings/bld_reception_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_souvenir_shop_lv1,res://assets/buildings/bld_souvenir_shop_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_souvenir_shop_lv10,res://assets/buildings/bld_souvenir_shop_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_souvenir_shop_lv15,res://assets/buildings/bld_souvenir_shop_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_souvenir_shop_lv20,res://assets/buildings/bld_souvenir_shop_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_souvenir_shop_lv5,res://assets/buildings/bld_souvenir_shop_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_tea_house_lv1,res://assets/buildings/bld_tea_house_lv1.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_tea_house_lv10,res://assets/buildings/bld_tea_house_lv10.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_tea_house_lv15,res://assets/buildings/bld_tea_house_lv15.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_tea_house_lv20,res://assets/buildings/bld_tea_house_lv20.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+bld_tea_house_lv5,res://assets/buildings/bld_tea_house_lv5.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+chr_arctic_fox_bath,res://assets/characters/chr_arctic_fox_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_eat,res://assets/characters/chr_arctic_fox_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_happy,res://assets/characters/chr_arctic_fox_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_idle,res://assets/characters/chr_arctic_fox_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_sit,res://assets/characters/chr_arctic_fox_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_sleep,res://assets/characters/chr_arctic_fox_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_arctic_fox_walk,res://assets/characters/chr_arctic_fox_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_arctic_fox_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_bath,res://assets/characters/chr_bear_bath.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_eat,res://assets/characters/chr_bear_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_happy,res://assets/characters/chr_bear_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_idle,res://assets/characters/chr_bear_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_sit,res://assets/characters/chr_bear_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_sleep,res://assets/characters/chr_bear_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_bear_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_bear_walk,res://assets/characters/chr_bear_walk.png,res://assets/concept_a/animals/chr_bear_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_capybara_bath,res://assets/characters/chr_capybara_bath.png,res://assets/concept_a/animals/chr_capybara_bath.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_capybara_eat,res://assets/characters/chr_capybara_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_capybara_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_capybara_happy,res://assets/characters/chr_capybara_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_capybara_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_capybara_idle,res://assets/characters/chr_capybara_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_capybara_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_capybara_sit,res://assets/characters/chr_capybara_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_capybara_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_capybara_sleep,res://assets/characters/chr_capybara_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_capybara_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_capybara_walk,res://assets/characters/chr_capybara_walk.png,res://assets/concept_a/animals/chr_capybara_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_cat_bath,res://assets/characters/chr_cat_bath.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_eat,res://assets/characters/chr_cat_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_happy,res://assets/characters/chr_cat_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_idle,res://assets/characters/chr_cat_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_sit,res://assets/characters/chr_cat_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_sleep,res://assets/characters/chr_cat_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_cat_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_cat_walk,res://assets/characters/chr_cat_walk.png,res://assets/concept_a/animals/chr_cat_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_deer_bath,res://assets/characters/chr_deer_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_eat,res://assets/characters/chr_deer_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_happy,res://assets/characters/chr_deer_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_idle,res://assets/characters/chr_deer_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_sit,res://assets/characters/chr_deer_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_sleep,res://assets/characters/chr_deer_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_deer_walk,res://assets/characters/chr_deer_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_deer_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_bath,res://assets/characters/chr_duck_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_eat,res://assets/characters/chr_duck_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_happy,res://assets/characters/chr_duck_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_idle,res://assets/characters/chr_duck_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_sit,res://assets/characters/chr_duck_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_sleep,res://assets/characters/chr_duck_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_duck_walk,res://assets/characters/chr_duck_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_duck_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_bath,res://assets/characters/chr_fox_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_eat,res://assets/characters/chr_fox_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_happy,res://assets/characters/chr_fox_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_idle,res://assets/characters/chr_fox_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_sit,res://assets/characters/chr_fox_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_sleep,res://assets/characters/chr_fox_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_fox_walk,res://assets/characters/chr_fox_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_fox_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_bath,res://assets/characters/chr_hamster_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_eat,res://assets/characters/chr_hamster_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_happy,res://assets/characters/chr_hamster_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_idle,res://assets/characters/chr_hamster_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_sit,res://assets/characters/chr_hamster_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_sleep,res://assets/characters/chr_hamster_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hamster_walk,res://assets/characters/chr_hamster_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hamster_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_bath,res://assets/characters/chr_hedgehog_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_eat,res://assets/characters/chr_hedgehog_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_happy,res://assets/characters/chr_hedgehog_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_idle,res://assets/characters/chr_hedgehog_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_sit,res://assets/characters/chr_hedgehog_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_sleep,res://assets/characters/chr_hedgehog_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_hedgehog_walk,res://assets/characters/chr_hedgehog_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_hedgehog_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_bath,res://assets/characters/chr_koala_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_eat,res://assets/characters/chr_koala_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_happy,res://assets/characters/chr_koala_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_idle,res://assets/characters/chr_koala_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_sit,res://assets/characters/chr_koala_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_sleep,res://assets/characters/chr_koala_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_koala_walk,res://assets/characters/chr_koala_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_koala_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_bath,res://assets/characters/chr_lop_rabbit_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_eat,res://assets/characters/chr_lop_rabbit_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_happy,res://assets/characters/chr_lop_rabbit_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_idle,res://assets/characters/chr_lop_rabbit_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_sit,res://assets/characters/chr_lop_rabbit_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_sleep,res://assets/characters/chr_lop_rabbit_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_lop_rabbit_walk,res://assets/characters/chr_lop_rabbit_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_lop_rabbit_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_bath,res://assets/characters/chr_otter_bath.png,res://assets/concept_a/animals/chr_otter_bath.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_otter_eat,res://assets/characters/chr_otter_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_otter_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_happy,res://assets/characters/chr_otter_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_otter_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_idle,res://assets/characters/chr_otter_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_otter_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_sit,res://assets/characters/chr_otter_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_otter_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_sleep,res://assets/characters/chr_otter_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_otter_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_otter_walk,res://assets/characters/chr_otter_walk.png,res://assets/concept_a/animals/chr_otter_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_panda_bath,res://assets/characters/chr_panda_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_eat,res://assets/characters/chr_panda_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_happy,res://assets/characters/chr_panda_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_idle,res://assets/characters/chr_panda_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_sit,res://assets/characters/chr_panda_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_sleep,res://assets/characters/chr_panda_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_panda_walk,res://assets/characters/chr_panda_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_panda_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_bath,res://assets/characters/chr_penguin_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_eat,res://assets/characters/chr_penguin_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_happy,res://assets/characters/chr_penguin_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_idle,res://assets/characters/chr_penguin_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_sit,res://assets/characters/chr_penguin_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_sleep,res://assets/characters/chr_penguin_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_penguin_walk,res://assets/characters/chr_penguin_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_penguin_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_bath,res://assets/characters/chr_polar_bear_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_eat,res://assets/characters/chr_polar_bear_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_happy,res://assets/characters/chr_polar_bear_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_idle,res://assets/characters/chr_polar_bear_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_sit,res://assets/characters/chr_polar_bear_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_sleep,res://assets/characters/chr_polar_bear_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_polar_bear_walk,res://assets/characters/chr_polar_bear_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_polar_bear_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_bath,res://assets/characters/chr_rabbit_bath.png,res://assets/concept_a/animals/chr_rabbit_bath.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_rabbit_eat,res://assets/characters/chr_rabbit_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_rabbit_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_happy,res://assets/characters/chr_rabbit_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_rabbit_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_idle,res://assets/characters/chr_rabbit_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_rabbit_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_sit,res://assets/characters/chr_rabbit_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_rabbit_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_sleep,res://assets/characters/chr_rabbit_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_rabbit_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_rabbit_walk,res://assets/characters/chr_rabbit_walk.png,res://assets/concept_a/animals/chr_rabbit_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_red_panda_bath,res://assets/characters/chr_red_panda_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_eat,res://assets/characters/chr_red_panda_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_happy,res://assets/characters/chr_red_panda_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_idle,res://assets/characters/chr_red_panda_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_sit,res://assets/characters/chr_red_panda_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_sleep,res://assets/characters/chr_red_panda_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_red_panda_walk,res://assets/characters/chr_red_panda_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_red_panda_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_bath,res://assets/characters/chr_shiba_bath.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_eat,res://assets/characters/chr_shiba_eat.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_happy,res://assets/characters/chr_shiba_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_idle,res://assets/characters/chr_shiba_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_sit,res://assets/characters/chr_shiba_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_sleep,res://assets/characters/chr_shiba_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_shiba_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_shiba_walk,res://assets/characters/chr_shiba_walk.png,res://assets/concept_a/animals/chr_shiba_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_squirrel_bath,res://assets/characters/chr_squirrel_bath.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_eat,res://assets/characters/chr_squirrel_eat.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_eat.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_happy,res://assets/characters/chr_squirrel_happy.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_idle,res://assets/characters/chr_squirrel_idle.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_sit,res://assets/characters/chr_squirrel_sit.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_sleep,res://assets/characters/chr_squirrel_sleep.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_squirrel_walk,res://assets/characters/chr_squirrel_walk.png,,scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_squirrel_walk.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_bath,res://assets/characters/chr_tanuki_bath.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_tanuki_bath.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_eat,res://assets/characters/chr_tanuki_eat.png,res://assets/concept_a/animals/chr_tanuki_eat.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+chr_tanuki_happy,res://assets/characters/chr_tanuki_happy.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_tanuki_happy.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_idle,res://assets/characters/chr_tanuki_idle.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_tanuki_idle.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_sit,res://assets/characters/chr_tanuki_sit.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_tanuki_sit.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_sleep,res://assets/characters/chr_tanuki_sleep.png,,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn,missing,"chr_tanuki_sleep.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+chr_tanuki_walk,res://assets/characters/chr_tanuki_walk.png,res://assets/concept_a/animals/chr_tanuki_walk.png,scenes/a1/a1_sample_slice.tscn | scenes/hybrid_3d/hybrid_animal_3d.tscn | scenes/characters/animal_entity.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+dec_bamboo,res://assets/decorations/dec_bamboo.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_bench,res://assets/decorations/dec_bench.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_bridge,res://assets/decorations/dec_bridge.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_fence,res://assets/decorations/dec_fence.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_hydrangea,res://assets/decorations/dec_hydrangea.png,,scenes/master_world/master_onsen_world.tscn | scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_jizo,res://assets/decorations/dec_jizo.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_lantern,res://assets/decorations/dec_lantern.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_maple,res://assets/decorations/dec_maple.png,,scenes/master_world/master_onsen_world.tscn | scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_rocks,res://assets/decorations/dec_rocks.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_sakura,res://assets/decorations/dec_sakura.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+dec_stone_lantern,res://assets/decorations/dec_stone_lantern.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+fx_firefly,res://assets/effects/fx_firefly.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+fx_petal,res://assets/effects/fx_petal.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+fx_ripple,res://assets/effects/fx_ripple.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+fx_steam,res://assets/effects/fx_steam.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_bg_mountains,res://assets/environment/background/env_bg_mountains.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_fg_bamboo,res://assets/environment/foreground/env_fg_bamboo.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_fg_sakura,res://assets/environment/foreground/env_fg_sakura.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_terrain_resort,res://assets/environment/terrain/env_terrain_resort.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_water_creek,res://assets/environment/water/env_water_creek.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_water_falls,res://assets/environment/water/env_water_falls.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+env_water_koi,res://assets/environment/water/env_water_koi.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+assets/living_artwork/sakura/sakura_layer0_trunk_ground,res://assets/living_artwork/sakura/sakura_layer0_trunk_ground.png,res://assets/concept_a/nature/sakura_trunk.png,scenes/living_artwork/living_sakura_25d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/living_artwork/sakura/sakura_layer1_canopy_back,res://assets/living_artwork/sakura/sakura_layer1_canopy_back.png,res://assets/concept_a/nature/sakura_canopy_back.png,scenes/living_artwork/living_sakura_25d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/living_artwork/sakura/sakura_layer2_branch_left,res://assets/living_artwork/sakura/sakura_layer2_branch_left.png,res://assets/concept_a/nature/sakura_branch.png,scenes/living_artwork/living_sakura_25d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/living_artwork/sakura/sakura_layer3_branch_right,res://assets/living_artwork/sakura/sakura_layer3_branch_right.png,res://assets/concept_a/nature/sakura_branch.png,scenes/living_artwork/living_sakura_25d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/living_artwork/sakura/sakura_layer4_canopy_front,res://assets/living_artwork/sakura/sakura_layer4_canopy_front.png,res://assets/concept_a/nature/sakura_canopy_front.png,scenes/living_artwork/living_sakura_25d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/living_artwork/sakura/sakura_wind_mask,res://assets/living_artwork/sakura/sakura_wind_mask.png,,scenes/living_artwork/living_sakura_25d.tscn,shader-weight,A2 uses pinned vertex UV weights
+assets/living_artwork/terrain/grass_meadow_tile,res://assets/living_artwork/terrain/grass_meadow_tile.png,,scenes/living_artwork/living_onsen_world.tscn,legacy-only,
+assets/master_world/buildings/bathhouse,res://assets/master_world/buildings/bathhouse.png,res://assets/concept_a/village/bathhouse.png,scenes/a1/a1_sample_slice.tscn | scenes/master_world/master_onsen_world.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+assets/master_world/buildings/entrance,res://assets/master_world/buildings/entrance.png,res://assets/concept_a/building/entry_frame.png,scenes/master_world/master_onsen_world.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/buildings/food_shop,res://assets/master_world/buildings/food_shop.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog,missing,"food_shop.png 419x424 pivot UV (0.5, 0.94)"
+assets/master_world/buildings/fox_shrine,res://assets/master_world/buildings/fox_shrine.png,,scenes/master_world/master_onsen_world.tscn,missing,"fox_shrine.png 395x404 pivot UV (0.5, 0.94)"
+assets/master_world/buildings/massage,res://assets/master_world/buildings/massage.png,,scenes/master_world/master_onsen_world.tscn,missing,"massage.png 390x424 pivot UV (0.5, 0.94)"
+assets/master_world/buildings/reception,res://assets/master_world/buildings/reception.png,res://assets/concept_a/village/reception.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/buildings/ryokan,res://assets/master_world/buildings/ryokan.png,res://assets/concept_a/village/ryokan.png,scenes/master_world/master_onsen_world.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/buildings/tea_house,res://assets/master_world/buildings/tea_house.png,res://assets/concept_a/village/tea_pavilion_floor.png | res://assets/concept_a/village/tea_pavilion_posts_roof.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/buildings/watermill,res://assets/master_world/buildings/watermill.png,res://assets/concept_a/village/mill_house.png | res://assets/concept_a/village/mill_wheel.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/dining/bowl,res://assets/master_world/dining/bowl.png,res://assets/concept_a/food/food_ramen.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/cat,res://assets/master_world/dining/cat.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/tea_house_3d.tscn,missing,"cat.png 1774x887 pivot UV (0.5, 0.94)"
+assets/master_world/dining/cook,res://assets/master_world/dining/cook.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn,missing,"cook.png 1774x887 pivot UV (0.5, 0.94)"
+assets/master_world/dining/cup,res://assets/master_world/dining/cup.png,res://assets/concept_a/food/tea_cup_empty.png | res://assets/concept_a/food/tea_cup_full.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/tea_house_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/cushion,res://assets/master_world/dining/cushion.png,res://assets/concept_a/garden/cushion.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/tea_house_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/drink,res://assets/master_world/dining/drink.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog,missing,"drink.png 1774x444 pivot UV (0.5, 0.94)"
+assets/master_world/dining/eat,res://assets/master_world/dining/eat.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog,missing,"eat.png 1774x443 pivot UV (0.5, 0.94)"
+assets/master_world/dining/green_noren,res://assets/master_world/dining/green_noren.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/tea_house_3d.tscn,missing,"green_noren.png 418x418 pivot UV (0.5, 0.94)"
+assets/master_world/dining/lantern,res://assets/master_world/dining/lantern.png,res://assets/concept_a/building/lantern_hanging.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/pot,res://assets/master_world/dining/pot.png,res://assets/concept_a/food/tea_kettle_hinged.png | res://assets/concept_a/ramen/ramen_stove_hearth.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/ramen,res://assets/master_world/dining/ramen.png,res://assets/concept_a/ramen/ramen_floor.png | res://assets/concept_a/ramen/ramen_back_wall_shelves.png | res://assets/concept_a/ramen/ramen_posts_roof.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/dining/red_noren,res://assets/master_world/dining/red_noren.png,res://assets/concept_a/garden/noren_flap_01.png | res://assets/concept_a/garden/noren_flap_02.png | res://assets/concept_a/garden/noren_flap_03.png | res://assets/concept_a/garden/noren_flap_04.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/stool,res://assets/master_world/dining/stool.png,res://assets/concept_a/ramen/ramen_stool.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/dining/table,res://assets/master_world/dining/table.png,res://assets/concept_a/ramen/ramen_prep_bench.png | res://assets/concept_a/ramen/ramen_counter_front.png | res://assets/concept_a/ramen/service_table.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/food_stall_3d.tscn | scenes/master_world/tea_house_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,partial,"Tea table uses only the wooden base. Supply tea_table_clear.png 512x512 pivot UV (0.5, 0.94)"
+assets/master_world/dining/tea,res://assets/master_world/dining/tea.png,res://assets/concept_a/village/tea_pavilion_floor.png | res://assets/concept_a/village/tea_pavilion_posts_roof.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/tea_house_3d.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/nature/azalea,res://assets/master_world/nature/azalea.png,res://assets/concept_a/terrain/azalea.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/nature/bamboo,res://assets/master_world/nature/bamboo.png,res://assets/concept_a/nature/bamboo_stems.png | res://assets/concept_a/nature/bamboo_leaves.png,scenes/a1/a1_sample_slice.tscn | scenes/master_world/master_onsen_world.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+assets/master_world/nature/hydrangea,res://assets/master_world/nature/hydrangea.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog,missing,"hydrangea.png 423x369 pivot UV (0.5, 0.94)"
+assets/master_world/nature/maple,res://assets/master_world/nature/maple.png,res://assets/concept_a/building/maple_trunk.png | res://assets/concept_a/building/maple_canopy.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/nature/moss_rocks,res://assets/master_world/nature/moss_rocks.png,res://assets/concept_a/terrain/moss_rock.png,scenes/master_world/master_onsen_world.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/nature/pine,res://assets/master_world/nature/pine.png,res://assets/concept_a/garden/pine.png,scenes/master_world/master_onsen_world.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/nature/sakura,res://assets/master_world/nature/sakura.png,res://assets/concept_a/nature/sakura_trunk.png | res://assets/concept_a/nature/sakura_branch.png | res://assets/concept_a/nature/sakura_canopy_back.png | res://assets/concept_a/nature/sakura_canopy_front.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/nature/shrub,res://assets/master_world/nature/shrub.png,,scenes/master_world/master_onsen_world.tscn #runtime catalog,missing,"shrub.png 399x426 pivot UV (0.5, 0.94)"
+assets/master_world/nature/weeping_sakura,res://assets/master_world/nature/weeping_sakura.png,,scenes/master_world/master_onsen_world.tscn,missing,"weeping_sakura.png 425x357 pivot UV (0.5, 0.94)"
+assets/master_world/onsen/pool,res://assets/master_world/onsen/pool.png,res://assets/concept_a/onsen/bath_rim_back.png | res://assets/concept_a/onsen/bath_surface.png | res://assets/concept_a/onsen/bath_surface_mask.png | res://assets/concept_a/onsen/bath_spout_bamboo.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/main_onsen_pool_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/onsen/pool_fg_rim,res://assets/master_world/onsen/pool_fg_rim.png,res://assets/concept_a/onsen/bath_rim_front.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/main_onsen_pool_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/props/fox_statue,res://assets/master_world/props/fox_statue.png,,scenes/master_world/master_onsen_world.tscn,missing,"fox_statue.png 415x426 pivot UV (0.5, 0.94)"
+assets/master_world/props/onsen,res://assets/master_world/props/onsen.png,res://assets/concept_a/onsen/bath_rim_back.png | res://assets/concept_a/onsen/bath_surface.png | res://assets/concept_a/onsen/bath_rim_front.png,scenes/master_world/master_onsen_world.tscn #runtime catalog,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/props/red_bridge,res://assets/master_world/props/red_bridge.png,,scenes/master_world/master_onsen_world.tscn,missing,"red_bridge.png 423x407 pivot UV (0.5, 0.94)"
+assets/master_world/props/stone_lantern,res://assets/master_world/props/stone_lantern.png,res://assets/concept_a/village/stone_lantern.png,scenes/a1/a1_sample_slice.tscn | scenes/master_world/master_onsen_world.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+assets/master_world/props/tea_table,res://assets/master_world/props/tea_table.png,,scenes/master_world/master_onsen_world.tscn,missing,"tea_table.png 425x426 pivot UV (0.5, 0.94)"
+assets/master_world/props/torii,res://assets/master_world/props/torii.png,res://assets/concept_a/village/torii.png,scenes/master_world/master_onsen_world.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/props/waterfall,res://assets/master_world/props/waterfall.png,res://assets/concept_a/water/falls_rocks_static.png | res://assets/concept_a/water/falls_sheet.png | res://assets/concept_a/water/falls_spray.png,scenes/master_world/master_onsen_world.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+assets/master_world/props/wooden_bridge,res://assets/master_world/props/wooden_bridge.png,res://assets/concept_a/bridge/bridge_wood_deck.png | res://assets/concept_a/bridge/bridge_rail_far.png | res://assets/concept_a/bridge/bridge_rail_near.png | res://assets/concept_a/bridge/bridge_abutments.png,scenes/master_world/master_bridge_3d.tscn | scenes/master_world/master_onsen_world.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/props/zen_garden,res://assets/master_world/props/zen_garden.png,,scenes/master_world/master_onsen_world.tscn,missing,"zen_garden.png 420x426 pivot UV (0.5, 0.94)"
+assets/master_world/reception/booth,res://assets/master_world/reception/booth.png,res://assets/concept_a/building/reception_roof.png | res://assets/concept_a/building/reception_desk.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/reception_booth_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/reception/clerk,res://assets/master_world/reception/clerk.png,res://assets/concept_a/animals/chr_reception_bow.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/master_world/reception_booth_3d.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,partial,"Bow only. Supply chr_reception_ticket.png 1024x256 pivot UV (0.5, 0.94)"
+assets/master_world/terrain/moss_ochre_ground,res://assets/master_world/terrain/moss_ochre_ground.png,res://assets/concept_a/terrain/sand.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/master_world/terrain/woodland_floor,res://assets/master_world/terrain/woodland_floor.png,res://assets/concept_a/terrain/lawn.png,scenes/master_world/master_onsen_world.tscn #runtime catalog | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+assets/models/vegetation/sakura_lod1_sakura_bark_albedo,res://assets/models/vegetation/sakura_lod1_sakura_bark_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_lod1_sakura_bark_normal,res://assets/models/vegetation/sakura_lod1_sakura_bark_normal.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_lod1_sakura_blossom_atlas,res://assets/models/vegetation/sakura_lod1_sakura_blossom_atlas.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_lod1_sakura_blossom_core_albedo,res://assets/models/vegetation/sakura_lod1_sakura_blossom_core_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_accent_albedo,res://assets/models/vegetation/sakura_sakura_accent_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_bark_albedo,res://assets/models/vegetation/sakura_sakura_bark_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_bark_normal,res://assets/models/vegetation/sakura_sakura_bark_normal.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_blossom_albedo,res://assets/models/vegetation/sakura_sakura_blossom_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_blossom_atlas,res://assets/models/vegetation/sakura_sakura_blossom_atlas.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/sakura_sakura_blossom_core_albedo,res://assets/models/vegetation/sakura_sakura_blossom_core_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_accent_albedo,res://assets/models/vegetation/textures/sakura_accent_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_bark_albedo,res://assets/models/vegetation/textures/sakura_bark_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_bark_normal,res://assets/models/vegetation/textures/sakura_bark_normal.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_blossom_albedo,res://assets/models/vegetation/textures/sakura_blossom_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_blossom_atlas,res://assets/models/vegetation/textures/sakura_blossom_atlas.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+assets/models/vegetation/textures/sakura_blossom_core_albedo,res://assets/models/vegetation/textures/sakura_blossom_core_albedo.png,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+ui_bag,res://assets/ui/ui_bag.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_calendar,res://assets/ui/ui_calendar.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_coin,res://assets/ui/ui_coin.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_collection,res://assets/ui/ui_collection.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_crown,res://assets/ui/ui_crown.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_friends,res://assets/ui/ui_friends.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_gem,res://assets/ui/ui_gem.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_gift,res://assets/ui/ui_gift.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_green,res://assets/ui/ui_green.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_hammer,res://assets/ui/ui_hammer.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_heart,res://assets/ui/ui_heart.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_home,res://assets/ui/ui_home.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_hud,res://assets/ui/ui_hud.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_leaf,res://assets/ui/ui_leaf.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_mail,res://assets/ui/ui_mail.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_map,res://assets/ui/ui_map.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_panel,res://assets/ui/ui_panel.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_pink,res://assets/ui/ui_pink.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_quest,res://assets/ui/ui_quest.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_settings,res://assets/ui/ui_settings.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_shop,res://assets/ui/ui_shop.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_trophy,res://assets/ui/ui_trophy.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_video,res://assets/ui/ui_video.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_water,res://assets/ui/ui_water.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+ui_yellow,res://assets/ui/ui_yellow.png,,scenes/world/main.tscn #data/asset_registry.json,legacy-only,
+onsen_242/background,res://onsen_242/background.png,,scenes/living_artwork/living_onsen_world.tscn #legacy pack,legacy-only,
+onsen_242/foreground,res://onsen_242/foreground.png,,scenes/living_artwork/living_onsen_world.tscn #legacy pack,legacy-only,
+onsen_242/terrain,res://onsen_242/terrain.png,,scenes/living_artwork/living_onsen_world.tscn #legacy pack,legacy-only,
+onsen_242/water,res://onsen_242/water.png,,scenes/living_artwork/living_onsen_world.tscn #legacy pack,legacy-only,
+onsen_242/water_mask,res://onsen_242/water_mask.png,,scenes/living_artwork/living_onsen_world.tscn #legacy pack,legacy-only,
+yumori_expansion/art/asleep,res://yumori_expansion/art/asleep.png,,yumori_expansion/scenes/inn.tscn,missing,"asleep.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/bank,res://yumori_expansion/art/bank.png,res://assets/concept_a/water/bank_fern.png,yumori_expansion/scenes/bank.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+yumori_expansion/art/bath,res://yumori_expansion/art/bath.png,,yumori_expansion/scenes/private_bath.tscn,missing,"bath.png 672x142 pivot UV (0.5, 0.94)"
+yumori_expansion/art/bed,res://yumori_expansion/art/bed.png,,yumori_expansion/scenes/massage.tscn,missing,"bed.png 418x390 pivot UV (0.5, 0.94)"
+yumori_expansion/art/bedding,res://yumori_expansion/art/bedding.png,,yumori_expansion/scenes/inn.tscn,missing,"bedding.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/bell,res://yumori_expansion/art/bell.png,,yumori_expansion/scenes/shrine.tscn,missing,"bell.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/changing,res://yumori_expansion/art/changing.png,,yumori_expansion/scenes/changing.tscn,missing,"changing.png 418x446 pivot UV (0.5, 0.94)"
+yumori_expansion/art/cliff,res://yumori_expansion/art/cliff.png,,scenes/master_world/master_onsen_world.tscn | yumori_expansion/scenes/cliff.tscn,missing,"cliff.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/corner,res://yumori_expansion/art/corner.png,,yumori_expansion/scenes/corner.tscn,missing,"corner.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/crossing,res://yumori_expansion/art/crossing.png,,yumori_expansion/scenes/crossing.tscn,missing,"crossing.png 418x446 pivot UV (0.5, 0.94)"
+yumori_expansion/art/falls,res://yumori_expansion/art/falls.png,res://assets/concept_a/water/falls_rocks_static.png | res://assets/concept_a/water/falls_sheet.png | res://assets/concept_a/water/falls_spray.png | res://assets/concept_a/water/mist.png,scenes/a1/a1_sample_slice.tscn | scenes/master_world/master_onsen_world.tscn | yumori_expansion/scenes/falls.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_expansion/art/koi,res://yumori_expansion/art/koi.png,res://assets/concept_a/garden/koi.png,yumori_expansion/scenes/koi_pond.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_expansion/art/mill,res://yumori_expansion/art/mill.png,res://assets/concept_a/village/mill_house.png,yumori_expansion/scenes/watermill.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+yumori_expansion/art/oils,res://yumori_expansion/art/oils.png,,yumori_expansion/scenes/massage.tscn,missing,"oils.png 418x390 pivot UV (0.5, 0.94)"
+yumori_expansion/art/otter,res://yumori_expansion/art/otter.png,,yumori_expansion/scenes/watermill.tscn,missing,"chr_otter_mill.png 1024x256 pivot UV (0.5, 0.94) 4 frames"
+yumori_expansion/art/panda,res://yumori_expansion/art/panda.png,,yumori_expansion/scenes/massage.tscn,missing,"panda.png 1254x313 pivot UV (0.5, 0.94)"
+yumori_expansion/art/path,res://yumori_expansion/art/path.png,,yumori_expansion/scenes/path.tscn,missing,"path.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/picnic,res://yumori_expansion/art/picnic.png,,yumori_expansion/scenes/picnic.tscn,missing,"picnic.png 418x446 pivot UV (0.5, 0.94)"
+yumori_expansion/art/pond,res://yumori_expansion/art/pond.png,res://assets/concept_a/village/koi_pond.png,scenes/master_world/master_onsen_world.tscn | yumori_expansion/scenes/koi_pond.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_expansion/art/rabbit,res://yumori_expansion/art/rabbit.png,,yumori_expansion/scenes/inn.tscn,missing,"rabbit.png 1254x313 pivot UV (0.5, 0.94)"
+yumori_expansion/art/red_deck,res://yumori_expansion/art/red_deck.png,,yumori_expansion/scenes/red.tscn,missing,"red_deck.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/red_rail,res://yumori_expansion/art/red_rail.png,,yumori_expansion/scenes/red.tscn,missing,"red_rail.png 418x390 pivot UV (0.5, 0.94)"
+yumori_expansion/art/river,res://yumori_expansion/art/river.png,,yumori_expansion/scenes/river.tscn,missing,"river.png 418x446 pivot UV (0.5, 0.94)"
+yumori_expansion/art/river_bend,res://yumori_expansion/art/river_bend.png,,yumori_expansion/scenes/river_bend.tscn,missing,"river_bend.png 418x446 pivot UV (0.5, 0.94)"
+yumori_expansion/art/room,res://yumori_expansion/art/room.png,,yumori_expansion/scenes/inn.tscn,missing,"room.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/shop,res://yumori_expansion/art/shop.png,,yumori_expansion/scenes/souvenir.tscn,missing,"shop.png 627x627 pivot UV (0.5, 0.94)"
+yumori_expansion/art/shrine,res://yumori_expansion/art/shrine.png,res://assets/concept_a/village/shrine.png,yumori_expansion/scenes/shrine.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_expansion/art/spa,res://yumori_expansion/art/spa.png,,yumori_expansion/scenes/massage.tscn,missing,"spa.png 418x390 pivot UV (0.5, 0.94)"
+yumori_expansion/art/stairs,res://yumori_expansion/art/stairs.png,res://assets/concept_a/garden/stairs.png,yumori_expansion/scenes/stairs.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_expansion/art/stone_deck,res://yumori_expansion/art/stone_deck.png,,yumori_expansion/scenes/stone.tscn,missing,"stone_deck.png 418x418 pivot UV (0.5, 0.94)"
+yumori_expansion/art/stone_rail,res://yumori_expansion/art/stone_rail.png,,yumori_expansion/scenes/stone.tscn,missing,"stone_rail.png 418x390 pivot UV (0.5, 0.94)"
+yumori_expansion/art/tanuki,res://yumori_expansion/art/tanuki.png,,yumori_expansion/scenes/souvenir.tscn,missing,"tanuki.png 1254x313 pivot UV (0.5, 0.94)"
+yumori_expansion/art/tub,res://yumori_expansion/art/tub.png,res://assets/concept_a/building/private_tub.png,yumori_expansion/scenes/private_bath.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_expansion/art/wheel,res://yumori_expansion/art/wheel.png,res://assets/concept_a/village/mill_wheel.png,yumori_expansion/scenes/watermill.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+yumori_expansion/art/wood_deck,res://yumori_expansion/art/wood_deck.png,res://assets/concept_a/bridge/bridge_wood_deck.png,yumori_expansion/scenes/wood.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+yumori_expansion/art/wood_rail,res://yumori_expansion/art/wood_rail.png,res://assets/concept_a/bridge/bridge_rail_far.png | res://assets/concept_a/bridge/bridge_rail_near.png,yumori_expansion/scenes/wood.tscn | scenes/a2/concept_a_slice.tscn | scenes/a1/a1_sample_slice.tscn,integrated,
+yumori_resort/buildings/food_stall_10,res://yumori_resort/buildings/food_stall_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"food_stall_10.png 271x258 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/food_stall_15,res://yumori_resort/buildings/food_stall_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"food_stall_15.png 275x264 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/food_stall_20,res://yumori_resort/buildings/food_stall_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"food_stall_20.png 295x285 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/food_stall_5,res://yumori_resort/buildings/food_stall_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"food_stall_5.png 251x250 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/guest_house_10,res://yumori_resort/buildings/guest_house_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"guest_house_10.png 270x230 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/guest_house_15,res://yumori_resort/buildings/guest_house_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"guest_house_15.png 277x238 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/guest_house_20,res://yumori_resort/buildings/guest_house_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"guest_house_20.png 294x254 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/guest_house_5,res://yumori_resort/buildings/guest_house_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"guest_house_5.png 253x221 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/main_onsen_10,res://yumori_resort/buildings/main_onsen_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"main_onsen_10.png 297x162 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/main_onsen_15,res://yumori_resort/buildings/main_onsen_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"main_onsen_15.png 297x175 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/main_onsen_20,res://yumori_resort/buildings/main_onsen_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"main_onsen_20.png 300x225 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/main_onsen_5,res://yumori_resort/buildings/main_onsen_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"main_onsen_5.png 296x158 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/massage_house_10,res://yumori_resort/buildings/massage_house_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"massage_house_10.png 249x245 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/massage_house_15,res://yumori_resort/buildings/massage_house_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"massage_house_15.png 257x253 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/massage_house_20,res://yumori_resort/buildings/massage_house_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"massage_house_20.png 281x257 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/massage_house_5,res://yumori_resort/buildings/massage_house_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"massage_house_5.png 249x242 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/private_bath_10,res://yumori_resort/buildings/private_bath_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"private_bath_10.png 234x244 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/private_bath_15,res://yumori_resort/buildings/private_bath_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"private_bath_15.png 247x249 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/private_bath_20,res://yumori_resort/buildings/private_bath_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"private_bath_20.png 282x265 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/private_bath_5,res://yumori_resort/buildings/private_bath_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"private_bath_5.png 234x238 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/reception_10,res://yumori_resort/buildings/reception_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"reception_10.png 258x262 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/reception_15,res://yumori_resort/buildings/reception_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"reception_15.png 270x268 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/reception_20,res://yumori_resort/buildings/reception_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"reception_20.png 287x282 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/reception_5,res://yumori_resort/buildings/reception_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"reception_5.png 249x251 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/souvenir_shop_10,res://yumori_resort/buildings/souvenir_shop_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"souvenir_shop_10.png 226x235 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/souvenir_shop_15,res://yumori_resort/buildings/souvenir_shop_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"souvenir_shop_15.png 234x243 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/souvenir_shop_20,res://yumori_resort/buildings/souvenir_shop_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"souvenir_shop_20.png 259x254 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/souvenir_shop_5,res://yumori_resort/buildings/souvenir_shop_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"souvenir_shop_5.png 219x232 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/tea_house_10,res://yumori_resort/buildings/tea_house_10.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"tea_house_10.png 266x234 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/tea_house_15,res://yumori_resort/buildings/tea_house_15.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"tea_house_15.png 276x248 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/tea_house_20,res://yumori_resort/buildings/tea_house_20.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"tea_house_20.png 291x261 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/buildings/tea_house_5,res://yumori_resort/buildings/tea_house_5.png,,scenes/master_world/master_onsen_world.tscn #BuildingMilestoneVisuals | yumori_ui/hud.tscn #BeforeAfter,missing,"tea_house_5.png 252x225 pivot UV (0.5, 0.5) full milestone canvas, preserve roof/rim crop"
+yumori_resort/decor/bamboo,res://yumori_resort/decor/bamboo.png,res://assets/concept_a/nature/bamboo_stems.png | res://assets/concept_a/nature/bamboo_leaves.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/bench,res://yumori_resort/decor/bench.png,res://assets/concept_a/village/bench.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/bonsai,res://yumori_resort/decor/bonsai.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"bonsai.png 263x250 pivot UV (0.5, 1)"
+yumori_resort/decor/chime,res://yumori_resort/decor/chime.png,res://assets/concept_a/garden/wind_chime.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/hydrangea,res://yumori_resort/decor/hydrangea.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"hydrangea.png 280x235 pivot UV (0.5, 1)"
+yumori_resort/decor/maple,res://yumori_resort/decor/maple.png,res://assets/concept_a/building/maple_trunk.png | res://assets/concept_a/building/maple_canopy.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/parasol,res://yumori_resort/decor/parasol.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"parasol.png 272x269 pivot UV (0.5, 1)"
+yumori_resort/decor/picnic,res://yumori_resort/decor/picnic.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"picnic.png 302x181 pivot UV (0.5, 1)"
+yumori_resort/decor/pond,res://yumori_resort/decor/pond.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"pond.png 297x221 pivot UV (0.5, 1)"
+yumori_resort/decor/sakura,res://yumori_resort/decor/sakura.png,res://assets/concept_a/nature/sakura_trunk.png | res://assets/concept_a/nature/sakura_canopy_back.png | res://assets/concept_a/nature/sakura_canopy_front.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/stone_lantern,res://yumori_resort/decor/stone_lantern.png,res://assets/concept_a/village/stone_lantern.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/tanuki,res://yumori_resort/decor/tanuki.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"tanuki.png 251x264 pivot UV (0.5, 1)"
+yumori_resort/decor/tea_table,res://yumori_resort/decor/tea_table.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"tea_table.png 263x249 pivot UV (0.5, 1)"
+yumori_resort/decor/torii,res://yumori_resort/decor/torii.png,res://assets/concept_a/village/torii.png,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,available-unwired,"Verify scale, hook, footprint and preview before enabling saved decor"
+yumori_resort/decor/waterfall,res://yumori_resort/decor/waterfall.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"waterfall.png 297x270 pivot UV (0.5, 1)"
+yumori_resort/decor/zen,res://yumori_resort/decor/zen.png,,scenes/master_world/master_onsen_world.tscn | yumori_ui/hud.tscn #DecorManager,missing,"zen.png 311x194 pivot UV (0.5, 1)"
+yumori_ui/art/avatar,res://yumori_ui/art/avatar.png,res://assets/concept_a/ui/blank.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/bar,res://yumori_ui/art/bar.png,,yumori_ui/hud.tscn,missing,"bar.png 416x150 pivot UV (0.5, 0.5)"
+yumori_ui/art/bathhouse,res://yumori_ui/art/bathhouse.png,res://assets/concept_a/village/bathhouse.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/chr_arctic_fox_idle,res://yumori_ui/art/chr_arctic_fox_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_arctic_fox.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_bear_idle,res://yumori_ui/art/chr_bear_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_bear.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_capybara_idle,res://yumori_ui/art/chr_capybara_idle.png,res://assets/concept_a/ui/portrait.png,yumori_ui/hud.tscn #Collection,partial,"Profile only. Collection portrait_capybara.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_cat_idle,res://yumori_ui/art/chr_cat_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_cat.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_deer_idle,res://yumori_ui/art/chr_deer_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_deer.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_duck_idle,res://yumori_ui/art/chr_duck_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_duck.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_fox_idle,res://yumori_ui/art/chr_fox_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_fox.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_hamster_idle,res://yumori_ui/art/chr_hamster_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_hamster.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_hedgehog_idle,res://yumori_ui/art/chr_hedgehog_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_hedgehog.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_koala_idle,res://yumori_ui/art/chr_koala_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_koala.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_lop_rabbit_idle,res://yumori_ui/art/chr_lop_rabbit_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_lop_rabbit.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_otter_idle,res://yumori_ui/art/chr_otter_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_otter.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_panda_idle,res://yumori_ui/art/chr_panda_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_panda.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_penguin_idle,res://yumori_ui/art/chr_penguin_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_penguin.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_polar_bear_idle,res://yumori_ui/art/chr_polar_bear_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_polar_bear.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_rabbit_idle,res://yumori_ui/art/chr_rabbit_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_rabbit.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_red_panda_idle,res://yumori_ui/art/chr_red_panda_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_red_panda.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_shiba_idle,res://yumori_ui/art/chr_shiba_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_shiba.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_squirrel_idle,res://yumori_ui/art/chr_squirrel_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_squirrel.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/chr_tanuki_idle,res://yumori_ui/art/chr_tanuki_idle.png,,yumori_ui/hud.tscn #Collection,missing,"portrait_tanuki.png 256x256 pivot UV (0.5, 0.5)"
+yumori_ui/art/cream,res://yumori_ui/art/cream.png,,yumori_ui/hud.tscn,missing,"cream.png 400x150 pivot UV (0.5, 0.5)"
+yumori_ui/art/gold,res://yumori_ui/art/gold.png,,yumori_ui/hud.tscn,missing,"gold.png 405x179 pivot UV (0.5, 0.5)"
+yumori_ui/art/green,res://yumori_ui/art/green.png,,yumori_ui/hud.tscn,missing,"green.png 407x179 pivot UV (0.5, 0.5)"
+yumori_ui/art/panel,res://yumori_ui/art/panel.png,,yumori_ui/hud.tscn,missing,"panel.png 413x398 pivot UV (0.5, 0.5)"
+yumori_ui/art/paper,res://yumori_ui/art/paper.png,,yumori_ui/hud.tscn,missing,"paper.png 380x370 pivot UV (0.5, 0.5)"
+yumori_ui/art/plank,res://yumori_ui/art/plank.png,,yumori_ui/hud.tscn,missing,"plank.png 426x162 pivot UV (0.5, 0.5)"
+yumori_ui/art/reception,res://yumori_ui/art/reception.png,res://assets/concept_a/village/reception.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/rose,res://yumori_ui/art/rose.png,,yumori_ui/hud.tscn,missing,"rose.png 410x179 pivot UV (0.5, 0.5)"
+yumori_ui/art/ryokan,res://yumori_ui/art/ryokan.png,res://assets/concept_a/village/ryokan.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/tea_house,res://yumori_ui/art/tea_house.png,res://assets/concept_a/village/tea_pavilion_floor.png | res://assets/concept_a/village/tea_pavilion_posts_roof.png,yumori_ui/hud.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+yumori_ui/art/ui_bag,res://yumori_ui/art/ui_bag.png,,yumori_ui/hud.tscn,missing,"ui_bag.png 210x198 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_calendar,res://yumori_ui/art/ui_calendar.png,,yumori_ui/hud.tscn,missing,"ui_calendar.png 204x186 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_coin,res://yumori_ui/art/ui_coin.png,res://assets/concept_a/ui/coin.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_collection,res://yumori_ui/art/ui_collection.png,res://assets/concept_a/ui/journal.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_crown,res://yumori_ui/art/ui_crown.png,,yumori_ui/hud.tscn,missing,"ui_crown.png 211x168 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_friends,res://yumori_ui/art/ui_friends.png,res://assets/concept_a/ui/team.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_gem,res://yumori_ui/art/ui_gem.png,res://assets/concept_a/ui/gem.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_gift,res://yumori_ui/art/ui_gift.png,res://assets/concept_a/ui/gift.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_green,res://yumori_ui/art/ui_green.png,,yumori_ui/hud.tscn,missing,"ui_green.png 237x117 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_hammer,res://yumori_ui/art/ui_hammer.png,res://assets/concept_a/ui/build.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_heart,res://yumori_ui/art/ui_heart.png,,yumori_ui/hud.tscn,missing,"ui_heart.png 207x181 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_home,res://yumori_ui/art/ui_home.png,,yumori_ui/hud.tscn,missing,"ui_home.png 225x195 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_hud,res://yumori_ui/art/ui_hud.png,,yumori_ui/hud.tscn,missing,"ui_hud.png 255x93 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_leaf,res://yumori_ui/art/ui_leaf.png,res://assets/concept_a/ui/leaf.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_mail,res://yumori_ui/art/ui_mail.png,,yumori_ui/hud.tscn,missing,"ui_mail.png 199x155 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_map,res://yumori_ui/art/ui_map.png,res://assets/concept_a/ui/map.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_panel,res://yumori_ui/art/ui_panel.png,,yumori_ui/hud.tscn,missing,"ui_panel.png 238x205 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_pink,res://yumori_ui/art/ui_pink.png,,yumori_ui/hud.tscn,missing,"ui_pink.png 232x117 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_quest,res://yumori_ui/art/ui_quest.png,res://assets/concept_a/ui/scroll.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_settings,res://yumori_ui/art/ui_settings.png,res://assets/concept_a/ui/settings.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_shop,res://yumori_ui/art/ui_shop.png,,yumori_ui/hud.tscn,missing,"ui_shop.png 211x193 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_trophy,res://yumori_ui/art/ui_trophy.png,res://assets/concept_a/ui/trophy.png,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+yumori_ui/art/ui_video,res://yumori_ui/art/ui_video.png,,yumori_ui/hud.tscn,missing,"ui_video.png 205x181 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_water,res://yumori_ui/art/ui_water.png,,yumori_ui/hud.tscn,missing,"ui_water.png 164x204 pivot UV (0.5, 0.5)"
+yumori_ui/art/ui_yellow,res://yumori_ui/art/ui_yellow.png,,yumori_ui/hud.tscn,missing,"ui_yellow.png 233x117 pivot UV (0.5, 0.5)"
+yumori_ui/art/watermill,res://yumori_ui/art/watermill.png,res://assets/concept_a/village/mill_house.png | res://assets/concept_a/village/mill_wheel.png,yumori_ui/hud.tscn,available-unwired,"Review scale, composition and interaction for this role before enabling"
+a2/bamboo_fence,,res://assets/concept_a/garden/bamboo_fence.png,,pack-only,
+a2/basket,,res://assets/concept_a/building/basket.png,,pack-only,
+a2/bench,,res://assets/concept_a/village/bench.png,,pack-only,
+a2/bucket,,res://assets/concept_a/garden/bucket.png,,pack-only,
+a2/building_sliding_door,,res://assets/concept_a/building/building_sliding_door.png,scenes/a2/concept_a_slice.tscn #building,integrated,
+a2/chr_bear_pour,,res://assets/concept_a/animals/chr_bear_pour.png,,pack-only,Separate action/prop variant kept out to avoid duplicate held props
+a2/chr_bear_serve,,res://assets/concept_a/animals/chr_bear_serve.png,scenes/a2/concept_a_slice.tscn #animals,integrated,
+a2/chr_cat_prep,,res://assets/concept_a/animals/chr_cat_prep.png,scenes/a2/concept_a_slice.tscn #animals,integrated,
+a2/chr_cat_serve,,res://assets/concept_a/animals/chr_cat_serve.png,scenes/a2/concept_a_slice.tscn #animals,integrated,
+a2/chr_cat_work,,res://assets/concept_a/animals/chr_cat_work.png,scenes/a2/concept_a_slice.tscn #animals,integrated,
+a2/chr_reception_walk,,res://assets/concept_a/animals/chr_reception_walk.png,,pack-only,
+a2/chr_tanuki_drink,,res://assets/concept_a/animals/chr_tanuki_drink.png,scenes/a2/concept_a_slice.tscn #animals,integrated,
+a2/chr_tanuki_soup,,res://assets/concept_a/animals/chr_tanuki_soup.png,,pack-only,Frames available. No soup order in slice
+a2/close,,res://assets/concept_a/ui/close.png,,pack-only,
+a2/creek_patch,,res://assets/concept_a/terrain/creek_patch.png,,pack-only,
+a2/entry_frame,,res://assets/concept_a/building/entry_frame.png,,pack-only,
+a2/foam,,res://assets/concept_a/water/foam.png,scenes/a2/concept_a_slice.tscn #master_river_3d,integrated,
+a2/food_ladle,,res://assets/concept_a/food/food_ladle.png,,pack-only,Separate action/prop variant kept out to avoid duplicate held props
+a2/food_noodles_raw,,res://assets/concept_a/food/food_noodles_raw.png,,pack-only,Separate action/prop variant kept out to avoid duplicate held props
+a2/food_tray,,res://assets/concept_a/food/food_tray.png,,pack-only,Separate action/prop variant kept out to avoid duplicate held props
+a2/food_vegetables,,res://assets/concept_a/food/food_vegetables.png,,pack-only,Separate action/prop variant kept out to avoid duplicate held props
+a2/grass_patch,,res://assets/concept_a/terrain/grass_patch.png,,pack-only,
+a2/grass_tuft_01,,res://assets/concept_a/nature/grass_tuft_01.png,scenes/a2/concept_a_slice.tscn #nature,integrated,
+a2/grass_tuft_02,,res://assets/concept_a/nature/grass_tuft_02.png,scenes/a2/concept_a_slice.tscn #nature,integrated,
+a2/grass_tuft_03,,res://assets/concept_a/nature/grass_tuft_03.png,scenes/a2/concept_a_slice.tscn #nature,integrated,
+a2/koi,,res://assets/concept_a/garden/koi.png,,pack-only,
+a2/koi_pond,,res://assets/concept_a/village/koi_pond.png,,pack-only,
+a2/maple_canopy,,res://assets/concept_a/building/maple_canopy.png,,pack-only,
+a2/maple_leaf,,res://assets/concept_a/garden/maple_leaf.png,,pack-only,
+a2/maple_trunk,,res://assets/concept_a/building/maple_trunk.png,,pack-only,
+a2/noren_onsen,,res://assets/concept_a/building/noren_onsen.png,,pack-only,
+a2/noren_red,,res://assets/concept_a/building/noren_red.png,,pack-only,
+a2/noren_sakura,,res://assets/concept_a/building/noren_sakura.png,,pack-only,
+a2/notice_board,,res://assets/concept_a/garden/notice_board.png,,pack-only,
+a2/path_patch,,res://assets/concept_a/terrain/path_patch.png,,pack-only,
+a2/paw,,res://assets/concept_a/ui/paw.png,,pack-only,
+a2/pine,,res://assets/concept_a/garden/pine.png,,pack-only,
+a2/plus,,res://assets/concept_a/ui/plus.png,,pack-only,
+a2/portrait,,res://assets/concept_a/ui/portrait.png,scenes/a2/concept_a_slice.tscn #HUD profile,integrated,
+a2/private_tub,,res://assets/concept_a/building/private_tub.png,,pack-only,
+a2/ramen_back_wall_shelves,,res://assets/concept_a/ramen/ramen_back_wall_shelves.png,scenes/a2/concept_a_slice.tscn #ramen,integrated,
+a2/ramen_floor,,res://assets/concept_a/ramen/ramen_floor.png,scenes/a2/concept_a_slice.tscn #ramen,integrated,
+a2/ramen_posts_roof,,res://assets/concept_a/ramen/ramen_posts_roof.png,scenes/a2/concept_a_slice.tscn #ramen,integrated,
+a2/ripple,,res://assets/concept_a/water/ripple.png,scenes/a2/concept_a_slice.tscn #main_onsen_pool_3d,integrated,
+a2/sakura_petal,,res://assets/concept_a/building/sakura_petal.png,,pack-only,
+a2/shelves,,res://assets/concept_a/building/shelves.png,scenes/a2/concept_a_slice.tscn #building,integrated,
+a2/shrine,,res://assets/concept_a/village/shrine.png,,pack-only,
+a2/stairs,,res://assets/concept_a/garden/stairs.png,,pack-only,
+a2/steam,,res://assets/concept_a/terrain/steam.png,scenes/a2/concept_a_slice.tscn #main_onsen_pool_3d + walkable_ramen_kitchen_3d,integrated,
+a2/steps,,res://assets/concept_a/terrain/steps.png,scenes/a2/concept_a_slice.tscn #terrain,integrated,
+a2/stream_bed,,res://assets/concept_a/terrain/stream_bed.png,scenes/a2/concept_a_slice.tscn #master_river_3d,integrated,
+a2/stream_glints,,res://assets/concept_a/terrain/stream_glints.png,scenes/a2/concept_a_slice.tscn #master_river_3d,integrated,
+a2/stump,,res://assets/concept_a/garden/stump.png,,pack-only,
+a2/tea_pavilion_floor,,res://assets/concept_a/village/tea_pavilion_floor.png,scenes/a2/concept_a_slice.tscn #village,integrated,
+a2/tea_pavilion_posts_roof,,res://assets/concept_a/village/tea_pavilion_posts_roof.png,scenes/a2/concept_a_slice.tscn #village,integrated,
+a2/tea_stream,,res://assets/concept_a/water/tea_stream.png,scenes/a2/concept_a_slice.tscn #walkable_tea_pavilion_3d,integrated,
+a2/tea_tray,,res://assets/concept_a/food/tea_tray.png,scenes/a2/concept_a_slice.tscn #food,integrated,
+a2/torii,,res://assets/concept_a/village/torii.png,,pack-only,
+a2/towel,,res://assets/concept_a/garden/towel.png,,pack-only,
+a2/wind_chime,,res://assets/concept_a/garden/wind_chime.png,,pack-only,
+a2/yuzu,,res://assets/concept_a/garden/yuzu.png,,pack-only,
+sakura,res://assets/models/vegetation/sakura.glb,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+sakura_lod1,res://assets/models/vegetation/sakura_lod1.glb,,scenes/hybrid_3d/sakura_tree_3d.tscn,legacy-only,
+app.icon,res://icon.svg,,project.godot,legacy-only,Application icon outside A2 slice
+hud.theme,res://yumori_ui/yumori.tres,,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,shared-font,Theme uses OpenSans-Bold.ttf and colors
+hud.font,res://yumori_ui/OpenSans-Bold.ttf,,yumori_ui/hud.tscn | scenes/a2/concept_a_slice.tscn,shared-font,
+tea_roof_without_lanterns,,,scenes/a2/concept_a_slice.tscn,missing,"tea_roof_without_lanterns.png 1024x1024 pivot UV (0.5, 0.88)"
+bathhouse_frame,,,scenes/a2/concept_a_slice.tscn,missing,"bathhouse_frame.png 512x512 pivot UV (0.5, 0.94)"
+bath_spout_stream,,,scenes/a2/concept_a_slice.tscn,missing,"bath_spout_stream.png 256x256 pivot UV (0.5, 0.04)"
+food_ramen_empty,,,scenes/a2/concept_a_slice.tscn,missing,"food_ramen_empty.png 256x256 pivot UV (0.5, 0.55)"
+material/water,res://shaders/living_artwork/living_water_25d.gdshader,res://assets/concept_a/onsen/bath_surface.png | res://assets/concept_a/onsen/bath_surface_mask.png,scenes/a1/a1_sample_slice.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+material/path,res://shaders/master_world/master_terrain.gdshader,res://assets/concept_a/terrain/sand.png | res://assets/concept_a/terrain/lawn.png,scenes/a1/a1_sample_slice.tscn | scenes/a2/concept_a_slice.tscn,integrated,
+material/river,res://shaders/master_world/master_river_flow.gdshader,res://assets/concept_a/terrain/stream_bed.png | res://assets/concept_a/terrain/stream_glints.png,scenes/a1/a1_sample_slice.tscn | scenes/a2/concept_a_slice.tscn,integrated,

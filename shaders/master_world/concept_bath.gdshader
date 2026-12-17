@@ -1,0 +1,13 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D paint : source_color, filter_linear, repeat_disable;
+uniform sampler2D surface_mask : filter_linear, repeat_disable;
+uniform float sim_time = 0.0;
+
+void fragment() {
+	float wet = texture(surface_mask, UV).r;
+	vec2 ripple = vec2(sin(UV.y * 54.0 + sim_time), cos(UV.x * 48.0 + sim_time * 1.2));
+	ALBEDO = texture(paint, UV + ripple * wet * 0.0025).rgb;
+	ALPHA = wet;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;
+}

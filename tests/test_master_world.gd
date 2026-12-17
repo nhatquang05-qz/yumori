@@ -22,7 +22,7 @@ func _run_all() -> void:
 	print("=== Yumori Master Map Reconstruction Verification ===")
 
 	# 1. Verify official gameplay entry path
-	_assert(SceneManager.MAIN_SCENE_PATH == "res://scenes/master_world/master_onsen_world.tscn", "SceneManager.MAIN_SCENE_PATH must point to master_onsen_world.tscn.")
+	_assert(get_root().get_node("SceneManager").MAIN_SCENE_PATH == "res://scenes/master_world/master_onsen_world.tscn", "SceneManager.MAIN_SCENE_PATH must point to master_onsen_world.tscn.")
 
 	var packed: PackedScene = load("res://scenes/master_world/master_onsen_world.tscn") as PackedScene
 	_assert(packed != null, "Failed to load res://scenes/master_world/master_onsen_world.tscn.")

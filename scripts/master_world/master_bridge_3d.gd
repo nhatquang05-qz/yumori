@@ -20,6 +20,7 @@ const EDGE_SAFETY_MARGIN_M: float = 0.12
 const NAV_CORRIDOR_HALF_W: float = 0.95
 const CROSSING_LEASE_TIMEOUT_SEC: float = 12.0
 
+@export var concept_art := false
 @export var bridge_style: BridgeStyle = BridgeStyle.WOOD
 @export var bridge_texture_path: String = "" # Preserved for scene compatibility
 @export_range(2.5, 8.0, 0.1) var span_length: float = 5.6
@@ -86,7 +87,7 @@ func get_walkable_nav_faces() -> PackedVector3Array:
 	## (NAV_CORRIDOR_HALF_W=0.95 minus agent_radius=0.50 -> walkable |z|<=0.45 strictly between Rear -0.70 and Front +0.70!).
 	var faces := PackedVector3Array()
 	var half_l: float = span_length * 0.5 + 1.25
-	var half_w: float = NAV_CORRIDOR_HALF_W
+	var half_w: float = deck_width * 0.5 - EDGE_SAFETY_MARGIN_M if concept_art else NAV_CORRIDOR_HALF_W
 	var a: Vector3 = global_transform * Vector3(-half_l, 0.0, -half_w)
 	var b: Vector3 = global_transform * Vector3( half_l, 0.0, -half_w)
 	var c: Vector3 = global_transform * Vector3( half_l, 0.0,  half_w)
@@ -97,6 +98,8 @@ func get_walkable_nav_faces() -> PackedVector3Array:
 
 func get_safe_corridor_half_width(agent_radius: float = AGENT_RADIUS_M) -> float:
 	## Effective walkable half-width after subtracting guest collision radius & rail safety margin.
+	if concept_art:
+		return maxf(0.0, deck_width * 0.5 - agent_radius - EDGE_SAFETY_MARGIN_M)
 	return maxf(0.0, minf(NAV_CORRIDOR_HALF_W - agent_radius, 0.70 - EDGE_SAFETY_MARGIN_M))
 
 
@@ -141,14 +144,22 @@ func get_yield_count() -> int:
 
 func get_wait_world_position(dir_sign: int) -> Vector3:
 	var x_wait: float = -(span_length * 0.5 + 0.85) if dir_sign > 0 else (span_length * 0.5 + 0.85)
-	return to_global(Vector3(x_wait, 0.0, 0.0))
+	return to_global(Vector3(x_wait, 0.0, -dir_sign * 1.18 if concept_art else 0.0))
 
 
 func clamp_to_safe_corridor(world_pos: Vector3) -> Vector3:
 	var loc: Vector3 = to_local(world_pos)
+	if concept_art:
+		# Taper the approach before the first post. Outside the posts, allow turning out.
+		var approach := absf(loc.x) - span_length * 0.5
+		if approach > 1.2:
+			return world_pos
+		var limit := get_safe_corridor_half_width() + maxf(approach - AGENT_RADIUS_M, 0.0) * 1.8
+		loc.z = clampf(loc.z, -limit, limit)
+		return to_global(loc)
 	if absf(loc.x) > span_length * 0.52:
 		return world_pos
-	var max_z: float = maxf(get_safe_corridor_half_width() - 0.03, 0.18)
+	var max_z: float = maxf(get_safe_corridor_half_width() - 0.03, 0.0)
 	if absf(loc.z) > max_z:
 		loc.z = clampf(loc.z, -max_z, max_z)
 		return to_global(loc)
@@ -186,7 +197,8 @@ func set_debug_overlay(enabled: bool) -> void:
 				im.surface_add_vertex(arch_point(t0, sz))
 				im.surface_add_vertex(arch_point(t1, sz))
 			# Red Rear/Front rail limits
-			for rz: float in [-0.70, 0.70]:
+			var edge := deck_width * 0.5 if concept_art else 0.70
+			for rz: float in [-edge, edge]:
 				im.surface_set_color(Color.RED)
 				im.surface_add_vertex(arch_point(t0, rz))
 				im.surface_add_vertex(arch_point(t1, rz))
@@ -208,7 +220,7 @@ func _prune_expired_crossers(now_ms: int) -> void:
 func get_deck_elevation_at(world_pos: Vector3) -> float:
 	## Exact piecewise-linear elevation matching the 16-segment ConcavePolygonShape3D collider (single elevation!).
 	var local: Vector3 = to_local(world_pos)
-	if absf(local.z) > deck_width * 0.55 or absf(local.x) > span_length * 0.5 + 0.005:
+	if absf(local.z) > deck_width * (0.5 if concept_art else 0.55) or absf(local.x) > span_length * 0.5 + 0.005:
 		return -1.0
 	var f_idx: float = clampf(local.x / span_length + 0.5, 0.0, 1.0) * float(ARCH_STEPS)
 	var i: int = mini(floori(f_idx), ARCH_STEPS - 1)
@@ -262,6 +274,10 @@ func _build_bridge_visual() -> void:
 	# ZERO extra rotation! Bridge node is already at isometric Yaw = +45° so visuals == physics == NavMesh!
 	visuals_root.rotation_degrees = Vector3.ZERO
 	add_child(visuals_root)
+
+	if concept_art:
+		_build_concept_deck()
+		return
 
 	var paths: Dictionary = _resolve_style_paths()
 	var rail_tex: Texture2D = load(str(paths["rail"])) as Texture2D if ResourceLoader.exists(str(paths["rail"])) else null
@@ -329,3 +345,36 @@ func _build_bridge_physics() -> void:
 			rail.position = (a + b) * 0.5 + Vector3.UP * 0.44
 			rail.rotation.z = atan2(b.y - a.y, b.x - a.x)
 			deck_body.add_child(rail)
+
+
+func _build_concept_deck() -> void:
+	# Register the painted trapezoid to the same triangles used by the deck collider.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for vertex in get_arch_collision_faces():
+		var t := vertex.x / span_length + 0.5
+		var v := vertex.z / deck_width + 0.5
+		var u := lerpf(lerpf(0.17, 0.83, t), lerpf(0.10, 0.90, t), v)
+		var row := lerpf(0.27, 0.86, v) - 0.115 * sin(PI * t)
+		surface.set_uv(Vector2(u, row))
+		surface.set_normal(Vector3.UP)
+		surface.add_vertex(vertex)
+	var deck := MeshInstance3D.new()
+	deck.name = "Deck"
+	deck.mesh = surface.commit()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = ConceptArt.texture("bridge/bridge_wood_deck")
+	deck.material_override = mat
+	visuals_root.add_child(deck)
+	var rear := ConceptArt.card(visuals_root, "bridge/bridge_rail_far", span_length / 0.695, Vector3(0, 0, -deck_width * 0.5), Vector2(0.5, 0.436))
+	var front := ConceptArt.card(visuals_root, "bridge/bridge_rail_near", span_length / 0.79, Vector3(0, 0, deck_width * 0.5), Vector2(0.5, 0.91))
+	rear.scale.y = 0.66
+	front.scale.y = 0.66
+	for side: float in [-1.0, 1.0]:
+		var end := Vector3(side * span_length * 0.5, 0.05, 0)
+		var stone := ConceptArt.card(visuals_root, "bridge/bridge_abutments", deck_width / 0.235, end, Vector2(0.5, 0.62))
+		stone.position.z = deck_width * 0.45
+		stone.position.y = 0.32
+		stone.scale = Vector3(0.56, 0.31, 1)
