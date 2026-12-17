@@ -1,0 +1,17 @@
+zone,x_percent,y_percent,access
+entrance,43,96,public
+reception,35,84,queue
+expansion,73,80,reserved
+ramen,23,67,front_seats_side_staff
+koi,86,65,shore_only
+rest,78,69,bench
+tea,89,51,terrace
+bridge,47,52,deck_only
+onsen,44,38,bath_slots
+changing,53,28,front_door
+mill,89,34,dry_side
+waterfall,77,25,blocked
+ryokan,19,9,steps
+private_bath,52,10,reservation
+shrine,85,7,steps
+bamboo,59,3,boundary

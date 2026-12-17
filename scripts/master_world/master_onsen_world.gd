@@ -75,6 +75,7 @@ func _ready() -> void:
 
 	if wind_manager != null:
 		wind_manager.register_foliage_3d(self)
+		wind_manager.scan_and_register_sim_time_materials(self)
 
 	# Scan ALL Editor-placed InterestPoint3D nodes across the entire Master World (buildings + plazas!)
 	interest_point_registry.scan_container(self)

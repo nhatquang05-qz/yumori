@@ -11,6 +11,7 @@ uniform sampler2D layout_mask : filter_linear, repeat_disable; // R=stone path/p
 uniform float mask_world_extent = 44.0; // half-size of 88x88 terrain
 uniform float world_uv_scale = 0.085;
 uniform float wind_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float sim_time = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -118,8 +119,8 @@ void fragment() {
 	float n_edge = vnoise(wp * 1.35);
 	float detail_mix = smoothstep(0.25, 0.75, n_mid);
 
-	float wave = sin(wp.x * 0.45 + wp.y * 0.35 - TIME * 1.1) * 0.5 + 0.5;
-	vec2 sway = vec2(0.0018, 0.0010) * sin(wp.x * 1.8 + wp.y * 1.4 - TIME * 1.6) * clamp(wind_strength, 0.0, 1.5);
+	float wave = sin(wp.x * 0.45 + wp.y * 0.35 - sim_time * 1.1) * 0.5 + 0.5;
+	vec2 sway = vec2(0.0018, 0.0010) * sin(wp.x * 1.8 + wp.y * 1.4 - sim_time * 1.6) * clamp(wind_strength, 0.0, 1.5);
 
 	vec3 jade = mix(texture(woodland_texture, uv_a + sway).rgb, texture(woodland_texture, uv_b - sway * 0.5).rgb, detail_mix * 0.48);
 	vec3 ochre = mix(texture(moss_ochre_texture, uv_a * 0.92).rgb, texture(moss_ochre_texture, uv_b * 1.08).rgb, detail_mix * 0.45);

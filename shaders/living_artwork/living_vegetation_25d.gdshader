@@ -22,6 +22,7 @@ uniform float layer_strength_scale : hint_range(0.0, 2.0) = 1.0;
 uniform float root_anchor_uv_y : hint_range(0.0, 1.0) = 0.76;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.42;
 uniform vec3 tint_color : source_color = vec3(1.0, 1.0, 1.0);
+uniform float sim_time = 0.0;
 
 void vertex() {
 	if (wind_strength > 0.0001 && layer_strength_scale > 0.0001) {
@@ -44,7 +45,7 @@ void vertex() {
 		}
 
 		float eff_strength = wind_strength * layer_strength_scale;
-		float t = TIME * (1.35 * max(wind_speed, 0.05)) + random_phase + layer_phase_offset;
+		float t = sim_time * (1.35 * max(wind_speed, 0.05)) + random_phase + layer_phase_offset;
 
 		// 1. Primary independent branch sway (organic gust + wave, NEVER rigid whole-image rotation)
 		float sway_x = sin(t + branch_phase + UV.y * 1.4)

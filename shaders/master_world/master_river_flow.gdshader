@@ -10,9 +10,10 @@ uniform vec3 deep_color : source_color = vec3(0.16, 0.48, 0.57);
 uniform vec3 shallow_color : source_color = vec3(0.34, 0.67, 0.72);
 uniform vec3 pebble_tint : source_color = vec3(0.36, 0.52, 0.50);
 uniform vec3 foam_color : source_color = vec3(0.93, 0.98, 0.99);
+uniform float sim_time = 0.0;
 
 void fragment() {
-	float t = TIME * flow_speed;
+	float t = sim_time * flow_speed;
 	float bank_dist = min(UV.x, 1.0 - UV.x);
 	float edge_jitter = sin(UV.y * 19.0 + UV.x * 7.0) * 0.018;
 	float bank_alpha = smoothstep(0.01, 0.11, bank_dist + edge_jitter);

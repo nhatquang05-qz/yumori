@@ -10,12 +10,13 @@ uniform float swim_phase = 0.0;
 uniform float swim_speed = 4.2;
 uniform float tail_amp = 0.055;
 uniform float reduced_motion = 0.0;
+uniform float sim_time = 0.0;
 
 void fragment() {
 	// Tail flex increases smoothly from head (UV.x = 0.78) toward tail tip (UV.x = 0.05)
 	float tail_w = smoothstep(0.75, 0.08, UV.x) * (1.0 - reduced_motion);
 	vec2 uv = UV;
-	uv.y += sin(TIME * swim_speed + swim_phase + UV.x * 7.5) * tail_amp * tail_w;
+	uv.y += sin(sim_time * swim_speed + swim_phase + UV.x * 7.5) * tail_amp * tail_w;
 
 	if (uv.y < 0.005 || uv.y > 0.995 || uv.x < 0.005 || uv.x > 0.995) {
 		discard;

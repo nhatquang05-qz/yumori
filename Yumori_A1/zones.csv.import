@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://47drct6wg558"
+
+[deps]
+
+files=["res://Yumori_A1/zones.x.translation", "res://Yumori_A1/zones.y.translation", "res://Yumori_A1/zones.access.translation"]
+
+source_file="res://Yumori_A1/zones.csv"
+dest_files=["res://Yumori_A1/zones.x.translation", "res://Yumori_A1/zones.y.translation", "res://Yumori_A1/zones.access.translation"]
+
+[params]
+
+compress=true
+delimiter=0

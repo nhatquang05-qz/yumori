@@ -1,0 +1,14 @@
+group,parts,motion,anchor
+sakura,trunk branches canopy petals,weighted_mesh_and_particles,roots
+grass,tufts,vertex_wind,base
+bamboo,stem leaves,weighted_mesh,base
+water,bed glints foam banks,flow_uv_and_particles,curve
+falls,sheet spray,flow_uv_and_particles,impact
+bath,rim_back surface rim_front steam ripple,contact_ripple_and_particles,waterline
+bridge,deck rail_far rail_near abutments,static,deck_curve
+mill,house wheel spray,rotation_and_particles,axle
+building,frame door curtains lantern,slide_bend_swing,track_rod_hook
+ramen,floor walls posts prep stove counter stools,static_separate_depth,floor
+food,vegetables noodles bowl pot ladle steam,prop_transform_and_particles,hand_pot_pass
+tea,kettle cups tray liquid,prop_transform_and_stream,hand_spout_table
+animal,walk work serve eat drink bath,existing_sprite_frames,feet_and_hand

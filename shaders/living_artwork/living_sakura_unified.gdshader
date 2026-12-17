@@ -23,6 +23,7 @@ uniform float horizontal_phase_lag : hint_range(0.0, 0.6) = 0.0;          // tin
 uniform float root_anchor_uv_y : hint_range(0.0, 1.0) = 0.76;
 uniform float alpha_scissor : hint_range(0.1, 0.9) = 0.42;
 uniform vec3 tint_color : source_color = vec3(1.0, 1.0, 1.0);
+uniform float sim_time = 0.0;
 
 void vertex() {
 	if (wind_strength > 0.0001 && canopy_displacement_ratio > 0.00001) {
@@ -32,7 +33,7 @@ void vertex() {
 		float bend = h * h;
 
 		float omega = 6.2831853 / max(sway_period_sec, 1.0);
-		float t = TIME * omega * max(wind_speed, 0.05) + random_phase + (UV.x - 0.5) * horizontal_phase_lag;
+		float t = sim_time * omega * max(wind_speed, 0.05) + random_phase + (UV.x - 0.5) * horizontal_phase_lag;
 
 		// Gentle, slow, organic breeze along shared global wind direction
 		float wave = sin(t) * 0.82 + sin(t * 0.58 + 1.15) * 0.18;

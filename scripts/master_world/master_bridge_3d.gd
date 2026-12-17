@@ -15,6 +15,10 @@ enum BridgeStyle {
 }
 
 const ARCH_STEPS: int = 16
+const AGENT_RADIUS_M: float = 0.50
+const EDGE_SAFETY_MARGIN_M: float = 0.12
+const NAV_CORRIDOR_HALF_W: float = 0.95
+const CROSSING_LEASE_TIMEOUT_SEC: float = 12.0
 
 @export var bridge_style: BridgeStyle = BridgeStyle.WOOD
 @export var bridge_texture_path: String = "" # Preserved for scene compatibility
@@ -28,6 +32,12 @@ var deck_body: StaticBody3D = null
 var entry_marker: Marker3D = null
 var exit_marker: Marker3D = null
 var visuals_root: Node3D = null
+
+## Single-lane oncoming-guest traffic control (prevents head-on crowding & rail clipping)
+var _active_direction: int = 0 # +1 (West->East), -1 (East->West), 0 (idle)
+var _active_crossers: Dictionary = {} # guest_id -> expire_msec
+var _yield_count: int = 0
+var _debug_mesh: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -73,10 +83,10 @@ func get_arch_collision_faces() -> PackedVector3Array:
 
 func get_walkable_nav_faces() -> PackedVector3Array:
 	## Flat corridor nav faces at y=0 aligned strictly along the bridge's centerline
-	## (half_w=0.95 minus agent_radius=0.50 -> walkable |z|<=0.45 strictly between Rear -0.70 and Front +0.70!).
+	## (NAV_CORRIDOR_HALF_W=0.95 minus agent_radius=0.50 -> walkable |z|<=0.45 strictly between Rear -0.70 and Front +0.70!).
 	var faces := PackedVector3Array()
 	var half_l: float = span_length * 0.5 + 1.25
-	var half_w: float = 0.95
+	var half_w: float = NAV_CORRIDOR_HALF_W
 	var a: Vector3 = global_transform * Vector3(-half_l, 0.0, -half_w)
 	var b: Vector3 = global_transform * Vector3( half_l, 0.0, -half_w)
 	var c: Vector3 = global_transform * Vector3( half_l, 0.0,  half_w)
@@ -85,10 +95,120 @@ func get_walkable_nav_faces() -> PackedVector3Array:
 	return faces
 
 
+func get_safe_corridor_half_width(agent_radius: float = AGENT_RADIUS_M) -> float:
+	## Effective walkable half-width after subtracting guest collision radius & rail safety margin.
+	return maxf(0.0, minf(NAV_CORRIDOR_HALF_W - agent_radius, 0.70 - EDGE_SAFETY_MARGIN_M))
+
+
+func can_pass_head_on(agent_radius: float = AGENT_RADIUS_M) -> bool:
+	return (get_safe_corridor_half_width(agent_radius) * 2.0) >= (agent_radius * 2.0 + EDGE_SAFETY_MARGIN_M * 2.0)
+
+
+func request_crossing(guest_id: String, dir_sign: int) -> bool:
+	## Grants crossing access; if oncoming traffic occupies the narrow wooden deck in the opposite
+	## direction, returns false so the arriving guest yields cleanly at the bridge-head until free.
+	if guest_id.is_empty() or dir_sign == 0:
+		return true
+	var now_ms: int = Time.get_ticks_msec()
+	_prune_expired_crossers(now_ms)
+	if _active_crossers.has(guest_id):
+		_active_crossers[guest_id] = now_ms + int(CROSSING_LEASE_TIMEOUT_SEC * 1000.0)
+		return true
+	if _active_crossers.is_empty() or _active_direction == dir_sign or can_pass_head_on():
+		_active_direction = dir_sign
+		_active_crossers[guest_id] = now_ms + int(CROSSING_LEASE_TIMEOUT_SEC * 1000.0)
+		return true
+	_yield_count += 1
+	return false
+
+
+func release_crossing(guest_id: String) -> void:
+	if guest_id.is_empty():
+		return
+	_active_crossers.erase(guest_id)
+	if _active_crossers.is_empty():
+		_active_direction = 0
+
+
+func get_active_crosser_count() -> int:
+	_prune_expired_crossers(Time.get_ticks_msec())
+	return _active_crossers.size()
+
+
+func get_yield_count() -> int:
+	return _yield_count
+
+
+func get_wait_world_position(dir_sign: int) -> Vector3:
+	var x_wait: float = -(span_length * 0.5 + 0.85) if dir_sign > 0 else (span_length * 0.5 + 0.85)
+	return to_global(Vector3(x_wait, 0.0, 0.0))
+
+
+func clamp_to_safe_corridor(world_pos: Vector3) -> Vector3:
+	var loc: Vector3 = to_local(world_pos)
+	if absf(loc.x) > span_length * 0.52:
+		return world_pos
+	var max_z: float = maxf(get_safe_corridor_half_width() - 0.03, 0.18)
+	if absf(loc.z) > max_z:
+		loc.z = clampf(loc.z, -max_z, max_z)
+		return to_global(loc)
+	return world_pos
+
+
+func set_debug_overlay(enabled: bool) -> void:
+	if not enabled:
+		if _debug_mesh != null and is_instance_valid(_debug_mesh):
+			_debug_mesh.visible = false
+		return
+	if _debug_mesh == null or not is_instance_valid(_debug_mesh):
+		_debug_mesh = MeshInstance3D.new()
+		_debug_mesh.name = "BridgeDebugOverlay"
+		var im := ImmediateMesh.new()
+		var dmat := StandardMaterial3D.new()
+		dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dmat.vertex_color_use_as_albedo = true
+		dmat.no_depth_test = true
+		_debug_mesh.mesh = im
+		_debug_mesh.material_override = dmat
+		add_child(_debug_mesh)
+		var safe_z: float = get_safe_corridor_half_width()
+		im.surface_begin(Mesh.PRIMITIVE_LINES)
+		for i: int in range(ARCH_STEPS):
+			var t0: float = float(i) / float(ARCH_STEPS)
+			var t1: float = float(i + 1) / float(ARCH_STEPS)
+			# Cyan centerline foot curve
+			im.surface_set_color(Color.CYAN)
+			im.surface_add_vertex(arch_point(t0, 0.0))
+			im.surface_add_vertex(arch_point(t1, 0.0))
+			# Green safe corridor limits
+			for sz: float in [-safe_z, safe_z]:
+				im.surface_set_color(Color.LIME)
+				im.surface_add_vertex(arch_point(t0, sz))
+				im.surface_add_vertex(arch_point(t1, sz))
+			# Red Rear/Front rail limits
+			for rz: float in [-0.70, 0.70]:
+				im.surface_set_color(Color.RED)
+				im.surface_add_vertex(arch_point(t0, rz))
+				im.surface_add_vertex(arch_point(t1, rz))
+		im.surface_end()
+	_debug_mesh.visible = true
+
+
+func _prune_expired_crossers(now_ms: int) -> void:
+	var stale: Array[String] = []
+	for gid: String in _active_crossers.keys():
+		if int(_active_crossers[gid]) <= now_ms:
+			stale.append(gid)
+	for gid: String in stale:
+		_active_crossers.erase(gid)
+	if _active_crossers.is_empty():
+		_active_direction = 0
+
+
 func get_deck_elevation_at(world_pos: Vector3) -> float:
 	## Exact piecewise-linear elevation matching the 16-segment ConcavePolygonShape3D collider (single elevation!).
 	var local: Vector3 = to_local(world_pos)
-	if absf(local.z) > deck_width * 0.55 or absf(local.x) > span_length * 0.5:
+	if absf(local.z) > deck_width * 0.55 or absf(local.x) > span_length * 0.5 + 0.005:
 		return -1.0
 	var f_idx: float = clampf(local.x / span_length + 0.5, 0.0, 1.0) * float(ARCH_STEPS)
 	var i: int = mini(floori(f_idx), ARCH_STEPS - 1)

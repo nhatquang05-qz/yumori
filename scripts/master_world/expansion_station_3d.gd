@@ -131,6 +131,29 @@ func _tighten_station_layers() -> void:
 		var staff: Sprite3D = station_node.get_node_or_null("Staff") as Sprite3D
 		if axle:
 			axle.position.z = 0.018
+			# Paddle water-contact spray particles at bottom of spinning wheel (WORLD.md)
+			if axle.get_node_or_null("WatermillPaddleSpray") == null:
+				var spray := CPUParticles3D.new()
+				spray.name = "WatermillPaddleSpray"
+				spray.position = Vector3(0.0, -0.55, 0.05)
+				spray.amount = 6
+				spray.lifetime = 0.9
+				spray.direction = Vector3(0.3, 0.8, 0.2)
+				spray.spread = 35.0
+				spray.gravity = Vector3(0.0, -1.8, 0.0)
+				spray.initial_velocity_min = 0.45
+				spray.initial_velocity_max = 0.85
+				var sq := QuadMesh.new()
+				sq.size = Vector2(0.18, 0.18)
+				var sm := StandardMaterial3D.new()
+				sm.albedo_color = Color(0.92, 0.98, 1.0, 0.65)
+				sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+				sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				sq.material = sm
+				spray.mesh = sq
+				spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				axle.add_child(spray)
 		if staff:
 			staff.position.z = 0.032
 	elif act == "inn" or act == "massage":

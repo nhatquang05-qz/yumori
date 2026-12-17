@@ -194,6 +194,11 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_bank_props_root.add_child(sp)
 
+			# Subtle collision foam ripple where stream current hits shoreline boulders (WORLD.md)
+			if i % 6 == 0:
+				var foam := _create_rock_collision_foam(Vector3(rock_pos.x - r_vec.x * side * 0.35, 0.075, rock_pos.z - r_vec.z * side * 0.35))
+				_bank_props_root.add_child(foam)
+
 
 func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clearance_radius: float = 1.55) -> Array[PackedVector3Array]:
 	## Returns non-walkable water quad polygons along the unified spline, leaving tight openings ONLY under bridge decks!
@@ -232,6 +237,43 @@ func _add_quad(st: SurfaceTool, l0: Vector3, r0: Vector3, r1: Vector3, l1: Vecto
 	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.add_vertex(l0)
 	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v1)); st.add_vertex(l1)
 	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.add_vertex(r1)
+
+
+func _create_rock_collision_foam(local_pos: Vector3) -> CPUParticles3D:
+	var foam := CPUParticles3D.new()
+	foam.name = "RockCollisionFoam"
+	foam.position = local_pos
+	foam.amount = 4
+	foam.lifetime = 1.1
+	foam.preprocess = 0.4
+	foam.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	foam.emission_sphere_radius = 0.22
+	foam.direction = Vector3(0.3, 0.2, 0.5)
+	foam.spread = 30.0
+	foam.gravity = Vector3.ZERO
+	foam.initial_velocity_min = 0.14
+	foam.initial_velocity_max = 0.30
+	var q := QuadMesh.new()
+	q.size = Vector2(0.34, 0.34)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(0.94, 0.99, 1.0, 0.42)
+	const F_SZ: int = 16
+	var fimg: Image = Image.create(F_SZ, F_SZ, false, Image.FORMAT_RGBA8)
+	var fc: float = (float(F_SZ) - 1.0) * 0.5
+	for fy: int in range(F_SZ):
+		for fx: int in range(F_SZ):
+			var fd: float = sqrt(pow(float(fx) - fc, 2.0) + pow(float(fy) - fc, 2.0)) / (fc * 0.92)
+			var fa: float = 0.0 if fd >= 1.0 else (1.0 - fd) * (1.0 - fd) * 0.55
+			fimg.set_pixel(fx, fy, Color(1.0, 1.0, 1.0, fa))
+	mat.albedo_texture = ImageTexture.create_from_image(fimg)
+	q.material = mat
+	foam.mesh = q
+	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return foam
 
 
 func _build_waterfall_plunge_mist() -> void:

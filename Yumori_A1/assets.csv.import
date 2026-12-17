@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://wlxkq1poubh8"
+
+[deps]
+
+files=["res://Yumori_A1/assets.parts.translation", "res://Yumori_A1/assets.motion.translation", "res://Yumori_A1/assets.anchor.translation"]
+
+source_file="res://Yumori_A1/assets.csv"
+dest_files=["res://Yumori_A1/assets.parts.translation", "res://Yumori_A1/assets.motion.translation", "res://Yumori_A1/assets.anchor.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -32,8 +32,9 @@ var seat_markers: Array[Marker3D] = []
 var entry_point: InterestPoint3D = null
 var changing_point: InterestPoint3D = null
 var _reserved_seats: Dictionary = {}   # guest_id -> seat_idx
-var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple, base_pos }
+var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple, collar, base_pos }
 var _steam_particles: CPUParticles3D = null
+var _spout_ripples: Array[MeshInstance3D] = [] # Independent bamboo spout contact ripples (clipped inside shore!)
 var _elapsed: float = 0.0
 
 
@@ -43,16 +44,28 @@ func _ready() -> void:
 	_build_seats_and_access()
 	_build_collision()
 	_build_steam()
+	_build_spout_ripples()
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	# Animate bamboo spout contact ripples (2 staggered rings clipped inside water basin)
+	for si: int in range(_spout_ripples.size()):
+		var sr: MeshInstance3D = _spout_ripples[si]
+		if sr != null and is_instance_valid(sr):
+			var sp_phase: float = fposmod(_elapsed * 0.68 + float(si) * 0.5, 1.0)
+			var sp_s: float = lerpf(0.35, 1.15, sp_phase)
+			sr.scale = Vector3(sp_s, 1.0, sp_s * 0.68)
+			var srmat: StandardMaterial3D = sr.material_override as StandardMaterial3D
+			if srmat != null:
+				srmat.albedo_color.a = sin(sp_phase * PI) * 0.52
+
 	for seat_idx: int in _occupied_seats.keys():
 		var info: Dictionary = _occupied_seats[seat_idx]
 		var ripple: MeshInstance3D = info.get("ripple") as MeshInstance3D
 		if ripple != null and is_instance_valid(ripple):
 			var phase: float = fposmod(_elapsed * 0.55 + float(seat_idx) * 0.27, 1.0)
-			var s: float = lerpf(0.65, 1.42, phase)
+			var s: float = lerpf(0.60, 1.28, phase) # Bounded cleanly inside pool stone shore!
 			ripple.scale = Vector3(s, 1.0, s * 0.65)
 			var smat: StandardMaterial3D = ripple.material_override as StandardMaterial3D
 			if smat != null:
@@ -347,6 +360,21 @@ func _build_steam() -> void:
 	_steam_particles.color_ramp = grad
 	_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_steam_particles)
+
+
+func _build_spout_ripples() -> void:
+	## Continuous concentric contact ripples right under the bamboo water spout (upper-left pool interior).
+	var spout_root := Node3D.new()
+	spout_root.name = "BambooSpoutRipples"
+	spout_root.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
+	add_child(spout_root)
+	_spout_ripples.clear()
+	for i: int in range(2):
+		var sr: MeshInstance3D = _create_ripple_ring()
+		sr.name = "SpoutRipple_%d" % i
+		sr.position = Vector3(-pool_width * 0.29, 0.094, -pool_width * 0.09)
+		spout_root.add_child(sr)
+		_spout_ripples.append(sr)
 
 
 func _create_ripple_ring() -> MeshInstance3D:

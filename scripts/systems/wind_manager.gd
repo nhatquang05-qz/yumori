@@ -17,10 +17,12 @@ const FOLIAGE_SHADER_PATH: String = "res://shaders/foliage_sway.gdshader"
 
 var current_wind_intensity: float = 1.0
 var current_wind_speed: float = 1.0
+var sim_time: float = 0.0
 
 var _foliage_shader: Shader = null
 var _materials_by_id: Dictionary = {}
 var _foliage_3d_nodes: Array[Node] = []
+var _sim_time_materials: Array[ShaderMaterial] = []
 var _elapsed: float = 0.0
 
 
@@ -32,6 +34,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Pause-aware continuous world simulation clock (freezes cleanly when get_tree().paused = true!)
+	sim_time += minf(delta, 0.05)
+	_push_sim_time_materials()
+
 	if not wind_enabled:
 		return
 	if _materials_by_id.is_empty() and _foliage_3d_nodes.is_empty():
@@ -47,6 +53,44 @@ func _process(delta: float) -> void:
 			mat.set_shader_parameter("intensity", current_wind_intensity)
 
 	_sync_3d_foliage()
+
+
+func register_sim_time_material(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	if not _sim_time_materials.has(mat):
+		_sim_time_materials.append(mat)
+	mat.set_shader_parameter("sim_time", sim_time)
+
+
+func scan_and_register_sim_time_materials(root: Node) -> int:
+	## Auto-registers all ShaderMaterials in a world tree that declare uniform `sim_time`.
+	var count: int = 0
+	if root == null:
+		return 0
+	if root is GeometryInstance3D:
+		var mat: ShaderMaterial = (root as GeometryInstance3D).material_override as ShaderMaterial
+		if mat != null and mat.shader != null:
+			var code: String = mat.shader.code
+			if code.contains("uniform float sim_time"):
+				register_sim_time_material(mat)
+				count += 1
+	for child: Node in root.get_children():
+		count += scan_and_register_sim_time_materials(child)
+	return count
+
+
+func get_sim_time() -> float:
+	return sim_time
+
+
+func _push_sim_time_materials() -> void:
+	for i: int in range(_sim_time_materials.size() - 1, -1, -1):
+		var mat: ShaderMaterial = _sim_time_materials[i]
+		if not is_instance_valid(mat):
+			_sim_time_materials.remove_at(i)
+			continue
+		mat.set_shader_parameter("sim_time", sim_time)
 
 
 func set_wind_speed(speed: float) -> void:

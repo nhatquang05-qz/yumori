@@ -49,6 +49,9 @@ var _stuck_timer: float = 0.0
 var _last_progress_pos: Vector3 = Vector3.ZERO
 var _facing_cooldown: float = 0.0
 var _look_around_timer: float = 0.0
+var _active_bridge: MasterBridge3D = null
+var _yielding_for_bridge: bool = false
+var _bridge_yield_elapsed: float = 0.0
 
 
 func setup(
@@ -101,6 +104,7 @@ func stop_lifecycle() -> void:
 	active = false
 	_velocity = Vector3.ZERO
 	_separation_vec = Vector3.ZERO
+	_release_bridge_lease()
 	_release_current_point()
 	set_process(false)
 
@@ -156,6 +160,7 @@ func complete_current_service() -> void:
 
 
 func _exit_tree() -> void:
+	_release_bridge_lease()
 	_release_current_point()
 
 
@@ -396,9 +401,16 @@ func _step_movement(dt: float) -> void:
 
 	# Smooth slowdown near arrival prevents overshooting or vibrating
 	var slow_factor: float = clampf(dist_xz / maxf(arrival_distance * 2.2, 0.6), 0.35, 1.0)
-	var desired_vel: Vector3 = to_next.normalized() * (_move_speed * slow_factor) + _separation_vec
+	var sep_applied: Vector3 = Vector3.ZERO if _active_bridge != null else _separation_vec
+	var desired_vel: Vector3 = to_next.normalized() * (_move_speed * slow_factor) + sep_applied
 	if desired_vel.length() > _move_speed * 1.15:
 		desired_vel = desired_vel.normalized() * (_move_speed * 1.15)
+
+	# Single-lane oncoming-guest bridge traffic control (WORLD.md): yield cleanly at bridge-head if opposite traffic is crossing!
+	if not _check_bridge_traffic_permission(_animal.position, desired_vel, dt):
+		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * dt))
+		_play_animal_anim("idle")
+		return
 
 	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-7.5 * dt))
 	var next_world: Vector3 = _animal.position + _velocity * dt
@@ -411,12 +423,85 @@ func _step_movement(dt: float) -> void:
 			next_world.x = clamped.x
 			next_world.z = clamped.z
 
-	# Sample exact ground / arched bridge deck elevation (eliminates Recast +0.5m Y offset & bridge stuttering!)
+	# Keep crossing feet strictly inside the bridge's safe corridor between Rear & Front railings!
+	if _active_bridge != null and is_instance_valid(_active_bridge):
+		next_world = _active_bridge.clamp_to_safe_corridor(next_world)
+
+	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
 	var target_y: float = _sample_walkable_elevation(next_world)
 	next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
 
 	_animal.position = next_world
 	_update_facing_from_velocity()
+
+
+func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float) -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var found_bridge: MasterBridge3D = null
+	var approaching_bridge: MasterBridge3D = null
+	var approach_dir: int = 0
+	for node: Node in tree.get_nodes_in_group("master_bridges_3d"):
+		var br: MasterBridge3D = node as MasterBridge3D
+		if br == null:
+			continue
+		var loc: Vector3 = br.to_local(curr_pos)
+		var half_span: float = br.span_length * 0.5
+		if absf(loc.x) <= half_span + 0.15 and absf(loc.z) <= br.deck_width * 0.65:
+			found_bridge = br
+			break
+		# Approaching bridge-head zone (between half_span+0.15 and half_span+1.15) moving onto the deck
+		if absf(loc.x) <= half_span + 1.15 and absf(loc.z) <= 1.25:
+			var local_vel_x: float = desired_vel.dot(br.global_transform.basis.x.normalized())
+			var moving_onto_deck: bool = (loc.x < 0.0 and local_vel_x > 0.15) or (loc.x > 0.0 and local_vel_x < -0.15)
+			if moving_onto_deck:
+				approaching_bridge = br
+				approach_dir = 1 if loc.x < 0.0 else -1
+				break
+
+	if found_bridge != null:
+		if _active_bridge != found_bridge:
+			_release_bridge_lease()
+			_active_bridge = found_bridge
+		var dir_on: int = 1 if desired_vel.dot(found_bridge.global_transform.basis.x.normalized()) >= 0.0 else -1
+		found_bridge.request_crossing(guest_id, dir_on)
+		_yielding_for_bridge = false
+		_bridge_yield_elapsed = 0.0
+		return true
+
+	if approaching_bridge != null:
+		if approaching_bridge.request_crossing(guest_id, approach_dir):
+			if _active_bridge != approaching_bridge:
+				_release_bridge_lease()
+				_active_bridge = approaching_bridge
+			if _yielding_for_bridge:
+				_yielding_for_bridge = false
+				_bridge_yield_elapsed = 0.0
+				_play_animal_anim("walk")
+			return true
+		else:
+			_yielding_for_bridge = true
+			_bridge_yield_elapsed += dt
+			_stuck_timer = 0.0
+			# Safety timeout prevents any rare deadlock
+			if _bridge_yield_elapsed >= 8.0:
+				_yielding_for_bridge = false
+				_bridge_yield_elapsed = 0.0
+				_play_animal_anim("walk")
+				return true
+			return false
+
+	_release_bridge_lease()
+	return true
+
+
+func _release_bridge_lease() -> void:
+	if _active_bridge != null and is_instance_valid(_active_bridge):
+		_active_bridge.release_crossing(guest_id)
+	_active_bridge = null
+	_yielding_for_bridge = false
+	_bridge_yield_elapsed = 0.0
 
 
 func _sample_walkable_elevation(world_pos: Vector3) -> float:

@@ -13,6 +13,7 @@ uniform float ripple_strength : hint_range(0.0, 0.02) = 0.0042;
 uniform float shimmer_strength : hint_range(0.0, 0.5) = 0.16;
 uniform float water_mask_bias : hint_range(-0.1, 0.2) = 0.03;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.42;
+uniform float sim_time = 0.0;
 
 float detect_water_mask(vec3 col, vec2 uv) {
 	// Detect turquoise/aqua/blue water & bright waterfall foam while rejecting brown wood, green moss, pink petals
@@ -40,7 +41,7 @@ void fragment() {
 	float shimmer = 0.0;
 
 	if (wmask > 0.01) {
-		float t = TIME * flow_speed;
+		float t = sim_time * flow_speed;
 		if (waterfall_mode) {
 			// Continuous downward cascading waterfall ripples & foam streaks
 			float cascade = sin(UV.y * 42.0 - t * 6.5 + sin(UV.x * 18.0) * 1.5);

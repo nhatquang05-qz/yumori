@@ -199,6 +199,28 @@
   - Archived full evidence & reports in `docs/reconstruction/` (`WORLD_LAYOUT.md`, `GUEST_JOURNEY.md`, `WATER_AND_BRIDGE.md`, `VISUAL_QA.md`, `RECONSTRUCTION_REPORT.md`, and 8 verified live screenshots in `docs/reconstruction/screenshots/`).
   - *Remaining limitations*: Physical Android device QA still pending; no gameplay video clip recorded (`ffmpeg` unavailable on workstation); licensed audio assets from `docs/AUDIO_ASSET_CATALOG.md` still pending.
 
+## Yumori A1 — Contiguous Concept A Sample Slice, Bridge Yield, Pause-Synced Motion & Walkable Service Actors — Sample Complete (Pending Concept A Watercolor Art Layers)
+
+- [x] **Step 1 — Audit & Root-Cause Evidence**: Audited all 13 asset groups against `Yumori_A1/assets.csv` (`docs/a1/ASSET_AUDIT.md`, including exact missing layer specs: resolution, alpha, pivot, occlusion, reference PNG) and captured BEFORE OpenGL baseline + bridge debug foot-projection evidence (`docs/a1/BRIDGE_ROOT_CAUSE.md`, `docs/a1/screenshots/before_01..03_*.png`).
+- [x] **Step 2 — Unified Bridge Oncoming Yield & Contiguous A1 Sample Slice**:
+  - Upgraded production `MasterBridge3D` (`scripts/master_world/master_bridge_3d.gd`) & `AnimalBehaviorController3D` (`scripts/living_artwork/animal_behavior_controller_3d.gd`) with single-lane oncoming-guest yield (`request_crossing`, `release_crossing`, `get_wait_world_position`), `clamp_to_safe_corridor()` (`±0.45m` strictly inside `±0.70m` rails), endpoint epsilon fix (`0` drops), and toggleable 3D `set_debug_overlay(true)`.
+  - Built contiguous playable Concept A sample slice (`scenes/a1/a1_sample_slice.tscn` + `scripts/a1/a1_sample_slice.gd`) matching `Art/01_Concept_A.png` & `WORLD.md` (top-right waterfall → curved stream → Otter watermill with paddle spray → central wooden bridge → left stream exit, Onsen + Bathhouse + Sakura, bottom-left walkable Ramen Kitchen, bottom-right walkable Tea Pavilion, Reception & `YumoriUI` `demo = false`). Kept `SceneManager.MAIN_SCENE_PATH = "res://scenes/master_world/master_onsen_world.tscn"` unchanged per Step 5 (do not swap main scene before missing watercolor layers arrive).
+- [x] **Step 3 — Continuous Pause-Synced Environmental Motion**:
+  - Upgraded `WindManager` (`scripts/systems/wind_manager.gd`) with pause-aware `sim_time` accumulator + `scan_and_register_sim_time_materials()` wired into all 7 environmental shaders (`living_sakura_unified`, `living_vegetation_25d`, `living_water_25d`, `master_river_flow`, `master_staff_noren`, `master_terrain`, `koi_underwater`) — live OpenGL Pause/Resume verified `0.000s` drift during pause.
+  - Added `HingedMechanism3D` (`scripts/master_world/hinged_mechanism_3d.gd`: `WHEEL`, `LANTERN`, `DOOR`, `SLIDING_DOOR`), Onsen bamboo spout contact ripples (`MainOnsenPool3D`), stream boulder collision foam (`MasterRiver3D`), and watermill paddle spray (`ExpansionStation3D`).
+- [x] **Step 4 — Walkable Service Stations with Independent Walking Staff Actors (`SERVICE.md`)**:
+  - Built `ServiceRouteStateMachine` (`scripts/master_world/service_route_state_machine.gd`), `StaffActor3D` (`scripts/master_world/staff_actor_3d.gd`), `WalkableRamenKitchen3D` (`scripts/master_world/walkable_ramen_kitchen_3d.gd`: walkable floor, `Entry/Prep/Cook/Pass/Clear`, 3 seats + external queue, dynamic pot steam, swinging lantern, sliding side door, top-pinned noren, mid-cook cancel cleanup, single `EconomyManager` payout), and `WalkableTeaPavilion3D` (`scripts/master_world/walkable_tea_pavilion_3d.gd`: independent Bear server walking around table, hinged kettle pour stream strictly aimed at cup, cup clearing, single payout).
+- [x] **Step 5 & 6 — Verification & Deliverables**:
+  - Passed **32 / 32** automated test suites (`tests/test_a1_slice_and_service.gd` — 40 bridge crossings `20 W→E + 20 E→W` with `0` drops / `0` rail clips / `max_foot_err = 0.0000m`, 21.8m real chef walk, 6.1m real bear tea walk — plus all 31 existing regression suites).
+  - Captured BEFORE & AFTER live OpenGL Compatibility screenshots (`docs/a1/screenshots/before_*.png`, `after_*.png`) and documented full QA metrics in `docs/a1/QA_REPORT.md` (`60.33 FPS` avg, `p95 = 16.939 ms`, `217.65` draw calls, `47.03 MB` static RAM).
+  - **How to Run**:
+    - Official gameplay scene (F5): `res://scenes/boot/boot.tscn` → `res://scenes/master_world/master_onsen_world.tscn`
+    - Contiguous A1 Sample Slice (F6 in Godot Editor or CLI): `res://scenes/a1/a1_sample_slice.tscn`
+    - A1 QA Suite: `Godot.exe --headless --path D:\Project\yumori --script res://tests/test_a1_slice_and_service.gd`
+  - **How to Rollback**:
+    - Because official `SceneManager.MAIN_SCENE_PATH` and `project.godot` were never altered, rollback of the A1 slice is non-destructive: `git checkout -- scripts/ shaders/ docs/PROGRESS.md` and remove untracked `scenes/a1/`, `scripts/a1/`, `docs/a1/`, `tests/test_a1_slice_and_service.gd`, `scripts/master_world/{hinged_mechanism_3d,service_route_state_machine,staff_actor_3d,walkable_ramen_kitchen_3d,walkable_tea_pavilion_3d}.gd`.
+  - *Remaining / Unverified*: Physical Android device profiling, MP4 runtime video encoding (`ffmpeg` absent on host), missing Concept A watercolor separated art layers (`docs/a1/ASSET_AUDIT.md`), and rolling out independent walkable staff actors to remaining stalls (`Reception`, `Souvenir`, `Massage`, `Inn`) once Concept A art layers arrive.
+
 ## Next Steps
 
-- Run on-device Android QA (touch feel, safe-area cutouts, thermal FPS profiling), supply licensed cozy OGG/WAV audio assets listed in `docs/AUDIO_ASSET_CATALOG.md`, and resume Phase 5 only after playtest sign-off.
+- Deliver the separated Concept A watercolor art layers specified in `docs/a1/ASSET_AUDIT.md`, sign off visual QA on `scenes/a1/a1_sample_slice.tscn`, run physical Android QA + supply licensed audio assets (`docs/AUDIO_ASSET_CATALOG.md`), then expand A1 layout & walkable staff actors across the full Master Map.
