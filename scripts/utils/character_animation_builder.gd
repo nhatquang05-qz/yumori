@@ -83,6 +83,7 @@ static func add_spritesheet_animation(
 		var atlas := AtlasTexture.new()
 		atlas.atlas = sheet_texture
 		atlas.region = Rect2(col * cell_size.x, row * cell_size.y, cell_size.x, cell_size.y)
+		atlas.filter_clip = true
 		frames.add_frame(anim_name, atlas)
 
 	return true

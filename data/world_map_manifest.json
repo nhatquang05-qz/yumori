@@ -1,0 +1,13 @@
+{
+	"version": 1,
+	"active_map_id": "resort_default",
+	"maps": {
+		"resort_default": {
+			"display_name": "Yumori Onsen Resort (Current)",
+			"world_config_path": "res://data/world_config.json",
+			"building_slots_path": "res://data/building_slots.json",
+			"world_props_path": "res://data/world_props.json",
+			"environment_config_path": "res://data/environment_config.json"
+		}
+	}
+}

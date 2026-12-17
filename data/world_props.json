@@ -1,5 +1,6 @@
 {
 	"version": 1,
+	"background": [],
 	"terrain": [
 		{
 			"id": "env_terrain_resort",
@@ -14,6 +15,7 @@
 		{"id": "env_water_creek", "x": 30.0, "y": 130.0, "display_width": 375.0, "foot_anchored": true},
 		{"id": "env_water_koi", "x": -362.0, "y": 530.0, "display_width": 345.0, "foot_anchored": true}
 	],
+	"ground_details": [],
 	"decorations": [
 		{"id": "dec_sakura", "name": "dec_sakura_nw", "x": -580.0, "y": -805.0, "display_width": 440.0},
 		{"id": "dec_bamboo", "name": "dec_bamboo_n", "x": 70.0, "y": -860.0, "display_width": 360.0},
@@ -35,12 +37,6 @@
 	"foreground": [
 		{"id": "env_fg_sakura", "x": -652.0, "y": 1020.0, "display_width": 434.0, "foot_anchored": false},
 		{"id": "env_fg_bamboo", "x": 636.0, "y": 1000.0, "display_width": 372.0, "foot_anchored": false}
-	],
-	"effects": [
-		{"id": "fx_steam", "x": 0.0, "y": -374.0, "display_width": 154.0},
-		{"id": "fx_ripple", "x": -334.0, "y": 483.0, "display_width": 134.0},
-		{"id": "fx_petal", "x": -348.0, "y": -181.0, "display_width": 54.0},
-		{"id": "fx_firefly", "x": 279.0, "y": 585.0, "display_width": 65.0}
 	],
 	"building_display": {
 		"default_width": 360.0,

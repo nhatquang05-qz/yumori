@@ -146,6 +146,7 @@ func load_texture(asset_id: String) -> Texture2D:
 		var atlas_tex := AtlasTexture.new()
 		atlas_tex.atlas = base_tex
 		atlas_tex.region = Rect2(entry.atlas_region.position, entry.atlas_region.size)
+		atlas_tex.filter_clip = true
 		_atlas_texture_cache[asset_id] = atlas_tex
 		return atlas_tex
 

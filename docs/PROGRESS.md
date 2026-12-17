@@ -53,6 +53,22 @@
 - [x] **Development Preview Tool**: Implemented dev-only `AnimalDebugPreview` (`scripts/systems/animal_debug_preview.gd`, toggleable via `F9` / Inspector in debug builds, disabled in release) for spawning all 20 species, cycling all 7 states, checking anchors/Y-sorting, and multi-animal stress testing.
 - [x] **Verification**: Passed `tests/test_animal_system.gd` and full regression suite (Phase 1.1 → 2.3 + `validate_assets.gd`).
 
+## Phase 2.4: World Visual Refinement — Completed
+
+- [x] **Visual Audit**: Identified and resolved overlapping FX causes (ripples/steam previously sharing `EffectsLayer` above `WorldRoot` and `ForegroundLayer`, duplicate FX loading in `WorldVisualLoader`, overly dense steam/particle counts, and oversized light halos).
+- [x] **Standardized 13-Layer Architecture**: Upgraded `scenes/world/main.tscn` and `scripts/core/main.gd` with explicit non-conflicting layers (`BackgroundLayer`, `TerrainLayer`, `WaterLayer`, `WaterEffectsLayer`, `GroundDetailsLayer`, `ShadowsLayer`, `WorldRoot` with pure Y-sorting, `LocalEffectsLayer`, `ForegroundLayer`, `WorldLightingLayer`, `EffectsLayer`, `UILayer`, `ModalOverlayLayer`).
+- [x] **Effect Isolation**: Moved `fx_ripple` into `WaterEffectsLayer` clamped strictly inside `water_regions`; moved `fx_steam` (hot-spring bound) and localized lantern/window glow halos into `LocalEffectsLayer` below `ForegroundLayer`; added `min_effect_spacing_px` deduplication; reduced ambient particle density (`petals <= 5`, `fireflies <= 4`).
+- [x] **Terrain Replacement Preparation**: Added data-driven `data/world_map_manifest.json` separating background, terrain, water, ground details, building slots, navigation polygons, and environment configs so new Japanese Onsen terrain artwork can replace the current terrain with zero gameplay code changes.
+- [x] **Documentation & Verification**: Created `docs/WORLD_LAYER_SPECIFICATION.md`, passed `tests/test_world_visual_refinement.gd`, and passed full regression suite (Phase 1.1 → 3.1).
+
+## Phase 2.4.1: Lighting & Rendering Fix — Completed
+
+- [x] **Root Cause Identified**: Audited `EnvironmentManager` and all 4 FX PNG sheets (confirmed 0 opaque border pixels on all official FX PNGs). Found the yellow square bug was caused by `Gradient.add_point()` shifting the default opaque white endpoint to index 2 in `_glow_texture` on additive `Sprite2D`s.
+- [x] **PointLight2D Lighting Rebuild**: Replaced square additive `Sprite2D` halos with real `PointLight2D` nodes in `WorldLightingLayer/NightLights` using a mathematically generated 128×128 smooth radial falloff `ImageTexture` (`0,0,0,0` at `r >= 0.92`), strict world-only light masks (`range_layer_min = 0`, `range_layer_max = 0`, `range_item_cull_mask = 1` — never touches UI/Modal), and balanced energies distinguishing lanterns, unlocked building windows, and soft hot-spring warmth.
+- [x] **FX Polish & Anti-Bleeding**: Enabled `AtlasTexture.filter_clip = true` across `CharacterAnimationBuilder` and `AssetRegistry`; softened steam alpha (`<= 0.56`), scaled fireflies down to delicate `24–30px` with non-additive tint, and refined creek ripple bounds strictly inside water.
+- [x] **Live Visual Verification**: Ran live non-headless Godot 4.4.1 OpenGL Compatibility renderer and inspected Day, Sunset, Night, and Night Zoomed screenshots — confirmed zero yellow squares, zero steam rectangles, zero overexposed buildings, and clean Day/Sunset/Night transitions.
+- [x] **Regression Suite**: Passed all 9 automated test suites.
+
 ## Next Steps
 
-- Await approval for Phase 3.2 (Animal AI, pathfinding, and resort behavior).
+- Replace terrain artwork via `data/world_map_manifest.json` when the updated Japanese Onsen Master Artboard terrain is delivered, then proceed to Phase 3.2 (Animal AI & Resort Behavior).

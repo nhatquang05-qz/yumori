@@ -1,19 +1,20 @@
 {
 	"version": 1,
+	"min_effect_spacing_px": 96.0,
 	"cycle": {
 		"duration_sec": 240.0,
 		"initial_time_normalized": 0.35,
 		"auto_advance": true,
 		"keyframes": [
-			{"t": 0.00, "phase": "morning", "color": "#ffe9d6", "night_factor": 0.30},
-			{"t": 0.14, "phase": "morning", "color": "#fff4e8", "night_factor": 0.05},
-			{"t": 0.28, "phase": "day", "color": "#ffffff", "night_factor": 0.00},
+			{"t": 0.00, "phase": "morning", "color": "#ffefd6", "night_factor": 0.22},
+			{"t": 0.14, "phase": "morning", "color": "#fff6e6", "night_factor": 0.04},
+			{"t": 0.26, "phase": "day", "color": "#ffffff", "night_factor": 0.00},
 			{"t": 0.56, "phase": "day", "color": "#ffffff", "night_factor": 0.00},
-			{"t": 0.68, "phase": "dusk", "color": "#ffc69e", "night_factor": 0.35},
-			{"t": 0.78, "phase": "dusk", "color": "#d8958a", "night_factor": 0.72},
-			{"t": 0.86, "phase": "night", "color": "#8997cf", "night_factor": 1.00},
-			{"t": 0.96, "phase": "night", "color": "#8997cf", "night_factor": 1.00},
-			{"t": 1.00, "phase": "morning", "color": "#ffe9d6", "night_factor": 0.30}
+			{"t": 0.67, "phase": "dusk", "color": "#ffbfa3", "night_factor": 0.32},
+			{"t": 0.77, "phase": "dusk", "color": "#e5999c", "night_factor": 0.68},
+			{"t": 0.86, "phase": "night", "color": "#6b74b0", "night_factor": 1.00},
+			{"t": 0.96, "phase": "night", "color": "#6b74b0", "night_factor": 1.00},
+			{"t": 1.00, "phase": "morning", "color": "#ffefd6", "night_factor": 0.22}
 		]
 	},
 	"quality_presets": {
@@ -28,9 +29,9 @@
 			"intensity_scale": 0.6
 		},
 		"medium": {
-			"max_petals": 4,
-			"max_fireflies": 3,
-			"max_steam": 2,
+			"max_petals": 3,
+			"max_fireflies": 2,
+			"max_steam": 1,
 			"max_ripples": 2,
 			"water_shader": true,
 			"foliage_shader": true,
@@ -38,10 +39,10 @@
 			"intensity_scale": 0.85
 		},
 		"high": {
-			"max_petals": 8,
-			"max_fireflies": 6,
-			"max_steam": 3,
-			"max_ripples": 3,
+			"max_petals": 5,
+			"max_fireflies": 4,
+			"max_steam": 2,
+			"max_ripples": 2,
 			"water_shader": true,
 			"foliage_shader": true,
 			"light_flicker": true,
@@ -56,15 +57,18 @@
 		"env_fg_sakura",
 		"env_fg_bamboo"
 	],
+	"water_regions": [
+		{"id": "koi_pond", "x": -520.0, "y": 390.0, "width": 310.0, "height": 180.0},
+		{"id": "creek", "x": -110.0, "y": 40.0, "width": 260.0, "height": 75.0},
+		{"id": "waterfall_pool", "x": 210.0, "y": -760.0, "width": 420.0, "height": 260.0}
+	],
 	"steam_emitters": [
-		{"x": 0.0, "y": -374.0, "display_width": 154.0, "rise_height": 58.0, "speed": 0.24},
-		{"x": -95.0, "y": -350.0, "display_width": 118.0, "rise_height": 46.0, "speed": 0.20},
-		{"x": 92.0, "y": -356.0, "display_width": 122.0, "rise_height": 50.0, "speed": 0.22}
+		{"x": -55.0, "y": -372.0, "display_width": 116.0, "rise_height": 48.0, "speed": 0.19, "source_building_id": "hot_spring"},
+		{"x": 65.0, "y": -362.0, "display_width": 108.0, "rise_height": 44.0, "speed": 0.17, "source_building_id": "hot_spring"}
 	],
 	"ripple_points": [
-		{"x": -334.0, "y": 483.0, "display_width": 134.0},
-		{"x": 12.0, "y": -315.0, "display_width": 148.0},
-		{"x": 38.0, "y": 145.0, "display_width": 112.0}
+		{"id": "koi_ripple", "x": -345.0, "y": 478.0, "display_width": 106.0, "region_id": "koi_pond"},
+		{"id": "creek_ripple", "x": 30.0, "y": 78.0, "display_width": 86.0, "region_id": "creek"}
 	],
 	"petal_spawn_rect": {
 		"x": -820.0,
@@ -79,16 +83,16 @@
 		"height": 1800.0
 	},
 	"lantern_lights": [
-		{"id": "stone_lantern_w", "x": -288.0, "y": -395.0, "radius": 110.0, "color": "#ffcf7a", "energy": 0.72},
-		{"id": "lantern_l", "x": -185.0, "y": 530.0, "radius": 105.0, "color": "#ffd280", "energy": 0.72},
-		{"id": "lantern_r", "x": 185.0, "y": 530.0, "radius": 105.0, "color": "#ffd280", "energy": 0.72}
+		{"id": "stone_lantern_w", "x": -288.0, "y": -395.0, "radius": 115.0, "color": "#ffd284", "energy": 0.62},
+		{"id": "lantern_l", "x": -185.0, "y": 530.0, "radius": 110.0, "color": "#ffd488", "energy": 0.62},
+		{"id": "lantern_r", "x": 185.0, "y": 530.0, "radius": 110.0, "color": "#ffd488", "energy": 0.62}
 	],
 	"building_window_lights": {
-		"hot_spring": {"offset_x": 0.0, "offset_y": -35.0, "radius": 165.0, "color": "#ffbe73", "energy": 0.55},
-		"reception": {"offset_x": 0.0, "offset_y": -80.0, "radius": 140.0, "color": "#ffd488", "energy": 0.75},
-		"tea_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd488", "energy": 0.72},
-		"guest_house": {"offset_x": 0.0, "offset_y": -85.0, "radius": 145.0, "color": "#ffd488", "energy": 0.72},
-		"massage_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd085", "energy": 0.70},
-		"souvenir_shop": {"offset_x": 0.0, "offset_y": -75.0, "radius": 135.0, "color": "#ffd488", "energy": 0.75}
+		"hot_spring": {"offset_x": 0.0, "offset_y": -30.0, "radius": 180.0, "color": "#ffbe73", "energy": 0.34},
+		"reception": {"offset_x": 0.0, "offset_y": -80.0, "radius": 155.0, "color": "#ffcf7d", "energy": 0.56},
+		"tea_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 150.0, "color": "#ffcf7d", "energy": 0.54},
+		"guest_house": {"offset_x": 0.0, "offset_y": -85.0, "radius": 160.0, "color": "#ffcf7d", "energy": 0.54},
+		"massage_house": {"offset_x": 0.0, "offset_y": -75.0, "radius": 150.0, "color": "#ffcb78", "energy": 0.52},
+		"souvenir_shop": {"offset_x": 0.0, "offset_y": -75.0, "radius": 150.0, "color": "#ffcf7d", "energy": 0.56}
 	}
 }

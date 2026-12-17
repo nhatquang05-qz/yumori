@@ -2,21 +2,22 @@ class_name WorldVisualLoader
 extends RefCounted
 
 ## Data-driven world visual assembler for Yumori.
-## Populates TerrainLayer, WaterLayer, ForegroundLayer, EffectsLayer,
-## WorldRoot/Entities (Y-sorted decorations), and unlocked BuildingSlots
-## from data/world_props.json using AssetRegistry, WorldLayer, and AssetAnchorHelper.
+## Populates BackgroundLayer, TerrainLayer, WaterLayer, GroundDetailsLayer,
+## WorldRoot/Entities (Y-sorted decorations), unlocked BuildingSlots, and ForegroundLayer
+## from data/world_props.json. Effects are owned exclusively by EnvironmentManager to prevent duplicates.
 
 const DEFAULT_PROPS_PATH: String = "res://data/world_props.json"
 
 
 static func load_world_visuals(
 	registry: AssetRegistry,
+	background_layer: WorldLayer,
 	terrain_layer: WorldLayer,
 	water_layer: WorldLayer,
+	ground_details_layer: WorldLayer,
 	entities_root: Node2D,
 	slot_manager: BuildingSlotManager,
 	foreground_layer: WorldLayer,
-	effects_layer: WorldLayer,
 	props_path: String = DEFAULT_PROPS_PATH
 ) -> bool:
 	if registry == null or not FileAccess.file_exists(props_path):
@@ -35,12 +36,13 @@ static func load_world_visuals(
 
 	var config: Dictionary = json.data as Dictionary
 
+	_populate_world_layer(registry, background_layer, config.get("background", []))
 	_populate_world_layer(registry, terrain_layer, config.get("terrain", []))
 	_populate_world_layer(registry, water_layer, config.get("water", []))
+	_populate_world_layer(registry, ground_details_layer, config.get("ground_details", []))
 	_populate_decorations(registry, entities_root, config.get("decorations", []))
 	_populate_unlocked_buildings(registry, slot_manager, config.get("building_display", {}))
 	_populate_world_layer(registry, foreground_layer, config.get("foreground", []))
-	_populate_effects(registry, effects_layer, config.get("effects", []))
 	return true
 
 
@@ -87,18 +89,23 @@ static func _populate_decorations(registry: AssetRegistry, entities_root: Node2D
 		if tex == null:
 			continue
 
-		var anchor_node := Node2D.new()
-		anchor_node.name = str(d.get("name", "%s_%d" % [asset_id, idx]))
+		var prop_name: String = str(d.get("name", "%s_%d" % [asset_id, idx]))
+		var anchor_node: Node2D = entities_root.get_node_or_null(prop_name) as Node2D
+		if anchor_node == null:
+			anchor_node = Node2D.new()
+			anchor_node.name = prop_name
+			entities_root.add_child(anchor_node)
 		anchor_node.position = Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
 
-		var sprite := Sprite2D.new()
-		sprite.name = "Sprite"
+		var sprite: Sprite2D = anchor_node.get_node_or_null("Sprite") as Sprite2D
+		if sprite == null:
+			sprite = Sprite2D.new()
+			sprite.name = "Sprite"
+			anchor_node.add_child(sprite)
+
 		AssetAnchorHelper.configure_sprite_foot_anchor(sprite, tex, entry.foot_margin_px)
 		_apply_display_scale(sprite, entry, tex, float(d.get("display_width", 0.0)))
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-
-		anchor_node.add_child(sprite)
-		entities_root.add_child(anchor_node)
 
 
 static func _populate_unlocked_buildings(
@@ -125,41 +132,6 @@ static func _populate_unlocked_buildings(
 			float(ov.get("visual_offset_y", 0.0))
 		)
 		registry.apply_to_building_slot(slot_manager, slot_id, default_level, width, vis_offset)
-
-
-static func _populate_effects(registry: AssetRegistry, effects_layer: WorldLayer, items: Variant) -> void:
-	if effects_layer == null or not (items is Array):
-		return
-	for idx: int in range((items as Array).size()):
-		var item: Variant = (items as Array)[idx]
-		if not (item is Dictionary):
-			continue
-		var d: Dictionary = item as Dictionary
-		var asset_id: String = str(d.get("id", ""))
-		var entry: AssetEntry = registry.get_entry(asset_id)
-		if entry == null or entry.fx_frames.is_empty():
-			continue
-		var frames: SpriteFrames = registry.build_fx_sprite_frames(asset_id)
-		if frames == null:
-			continue
-
-		var fx_sprite := AnimatedSprite2D.new()
-		fx_sprite.name = str(d.get("name", "%s_%d" % [asset_id, idx]))
-		fx_sprite.sprite_frames = frames
-		fx_sprite.position = Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
-		fx_sprite.centered = true
-		fx_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-
-		var display_w: float = float(d.get("display_width", 0.0))
-		var frame_w: float = float(entry.fx_frames.get("frame_size", {}).get("w", 0.0))
-		if display_w > 0.0 and frame_w > 0.0:
-			var s: float = display_w / frame_w
-			fx_sprite.scale = Vector2(s, s)
-		else:
-			fx_sprite.scale = entry.scale
-
-		effects_layer.add_child(fx_sprite)
-		fx_sprite.play(&"default")
 
 
 static func _apply_display_scale(

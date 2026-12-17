@@ -103,10 +103,10 @@ func _test_day_night_cycle_and_lights(env_mgr: EnvironmentManager) -> void:
 	_assert(env_mgr.current_phase == EnvironmentManager.TimePhase.NIGHT, "Expected NIGHT phase.")
 	_assert(env_mgr.night_factor > 0.9, "Expected high night_factor during NIGHT.")
 	var pooled: Dictionary = env_mgr.get_total_pooled_counts()
-	_assert(int(pooled["steam"]) == 3, "Expected 3 pooled steam emitters.")
-	_assert(int(pooled["ripples"]) == 3, "Expected 3 pooled ripples.")
-	_assert(int(pooled["petals"]) == 8, "Expected 8 pooled petals.")
-	_assert(int(pooled["fireflies"]) == 6, "Expected 6 pooled fireflies.")
+	_assert(int(pooled["steam"]) == 2, "Expected 2 deduplicated pooled steam emitters.")
+	_assert(int(pooled["ripples"]) == 2, "Expected 2 water-isolated pooled ripples.")
+	_assert(int(pooled["petals"]) == 5, "Expected 5 serene pooled petals.")
+	_assert(int(pooled["fireflies"]) == 4, "Expected 4 serene pooled fireflies.")
 	var night_counts: Dictionary = env_mgr.get_active_particle_counts()
 	_assert(int(night_counts["lights"]) > 0, "Lantern/building lights should be active at NIGHT.")
 
@@ -129,13 +129,15 @@ func _test_quality_and_performance_modes(env_mgr: EnvironmentManager) -> void:
 
 	# Toggle effects off.
 	env_mgr.effects_enabled = false
-	_assert(not env_mgr._effects_root.visible, "Disabling effects must hide AmbientFXPool.")
+	_assert(not env_mgr._ambient_fx_root.visible, "Disabling effects must hide AmbientFXPool.")
+	_assert(not env_mgr._local_fx_root.visible, "Disabling effects must hide HotSpringSteam.")
+	_assert(not env_mgr._water_fx_root.visible, "Disabling effects must hide WaterRipples.")
 	env_mgr.effects_enabled = true
 
 
 func _test_zero_per_frame_allocations(main_node: Node2D, env_mgr: EnvironmentManager) -> void:
 	var fx_root: Node = main_node.get_node("EffectsLayer/AmbientFXPool")
-	var lights_root: Node = main_node.get_node("EffectsLayer/NightLights")
+	var lights_root: Node = main_node.get_node("WorldLightingLayer/NightLights")
 	var before_fx: int = fx_root.get_child_count()
 	var before_lights: int = lights_root.get_child_count()
 
