@@ -1,0 +1,14 @@
+{
+	"version": 1,
+	"supported_texture_formats": ["png", "webp"],
+	"standard_character_animations": [
+		"idle",
+		"walk",
+		"sit",
+		"bath",
+		"eat",
+		"sleep",
+		"happy"
+	],
+	"assets": []
+}

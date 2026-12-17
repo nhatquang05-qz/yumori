@@ -20,6 +20,15 @@
 - [x] **Asset Integration & Dev Debug Overlay**: Prepared multi-layer PNG texture hooks, `Sprite2D` and `AnimatedSprite2D` (`SpriteFrames`) foot-anchor utilities, and dev-only toggleable `WorldDebugOverlay` (`scripts/systems/world_debug_overlay.gd`, automatically disabled in release builds).
 - [x] **Verification**: Passed headless boot startup, Phase 1.1 regression suite (`tests/test_foundation.gd`), and Phase 1.2 verification suite (`tests/test_world_foundation.gd`).
 
+## Phase 1.3: Asset Pipeline — Completed
+
+- [x] **Standardized Assets Structure**: Standardized `assets/` including `environment/background/`, `environment/terrain/`, `environment/water/`, and `environment/foreground/`.
+- [x] **AssetRegistry & Metadata**: Implemented `AssetEntry` (`scripts/entities/asset_entry.gd`), `AssetRegistry` (`scripts/systems/asset_registry.gd`), and `data/asset_registry.json` leveraging `ResourceLoader` caching and lazy/threaded loading (never loading all assets at once), with direct integration hooks for `WorldLayer` and `BuildingSlotManager`.
+- [x] **Animation, Atlas & UI NinePatch Support**: Implemented `CharacterAnimationBuilder` (`scripts/utils/character_animation_builder.gd`) standardizing the 7 character states (`idle`, `walk`, `sit`, `bath`, `eat`, `sleep`, `happy`) with flexible direction/FPS/frame-count from sprite sheets (`AtlasTexture`) or frame lists, and `UINinePatchHelper` (`scripts/utils/ui_ninepatch_helper.gd`) for `NinePatchRect`.
+- [x] **Texture Import Rules**: Explicitly enabled linear filtering (`default_texture_filter=1`) alongside ETC2/ASTC VRAM compression in `project.godot` and documented full import rules.
+- [x] **Asset Validator Tool**: Implemented `AssetValidator` (`scripts/utils/asset_validator.gd`) and CLI runner `tests/validate_assets.gd` checking missing files, duplicate IDs, invalid paths/extensions, invalid animation frames, and invalid metadata.
+- [x] **Documentation & Verification**: Created `docs/ASSET_SPECIFICATION.md`, verified asset pipeline with `tests/test_asset_pipeline.gd` and `tests/validate_assets.gd`, and passed full Phase 1.1 & 1.2 regression tests.
+
 ## Next Steps
 
-- Await specification and approval for the next phase before implementing buildings/economy, Animal AI, art assets, or finished UI.
+- Deliver `docs/ASSET_SPECIFICATION.md` to the artwork team and await approval for the next phase.

@@ -20,6 +20,7 @@ extends Node2D
 @onready var ui_layer: CanvasLayer = $UILayer
 
 var world_coordinates: WorldCoordinates = WorldCoordinates.new()
+var asset_registry: AssetRegistry = AssetRegistry.new()
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func _ready() -> void:
 
 func _setup_world_foundation() -> void:
 	world_coordinates.load_from_json(world_config_path)
+	asset_registry.load_from_json()
 	WorldCoordinates.enforce_y_sort_hierarchy(world_root)
 
 	main_camera.ui_layer = ui_layer
