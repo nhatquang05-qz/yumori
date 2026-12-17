@@ -1,0 +1,17 @@
+extends Node
+
+## Centralized event bus for decoupled cross-system communication.
+## Only foundation-level lifecycle and infrastructure signals belong here.
+
+signal app_initialized
+signal app_paused(is_paused: bool)
+signal app_focus_changed(has_focus: bool)
+
+signal scene_change_requested(scene_path: String)
+signal scene_changed(scene_path: String)
+
+signal save_completed(success: bool)
+signal save_loaded(data: Dictionary)
+signal save_migrated(from_version: int, to_version: int)
+
+signal audio_settings_changed(bus_name: String, volume_linear: float, muted: bool)
