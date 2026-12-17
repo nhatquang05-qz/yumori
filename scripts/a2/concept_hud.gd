@@ -1,8 +1,8 @@
 extends "res://yumori_ui/hud.gd"
 
 ## Concept A2 Production HUD — Warm Rounded Watercolor Styling & 100% Concept A2 Asset Mapping.
-## All HUD icons, building previews, decor thumbnails, and animal portraits resolve strictly to
-## res://assets/concept_a/ (preserving Concept A2 visual purity across all 10 modal pages).
+## All HUD icons, building previews, decor thumbnails, Quick Upgrade icons, and animal portraits
+## resolve strictly to res://assets/concept_a/ (preserving Concept A2 visual purity across all modals).
 
 const A2_UI_ICONS: Dictionary = {
 	"avatar": "ui/blank",
@@ -17,6 +17,7 @@ const A2_UI_ICONS: Dictionary = {
 	"ui_friends": "ui/team",
 	"ui_collection": "ui/journal",
 	"ui_quest": "ui/scroll",
+	"ui_calendar": "ui/scroll",
 	"ui_map": "ui/map",
 	"ui_close": "ui/close",
 	"ui_plus": "ui/plus",
@@ -28,17 +29,25 @@ const A2_UI_ICONS: Dictionary = {
 	"bathhouse": "village/bathhouse",
 	"reception": "village/reception",
 	"tea_house": "village/tea_pavilion_posts_roof",
-	"shop": "ramen/ramen_posts_roof",
+	"shop": "ramen/ramen_back_wall_shelves",
+	"souvenir_shop": "building/shelves",
+	"shrine": "village/shrine",
+	"massage": "village/bathhouse",
+	"forest_spa": "village/ryokan",
 	"watermill": "village/mill_house",
-	"bag": "building/basket",
+	"bag": "building/shelves",
 	"water": "building/private_tub",
-	"heart": "garden/yuzu",
+	"heart": "village/bathhouse",
 	"ui_tea_house": "village/tea_pavilion_posts_roof",
-	"ui_shop": "ramen/ramen_posts_roof",
+	"ui_shop": "ramen/ramen_back_wall_shelves",
+	"ui_souvenir_shop": "building/shelves",
+	"ui_shrine": "village/shrine",
+	"ui_massage": "village/bathhouse",
+	"ui_forest_spa": "village/ryokan",
 	"ui_watermill": "village/mill_house",
-	"ui_bag": "building/basket",
+	"ui_bag": "building/shelves",
 	"ui_water": "building/private_tub",
-	"ui_heart": "garden/yuzu",
+	"ui_heart": "village/bathhouse",
 }
 
 const A2_ANIMAL_SHEETS: PackedStringArray = [
@@ -77,10 +86,10 @@ const A2_DECOR_MAP: Dictionary = {
 	"bath": "village/bathhouse",
 	"reception": "village/reception",
 	"tea": "village/tea_pavilion_posts_roof",
-	"food": "ramen/ramen_posts_roof",
-	"ramen": "ramen/ramen_posts_roof",
-	"massage": "village/ryokan",
-	"souvenir": "building/basket",
+	"food": "ramen/ramen_back_wall_shelves",
+	"ramen": "ramen/ramen_back_wall_shelves",
+	"massage": "village/bathhouse",
+	"souvenir": "building/shelves",
 }
 
 var _style_cache: Dictionary = {}
@@ -94,8 +103,13 @@ func _skin(parent: Control, key: String, x: float, y: float, w: float, h: float)
 	return _put(parent, panel, x, y, w, h)
 
 
+func _make_box_style(key: String, radius: int = 16) -> StyleBox:
+	var h_hint: float = 20.0 if radius <= 10 else (56.0 if radius <= 18 else 140.0)
+	return _get_watercolor_style(key, h_hint)
+
+
 func _get_watercolor_style(key: String, height_px: float) -> StyleBoxFlat:
-	var radius: int = 8 if height_px <= 22.0 else (18 if height_px <= 76.0 else 22)
+	var radius: int = 8 if height_px <= 22.0 else (16 if height_px <= 76.0 else 22)
 	var cache_key: String = "%s_%d" % [key, radius]
 	if _style_cache.has(cache_key):
 		return _style_cache[cache_key] as StyleBoxFlat
@@ -109,6 +123,8 @@ func _get_watercolor_style(key: String, height_px: float) -> StyleBoxFlat:
 		"paper":  [Color("fff7e3"), Color("b79067"), 2],
 		"panel":  [Color("fcf1d6"), Color("784b2e"), 3],
 		"cream":  [Color("fae9c8"), Color("b58f65"), 2],
+		"quick":  [Color("fff3d4"), Color("7a4c2e"), 3],
+		"muted":  [Color("dfd3bd"), Color("9e8a71"), 2],
 	}
 	var spec: Array = palette.get(key, [Color("f9e7c6"), Color("9d734b"), 2])
 	var sb := StyleBoxFlat.new()
@@ -123,7 +139,11 @@ func _get_watercolor_style(key: String, height_px: float) -> StyleBoxFlat:
 	sb.corner_radius_top_right = radius
 	sb.corner_radius_bottom_left = radius
 	sb.corner_radius_bottom_right = radius
-	if key in ["panel", "cream", "paper", "green", "gold", "rose", "plank"]:
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	if key in ["panel", "cream", "paper", "green", "gold", "rose", "plank", "quick"]:
 		sb.shadow_color = Color(0.24, 0.14, 0.08, 0.16)
 		sb.shadow_size = 3
 		sb.shadow_offset = Vector2(0, 2)
@@ -137,11 +157,86 @@ func _load_tex(path: String) -> Texture2D:
 	var key: String = path.get_file().get_basename().to_lower()
 	if A2_UI_ICONS.has(key):
 		return ConceptArt.texture(str(A2_UI_ICONS[key]))
-	# Map building upgrade & decor thumbnails strictly onto authentic Concept A2 art
 	for token: String in A2_DECOR_MAP.keys():
 		if key.contains(token):
 			return ConceptArt.texture(str(A2_DECOR_MAP[token]))
 	return ConceptArt.texture("ui/build")
+
+
+func _make_facility_thumb(bid: String, size_px: float = 76.0) -> Control:
+	## Builds a consistent, recognizable Concept A2 building thumbnail (ZERO unrelated props like yuzu/basket!).
+	var box := Control.new()
+	box.name = "FacilityThumb_" + bid
+	box.custom_minimum_size = Vector2(size_px, size_px)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var add_layer := func(tex_key: String, pad_x: float, pad_y: float, w_frac: float, h_frac: float) -> void:
+		var tr := TextureRect.new()
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = ConceptArt.texture(tex_key)
+		tr.position = Vector2(size_px * pad_x, size_px * pad_y)
+		tr.size = Vector2(size_px * w_frac, size_px * h_frac)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(tr)
+
+	match bid:
+		"reception", "reception_2":
+			add_layer.call("village/reception", 0.04, 0.04, 0.92, 0.92)
+		"main_onsen", "main_onsen_2":
+			add_layer.call("village/bathhouse", 0.04, 0.04, 0.92, 0.92)
+		"private_bath", "private_bath_2", "private_bath_3":
+			add_layer.call("building/private_tub", 0.06, 0.06, 0.88, 0.88)
+		"food_stall", "food_stall_2":
+			add_layer.call("ramen/ramen_back_wall_shelves", 0.02, 0.06, 0.96, 0.78)
+			add_layer.call("food/food_ramen", 0.48, 0.46, 0.48, 0.48)
+		"tea_house", "tea_house_2":
+			add_layer.call("village/tea_pavilion_posts_roof", 0.04, 0.02, 0.92, 0.88)
+			add_layer.call("food/tea_tray", 0.24, 0.48, 0.52, 0.46)
+		"souvenir_shop":
+			add_layer.call("building/shelves", 0.16, 0.34, 0.68, 0.60)
+			add_layer.call("building/reception_roof", 0.02, 0.02, 0.96, 0.72)
+		"souvenir_shop_2":
+			add_layer.call("village/shrine", 0.04, 0.04, 0.92, 0.92)
+		"massage_house":
+			add_layer.call("village/bathhouse", 0.04, 0.02, 0.90, 0.88)
+			add_layer.call("garden/cushion", 0.54, 0.56, 0.42, 0.38)
+		"massage_house_2":
+			add_layer.call("village/ryokan", 0.04, 0.02, 0.90, 0.88)
+			add_layer.call("garden/pine", 0.56, 0.50, 0.40, 0.44)
+		"guest_house", "guest_house_2":
+			add_layer.call("village/ryokan", 0.04, 0.04, 0.92, 0.92)
+		"watermill":
+			add_layer.call("village/mill_house", 0.04, 0.04, 0.92, 0.92)
+		_:
+			var icon_k: String = str(BUILDING_ICONS.get(bid, "hammer"))
+			var mapped: String = str(A2_UI_ICONS.get("ui_" + icon_k, A2_UI_ICONS.get(icon_k, "ui/build")))
+			add_layer.call(mapped, 0.06, 0.06, 0.88, 0.88)
+
+	return box
+
+
+func _make_icon_rect(key: String, size_px: float) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(size_px, size_px)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if PETS.has(key):
+		if A2_ANIMAL_SHEETS.has(key):
+			icon.texture = _animal_portrait_atlas(key)
+		else:
+			icon.texture = ConceptArt.texture("ui/paw")
+			icon.modulate = Color(0.62, 0.50, 0.38, 0.72)
+	else:
+		var lookup_key: String = "ui_" + key if A2_UI_ICONS.has("ui_" + key) else key
+		if A2_UI_ICONS.has(lookup_key):
+			icon.texture = ConceptArt.texture(str(A2_UI_ICONS[lookup_key]))
+		else:
+			icon.texture = _load_tex(ART + key + ".png")
+	return icon
 
 
 func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float) -> TextureRect:
@@ -160,21 +255,7 @@ func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float)
 		_put(parent, guide, x, y, w, h)
 		return guide
 
-	var icon := TextureRect.new()
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if PETS.has(key):
-		if A2_ANIMAL_SHEETS.has(key):
-			icon.texture = _animal_portrait_atlas(key)
-		else:
-			icon.texture = ConceptArt.texture("ui/paw")
-			icon.modulate = Color(0.62, 0.50, 0.38, 0.72)
-	else:
-		var lookup_key: String = "ui_" + key if A2_UI_ICONS.has("ui_" + key) else key
-		if A2_UI_ICONS.has(lookup_key):
-			icon.texture = ConceptArt.texture(str(A2_UI_ICONS[lookup_key]))
-		else:
-			icon.texture = _load_tex(ART + key + ".png")
+	var icon := _make_icon_rect(key, minf(w, h))
 	_put(parent, icon, x, y, w, h)
 	return icon
 

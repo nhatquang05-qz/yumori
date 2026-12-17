@@ -158,6 +158,8 @@ func get_bulk_upgrade_preview(building_id: String, mode: String = "x1") -> Dicti
 			count = 10
 		"X100", "100":
 			count = 100
+		"X1000", "1000":
+			count = 1000
 		"MAX":
 			count = maxi(1, get_max_affordable_upgrades(building_id))
 		_:
@@ -304,6 +306,8 @@ func upgrade_bulk(building_id: String, count_or_mode: Variant = 1) -> int:
 			count = 10
 		elif m == "X100" or m == "100":
 			count = 100
+		elif m == "X1000" or m == "1000":
+			count = 1000
 		else:
 			count = 1
 	else:
@@ -336,6 +340,165 @@ func upgrade_bulk(building_id: String, count_or_mode: Variant = 1) -> int:
 	total_income_changed.emit(get_total_income_per_second_bn().format_rate())
 	_notify_progression("building_upgraded", bd.building_id)
 	return count
+
+
+# ==============================================================================
+# PERSISTENT SMART QUICK UPGRADE ENGINE (CHEAPEST FACILITY + LARGEST TIER)
+# ==============================================================================
+
+const QUICK_UPGRADE_TIERS: Array[int] = [1000, 100, 10, 1]
+
+
+func get_quick_upgrade_quote() -> Dictionary:
+	## Evaluates all unlocked, ACTIVE, upgradeable facilities using exact BigNumber single-level cost.
+	## Deterministic tie-break: lowest BigNumber 1-level cost -> lower current_level -> stable _building_order.
+	## Automatically picks the largest affordable bulk tier among [x1000, x100, x10, x1].
+	var best_bd: BuildingData = null
+	var best_single_cost: BigNumber = null
+
+	for bid: String in _building_order:
+		var bd: BuildingData = _buildings.get(bid, null) as BuildingData
+		if bd == null or bd.state != BuildingData.State.ACTIVE:
+			continue
+		if bd.base_income_per_sec <= 0.0:
+			continue
+		if bd.max_level > 0 and bd.current_level >= bd.max_level:
+			continue
+		var c1: BigNumber = get_upgrade_cost_bn(bid, 1)
+		if c1 == null or not c1.is_positive():
+			continue
+		if best_bd == null:
+			best_bd = bd
+			best_single_cost = c1
+		elif c1.lt(best_single_cost):
+			best_bd = bd
+			best_single_cost = c1
+		elif c1.eq(best_single_cost) and bd.current_level < best_bd.current_level:
+			best_bd = bd
+			best_single_cost = c1
+
+	if best_bd == null:
+		return {
+			"valid": false,
+			"building_id": "",
+			"display_name": "",
+			"facility_type": "",
+			"level_before": 0,
+			"level_after": 0,
+			"count": 0,
+			"tier_label": "x1",
+			"cost_bn": BigNumber.zero(),
+			"cost_str": "0",
+			"single_cost_bn": BigNumber.zero(),
+			"single_cost_str": "0",
+			"income_now_bn": BigNumber.zero(),
+			"income_after_bn": BigNumber.zero(),
+			"income_delta_bn": BigNumber.zero(),
+			"income_delta_str": "0/s",
+			"can_afford": false,
+			"quote_signature": "",
+		}
+
+	var econ: Node = _get_autoload("EconomyManager")
+	var budget: BigNumber = econ.call("get_balance_bn", "coins") as BigNumber if (econ != null and econ.has_method("get_balance_bn")) else BigNumber.zero()
+	var bid: String = best_bd.building_id
+	var max_remaining: int = (best_bd.max_level - best_bd.current_level) if best_bd.max_level > 0 else 1000000
+
+	var chosen_count: int = 1
+	var chosen_cost: BigNumber = best_single_cost
+	var can_buy: bool = false
+
+	for tier: int in QUICK_UPGRADE_TIERS:
+		if tier > max_remaining:
+			continue
+		var tier_cost: BigNumber = best_single_cost if tier == 1 else get_upgrade_cost_bn(bid, tier)
+		if budget.gte(tier_cost):
+			chosen_count = tier
+			chosen_cost = tier_cost
+			can_buy = true
+			break
+
+	var staff_bonus: float = _get_staff_revenue_bonus(best_bd.staff_id)
+	var inc_now: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level, best_bd.facility_type, staff_bonus, best_bd.income_growth)
+	var inc_after: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level + chosen_count, best_bd.facility_type, staff_bonus, best_bd.income_growth)
+	var inc_delta: BigNumber = inc_after.sub_clamped_zero(inc_now)
+	var cost_s: String = chosen_cost.format()
+	var sig: String = "%s:%d:+%d:%s" % [bid, best_bd.current_level, chosen_count, cost_s]
+
+	return {
+		"valid": true,
+		"building_id": bid,
+		"display_name": best_bd.display_name,
+		"facility_type": best_bd.facility_type,
+		"level_before": best_bd.current_level,
+		"level_after": best_bd.current_level + chosen_count,
+		"count": chosen_count,
+		"tier_label": "x%d" % chosen_count,
+		"cost_bn": chosen_cost,
+		"cost_str": cost_s,
+		"single_cost_bn": best_single_cost,
+		"single_cost_str": best_single_cost.format(),
+		"income_now_bn": inc_now,
+		"income_after_bn": inc_after,
+		"income_delta_bn": inc_delta,
+		"income_delta_str": inc_delta.format_rate(),
+		"can_afford": can_buy,
+		"quote_signature": sig,
+	}
+
+
+func execute_quick_upgrade(expected_building_id: String, expected_count: int, expected_quote_sig: String = "") -> Dictionary:
+	## Validates the displayed Quick Upgrade quote against live state before purchasing.
+	## If stale, returns ok=false, stale=true with the refreshed quote (never silently buys a different target!).
+	var live: Dictionary = get_quick_upgrade_quote()
+	if not bool(live.get("valid", false)):
+		return {"ok": false, "stale": true, "added": 0, "quote": live}
+
+	var live_bid: String = str(live.get("building_id", ""))
+	var live_cnt: int = int(live.get("count", 0))
+	var live_sig: String = str(live.get("quote_signature", ""))
+	var matches_quote: bool = (live_bid == expected_building_id and live_cnt == expected_count)
+	if not expected_quote_sig.is_empty():
+		matches_quote = matches_quote and (live_sig == expected_quote_sig)
+
+	if not matches_quote:
+		return {"ok": false, "stale": true, "added": 0, "quote": live}
+	if not bool(live.get("can_afford", false)):
+		return {"ok": false, "stale": false, "added": 0, "quote": live}
+
+	var added: int = upgrade_bulk(live_bid, live_cnt)
+	if added <= 0:
+		return {"ok": false, "stale": false, "added": 0, "quote": get_quick_upgrade_quote()}
+
+	var gm: Node = _get_autoload("GameManager")
+	if gm != null and gm.has_method("save_all_managers"):
+		gm.call("save_all_managers")
+	else:
+		var save_mgr: Node = _get_autoload("SaveManager")
+		if save_mgr != null and save_mgr.has_method("get_data") and save_mgr.has_method("save_game"):
+			var sdata: Dictionary = save_mgr.call("get_data") as Dictionary
+			if not sdata.is_empty():
+				if not sdata.has("state") or not (sdata["state"] is Dictionary):
+					sdata["state"] = {}
+				(sdata["state"] as Dictionary)["buildings"] = export_save_data()
+				var econ_s: Node = _get_autoload("EconomyManager")
+				if econ_s != null and econ_s.has_method("export_save_data"):
+					sdata["economy"] = econ_s.call("export_save_data")
+				save_mgr.call("save_game", sdata)
+
+	var bd_after: BuildingData = get_building(live_bid)
+	var next_q: Dictionary = get_quick_upgrade_quote()
+	return {
+		"ok": true,
+		"stale": false,
+		"added": added,
+		"building_id": live_bid,
+		"display_name": str(live.get("display_name", live_bid)),
+		"new_level": bd_after.current_level if bd_after != null else int(live.get("level_after", 1)),
+		"spent_bn": live.get("cost_bn", BigNumber.zero()),
+		"spent_str": str(live.get("cost_str", "0")),
+		"next_quote": next_q,
+	}
 
 
 func advance_timers(_delta_sec: float) -> void:

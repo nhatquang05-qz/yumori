@@ -18,9 +18,16 @@ const CONCEPT_GUESTS: Array[String] = ["shiba", "capybara", "rabbit", "otter", "
 @export_range(0, 12, 1) var initial_guest_count: int = 6
 @export_range(1.5, 30.0, 0.5) var min_spawn_interval_sec: float = 4.5
 @export_range(2.0, 60.0, 0.5) var max_spawn_interval_sec: float = 9.0
+@export var dynamic_demand_enabled: bool = false
+@export_range(4, 24, 1) var dynamic_guest_hard_cap: int = 16
 
 var active_animals: Array[HybridAnimal3D] = []
 var active_controllers: Dictionary = {}  # guest_id -> AnimalBehaviorController3D
+var current_demand_score: float = 0.0
+var target_guest_budget: int = 8
+var total_spawned_count: int = 0
+var total_departed_count: int = 0
+var _last_spawn_slot_idx: int = -1
 
 var _animals_root: Node3D = null
 var _registry: InterestPointRegistry3D = null
@@ -130,10 +137,43 @@ func spawn_guest_at(
 
 	active_animals.append(animal)
 	active_controllers[guest_id] = controller
+	total_spawned_count += 1
 	controller.start_lifecycle(initial_state)
 
 	guest_spawned.emit(guest_id, sp_id)
 	return animal
+
+
+func apply_progression_demand(
+	unlocked_facilities: int,
+	total_service_capacity: int,
+	total_facility_levels: int,
+	occupancy_ratio: float = 0.0,
+	queue_pressure: float = 0.0,
+	staff_ratio: float = 1.0
+) -> Dictionary:
+	## Progression-aware scalable demand formula:
+	## - Scales smoothly with unlocked facilities, capacity, and log(levels) — NEVER linear with unlimited levels!
+	## - Respects sustainable device/navigation budget (hard cap) and throttles gently under high congestion.
+	var lvl_bonus: float = log(maxf(1.0, float(total_facility_levels))) * 1.15
+	var raw_demand: float = 4.0 + float(unlocked_facilities) * 0.42 + float(total_service_capacity) * 0.14 + lvl_bonus
+	raw_demand *= lerpf(0.82, 1.08, clampf(staff_ratio, 0.0, 1.0))
+	# Ease off spawning slightly when village queues are already heavily congested
+	var congestion_penalty: float = clampf(queue_pressure * 2.5 + maxf(0.0, occupancy_ratio - 0.85) * 3.0, 0.0, 3.0)
+	current_demand_score = maxf(4.0, raw_demand - congestion_penalty)
+	target_guest_budget = clampi(int(round(current_demand_score)), 5, dynamic_guest_hard_cap)
+	if dynamic_demand_enabled:
+		max_concurrent_guests = target_guest_budget
+		# Higher progression tightens replacement arrival cadence while keeping natural spacing
+		var speed_scale: float = clampf(1.0 - (current_demand_score - 6.0) * 0.045, 0.38, 1.0)
+		min_spawn_interval_sec = clampf(3.8 * speed_scale, 1.2, 4.5)
+		max_spawn_interval_sec = clampf(6.8 * speed_scale, 2.2, 8.0)
+	return {
+		"demand_score": current_demand_score,
+		"target_budget": target_guest_budget,
+		"min_interval": min_spawn_interval_sec,
+		"max_interval": max_spawn_interval_sec,
+	}
 
 
 func get_controller_for_animal(animal: HybridAnimal3D) -> AnimalBehaviorController3D:
@@ -155,8 +195,13 @@ func _on_guest_departed(guest_id: String) -> void:
 		var animal: HybridAnimal3D = ctrl.get_parent() as HybridAnimal3D
 		if animal != null:
 			active_animals.erase(animal)
+			animal.visible = false
 			animal.queue_free()
+	total_departed_count += 1
 	guest_left.emit(guest_id)
+	# Promptly schedule replacement visitor if village demand exceeds current population!
+	if spawning_enabled and active_animals.size() < max_concurrent_guests:
+		_spawn_timer = minf(_spawn_timer, _rng.randf_range(0.65, 1.65))
 
 
 func _get_active_animals_array() -> Array:
@@ -168,7 +213,16 @@ func _get_entrance_position() -> Vector3:
 		var entrances: Array[InterestPoint3D] = _registry.get_points_by_type(InterestPoint3D.PointType.ENTRANCE, false)
 		if not entrances.is_empty():
 			var pt: InterestPoint3D = entrances[_rng.randi_range(0, entrances.size() - 1)]
-			var jitter := Vector3(_rng.randf_range(-0.45, 0.45), 0.0, _rng.randf_range(-0.35, 0.35))
+			# Stagger arrival spots across 5 clean lanes so back-to-back guests NEVER stack at the exact same coordinate!
+			var offsets: Array[Vector3] = [
+				Vector3(-0.75, 0.0, -0.25),
+				Vector3( 0.75, 0.0,  0.25),
+				Vector3( 0.00, 0.0,  0.55),
+				Vector3(-0.55, 0.0,  0.45),
+				Vector3( 0.55, 0.0, -0.35),
+			]
+			_last_spawn_slot_idx = (_last_spawn_slot_idx + 1) % offsets.size()
+			var jitter := offsets[_last_spawn_slot_idx] + Vector3(_rng.randf_range(-0.14, 0.14), 0.0, _rng.randf_range(-0.14, 0.14))
 			return pt.global_position + jitter
 	return Vector3(0.2, 0.0, 8.8)
 

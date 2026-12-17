@@ -1,11 +1,12 @@
 extends CanvasLayer
 
-## Official Yumori Cozy UI HUD & 10-Page Modal System (Godot 4.4 / Portrait-first Android).
+## Official Yumori Cozy UI HUD, Persistent Smart Quick Upgrade Bar & Container-Based 10-Page Modal System.
 ## - Preserves hand-painted PNG art, yumori.tres theme, and Open Sans Vietnamese font.
-## - Uses NinePatchRect for stretchable frames so sakura flower corners never distort.
+## - Uses NinePatchRect for stretchable frames in base HUD and warm watercolor StyleBoxFlat in Concept A2 HUD.
+## - Uses proper Godot Container architecture (MarginContainer / VBoxContainer / HBoxContainer / PanelContainer / ScrollContainer)
+##   so headers, close buttons, tabs, bulk buttons, and scrollable lists NEVER overlap or clip.
 ## - 100% signal-driven with per-frame coalescing (zero _process polling).
-## - Emits stable action codes via `requested(action, id)` and executes verified manager calls.
-## - Blocks world camera pan/zoom while any popup is open; supports Android Back & touch scroll.
+## - Blocks world camera pan/zoom while any modal/card is open and consumes pointer events on persistent HUD panels.
 
 signal requested(action: String, id: String)
 signal action_feedback(action: String, id: String, success: bool, message: String)
@@ -46,13 +47,13 @@ const BUILDING_ICONS: Dictionary = {
 	"tea_house_2": "tea_house",
 	"food_stall": "shop",
 	"food_stall_2": "shop",
-	"souvenir_shop": "bag",
-	"souvenir_shop_2": "bag",
+	"souvenir_shop": "souvenir_shop",
+	"souvenir_shop_2": "shrine",
 	"private_bath": "water",
 	"private_bath_2": "water",
 	"private_bath_3": "water",
-	"massage_house": "heart",
-	"massage_house_2": "heart",
+	"massage_house": "massage",
+	"massage_house_2": "forest_spa",
 	"guest_house": "ryokan",
 	"guest_house_2": "ryokan",
 	"watermill": "watermill",
@@ -79,9 +80,6 @@ const TUTORIAL_TEXTS: PackedStringArray = [
 	"Bạn đã hoàn thành hướng dẫn! Chúc bạn xây dựng khu nghỉ dưỡng thật ấm áp.",
 ]
 
-## NinePatchRect is used for large stretchable frames so sakura flower corners never distort;
-## small pre-proportioned pill buttons/bars (green, gold, rose, bar, cream) render via scaled TextureRect
-## so their 407x179 source art scales down cleanly without 1:1 margin pinching.
 const NINE_PATCH_MARGINS: Dictionary = {
 	"panel": [145, 138, 145, 138],
 	"paper": [48, 48, 48, 48],
@@ -97,6 +95,7 @@ var canvas: Control = null
 var data: Dictionary = {}
 var profile_data: Dictionary = {}
 var buildings_vm: Array[Dictionary] = []
+var quick_upgrade_vm: Dictionary = {}
 var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
 var quests_vm: Dictionary = {}
@@ -115,6 +114,7 @@ var _toast_text: String = ""
 var _toast_ok: bool = true
 var _toast_timer: SceneTreeTimer = null
 var _tex_cache: Dictionary = {}
+var _base_style_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -152,7 +152,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			show_page(-1)
 		get_viewport().set_input_as_handled()
 		return
-	# Block pan/zoom/tap from reaching HybridCamera3D while any modal popup or facility card is open
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
 
@@ -199,7 +198,6 @@ func fit() -> void:
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 
-	# Respect portrait safe area ONLY on mobile devices where safe area is inside window bounds
 	var usable_pos: Vector2 = Vector2.ZERO
 	var usable_size: Vector2 = vp
 	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
@@ -302,6 +300,7 @@ func refresh(root: Node) -> void:
 	data = UIIntegrationAPI.get_hud_view_model(root)
 	profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
 	buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
+	quick_upgrade_vm = UIIntegrationAPI.get_quick_upgrade_view_model(root)
 	staff_vm = UIIntegrationAPI.get_staff_view_model(root)
 	collection_vm = UIIntegrationAPI.get_collection_view_model(root)
 	quests_vm = UIIntegrationAPI.get_quests_view_model(root)
@@ -321,7 +320,6 @@ func show_page(n: int) -> void:
 	page = n
 	_toast_text = ""
 
-	# Event-driven UI audio (never restarts background music!)
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	if am != null and am.has_method("play_ui_sfx"):
 		if n >= 0 and p_prev < 0:
@@ -331,7 +329,6 @@ func show_page(n: int) -> void:
 		elif n != p_prev:
 			am.call("play_ui_sfx", "ui_click")
 
-	# Notify TutorialManager on page views (event-driven, zero polling)
 	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
 	if tut != null and tut.has_method("notify_event"):
 		if n == 3:
@@ -353,7 +350,7 @@ func _save_current_scroll() -> void:
 
 
 func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
-	## Executes a stable UI action code against real game managers with double-tap protection.
+	## Executes a stable UI action code against real game managers with rapid-tap protection.
 	if _action_in_flight:
 		return false
 	_action_in_flight = true
@@ -377,6 +374,20 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 		var tut: Node = root.get_node_or_null("TutorialManager")
 
 		match action:
+			"quick_upgrade":
+				if bm != null and bm.has_method("execute_quick_upgrade"):
+					var q_cnt: int = int(extra.get("count", 1)) if (extra is Dictionary) else int(quick_upgrade_vm.get("count", 1))
+					var q_sig: String = str(extra.get("quote_signature", "")) if (extra is Dictionary) else str(quick_upgrade_vm.get("quote_signature", ""))
+					var res: Dictionary = bm.call("execute_quick_upgrade", id, q_cnt, q_sig) as Dictionary
+					ok = bool(res.get("ok", false))
+					if ok:
+						quick_upgrade_vm = res.get("next_quote", bm.call("get_quick_upgrade_quote")) as Dictionary
+						msg = ""
+					elif bool(res.get("stale", false)):
+						quick_upgrade_vm = res.get("quote", bm.call("get_quick_upgrade_quote")) as Dictionary
+						msg = ""
+					else:
+						msg = "Không đủ xu để nâng cấp"
 			"building_unlock":
 				ok = bm != null and bool(bm.call("unlock_building", id))
 				msg = "Đã mở khóa công trình!" if ok else "Chưa thể mở khóa"
@@ -500,7 +511,10 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 
 	action_feedback.emit(action, id, ok, msg)
 	_action_in_flight = false
-	schedule_refresh()
+	if action == "quick_upgrade" and root != null and not demo:
+		refresh(root)
+	else:
+		schedule_refresh()
 	return ok
 
 
@@ -566,10 +580,120 @@ func _skin(parent: Control, key: String, x: float, y: float, w: float, h: float)
 	return _put(parent, tr, x, y, w, h)
 
 
-func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float) -> TextureRect:
+func _make_box_style(key: String, radius: int = 16) -> StyleBox:
+	var ckey: String = "%s_%d" % [key, radius]
+	if _base_style_cache.has(ckey):
+		return _base_style_cache[ckey] as StyleBox
+	var palette: Dictionary = {
+		"bar":    [Color("845235"), Color("5a341e"), 2],
+		"green":  [Color("bfd48e"), Color("6c8242"), 2],
+		"gold":   [Color("fbd68d"), Color("a67432"), 2],
+		"plank":  [Color("8b5034"), Color("552f1b"), 2],
+		"rose":   [Color("e89780"), Color("9d5642"), 2],
+		"paper":  [Color("fff7e3"), Color("b79067"), 2],
+		"panel":  [Color("fcf1d6"), Color("784b2e"), 3],
+		"cream":  [Color("fae9c8"), Color("b58f65"), 2],
+		"quick":  [Color("fff3d4"), Color("7a4c2e"), 3],
+		"muted":  [Color("dfd3bd"), Color("9e8a71"), 2],
+	}
+	var spec: Array = palette.get(key, [Color("f9e7c6"), Color("9d734b"), 2])
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = spec[0] as Color
+	sb.border_color = spec[1] as Color
+	var bw: int = int(spec[2])
+	sb.border_width_left = bw
+	sb.border_width_top = bw
+	sb.border_width_right = bw
+	sb.border_width_bottom = bw
+	sb.corner_radius_top_left = radius
+	sb.corner_radius_top_right = radius
+	sb.corner_radius_bottom_left = radius
+	sb.corner_radius_bottom_right = radius
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	_base_style_cache[ckey] = sb
+	return sb
+
+
+func _make_panel_container(style_key: String, radius: int = 16, pad_h: int = 10, pad_v: int = 8) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _make_box_style(style_key, radius))
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
+	var mc := MarginContainer.new()
+	mc.name = "Margin"
+	mc.add_theme_constant_override("margin_left", pad_h)
+	mc.add_theme_constant_override("margin_right", pad_h)
+	mc.add_theme_constant_override("margin_top", pad_v)
+	mc.add_theme_constant_override("margin_bottom", pad_v)
+	mc.mouse_filter = Control.MOUSE_FILTER_PASS
+	pc.add_child(mc)
+	return pc
+
+
+func _make_styled_button(
+	text_val: String,
+	style_key: String,
+	cb: Callable,
+	enabled: bool = true,
+	fs: int = 16,
+	min_size: Vector2 = Vector2(0, 44),
+	light_text: bool = false
+) -> Button:
+	var b := Button.new()
+	b.text = text_val
+	b.disabled = not enabled
+	b.custom_minimum_size = min_size
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.add_theme_font_size_override("font_size", fs)
+	var col: Color = Color("fff6da") if light_text else Color("4a2b18")
+	var dis_col: Color = Color("6b5d4e")
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", col)
+	b.add_theme_color_override("font_pressed_color", col)
+	b.add_theme_color_override("font_disabled_color", dis_col)
+	var r: int = 14 if min_size.y <= 48.0 else 16
+	var active_sb: StyleBox = _make_box_style(style_key if enabled else "muted", r)
+	for st: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, active_sb)
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+	if enabled and cb.is_valid():
+		b.pressed.connect(cb)
+	return b
+
+
+func _make_flow_label(
+	text_val: Variant,
+	fs: int = 16,
+	align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT,
+	color_hex: String = "4a2b18",
+	wrap: bool = false
+) -> Label:
+	var l := Label.new()
+	l.text = str(text_val)
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", Color(color_hex))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return l
+
+
+func _make_icon_rect(key: String, size_px: float) -> TextureRect:
 	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(size_px, size_px)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if PETS.has(key):
 		var sheet: Texture2D = _load_tex(ART + "chr_" + key + "_idle.png")
 		if sheet != null:
@@ -581,6 +705,19 @@ func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float)
 		var direct: String = ART + key + ".png"
 		var prefixed: String = ART + "ui_" + key + ".png"
 		tr.texture = _load_tex(direct if ResourceLoader.exists(direct) else prefixed)
+	return tr
+
+
+func _make_facility_thumb(bid: String, size_px: float = 76.0) -> Control:
+	## Base HUD facility thumbnail (overridden in ConceptHUD with 100% Concept A2 building thumbnails).
+	var icon_key: String = str(BUILDING_ICONS.get(bid, "hammer"))
+	var tr: TextureRect = _make_icon_rect(icon_key, size_px)
+	tr.name = "FacilityThumb_" + bid
+	return tr
+
+
+func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float) -> TextureRect:
+	var tr: TextureRect = _make_icon_rect(key, minf(w, h))
 	_put(parent, tr, x, y, w, h)
 	return tr
 
@@ -597,19 +734,7 @@ func _label(
 	align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER,
 	wrap: bool = false
 ) -> Label:
-	var l := Label.new()
-	l.text = str(text_val)
-	l.horizontal_alignment = align
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", fs)
-	if light:
-		l.add_theme_color_override("font_color", Color("fff6da"))
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	else:
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var l: Label = _make_flow_label(text_val, fs, align, "fff6da" if light else "4a2b18", wrap)
 	_put(parent, l, x, y, w, h)
 	return l
 
@@ -684,16 +809,18 @@ func render(animate_open: bool = false) -> void:
 	var currency_icons: Array[String] = ["coin", "gem"]
 	for i: int in range(2):
 		var cx: float = 255.0 + float(i) * 179.0
-		_skin(p, "bar", cx, 47, 169, 58)
+		var pill: Control = _skin(p, "bar", cx, 47, 169, 58)
+		pill.mouse_filter = Control.MOUSE_FILTER_STOP
 		_icon(p, currency_icons[i], cx - 4, 46, 58, 58)
 		var disp_val: String = str(data.get(currency_str_keys[i], ""))
 		if disp_val.is_empty():
 			disp_val = fmt_num(int(data.get(currency_keys[i], 0)))
 		_label(p, disp_val, cx + 52, 48, 108, 53, 20, true)
 
-	# Live Idle Income/sec badge directly beneath Coins pill (Cats & Soup style)
+	# Live Idle Income/sec badge directly beneath Coins pill
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
-	_skin(p, "cream", 268, 110, 148, 32)
+	var ips_pill: Control = _skin(p, "cream", 268, 110, 148, 32)
+	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
 	_label(p, "+%s" % ips_text, 272, 110, 140, 32, 15, false)
 
 	_icon(p, "settings", 633, 41, 65, 65)
@@ -711,7 +838,7 @@ func render(animate_open: bool = false) -> void:
 			_label(dot, "!", 0, -2, 24, 24, 15, true)
 		_hit(p, 610, sy, 90, 90, show_page.bind(side_pages[i]))
 
-	# --- BOTTOM NAVIGATION BAR ---
+	# --- BOTTOM NAVIGATION BAR (y = 1112..1249) ---
 	var nav_icons: Array[String] = ["hammer", "friends", "collection", "quest", "map"]
 	var nav_labels: Array[String] = ["Xây dựng", "Đội ngũ", "Sổ khách", "Nhiệm vụ", "Bản đồ"]
 	var nav_pages: Array[int] = [1, 2, 3, 4, 9]
@@ -722,11 +849,16 @@ func render(animate_open: bool = false) -> void:
 		_label(p, nav_labels[i], nx + 3, 1192, 129, 36, 18)
 		_hit(p, nx, 1112, 135, 137, show_page.bind(nav_pages[i]))
 
-	# Non-blocking Bear Receptionist guided tutorial banner when active & no modal open
-	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
-		_render_guided_tutorial_banner(p)
+	# --- PERSISTENT SMART QUICK UPGRADE BAR (immediately above bottom navigation, y = 992..1100) ---
+	var show_quick: bool = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
+	if show_quick:
+		_render_quick_upgrade_bar(p)
 
-	# Direct Facility Tap Upgrade / Unlock Card (Cats & Soup style bottom sheet!)
+	# Non-blocking Bear Receptionist guided tutorial banner positioned safely above Quick Upgrade Bar
+	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
+		_render_guided_tutorial_banner(p, show_quick)
+
+	# Direct Facility Tap Upgrade / Unlock Card
 	if page < 0 and not selected_building_id.is_empty():
 		_render_facility_card(p)
 		return
@@ -746,52 +878,193 @@ func render(animate_open: bool = false) -> void:
 	_put(p, modal, 0, 0, BASE_W, BASE_H)
 	modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_skin(modal, "panel", 23, 155, 674, 949)
-	_skin(modal, "plank", 135, 123, 450, 128)
-	_label(modal, TITLES[page], 152, 144, 418, 85, 28, true)
-	_btn(modal, "rose", "×", 577, 219, 69, 62, show_page.bind(-1), true, 24)
+	# Panel backdrop (NinePatchRect in base HUD, warm rounded watercolor Panel in ConceptHUD)
+	var modal_rect := Rect2(20, 134, 680, 964)
+	var panel_bg: Control = _skin(modal, "panel", modal_rect.position.x, modal_rect.position.y, modal_rect.size.x, modal_rect.size.y)
+	panel_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 
+	# Responsive Container Hierarchy inside ModalRect: MarginContainer -> VBoxContainer
+	var margin := MarginContainer.new()
+	margin.name = "ModalMargin"
+	margin.position = modal_rect.position
+	margin.size = modal_rect.size
+	margin.add_theme_constant_override("margin_left", 22)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	modal.add_child(margin)
+
+	var body_vbox := VBoxContainer.new()
+	body_vbox.name = "ModalVBox"
+	body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_vbox.add_theme_constant_override("separation", 12)
+	body_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
+	margin.add_child(body_vbox)
+
+	# 1. DEDICATED MODAL HEADER (Title pill + non-overlapping Close button)
+	var header := HBoxContainer.new()
+	header.name = "ModalHeader"
+	header.custom_minimum_size = Vector2(0, 62)
+	header.add_theme_constant_override("separation", 10)
+	header.mouse_filter = Control.MOUSE_FILTER_PASS
+	body_vbox.add_child(header)
+
+	var title_box: PanelContainer = _make_panel_container("plank", 18, 14, 8)
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var title_lbl: Label = _make_flow_label(TITLES[page], 25, HORIZONTAL_ALIGNMENT_CENTER, "fff6da", false)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	title_box.get_node("Margin").add_child(title_lbl)
+	header.add_child(title_box)
+
+	var close_btn: Button = _make_styled_button("×", "rose", show_page.bind(-1), true, 26, Vector2(62, 62), true)
+	close_btn.name = "ModalCloseButton"
+	header.add_child(close_btn)
+
+	# 2. PAGE CONTENT (fills all remaining vertical space cleanly!)
 	match page:
 		0:
-			_render_page_0_profile(modal)
+			_render_page_0_profile(body_vbox)
 		1:
-			_render_page_1_buildings(modal)
+			_render_page_1_buildings(body_vbox)
 		2:
-			_render_page_2_staff(modal)
+			_render_page_2_staff(body_vbox)
 		3:
-			_render_page_3_collection(modal)
+			_render_page_3_collection(body_vbox)
 		4:
-			_render_page_4_quests(modal)
+			_render_page_4_quests(body_vbox)
 		5:
-			_render_page_5_achievements(modal)
+			_render_page_5_achievements(body_vbox)
 		6:
-			_render_page_6_offline(modal)
+			_render_page_6_offline(body_vbox)
 		7:
-			_render_page_7_settings(modal)
+			_render_page_7_settings(body_vbox)
 		8:
-			_render_page_8_tutorial(modal)
+			_render_page_8_tutorial(body_vbox)
 		9:
-			_render_page_9_zones(modal)
+			_render_page_9_zones(body_vbox)
 
+	# 3. OPTIONAL FOOTER TOAST (never overlaps scrolled content!)
 	if not _toast_text.is_empty():
-		var toast_skin: String = "green" if _toast_ok else "rose"
-		_skin(modal, toast_skin, 110, 996, 500, 56)
-		_label(modal, _toast_text, 122, 998, 476, 50, 18, not _toast_ok)
+		var toast_pc: PanelContainer = _make_panel_container("green" if _toast_ok else "rose", 14, 14, 8)
+		toast_pc.name = "ModalToast"
+		toast_pc.custom_minimum_size = Vector2(0, 46)
+		var toast_lbl: Label = _make_flow_label(_toast_text, 16, HORIZONTAL_ALIGNMENT_CENTER, "fff6da" if not _toast_ok else "334c1c", false)
+		toast_pc.get_node("Margin").add_child(toast_lbl)
+		body_vbox.add_child(toast_pc)
 
 	if animate_open:
 		_animate_modal_open()
 
 
-func _make_scroll(modal: Control) -> ScrollContainer:
+func _render_quick_upgrade_bar(p: Control) -> void:
+	## Persistent Smart Quick Upgrade Bar positioned cleanly above the bottom navigation bar (y = 992..1100).
+	var bid: String = str(quick_upgrade_vm.get("building_id", ""))
+	if bid.is_empty():
+		return
+	var disp: String = str(quick_upgrade_vm.get("display_name", bid))
+	var lvl_before: int = int(quick_upgrade_vm.get("level_before", 1))
+	var lvl_after: int = int(quick_upgrade_vm.get("level_after", lvl_before + 1))
+	var cnt: int = int(quick_upgrade_vm.get("count", 1))
+	var tier_lbl: String = str(quick_upgrade_vm.get("tier_label", "x%d" % cnt))
+	var cost_str: String = str(quick_upgrade_vm.get("cost_str", "0"))
+	var delta_str: String = str(quick_upgrade_vm.get("income_delta_str", "0/s"))
+	var can_afford: bool = bool(quick_upgrade_vm.get("can_afford", false))
+	var quote_sig: String = str(quick_upgrade_vm.get("quote_signature", ""))
+
+	var bar := Panel.new()
+	bar.name = "QuickUpgradeBar"
+	bar.position = Vector2(16, 994)
+	bar.size = Vector2(688, 106)
+	bar.clip_contents = true
+	bar.add_theme_stylebox_override("panel", _make_box_style("quick", 20))
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.add_child(bar)
+
+	var mc := MarginContainer.new()
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.add_theme_constant_override("margin_left", 14)
+	mc.add_theme_constant_override("margin_right", 14)
+	mc.add_theme_constant_override("margin_top", 10)
+	mc.add_theme_constant_override("margin_bottom", 10)
+	mc.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.add_child(mc)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	mc.add_child(row)
+
+	# Thumbnail frame
+	var thumb_pc: PanelContainer = _make_panel_container("cream", 14, 4, 4)
+	thumb_pc.custom_minimum_size = Vector2(78, 78)
+	thumb_pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	thumb_pc.get_node("Margin").add_child(_make_facility_thumb(bid, 66.0))
+	row.add_child(thumb_pc)
+
+	# Info column (Name, Lv X -> Lv Y, Income +delta/s)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.add_theme_constant_override("separation", 2)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(info)
+
+	var name_lbl: Label = _make_flow_label(disp, 18, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	info.add_child(name_lbl)
+	var lvl_lbl: Label = _make_flow_label("Lv. %d → Lv. %d" % [lvl_before, lvl_after], 15, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
+	info.add_child(lvl_lbl)
+	var inc_lbl: Label = _make_flow_label("Thu nhập: +%s" % delta_str, 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+	info.add_child(inc_lbl)
+
+	# Smart Quick Upgrade Button
+	var payload: Dictionary = {"count": cnt, "quote_signature": quote_sig}
+	var btn_text: String = "Nâng %s\n%s xu" % [tier_lbl, cost_str]
+	var upg_btn: Button = _make_styled_button(
+		btn_text,
+		"green",
+		dispatch_action.bind("quick_upgrade", bid, payload),
+		can_afford,
+		16,
+		Vector2(182, 72),
+		false
+	)
+	upg_btn.name = "QuickUpgradeButton"
+	upg_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(upg_btn)
+
+
+func _make_scroll_in(parent: Control) -> ScrollContainer:
 	var sc := ScrollContainer.new()
 	sc.name = "PageScroll"
-	_put(modal, sc, 88, 290, 544, 682)
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sc.follow_focus = false
 	sc.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(sc)
 	_active_scroll = sc
 	return sc
+
+
+func _make_scroll_list(sc: ScrollContainer, sep: int = 10) -> VBoxContainer:
+	var mc := MarginContainer.new()
+	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mc.add_theme_constant_override("margin_right", 6)
+	mc.add_theme_constant_override("margin_bottom", 12)
+	mc.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(mc)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", sep)
+	vb.mouse_filter = Control.MOUSE_FILTER_PASS
+	mc.add_child(vb)
+	return vb
 
 
 func _restore_scroll(sc: ScrollContainer) -> void:
@@ -800,8 +1073,14 @@ func _restore_scroll(sc: ScrollContainer) -> void:
 		sc.call_deferred("set_v_scroll", saved_v)
 
 
-func _render_page_0_profile(modal: Control) -> void:
-	_icon(modal, "ryokan", 172, 292, 376, 260)
+func _render_page_0_profile(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var vb: VBoxContainer = _make_scroll_list(sc, 14)
+
+	var hero: Control = _make_facility_thumb("guest_house", 200.0)
+	hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(hero)
+
 	var lvl: int = int(profile_data.get("resort_level", data.get("resort_level", 1)))
 	var exp_cur: int = int(profile_data.get("resort_exp", data.get("resort_exp", 0)))
 	var exp_req: int = int(profile_data.get("exp_required", data.get("resort_exp_required", 100)))
@@ -812,82 +1091,120 @@ func _render_page_0_profile(modal: Control) -> void:
 	var z_open: int = int(profile_data.get("zones_unlocked", 0))
 	var z_tot: int = int(profile_data.get("zones_total", 9))
 
-	_label(modal, "Yumori  •  Cấp %d" % lvl, 90, 558, 540, 48, 28)
-	_skin(modal, "bar", 150, 612, 420, 26)
-	var r: float = clampf(float(exp_cur) / maxf(1.0, float(exp_req)), 0.0, 1.0)
-	if r > 0.02:
-		_skin(modal, "green", 154, 616, maxf(14.0, 412.0 * r), 18)
-	_label(modal, "EXP: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 90, 644, 540, 36, 19)
-	_label(modal, "Danh tiếng: %s   •   Khu vực: %d / %d" % [fmt_num(fame), z_open, z_tot], 88, 690, 544, 38, 19)
-	_label(modal, "Khách hiện tại: %d   •   Đã phục vụ: %s" % [guests_now, fmt_num(guests_total)], 88, 734, 544, 38, 19)
+	vb.add_child(_make_flow_label("Yumori  •  Cấp %d" % lvl, 26, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+
+	var bar_pc: PanelContainer = _make_panel_container("bar", 10, 4, 4)
+	bar_pc.custom_minimum_size = Vector2(440, 28)
+	bar_pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var pb := ProgressBar.new()
+	pb.min_value = 0.0
+	pb.max_value = maxf(1.0, float(exp_req))
+	pb.value = clampf(float(exp_cur), 0.0, pb.max_value)
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(430, 18)
+	pb.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	pb.add_theme_stylebox_override("fill", _make_box_style("green", 8))
+	bar_pc.get_node("Margin").add_child(pb)
+	vb.add_child(bar_pc)
+
+	vb.add_child(_make_flow_label("EXP: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
+
+	var stats_card: PanelContainer = _make_panel_container("paper", 16, 18, 14)
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 10)
+	stats_card.get_node("Margin").add_child(svb)
+	svb.add_child(_make_flow_label("Danh tiếng: %s   •   Khu vực: %d / %d" % [fmt_num(fame), z_open, z_tot], 18, HORIZONTAL_ALIGNMENT_CENTER, "4a2b18", true))
+	svb.add_child(_make_flow_label("Khách hiện tại: %d   •   Đã phục vụ: %s" % [guests_now, fmt_num(guests_total)], 18, HORIZONTAL_ALIGNMENT_CENTER, "4a2b18", true))
 	var rev_s: String = str(profile_data.get("total_revenue_str", fmt_num(rev_total)))
 	var ips_s: String = str(profile_data.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
-	_label(modal, "Tổng doanh thu: %s xu  •  +%s" % [rev_s, ips_s], 88, 778, 544, 38, 18)
-	_btn(modal, "green", "Mở bản đồ khu vực", 196, 858, 328, 78, show_page.bind(9), true, 21)
+	svb.add_child(_make_flow_label("Tổng doanh thu: %s xu  •  +%s" % [rev_s, ips_s], 18, HORIZONTAL_ALIGNMENT_CENTER, "386c2a", true))
+	vb.add_child(stats_card)
+
+	var map_btn: Button = _make_styled_button("Mở bản đồ khu vực", "green", show_page.bind(9), true, 20, Vector2(320, 68), false)
+	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(map_btn)
+	_restore_scroll(sc)
 
 
-func _render_page_1_buildings(modal: Control) -> void:
+func _render_page_1_buildings(body: VBoxContainer) -> void:
 	# Sub-tab bar: Công trình vs Trang trí (16)
-	_btn(modal, "green" if build_subtab == 0 else "gold", "Công trình", 104, 232, 214, 42, _set_build_subtab.bind(0), true, 17)
-	_btn(modal, "green" if build_subtab == 1 else "gold", "Trang trí (16)", 334, 232, 214, 42, _set_build_subtab.bind(1), true, 17)
+	var tabs := HBoxContainer.new()
+	tabs.name = "BuildSubtabs"
+	tabs.add_theme_constant_override("separation", 10)
+	body.add_child(tabs)
+
+	var b_tab0: Button = _make_styled_button("Công trình", "green" if build_subtab == 0 else "gold", _set_build_subtab.bind(0), true, 17, Vector2(0, 44))
+	b_tab0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(b_tab0)
+	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if build_subtab == 1 else "gold", _set_build_subtab.bind(1), true, 17, Vector2(0, 44))
+	b_tab1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(b_tab1)
 
 	if build_subtab == 1:
-		_render_page_1_decor_subtab(modal)
+		_render_page_1_decor_subtab(body)
 		return
 
 	# Bulk Upgrade Quantity Selector: x1 | x10 | x100 | MAX
-	var modes: Array[String] = ["x1", "x10", "x100", "MAX"]
-	for mi: int in range(modes.size()):
-		var m_str: String = modes[mi]
-		var mx: float = 104.0 + float(mi) * 116.0
-		_btn(modal, "green" if upgrade_mode == m_str else "cream", m_str, mx, 282, 108, 38, set_upgrade_mode.bind(m_str), true, 16)
+	var mode_row := HBoxContainer.new()
+	mode_row.name = "BulkModeBar"
+	mode_row.add_theme_constant_override("separation", 8)
+	body.add_child(mode_row)
+	for m_str: String in ["x1", "x10", "x100", "MAX"]:
+		var mb: Button = _make_styled_button(m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 40))
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mode_row.add_child(mb)
 
-	var sc: ScrollContainer = _make_scroll(modal)
-	sc.position.y = 328.0
-	sc.size.y = 644.0
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	if buildings_vm.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có dữ liệu công trình", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có dữ liệu công trình", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const ROW_H: float = 166.0
-	list.custom_minimum_size = Vector2(524, float(buildings_vm.size()) * ROW_H + 12.0)
-	for i: int in range(buildings_vm.size()):
-		var b: Dictionary = buildings_vm[i]
+	for b: Dictionary in buildings_vm:
 		var bid: String = str(b.get("building_id", ""))
 		var lvl: int = int(b.get("level", 1))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 156)
-
-		var cur_tex_path: String = resort_catalog.get_building_milestone_path(bid, lvl)
-		if not cur_tex_path.is_empty() and ResourceLoader.exists(cur_tex_path):
-			var tr := TextureRect.new()
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.texture = _load_tex(cur_tex_path)
-			_put(list, tr, 16, y + 24, 88, 92)
-		else:
-			_icon(list, str(BUILDING_ICONS.get(bid, "hammer")), 18, y + 26, 86, 88)
-
-		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
-		_label(list, title_s, 110, y + 12, 238, 34, 17, false, HORIZONTAL_ALIGNMENT_LEFT)
-
+		var st_str: String = str(b.get("state", "ACTIVE"))
 		var ips_s: String = str(b.get("income_per_sec_str", "0/s"))
 		var cap: int = int(b.get("capacity", 1))
-		var stats_s: String = "+%s • Sức chứa %d" % [ips_s, cap]
-		_label(list, stats_s, 110, y + 48, 240, 30, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
-
-		var st_str: String = str(b.get("state", "ACTIVE"))
 		var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
+
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		card.get_node("Margin").add_child(row)
+
+		# Representative Facility Thumbnail (uniform 80x80 inside cream frame)
+		var thumb_frame: PanelContainer = _make_panel_container("cream", 12, 4, 4)
+		thumb_frame.custom_minimum_size = Vector2(84, 84)
+		thumb_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		thumb_frame.get_node("Margin").add_child(_make_facility_thumb(bid, 74.0))
+		row.add_child(thumb_frame)
+
+		# Info column
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(info)
+
+		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
+		info.add_child(_make_flow_label(title_s, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+		info.add_child(_make_flow_label("+%s • Sức chứa %d" % [ips_s, cap], 15, HORIZONTAL_ALIGNMENT_LEFT, "6a462b", false))
+
 		var sub_s: String = _translate_building_state(st_str)
+		var sub_col: String = "7a5538"
 		if st_str == "ACTIVE" and not prev.is_empty():
 			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
-		_label(list, sub_s, 110, y + 84, 240, 32, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+			sub_col = "386c2a"
+		info.add_child(_make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, false))
 
+		# Action button
 		var btn_label: String = ""
 		var btn_action: String = ""
 		var btn_enabled: bool = false
@@ -899,7 +1216,7 @@ func _render_page_1_buildings(modal: Control) -> void:
 			btn_enabled = true
 			btn_skin = "gold"
 		elif st_str == "AVAILABLE":
-			btn_label = "Mở • %s" % str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
+			btn_label = "Mở ngay\n%s xu" % str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
 			btn_action = "building_construct"
 			btn_enabled = bool(b.get("can_construct", false))
 			btn_skin = "gold"
@@ -912,12 +1229,15 @@ func _render_page_1_buildings(modal: Control) -> void:
 			btn_extra = upgrade_mode
 			btn_enabled = bool(prev.get("can_afford", false)) and cnt > 0
 
-		_btn(list, btn_skin, btn_label, 354, y + 36, 156, 82, dispatch_action.bind(btn_action, bid, btn_extra), btn_enabled, 15)
+		var act_btn: Button = _make_styled_button(btn_label, btn_skin, dispatch_action.bind(btn_action, bid, btn_extra), btn_enabled, 15, Vector2(154, 76), false)
+		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(act_btn)
+
 	_restore_scroll(sc)
 
 
 func _render_facility_card(p: Control) -> void:
-	## Direct Facility Selection Card (instant build/upgrade with x1 / x10 / x100 / MAX, zero timers).
+	## Direct Facility Selection Card rebuilt cleanly with container layout (zero overlap, instant build/upgrade).
 	var b: Dictionary = {}
 	for row: Dictionary in buildings_vm:
 		if str(row.get("building_id", "")) == selected_building_id:
@@ -934,14 +1254,26 @@ func _render_facility_card(p: Control) -> void:
 	_put(p, shade, -2000, -2000, 4720, 5280)
 	shade.color = Color("180e0a55")
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hit(p, 0, 0, BASE_W, 740, close_facility_card, true)
+	_hit(p, 0, 0, BASE_W, 710, close_facility_card, true)
 
-	var card := Control.new()
+	var card := PanelContainer.new()
 	card.name = "FacilityCardRoot"
-	_put(p, card, 28, 742, 664, 352)
+	card.position = Vector2(20, 712)
+	card.size = Vector2(680, 386)
+	card.add_theme_stylebox_override("panel", _make_box_style("panel", 22))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_skin(card, "panel", 0, 0, 664, 352)
-	_btn(card, "rose", "×", 590, 16, 56, 50, close_facility_card, true, 22)
+	p.add_child(card)
+
+	var mc := MarginContainer.new()
+	mc.add_theme_constant_override("margin_left", 20)
+	mc.add_theme_constant_override("margin_right", 20)
+	mc.add_theme_constant_override("margin_top", 18)
+	mc.add_theme_constant_override("margin_bottom", 16)
+	card.add_child(mc)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	mc.add_child(vb)
 
 	var bid: String = str(b.get("building_id", selected_building_id))
 	var lvl: int = int(b.get("level", 1))
@@ -949,33 +1281,56 @@ func _render_facility_card(p: Control) -> void:
 	var ips_s: String = str(b.get("income_per_sec_str", "0/s"))
 	var cap: int = int(b.get("capacity", 1))
 
-	_skin(card, "avatar", 26, 28, 108, 108)
-	_icon(card, str(BUILDING_ICONS.get(bid, "hammer")), 40, 42, 80, 80)
-	_label(card, "%s  •  Lv.%d" % [str(b.get("display_name", bid)), lvl], 148, 28, 430, 38, 21, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_label(card, "Thu nhập: +%s   •   Sức chứa: %d" % [ips_s, cap], 148, 70, 440, 32, 16, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_label(card, str(b.get("description", "")), 148, 102, 480, 44, 14, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+	# Header: Thumb + Info + Dedicated Close Button
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 14)
+	vb.add_child(hdr)
+
+	var thumb_pc: PanelContainer = _make_panel_container("cream", 16, 6, 6)
+	thumb_pc.custom_minimum_size = Vector2(96, 96)
+	thumb_pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	thumb_pc.get_node("Margin").add_child(_make_facility_thumb(bid, 82.0))
+	hdr.add_child(thumb_pc)
+
+	var hinfo := VBoxContainer.new()
+	hinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hinfo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hinfo.add_theme_constant_override("separation", 4)
+	hdr.add_child(hinfo)
+	hinfo.add_child(_make_flow_label("%s  •  Lv.%d" % [str(b.get("display_name", bid)), lvl], 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+	hinfo.add_child(_make_flow_label("Thu nhập: +%s   •   Sức chứa: %d" % [ips_s, cap], 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+	hinfo.add_child(_make_flow_label(str(b.get("description", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
+
+	var cbtn: Button = _make_styled_button("×", "rose", close_facility_card, true, 24, Vector2(54, 54), true)
+	cbtn.name = "CardCloseButton"
+	cbtn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	hdr.add_child(cbtn)
 
 	# Quantity selector x1 | x10 | x100 | MAX
-	var modes: Array[String] = ["x1", "x10", "x100", "MAX"]
-	for mi: int in range(modes.size()):
-		var m_str: String = modes[mi]
-		_btn(card, "green" if upgrade_mode == m_str else "cream", m_str, 34.0 + float(mi) * 152.0, 164, 140, 44, set_upgrade_mode.bind(m_str), true, 16)
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 10)
+	vb.add_child(mrow)
+	for m_str: String in ["x1", "x10", "x100", "MAX"]:
+		var mb: Button = _make_styled_button(m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 44))
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mrow.add_child(mb)
 
+	# Action button
 	var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
 	if st_str == "AVAILABLE":
 		var c_str: String = str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
-		_btn(card, "gold", "Mở công trình ngay • %s xu" % c_str, 64, 232, 536, 76, dispatch_action.bind("building_construct", bid), bool(b.get("can_construct", false)), 20)
+		vb.add_child(_make_styled_button("Mở công trình ngay • %s xu" % c_str, "gold", dispatch_action.bind("building_construct", bid), bool(b.get("can_construct", false)), 19, Vector2(0, 68)))
 	elif st_str == "LOCKED":
-		_btn(card, "gold", "Mở khóa công trình", 64, 232, 536, 76, dispatch_action.bind("building_unlock", bid), true, 20)
+		vb.add_child(_make_styled_button("Mở khóa công trình", "gold", dispatch_action.bind("building_unlock", bid), true, 19, Vector2(0, 68)))
 	else:
 		var cnt: int = int(prev.get("count", 1))
 		var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
 		var next_ips: String = str(prev.get("next_ips_str", ips_s))
 		var btn_txt: String = "Nâng +%d cấp (%s xu)  →  +%s" % [cnt, cost_s, next_ips] if cnt > 0 else "Chưa đủ xu (%s)" % cost_s
-		_btn(card, "green", btn_txt, 48, 232, 568, 76, dispatch_action.bind("building_upgrade_bulk", bid, upgrade_mode), bool(prev.get("can_afford", false)) and cnt > 0, 18)
+		vb.add_child(_make_styled_button(btn_txt, "green", dispatch_action.bind("building_upgrade_bulk", bid, upgrade_mode), bool(prev.get("can_afford", false)) and cnt > 0, 18, Vector2(0, 68)))
 
 	if not _toast_text.is_empty():
-		_label(card, _toast_text, 40, 314, 584, 30, 15, false)
+		vb.add_child(_make_flow_label(_toast_text, 15, HORIZONTAL_ALIGNMENT_CENTER, "386c2a" if _toast_ok else "a03a28", false))
 
 
 func _set_build_subtab(idx: int) -> void:
@@ -994,125 +1349,156 @@ func _get_decor_manager() -> Node:
 	return null
 
 
-func _render_page_1_decor_subtab(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_1_decor_subtab(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	var items: Array[Dictionary] = resort_catalog.get_all_decor_items()
 	if items.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có dữ liệu trang trí", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có dữ liệu trang trí", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
 	var dm: Node = _get_decor_manager()
-	const ROW_H: float = 148.0
-	list.custom_minimum_size = Vector2(524, float(items.size()) * ROW_H + 12.0)
-
-	for i: int in range(items.size()):
-		var item: Dictionary = items[i]
+	for item: Dictionary in items:
 		var did: String = str(item.get("id", ""))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 138)
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.get_node("Margin").add_child(row)
 
 		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(76, 76)
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture = _load_tex(str(item.get("texture_path", "")))
-		_put(list, tr, 18, y + 20, 86, 92)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tr)
 
 		var placed_cnt: int = int(dm.call("get_placed_count_for_id", did)) if (dm != null and dm.has_method("get_placed_count_for_id")) else 0
-		_label(list, str(item.get("display_name", did)), 112, y + 16, 232, 36, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		row.add_child(info)
+		info.add_child(_make_flow_label(str(item.get("display_name", did)), 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 		var tag: String = "Gắn móc mái" if bool(item.get("attach_hook", false)) else ("Không chặn đường" if not bool(item.get("blocks_nav", true)) else "Đặt trên đất")
-		_label(list, "%s • Đã đặt: %d" % [tag, placed_cnt], 112, y + 58, 236, 32, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+		info.add_child(_make_flow_label("%s • Đã đặt: %d" % [tag, placed_cnt], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 
-		_btn(list, "green", "Đặt", 354, y + 18, 152, 48, dispatch_action.bind("decor_preview", did), true, 16)
+		var bcol := VBoxContainer.new()
+		bcol.add_theme_constant_override("separation", 6)
+		bcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bcol)
+		bcol.add_child(_make_styled_button("Đặt", "green", dispatch_action.bind("decor_preview", did), true, 16, Vector2(142, 42)))
 		if placed_cnt > 0:
-			_btn(list, "gold", "Thu hồi", 354, y + 74, 152, 46, dispatch_action.bind("decor_recall", did), true, 15)
+			bcol.add_child(_make_styled_button("Thu hồi", "gold", dispatch_action.bind("decor_recall", did), true, 15, Vector2(142, 38)))
+
 	_restore_scroll(sc)
 
 
-func _render_page_2_staff(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_2_staff(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	if staff_vm.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có dữ liệu nhân viên", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có dữ liệu nhân viên", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const ROW_H: float = 154.0
-	list.custom_minimum_size = Vector2(524, float(staff_vm.size()) * ROW_H + 12.0)
 	var sm_mgr: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
-
-	for i: int in range(staff_vm.size()):
-		var s: Dictionary = staff_vm[i]
+	for s: Dictionary in staff_vm:
 		var sid: String = str(s.get("staff_id", ""))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 144)
-		_icon(list, str(STAFF_ICONS.get(sid, "friends")), 18, y + 24, 86, 88)
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
 
-		_label(list, "%s (Lv.%d)" % [str(s.get("display_name", sid)), int(s.get("level", 1))], 110, y + 14, 242, 36, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
-		_label(list, "Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 110, y + 52, 242, 32, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.get_node("Margin").add_child(row)
+
+		var av: PanelContainer = _make_panel_container("cream", 14, 4, 4)
+		av.custom_minimum_size = Vector2(82, 82)
+		av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		av.get_node("Margin").add_child(_make_icon_rect(str(STAFF_ICONS.get(sid, "friends")), 72.0))
+		row.add_child(av)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		row.add_child(info)
+		info.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), int(s.get("level", 1))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+		info.add_child(_make_flow_label("Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 		var spd_pct: int = int(round(float(s.get("speed_bonus", 0.0)) * 100.0))
 		var rev_pct: int = int(round(float(s.get("revenue_bonus", 0.0)) * 100.0))
-		_label(list, "Tốc độ +%d%% • Xu +%d%%" % [spd_pct, rev_pct], 110, y + 88, 242, 32, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
+		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%%" % [spd_pct, rev_pct], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
 
 		var upg_cost: int = int(s.get("upgrade_cost", 0))
 		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
-		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng • %s" % fmt_num(upg_cost))
-		_btn(list, "green", b_txt, 354, y + 38, 156, 66, dispatch_action.bind("staff_upgrade", sid), can_up, 17)
+		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s xu" % fmt_num(upg_cost))
+		var sb: Button = _make_styled_button(b_txt, "green", dispatch_action.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sb)
+
 	_restore_scroll(sc)
 
 
-func _render_page_3_collection(modal: Control) -> void:
+func _render_page_3_collection(body: VBoxContainer) -> void:
 	var disc: int = int(collection_vm.get("discovered", 0))
 	var tot: int = int(collection_vm.get("total", 20))
-	_label(modal, "Đã khám phá: %d / %d loài" % [disc, tot], 90, 250, 540, 34, 18)
+	body.add_child(_make_flow_label("Đã khám phá: %d / %d loài" % [disc, tot], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
-
+	var sc: ScrollContainer = _make_scroll_in(body)
 	var entries: Array = collection_vm.get("entries", [])
 	if entries.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có dữ liệu sổ khách", 0, 90, 520, 60, 21)
+		var vb: VBoxContainer = _make_scroll_list(sc, 10)
+		vb.add_child(_make_flow_label("Chưa có dữ liệu sổ khách", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const CELL_W: float = 129.0
-	const CELL_H: float = 202.0
-	var rows_cnt: int = int(ceil(float(entries.size()) / 4.0))
-	list.custom_minimum_size = Vector2(520, float(rows_cnt) * CELL_H + 16.0)
+	var mc := MarginContainer.new()
+	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mc.add_theme_constant_override("margin_right", 6)
+	mc.add_theme_constant_override("margin_bottom", 12)
+	sc.add_child(mc)
 
-	for i: int in range(entries.size()):
-		var a: Dictionary = entries[i] as Dictionary
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	mc.add_child(grid)
+
+	for entry_v: Variant in entries:
+		var a: Dictionary = entry_v as Dictionary
 		var sp_id: String = str(a.get("species_id", ""))
 		var found: bool = bool(a.get("discovered", false))
 		var visits: int = int(a.get("total_visits", 0))
 		var claimed: bool = bool(a.get("reward_claimed", false))
-		var x: float = 4.0 + float(i % 4) * CELL_W
-		var y: float = float(floori(float(i) / 4.0)) * CELL_H
 
-		_skin(list, "avatar", x, y, 122, 122)
-		_icon(list, sp_id if found else "leaf", x + 15, y + 12, 92, 94)
+		var tile: PanelContainer = _make_panel_container("paper", 14, 6, 8)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(tile)
+
+		var tvb := VBoxContainer.new()
+		tvb.add_theme_constant_override("separation", 4)
+		tile.get_node("Margin").add_child(tvb)
+
+		var ico: TextureRect = _make_icon_rect(sp_id if found else "leaf", 86.0)
+		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tvb.add_child(ico)
+
 		var disp: String = str(a.get("display_name", sp_id.capitalize())) if found else "???"
-		_label(list, disp, x, y + 120, 122, 26, 14)
-		_label(list, "%d lượt" % visits if found else "Chưa gặp", x, y + 144, 122, 22, 13)
+		tvb.add_child(_make_flow_label(disp, 14, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+		tvb.add_child(_make_flow_label("%d lượt" % visits if found else "Chưa gặp", 13, HORIZONTAL_ALIGNMENT_CENTER, "7a5538", false))
 		if found and not claimed:
-			_btn(list, "gold", "Nhận", x + 12, y + 166, 98, 32, dispatch_action.bind("collection_claim", sp_id), true, 14)
+			tvb.add_child(_make_styled_button("Nhận", "gold", dispatch_action.bind("collection_claim", sp_id), true, 14, Vector2(0, 32)))
+
 	_restore_scroll(sc)
 
 
-func _render_page_4_quests(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_4_quests(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	var combined: Array[Dictionary] = []
 	for dq: Variant in quests_vm.get("daily", []):
@@ -1129,148 +1515,170 @@ func _render_page_4_quests(modal: Control) -> void:
 			combined.append(c)
 
 	if combined.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có nhiệm vụ nào", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có nhiệm vụ nào", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const ROW_H: float = 152.0
-	list.custom_minimum_size = Vector2(524, float(combined.size()) * ROW_H + 12.0)
-	for i: int in range(combined.size()):
-		var q: Dictionary = combined[i]
+	for q: Dictionary in combined:
 		var qid: String = str(q.get("id", ""))
 		var cat: String = str(q.get("_cat", "daily"))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 142)
-		_icon(list, "quest" if cat == "daily" else "calendar", 18, y + 26, 80, 82)
-		_label(list, "[%s] %s" % [str(q["_tag"]), str(q.get("title", qid))], 106, y + 14, 246, 52, 16, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.get_node("Margin").add_child(row)
+
+		row.add_child(_make_icon_rect("quest" if cat == "daily" else "calendar", 68.0))
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		row.add_child(info)
+		info.add_child(_make_flow_label("[%s] %s" % [str(q["_tag"]), str(q.get("title", qid))], 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 		var prog: int = int(q.get("progress", 0))
 		var targ: int = maxi(1, int(q.get("target", 1)))
 		var r_c: int = int(q.get("reward_coins", 0))
 		var r_g: int = int(q.get("reward_gems", 0))
-		_label(list, "%d / %d  •  +%s xu +%d gem" % [prog, targ, fmt_num(r_c), r_g], 106, y + 80, 246, 36, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+		info.add_child(_make_flow_label("%d / %d  •  +%s xu +%d gem" % [prog, targ, fmt_num(r_c), r_g], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 
 		var done: bool = bool(q.get("completed", false))
 		var claimed: bool = bool(q.get("claimed", false))
 		var act_code: String = "quest_daily_claim" if cat == "daily" else "quest_prog_claim"
-		if claimed:
-			_btn(list, "gold", "Đã nhận", 356, y + 38, 152, 64, Callable(), false, 16)
-		elif done:
-			_btn(list, "green", "Nhận", 356, y + 38, 152, 64, dispatch_action.bind(act_code, qid), true, 18)
-		else:
-			_btn(list, "gold", "%d%%" % int(round(100.0 * float(prog) / float(targ))), 356, y + 38, 152, 64, Callable(), false, 16)
+		var b_lbl: String = "Đã nhận" if claimed else ("Nhận" if done else "%d%%" % int(round(100.0 * float(prog) / float(targ))))
+		var b_skin: String = "green" if (done and not claimed) else "gold"
+		var qb: Button = _make_styled_button(b_lbl, b_skin, dispatch_action.bind(act_code, qid), done and not claimed, 16, Vector2(138, 60))
+		qb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(qb)
+
 	_restore_scroll(sc)
 
 
-func _render_page_5_achievements(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_5_achievements(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	var achs: Array = quests_vm.get("achievements", [])
 	if achs.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có thành tựu nào", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có thành tựu nào", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const ROW_H: float = 152.0
-	list.custom_minimum_size = Vector2(524, float(achs.size()) * ROW_H + 12.0)
-	for i: int in range(achs.size()):
-		var a: Dictionary = achs[i] as Dictionary
+	for a_v: Variant in achs:
+		var a: Dictionary = a_v as Dictionary
 		var aid: String = str(a.get("id", ""))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 142)
-		_icon(list, "trophy", 18, y + 26, 80, 82)
-		_label(list, str(a.get("title", aid)), 106, y + 14, 246, 52, 16, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.get_node("Margin").add_child(row)
+
+		row.add_child(_make_icon_rect("trophy", 68.0))
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		row.add_child(info)
+		info.add_child(_make_flow_label(str(a.get("title", aid)), 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 		var prog: int = int(a.get("progress", 0))
 		var targ: int = maxi(1, int(a.get("target", 1)))
-		_label(list, "%s / %s  •  +%s xu +%d gem" % [fmt_num(prog), fmt_num(targ), fmt_num(int(a.get("reward_coins", 0))), int(a.get("reward_gems", 0))], 106, y + 80, 246, 36, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
+		info.add_child(_make_flow_label("%s / %s  •  +%s xu +%d gem" % [fmt_num(prog), fmt_num(targ), fmt_num(int(a.get("reward_coins", 0))), int(a.get("reward_gems", 0))], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 
 		var done: bool = bool(a.get("completed", false))
 		var claimed: bool = bool(a.get("claimed", false))
-		if claimed:
-			_btn(list, "gold", "Đã nhận", 356, y + 38, 152, 64, Callable(), false, 16)
-		elif done:
-			_btn(list, "green", "Nhận", 356, y + 38, 152, 64, dispatch_action.bind("achievement_claim", aid), true, 18)
-		else:
-			_btn(list, "gold", "%d%%" % int(round(100.0 * float(prog) / float(targ))), 356, y + 38, 152, 64, Callable(), false, 16)
+		var b_lbl: String = "Đã nhận" if claimed else ("Nhận" if done else "%d%%" % int(round(100.0 * float(prog) / float(targ))))
+		var b_skin: String = "green" if (done and not claimed) else "gold"
+		var ab: Button = _make_styled_button(b_lbl, b_skin, dispatch_action.bind("achievement_claim", aid), done and not claimed, 16, Vector2(138, 60))
+		ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ab)
+
 	_restore_scroll(sc)
 
 
-func _render_page_6_offline(modal: Control) -> void:
-	_icon(modal, "gift", 256, 310, 208, 208)
+func _render_page_6_offline(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var vb: VBoxContainer = _make_scroll_list(sc, 16)
+
+	var gift_ico: TextureRect = _make_icon_rect("gift", 176.0)
+	gift_ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(gift_ico)
+
 	var eligible: bool = bool(offline_vm.get("eligible", false))
 	var claimed: bool = bool(offline_vm.get("claimed", false))
 	if not eligible or claimed:
-		_label(modal, "Chưa có thu nhập vắng mặt", 90, 560, 540, 54, 24)
-		_label(modal, "Khu nghỉ dưỡng vẫn tiếp tục hoạt động tối đa 8 giờ khi bạn vắng mặt.", 96, 622, 528, 86, 18, false, HORIZONTAL_ALIGNMENT_CENTER, true)
+		vb.add_child(_make_flow_label("Chưa có thu nhập vắng mặt", 24, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+		vb.add_child(_make_flow_label("Khu nghỉ dưỡng vẫn tiếp tục hoạt động tối đa 8 giờ khi bạn vắng mặt.", 18, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
 		return
 
 	var elapsed_s: int = int(offline_vm.get("clamped_elapsed_sec", 0))
 	var coins_str: String = str(offline_vm.get("estimated_coins_str", fmt_num(int(offline_vm.get("estimated_coins", 0)))))
 	var ips_str: String = str(offline_vm.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
-	_label(modal, "Vắng mặt: %s" % fmt_duration_vn(elapsed_s), 90, 540, 540, 44, 23)
-	_label(modal, "Thu nhập tích lũy: +%s xu" % coins_str, 90, 592, 540, 50, 26)
-	_label(modal, "Tốc độ làng: +%s (60%% khi vắng mặt)" % ips_str, 90, 650, 540, 38, 17)
-	_btn(modal, "green", "Nhận • %s xu" % coins_str, 180, 754, 360, 84, dispatch_action.bind("offline_claim", "offline"), true, 22)
+	var card: PanelContainer = _make_panel_container("paper", 16, 18, 16)
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 10)
+	card.get_node("Margin").add_child(cvb)
+	cvb.add_child(_make_flow_label("Vắng mặt: %s" % fmt_duration_vn(elapsed_s), 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	cvb.add_child(_make_flow_label("Thu nhập tích lũy: +%s xu" % coins_str, 24, HORIZONTAL_ALIGNMENT_CENTER, "386c2a", false))
+	cvb.add_child(_make_flow_label("Tốc độ làng: +%s (60%% khi vắng mặt)" % ips_str, 16, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
+	vb.add_child(card)
+
+	var claim_btn: Button = _make_styled_button("Nhận • %s xu" % coins_str, "green", dispatch_action.bind("offline_claim", "offline"), true, 21, Vector2(360, 74))
+	claim_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(claim_btn)
 
 
-func _render_page_7_settings(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_7_settings(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
-	const ROW_H: float = 114.0
-	list.custom_minimum_size = Vector2(524, 9.0 * ROW_H + 16.0)
-
-	# Row 0: Music Volume Slider
-	_render_slider_row(list, 0, "Nhạc nền", float(settings_vm.get("music_volume", 1.0)), "setting_music")
-	# Row 1: SFX Volume Slider
-	_render_slider_row(list, 1, "Âm thanh hiệu ứng", float(settings_vm.get("sfx_volume", 1.0)), "setting_sfx")
-	# Row 2: Ambience Volume Slider
-	_render_slider_row(list, 2, "Môi trường tự nhiên", float(settings_vm.get("ambience_volume", 1.0)), "setting_ambience")
-	# Row 3: Master Mute Toggle
-	_render_toggle_row(list, 3, "Tắt toàn bộ âm thanh", "Bật" if bool(settings_vm.get("muted", false)) else "Tắt", "setting_muted")
-	# Row 4: Graphics Quality
+	_add_slider_row(list, "Nhạc nền", float(settings_vm.get("music_volume", 1.0)), "setting_music")
+	_add_slider_row(list, "Âm thanh hiệu ứng", float(settings_vm.get("sfx_volume", 1.0)), "setting_sfx")
+	_add_slider_row(list, "Môi trường tự nhiên", float(settings_vm.get("ambience_volume", 1.0)), "setting_ambience")
+	_add_toggle_row(list, "Tắt toàn bộ âm thanh", "Bật" if bool(settings_vm.get("muted", false)) else "Tắt", "setting_muted")
 	var q_map: Dictionary = {"HIGH": "Cao", "MEDIUM": "Trung bình", "LOW": "Thấp"}
-	_render_toggle_row(list, 4, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
-	# Row 5: FPS Limit
-	_render_toggle_row(list, 5, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
-	# Row 6: Language
+	_add_toggle_row(list, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
+	_add_toggle_row(list, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
 	var l_map: Dictionary = {"vi": "Tiếng Việt", "en": "English", "ja": "日本語"}
-	_render_toggle_row(list, 6, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "en")), "English")), "setting_language")
-	# Row 7: Vibration
-	_render_toggle_row(list, 7, "Rung phản hồi", "Bật" if bool(settings_vm.get("vibration_enabled", true)) else "Tắt", "setting_vibration")
-	# Row 8: Reduced Motion
-	_render_toggle_row(list, 8, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
+	_add_toggle_row(list, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "en")), "English")), "setting_language")
+	_add_toggle_row(list, "Rung phản hồi", "Bật" if bool(settings_vm.get("vibration_enabled", true)) else "Tắt", "setting_vibration")
+	_add_toggle_row(list, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
 
 	_restore_scroll(sc)
 
 
-func _render_slider_row(list: Control, idx: int, title: String, val: float, action: String) -> void:
-	var y: float = float(idx) * 114.0
-	_skin(list, "paper", 0, y, 524, 104)
-	_label(list, "%s (%d%%)" % [title, int(round(val * 100.0))], 24, y + 12, 300, 36, 18, false, HORIZONTAL_ALIGNMENT_LEFT)
+func _add_slider_row(list: VBoxContainer, title: String, val: float, action: String) -> void:
+	var card: PanelContainer = _make_panel_container("paper", 16, 16, 12)
+	list.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	card.get_node("Margin").add_child(vb)
+	vb.add_child(_make_flow_label("%s (%d%%)" % [title, int(round(val * 100.0))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 	var sl := HSlider.new()
 	sl.min_value = 0.0
 	sl.max_value = 1.0
 	sl.step = 0.05
 	sl.value = clampf(val, 0.0, 1.0)
-	_put(list, sl, 26, y + 54, 470, 36)
+	sl.custom_minimum_size = Vector2(0, 32)
 	sl.mouse_filter = Control.MOUSE_FILTER_STOP
 	sl.drag_ended.connect(func(_changed: bool) -> void: dispatch_action(action, action, sl.value))
+	vb.add_child(sl)
 
 
-func _render_toggle_row(list: Control, idx: int, title: String, btn_text: String, action: String) -> void:
-	var y: float = float(idx) * 114.0
-	_skin(list, "paper", 0, y, 524, 104)
-	_label(list, title, 24, y + 26, 300, 52, 19, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_btn(list, "gold", btn_text, 344, y + 20, 162, 62, dispatch_action.bind(action, action), true, 17)
+func _add_toggle_row(list: VBoxContainer, title: String, btn_text: String, action: String) -> void:
+	var card: PanelContainer = _make_panel_container("paper", 16, 16, 12)
+	list.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.get_node("Margin").add_child(row)
+	var lbl: Label = _make_flow_label(title, 18, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+	row.add_child(_make_styled_button(btn_text, "gold", dispatch_action.bind(action, action), true, 16, Vector2(158, 52)))
 
 
-func _render_guided_tutorial_banner(p: Control) -> void:
-	## Bear Receptionist guided first-time banner using official UI artwork (non-blocking, never covers targets).
+func _render_guided_tutorial_banner(p: Control, above_quick_bar: bool = true) -> void:
+	## Bear Receptionist guided first-time banner using official UI artwork (never overlaps Quick Upgrade or bottom bar!).
 	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
 	if tut == null or not tut.has_method("get_step_meta"):
 		return
@@ -1278,72 +1686,127 @@ func _render_guided_tutorial_banner(p: Control) -> void:
 	var step_idx: int = int(tutorial_vm.get("step", 0))
 	var hl_nav: int = int(meta.get("highlight_nav", -1))
 
-	# Highlight target bottom nav button cleanly without blocking clicks
 	if hl_nav >= 0 and hl_nav < 5:
 		var hx: float = 15.0 + 139.0 * float(hl_nav)
 		var ring: Control = _skin(p, "gold", hx - 4, 1104, 143, 18)
 		_label(ring, "▼", 0, -4, 143, 22, 15, false)
 
-	# Cozy Bear Receptionist speech card positioned safely above bottom bar (y=918..1084)
-	_skin(p, "paper", 26, 916, 668, 174)
-	_skin(p, "avatar", 38, 938, 122, 122)
-	_icon(p, "bear", 50, 948, 98, 98)
-	_label(p, "Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 168, 926, 360, 32, 16, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_label(p, str(meta.get("text", "")), 168, 958, 496, 68, 16, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var banner_y: float = 804.0 if above_quick_bar else 916.0
+	var card := PanelContainer.new()
+	card.name = "TutorialBanner"
+	card.position = Vector2(20, banner_y)
+	card.size = Vector2(680, 174)
+	card.add_theme_stylebox_override("panel", _make_box_style("paper", 18))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	p.add_child(card)
 
-	var can_next: bool = bool(meta.get("can_manual_next", false))
-	if can_next:
-		_btn(p, "green", "Tiếp tục", 374, 1030, 150, 46, dispatch_action.bind("tutorial_next", "next"), true, 16)
-	_btn(p, "gold", "Bỏ qua", 534, 1030, 134, 46, dispatch_action.bind("tutorial_skip", "skip"), true, 15)
+	var mc := MarginContainer.new()
+	mc.add_theme_constant_override("margin_left", 14)
+	mc.add_theme_constant_override("margin_right", 14)
+	mc.add_theme_constant_override("margin_top", 12)
+	mc.add_theme_constant_override("margin_bottom", 12)
+	card.add_child(mc)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	mc.add_child(row)
+
+	var av: PanelContainer = _make_panel_container("cream", 18, 6, 6)
+	av.custom_minimum_size = Vector2(106, 106)
+	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	av.get_node("Margin").add_child(_make_icon_rect("bear", 92.0))
+	row.add_child(av)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 6)
+	row.add_child(col)
+	col.add_child(_make_flow_label("Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 16, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+	var txt_lbl: Label = _make_flow_label(str(meta.get("text", "")), 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true)
+	txt_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(txt_lbl)
+
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_END
+	brow.add_theme_constant_override("separation", 10)
+	col.add_child(brow)
+	if bool(meta.get("can_manual_next", false)):
+		brow.add_child(_make_styled_button("Tiếp tục", "green", dispatch_action.bind("tutorial_next", "next"), true, 15, Vector2(142, 42)))
+	brow.add_child(_make_styled_button("Bỏ qua", "gold", dispatch_action.bind("tutorial_skip", "skip"), true, 15, Vector2(126, 42)))
 
 
-func _render_page_8_tutorial(modal: Control) -> void:
+func _render_page_8_tutorial(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var vb: VBoxContainer = _make_scroll_list(sc, 16)
+
 	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
 	var meta: Dictionary = tut.call("get_step_meta") as Dictionary if (tut != null and tut.has_method("get_step_meta")) else {}
 	var step_idx: int = clampi(int(tutorial_vm.get("step", 0)), 0, 9)
 	var done: bool = bool(tutorial_vm.get("completed", false))
-	_icon(modal, "bear", 220, 298, 280, 260)
-	_label(modal, "Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 90, 566, 540, 38, 18)
-	_label(modal, str(meta.get("text", "Chào mừng bạn đến với Yumori!")), 86, 612, 548, 146, 21, false, HORIZONTAL_ALIGNMENT_CENTER, true)
+
+	var bear_ico: TextureRect = _make_icon_rect("bear", 200.0)
+	bear_ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(bear_ico)
+
+	vb.add_child(_make_flow_label("Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 19, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", false))
+	var card: PanelContainer = _make_panel_container("paper", 16, 18, 16)
+	card.get_node("Margin").add_child(_make_flow_label(str(meta.get("text", "Chào mừng bạn đến với Yumori!")), 20, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", true))
+	vb.add_child(card)
+
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 16)
+	vb.add_child(brow)
 	if done:
-		_btn(modal, "green", "Đóng", 214, 800, 292, 78, show_page.bind(-1), true, 22)
+		brow.add_child(_make_styled_button("Đóng", "green", show_page.bind(-1), true, 20, Vector2(260, 68)))
 	else:
-		_btn(modal, "green", "Tiếp tục", 120, 800, 232, 78, dispatch_action.bind("tutorial_next", "next"), true, 21)
-		_btn(modal, "gold", "Bỏ qua", 374, 800, 224, 78, dispatch_action.bind("tutorial_skip", "skip"), true, 21)
+		brow.add_child(_make_styled_button("Tiếp tục", "green", dispatch_action.bind("tutorial_next", "next"), true, 20, Vector2(220, 68)))
+		brow.add_child(_make_styled_button("Bỏ qua", "gold", dispatch_action.bind("tutorial_skip", "skip"), true, 20, Vector2(210, 68)))
 
 
-func _render_page_9_zones(modal: Control) -> void:
-	var sc: ScrollContainer = _make_scroll(modal)
-	var list := Control.new()
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
-	sc.add_child(list)
+func _render_page_9_zones(body: VBoxContainer) -> void:
+	var sc: ScrollContainer = _make_scroll_in(body)
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
 	if zones_vm.is_empty():
-		list.custom_minimum_size = Vector2(520, 240)
-		_label(list, "Chưa có dữ liệu khu vực", 0, 90, 520, 60, 21)
+		list.add_child(_make_flow_label("Chưa có dữ liệu khu vực", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
-	const ROW_H: float = 152.0
-	list.custom_minimum_size = Vector2(524, float(zones_vm.size()) * ROW_H + 12.0)
-	for i: int in range(zones_vm.size()):
-		var z: Dictionary = zones_vm[i]
+	for z: Dictionary in zones_vm:
 		var zid: String = str(z.get("zone_id", ""))
 		var unlocked: bool = bool(z.get("unlocked", false))
 		var can_u: bool = bool(z.get("can_unlock", false))
-		var y: float = float(i) * ROW_H
-		_skin(list, "paper", 0, y, 524, 142)
-		_icon(list, "map", 18, y + 26, 80, 82)
-		_label(list, str(z.get("display_name", zid)), 106, y + 16, 244, 46, 17, false, HORIZONTAL_ALIGNMENT_LEFT, true)
+
+		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.get_node("Margin").add_child(row)
+
+		row.add_child(_make_icon_rect("map", 68.0))
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		row.add_child(info)
+		info.add_child(_make_flow_label(str(z.get("display_name", zid)), 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 
 		if unlocked:
-			_label(list, "Đang hoạt động", 106, y + 76, 244, 34, 15, false, HORIZONTAL_ALIGNMENT_LEFT)
-			_btn(list, "gold", "Đã mở", 356, y + 38, 152, 64, Callable(), false, 16)
+			info.add_child(_make_flow_label("Đang hoạt động", 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+			var ub: Button = _make_styled_button("Đã mở", "gold", Callable(), false, 16, Vector2(142, 60))
+			ub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(ub)
 		else:
 			var req_lvl: int = int(z.get("unlock_resort_level", 1))
 			var req_g: int = int(z.get("required_guests_served", 0))
 			var cost: int = int(z.get("unlock_cost_coins", 0))
-			_label(list, "Cấp %d • %d khách • %s xu" % [req_lvl, req_g, fmt_num(cost)], 106, y + 76, 244, 36, 14, false, HORIZONTAL_ALIGNMENT_LEFT)
-			_btn(list, "green", "Mở • %s" % fmt_num(cost), 356, y + 38, 152, 64, dispatch_action.bind("zone_unlock", zid), can_u, 16)
+			info.add_child(_make_flow_label("Cấp %d • %d khách • %s xu" % [req_lvl, req_g, fmt_num(cost)], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+			var ub2: Button = _make_styled_button("Mở\n%s" % fmt_num(cost), "green", dispatch_action.bind("zone_unlock", zid), can_u, 15, Vector2(142, 60))
+			ub2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(ub2)
+
 	_restore_scroll(sc)
 
 

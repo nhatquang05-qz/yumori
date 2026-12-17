@@ -47,6 +47,7 @@ var _active_tub_bathers: Dictionary = {}      # guest_id -> { animal, base_pos, 
 var _reception_2: ReceptionBooth3D = null
 var _journey_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _nav_rebake_queued: bool = false
+var _demand_sync_timer: float = 0.0
 
 ## Measured 10-vertex irregular interior turquoise water polygon of koi_pond.png (in KoiPond_A2/Visuals XZ space, safe margin from rocks & lily pads)
 const _KOI_WATER_POLY: PackedVector2Array = [
@@ -56,15 +57,16 @@ const _KOI_WATER_POLY: PackedVector2Array = [
 	Vector2(-0.82, 0.36),
 ]
 
-## Species-aware Bamboo Tub soaking offsets (in PrivateBath/Visuals local space, strictly between Back z=-0.16 & Front Rim z=+0.20)
+## Species-aware Bamboo Tub soaking offsets (in PrivateBath/Visuals local space, strictly between Back z=-0.16 & Front Rim z=+0.20).
+## Fine-tuned slightly upward so head & upper chest remain comfortably visible above the water while front cedar rim occludes lower body.
 const _TUB_SPECIES_OFFSETS: Dictionary = {
-	"capybara": Vector3(0.0, 0.70, 0.02),
-	"rabbit":   Vector3(0.0, 0.78, 0.02),
-	"otter":    Vector3(0.0, 0.74, 0.02),
-	"tanuki":   Vector3(0.0, 0.76, 0.02),
-	"shiba":    Vector3(0.0, 0.78, 0.02),
-	"cat":      Vector3(0.0, 0.80, 0.02),
-	"bear":     Vector3(0.0, 0.68, 0.02),
+	"capybara": Vector3(0.0, 0.84, 0.02),
+	"rabbit":   Vector3(0.0, 0.90, 0.02),
+	"otter":    Vector3(0.0, 0.88, 0.02),
+	"tanuki":   Vector3(0.0, 0.89, 0.02),
+	"shiba":    Vector3(0.0, 0.91, 0.02),
+	"cat":      Vector3(0.0, 0.92, 0.02),
+	"bear":     Vector3(0.0, 0.82, 0.02),
 }
 
 
@@ -130,6 +132,10 @@ func _process(delta: float) -> void:
 	_koi_time += dt
 	_update_swimming_koi()
 	_update_tub_bather_bob()
+	_demand_sync_timer += dt
+	if _demand_sync_timer >= 2.0:
+		_demand_sync_timer = 0.0
+		_sync_progression_guest_demand()
 
 
 func _make_guest(species: String) -> HybridAnimal3D:
@@ -283,9 +289,10 @@ func _build_slice_layout_mask() -> ImageTexture:
 		[_uv_to_world(-4.8, 0.2), _uv_to_world(-6.2, -1.8), 1.45], # West Bridge Exit -> Onsen Waiting Area
 		# Route 3 (East Loop): Reception -> Koi Pond -> Tea #1 -> East Garden -> East Bridge -> Wellness & Inn #2!
 		[_uv_to_world(-0.6, 15.6), _uv_to_world(5.2, 16.8), 1.40], # Forecourt -> Koi Pond Bench
-		# Relocated Open South-East Village Exit Boulevard (100% clear of gate, rocks, and waterfall!)
-		[_uv_to_world(0.6, 17.0), _uv_to_world(4.6, 19.8), 1.55],
-		[_uv_to_world(4.6, 19.8), _uv_to_world(4.6, 23.0), 1.55],
+		# Relocated Open South-East Village Exit Plaza & Departure Avenue (100% clear of waterfall, rocks, gate & queues!)
+		[_uv_to_world(-0.6, 15.6), _uv_to_world(4.0, 18.0), 1.75],
+		[_uv_to_world(5.2, 16.8), _uv_to_world(4.0, 18.0), 1.65],
+		[_uv_to_world(4.0, 18.0), _uv_to_world(4.2, 21.2), 1.65],
 		[_uv_to_world(5.2, 16.8), _uv_to_world(10.0, 13.6), 1.35], # Koi Pond -> East Welcome Desk (Reception #2)
 		[_uv_to_world(3.6, 8.0), _uv_to_world(10.0, 7.6), 1.35], # Tea #1 -> East Tea #2 Promenade
 		[_uv_to_world(10.0, 13.6), _uv_to_world(10.0, 7.6), 1.35], # Reception #2 -> East Tea #2
@@ -402,8 +409,8 @@ func _build_landscape() -> void:
 	var sakura_specs: Array[Dictionary] = [
 		{"pos": Vector3(-5.2, 0.0, -3.4),  "scale": 1.00, "carve": 0.90}, # Hero Onsen Sakura
 		{"pos": Vector3(-14.6, 0.0, -7.8), "scale": 0.98, "carve": 0.90}, # NW Sakura Grove
-		{"pos": Vector3(-9.2, 0.0, 18.2),  "scale": 0.94, "carve": 0.85}, # SW Meadow Sakura
-		{"pos": Vector3(14.8, 0.0,  8.6),  "scale": 0.98, "carve": 0.85}, # East Tea Garden Sakura
+		{"pos": Vector3(-15.6, 0.0, 19.6), "scale": 0.94, "carve": 0.85}, # SW Meadow Sakura (clear of shops!)
+		{"pos": Vector3(16.6, 0.0,  8.8),  "scale": 0.96, "carve": 0.85}, # East Tea Garden Sakura (clear of Tea #2!)
 	]
 	for spec: Dictionary in sakura_specs:
 		_add_sakura_tree(garden, spec["pos"] as Vector3, float(spec["scale"]), float(spec["carve"]))
@@ -464,8 +471,9 @@ func _build_landscape() -> void:
 		var pp_card := ConceptArt.card(garden, "terrain/path_patch", 2.6, ppath, Vector2(0.5, 0.5))
 		pp_card.rotation.x = -PI * 0.5
 
-	var creek_p := ConceptArt.card(garden, "terrain/creek_patch", 2.4, Vector3(-11.8, 0.032, 4.2), Vector2(0.5, 0.5))
+	var creek_p := ConceptArt.card(garden, "terrain/creek_patch", 1.8, Vector3(6.2, 0.022, -7.8), Vector2(0.5, 0.5))
 	creek_p.rotation.x = -PI * 0.5
+	ConceptArt.card(garden, "garden/stump", 1.05, Vector3(-13.2, 0.0, 17.6))
 
 	for foot: Vector3 in [
 		Vector3(-5.6, 0, 4.9), Vector3(3.9, 0, 3.4), Vector3(-2.6, 0, -6.8), Vector3(7.4, 0, 10.6),
@@ -474,8 +482,10 @@ func _build_landscape() -> void:
 	]:
 		ConceptArt.card(garden, "terrain/azalea", 1.35, foot)
 
-	# Waterfall rocks & animated water sheet at (6.2, -8.4)
+	# Waterfall rocks & animated water sheet at (6.2, -8.4) with real collision & NavMesh carve so guests never walk through rocks!
 	ConceptArt.card(garden, "water/falls_rocks_static", 4.6, Vector3(6.25, 0, -8.55))
+	ConceptArt.blocker(garden, "WaterfallRocksCollision", Vector3(6.25, 1.0, -8.55), Vector3(3.6, 2.0, 2.2))
+	_register_uv_obstacle(6.25, -8.55, 2.25)
 	var falls := ConceptArt.card(garden, "water/falls_sheet", 3.6, Vector3(6.2, 0.09, -8.15))
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/living_artwork/living_water_25d.gdshader")
@@ -516,18 +526,18 @@ func _build_landscape() -> void:
 	_build_bathhouse_details()
 	_build_ryokan_inn("guest_house", "RyokanInn_A2", Vector2(-6.2, -13.4), Vector2(-6.2, -10.4), true)
 	_build_private_bamboo_bath("private_bath", "PrivateBath_A2", Vector2(-0.4, -12.4), Vector2(-0.4, -9.8), true)
-	_build_souvenir_stall("souvenir_shop", "SouvenirShop_A2", Vector2(-6.8, 13.8), Vector2(-6.8, 16.0), true)
+	_build_souvenir_stall("souvenir_shop", "SouvenirShop_A2", Vector2(-6.8, 13.8), Vector2(-6.8, 16.2), true)
 
 	# 10 Expansion Multi-Instance Facility Sites (plot markers until unlocked -> instant full A2 facility!)
 	_build_reception_secondary("reception_2", "ReceptionDesk2_A2", Vector2(10.4, 11.4), Vector2(10.0, 13.8))
 	_build_onsen_secondary("main_onsen_2", "MapleOnsen2_A2", Vector2(-11.8, -3.8), Vector2(-10.8, -1.2))
 	_build_private_bamboo_bath("private_bath_2", "PrivateBath2_A2", Vector2(3.6, -11.4), Vector2(3.6, -8.8), false)
 	_build_private_bamboo_bath("private_bath_3", "PrivateBath3_A2", Vector2(-10.8, -10.4), Vector2(-10.6, -7.8), false)
-	_build_ramen_secondary("food_stall_2", "RamenStall2_A2", Vector2(-10.6, 9.4), Vector2(-10.2, 11.8))
-	_build_tea_secondary("tea_house_2", "TeaGazebo2_A2", Vector2(11.4, 5.4), Vector2(10.2, 7.6))
-	_build_souvenir_stall("souvenir_shop_2", "SouvenirShop2_A2", Vector2(-12.4, 15.2), Vector2(-11.8, 17.4), false)
-	_build_massage_pavilion("massage_house", "MassageHouse_A2", Vector2(11.6, -2.4), Vector2(10.4, -0.4))
-	_build_massage_pavilion("massage_house_2", "MassageHouse2_A2", Vector2(13.6, 1.6), Vector2(11.6, 2.4))
+	_build_ramen_secondary("food_stall_2", "RamenStall2_A2", Vector2(-10.6, 8.8), Vector2(-10.2, 11.6))
+	_build_tea_secondary("tea_house_2", "TeaGazebo2_A2", Vector2(11.4, 5.4), Vector2(10.2, 7.8))
+	_build_shrine_charms_shop("souvenir_shop_2", "SouvenirShop2_A2", Vector2(-12.4, 14.8), Vector2(-12.0, 17.4))
+	_build_massage_pavilion("massage_house", "MassageHouse_A2", Vector2(11.4, -2.6), Vector2(10.2, -0.4))
+	_build_massage_pavilion("massage_house_2", "MassageHouse2_A2", Vector2(14.0, 1.8), Vector2(11.8, 2.8))
 	_build_ryokan_inn("guest_house_2", "RyokanInn2_A2", Vector2(12.6, -9.6), Vector2(12.0, -6.8), false)
 
 	# Landmarks & Scenic Areas (including East Garden across Bridge_East_Wood!)
@@ -747,6 +757,8 @@ func _add_facility_staff_sprite(vis: Node3D, species_id: String, local_pos: Vect
 
 
 func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2, starter: bool) -> void:
+	## Complete Village Souvenirs boutique: raised veranda deck, twin stocked craft shelves,
+	## wooden counter, sakura noren, hanging lantern, wind chime, craft displays, and Tanuki shopkeeper!
 	var root_n := Node3D.new()
 	root_n.name = node_name
 	root_n.position = _uv_to_world(uv_pos.x, uv_pos.y, 0.0)
@@ -758,18 +770,98 @@ func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entr
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "building/reception_roof", 4.1, Vector3(0.0, 0.0, -0.22))
-	_add_facility_staff_sprite(vis, "tanuki", Vector3(0.0, 0.32, 0.05))
-	var desk := ConceptArt.card(vis, "building/reception_desk", 4.1 * 0.64, Vector3(0.0, 0.0, 0.56))
-	desk.scale.y = 0.72
-	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.75, 0.72), Vector3(-0.75, 1.72, 0.35), true)
-	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.75, 0.72), Vector3( 0.75, 1.72, 0.35), true)
-	ConceptArt.card(vis, "building/basket", 0.74, Vector3(-1.35, 0.0, 0.72))
-	ConceptArt.card(vis, "garden/yuzu", 0.56, Vector3(1.30, 0.0, 0.74))
-	ConceptArt.card(vis, "garden/towel", 0.52, Vector3(0.70, 0.0, 0.85))
-	ConceptArt.blocker(vis, "SouvenirFootprint", Vector3(0.0, 0.9, 0.0), Vector3(2.8, 1.8, 1.5))
+	var deck := ConceptArt.card(vis, "ramen/ramen_floor", 4.35, Vector3(0.0, 0.028, 1.02), Vector2(0.5, 0.88))
+	deck.rotation.x = -PI * 0.5
+	deck.scale.y = 1.48
+	ConceptArt.card(vis, "building/shelves", 1.55, Vector3(-1.18, 0.04, -1.16))
+	ConceptArt.card(vis, "building/shelves", 1.55, Vector3( 1.18, 0.04, -1.16))
+	ConceptArt.card(vis, "building/basket", 0.56, Vector3(-1.30, 0.62, -1.06))
+	ConceptArt.card(vis, "garden/towel", 0.44, Vector3(-0.92, 1.02, -1.06))
+	ConceptArt.card(vis, "food/tea_tray", 0.48, Vector3(1.12, 0.64, -1.06))
+	ConceptArt.card(vis, "garden/yuzu", 0.42, Vector3(1.42, 1.02, -1.06))
+	_add_facility_staff_sprite(vis, "tanuki", Vector3(0.0, 0.08, -0.20))
+	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 3.65, Vector3(0.0, 0.04, 0.54), Vector2(0.5, 0.92))
+	counter.scale.y = 0.52
+	ConceptArt.card(vis, "building/basket", 0.64, Vector3(-1.26, 0.68, 0.58))
+	ConceptArt.card(vis, "garden/yuzu", 0.46, Vector3( 1.12, 0.70, 0.58))
+	ConceptArt.card(vis, "garden/towel", 0.48, Vector3( 0.45, 0.68, 0.58))
+	ConceptArt.card(vis, "building/reception_roof", 4.65, Vector3(0.0, 0.0, 0.22))
+	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.72, 0.72), Vector3(-0.78, 2.02, 0.42), true)
+	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.72, 0.72), Vector3( 0.78, 2.02, 0.42), true)
+	var lantern := HingedMechanism3D.new()
+	lantern.name = "SouvenirLantern"
+	lantern.mode = HingedMechanism3D.Mode.LANTERN
+	lantern.axis = Vector3.BACK
+	lantern.radians_per_sec = 1.1
+	lantern.reach_degrees = 4.2
+	lantern.position = Vector3(-1.85, 2.28, 0.46)
+	vis.add_child(lantern)
+	ConceptArt.card(lantern, "building/lantern_hanging", 0.64, Vector3.ZERO, Vector2(0.5, 0.04))
+	ConceptArt.card(vis, "garden/bucket", 0.54, Vector3(1.88, 0.0, 0.74))
+	ConceptArt.blocker(vis, "SouvenirFootprint", Vector3(0.0, 0.9, -0.1), Vector3(3.5, 1.8, 1.85))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 1.65, 2.7)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 1.85, 2.9)
+
+	var ip := InterestPoint3D.new()
+	ip.name = node_name + "_IP"
+	ip.point_id = "service_" + bid
+	ip.point_type = InterestPoint3D.PointType.SERVICE_POINT
+	ip.capacity = 2
+	ip.interaction_duration_min = 3.2
+	ip.interaction_duration_max = 4.6
+	ip.preferred_animation = "idle"
+	ip.position = _uv_to_world(entrance_uv.x, entrance_uv.y, 0.0) - root_n.position
+	root_n.add_child(ip)
+
+
+func _build_shrine_charms_shop(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
+	## Dedicated Shrine Charms Pavilion — unmistakable shrine sanctuary architecture with wooden deck,
+	## ornate Fox Shrine backdrop, charm shelves, ema wish-plaque board, crimson noren, lanterns,
+	## blessing counter, and Otter shrine attendant (NEVER a gate alone or a copy of Village Souvenirs!).
+	var root_n := Node3D.new()
+	root_n.name = node_name
+	root_n.position = _uv_to_world(uv_pos.x, uv_pos.y, 0.0)
+	$Buildings.add_child(root_n)
+
+	var plot_vis: Node3D = _make_expansion_plot(root_n)
+	var vis := Node3D.new()
+	vis.name = "Visuals"
+	vis.rotation.y = PI / 4.0
+	root_n.add_child(vis)
+
+	var deck := ConceptArt.card(vis, "village/tea_pavilion_floor", 4.55, Vector3(0.0, 0.03, 1.25), Vector2(0.5, 0.88))
+	deck.rotation.x = -PI * 0.5
+	ConceptArt.card(vis, "village/shrine", 3.65, Vector3(0.0, 0.02, -1.25))
+	ConceptArt.card(vis, "building/shelves", 1.32, Vector3(-1.36, 0.04, -0.35))
+	ConceptArt.card(vis, "garden/notice_board", 1.38, Vector3( 1.48, 0.04, -0.22))
+	_add_facility_staff_sprite(vis, "otter", Vector3(0.0, 0.08, -0.18))
+
+	# Wooden charm blessing counter (clean wooden table base cutout + lucky charm displays)
+	var tbl := ConceptArt.card(vis, "ramen/service_table", 2.25, Vector3(0.0, 0.04, 0.56))
+	tbl.region_enabled = true
+	tbl.region_rect = Rect2(0, 335, 512, 177)
+	tbl.offset.y = 57
+	tbl.scale.y = 1.30
+	ConceptArt.card(vis, "food/tea_tray", 0.50, Vector3(-0.42, 0.68, 0.58))
+	ConceptArt.card(vis, "building/basket", 0.54, Vector3( 0.48, 0.68, 0.58))
+
+	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.55, Vector3(0.0, 0.0, 0.45), Vector2(0.5, 0.88))
+	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.70, 0.72), Vector3(-0.74, 2.08, 0.52), true)
+	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.70, 0.72), Vector3( 0.74, 2.08, 0.52), true)
+	var chime := HingedMechanism3D.new()
+	chime.name = "ShrineCharmChime"
+	chime.mode = HingedMechanism3D.Mode.LANTERN
+	chime.axis = Vector3.BACK
+	chime.radians_per_sec = 1.35
+	chime.reach_degrees = 5.5
+	chime.position = Vector3(1.88, 2.38, 0.48)
+	vis.add_child(chime)
+	ConceptArt.card(chime, "garden/wind_chime", 0.56, Vector3.ZERO, Vector2(0.5, 0.08))
+	ConceptArt.card(vis, "village/stone_lantern", 1.18, Vector3(-2.12, 0.0, 0.88))
+	ConceptArt.card(vis, "village/stone_lantern", 1.18, Vector3( 2.12, 0.0, 0.88))
+	ConceptArt.blocker(vis, "ShrineCharmsFootprint", Vector3(0.0, 1.0, -0.1), Vector3(3.6, 2.0, 1.95))
+
+	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 1.90, 3.0)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -795,13 +887,28 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "village/bathhouse", 4.6, Vector3.ZERO)
-	_add_facility_staff_sprite(vis, "rabbit", Vector3(0.0, 0.05, 0.65))
-	var c1 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3(-0.75, 0.05, 1.25), Vector2(0.5, 0.5))
+	var is_forest_spa: bool = (bid == "massage_house_2")
+	if is_forest_spa:
+		# Distinct Forest Spa #2: tranquil timber spa lodge with bamboo privacy wings, onsen noren, herbal steam & Bear therapist
+		ConceptArt.card(vis, "village/ryokan", 4.75, Vector3.ZERO)
+		ConceptArt.card(vis, "garden/bamboo_fence", 1.75, Vector3(-2.25, 0.0, 0.35))
+		ConceptArt.card(vis, "garden/bamboo_fence", 1.75, Vector3( 2.25, 0.0, 0.35))
+		ConceptArt.cloth_or_foliage(vis, "building/noren_onsen", Vector2(0.60, 0.70), Vector3(-2.15, 0.92, 0.44), true)
+		_add_facility_staff_sprite(vis, "bear", Vector3(0.0, 0.05, 0.72))
+		ConceptArt.card(vis, "garden/bucket", 0.56, Vector3(-1.45, 0.0, 0.95))
+		ConceptArt.card(vis, "garden/towel", 0.52, Vector3( 1.45, 0.0, 0.95))
+		vis.add_child(_make_a2_steam_particles("ForestSpaSteam", Vector3(0.0, 1.35, 0.35), 4, 0.80))
+	else:
+		# Zen Massage #1: warm bathhouse sanctuary with flat wellness cushions, stone lantern & Rabbit therapist
+		ConceptArt.card(vis, "village/bathhouse", 4.6, Vector3.ZERO)
+		_add_facility_staff_sprite(vis, "rabbit", Vector3(0.0, 0.05, 0.65))
+		ConceptArt.card(vis, "garden/towel", 0.52, Vector3(-1.55, 0.0, 0.75))
+		ConceptArt.card(vis, "village/stone_lantern", 1.15, Vector3(1.85, 0.0, 0.72))
+
+	var c1 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3(-0.75, 0.05, 1.28), Vector2(0.5, 0.5))
 	c1.rotation.x = -PI * 0.5
-	var c2 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3( 0.75, 0.05, 1.25), Vector2(0.5, 0.5))
+	var c2 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3( 0.75, 0.05, 1.28), Vector2(0.5, 0.5))
 	c2.rotation.x = -PI * 0.5
-	ConceptArt.card(vis, "garden/towel", 0.52, Vector3(-1.55, 0.0, 0.75))
 	ConceptArt.blocker(vis, "MassageFootprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
 
 	_register_facility_visual(bid, root_n, plot_vis, vis, "massage", entrance_uv, 1.85, 2.9)
@@ -862,6 +969,9 @@ func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 
 
 func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
+	## Complete Riverside Ramen #2 kitchen using full Concept A2 ramen kit:
+	## wooden floor deck, shoji bowl-shelf wall, prep bench, stove hearth, counter, stools,
+	## steaming ramen bowls, red noren, swinging lantern, and Cat Chef behind the counter!
 	var root_n := Node3D.new()
 	root_n.name = node_name
 	root_n.position = _uv_to_world(uv_pos.x, uv_pos.y, 0.0)
@@ -873,18 +983,48 @@ func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "ramen/ramen_posts_roof", 4.6, Vector3.ZERO)
-	_add_facility_staff_sprite(vis, "cat", Vector3(-0.4, 0.05, 0.35))
-	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.74, 0.72), Vector3(-0.7, 1.85, 0.45), true)
-	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.74, 0.72), Vector3( 0.7, 1.85, 0.45), true)
-	ConceptArt.card(vis, "village/bench", 2.1, Vector3(0.0, 0.0, 1.45))
-	vis.add_child(_make_a2_steam_particles("Ramen2Steam", Vector3(0.0, 1.35, 0.15), 4, 0.72))
-	ConceptArt.blocker(vis, "Ramen2Footprint", Vector3(0.0, 1.0, 0.0), Vector3(3.6, 2.0, 1.8))
+	var deck := ConceptArt.card(vis, "ramen/ramen_floor", 4.9, Vector3(0.0, 0.028, 1.15), Vector2(0.5, 0.88))
+	deck.rotation.x = -PI * 0.5
+	deck.scale.y = 1.65
+	ConceptArt.card(vis, "ramen/ramen_back_wall_shelves", 4.75, Vector3(0.0, 0.0, -1.62), Vector2(0.5, 0.84))
+	ConceptArt.card(vis, "ramen/ramen_prep_bench", 1.45, Vector3(-1.18, 0.0, -1.02), Vector2(0.5, 0.88))
+	ConceptArt.card(vis, "ramen/ramen_stove_hearth", 1.38, Vector3( 1.02, 0.0, -1.02), Vector2(0.5, 0.88))
+	ConceptArt.card(vis, "food/food_vegetables", 0.44, Vector3(-1.55, 1.18, -1.52), Vector2(0.5, 0.55))
+	ConceptArt.card(vis, "food/food_noodles_raw", 0.38, Vector3(-1.05, 1.18, -1.52), Vector2(0.5, 0.55))
+	ConceptArt.card(vis, "food/food_ladle", 0.32, Vector3(1.52, 0.84, -0.95), Vector2(0.5, 0.55))
+	_add_facility_staff_sprite(vis, "cat", Vector3(-0.12, 0.06, -0.28))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "ramen", entrance_uv, 1.95, 2.9)
+	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 4.05, Vector3(0.0, 0.0, 0.58), Vector2(0.5, 0.92))
+	counter.scale.y = 0.55
+	ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3(-0.88, 0.72, 0.62), Vector2(0.5, 0.65))
+	ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3( 0.88, 0.72, 0.62), Vector2(0.5, 0.65))
+	ConceptArt.card(vis, "food/food_tray", 0.48, Vector3( 0.0, 0.70, 0.62), Vector2(0.5, 0.65))
+	for sx: float in [-1.15, 0.0, 1.15]:
+		ConceptArt.card(vis, "ramen/ramen_stool", 0.52, Vector3(sx, 0.02, 1.16))
+
+	var roof := ConceptArt.card(vis, "ramen/ramen_posts_roof", 4.95, Vector3(0.0, 0.0, 0.42), Vector2(0.5, 0.95))
+	roof.scale.y = 1.38
+	for i: int in range(3):
+		ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.68, 0.70), Vector3(-0.82 + float(i) * 0.82, 2.48, 0.46), true)
+	var lantern := HingedMechanism3D.new()
+	lantern.name = "Ramen2Lantern"
+	lantern.mode = HingedMechanism3D.Mode.LANTERN
+	lantern.axis = Vector3.BACK
+	lantern.radians_per_sec = 1.18
+	lantern.reach_degrees = 4.6
+	lantern.position = Vector3(-1.95, 2.58, 0.46)
+	vis.add_child(lantern)
+	ConceptArt.card(lantern, "building/lantern_hanging", 0.72, Vector3.ZERO, Vector2(0.5, 0.04))
+	vis.add_child(_make_a2_steam_particles("Ramen2Steam", Vector3(1.02, 1.22, -0.92), 5, 0.78))
+	ConceptArt.blocker(vis, "Ramen2Footprint", Vector3(0.0, 1.0, -0.15), Vector3(4.2, 2.0, 2.15))
+
+	_register_facility_visual(bid, root_n, plot_vis, vis, "ramen", entrance_uv, 2.15, 3.1)
 
 
 func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
+	## Complete Koi Garden Tea #2 pavilion: raised wooden floor deck, tea pavilion roof & posts,
+	## tea shelf, brew table with kettle & steam, low guest tea table with cups & tray,
+	## flat zero-flicker floor cushions, swaying wind chime, and Bear tea server!
 	var root_n := Node3D.new()
 	root_n.name = node_name
 	root_n.position = _uv_to_world(uv_pos.x, uv_pos.y, 0.0)
@@ -896,15 +1036,42 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.4, Vector3.ZERO)
-	_add_facility_staff_sprite(vis, "bear", Vector3(-0.6, 0.05, 0.15))
-	var tc1 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3(-0.75, 0.05, 1.05), Vector2(0.5, 0.5))
-	tc1.rotation.x = -PI * 0.5
-	var tc2 := ConceptArt.card(vis, "garden/cushion", 0.90, Vector3( 0.75, 0.05, 1.05), Vector2(0.5, 0.5))
-	tc2.rotation.x = -PI * 0.5
-	ConceptArt.blocker(vis, "Tea2Footprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
+	var deck := ConceptArt.card(vis, "village/tea_pavilion_floor", 4.75, Vector3(0.0, 0.03, 1.50), Vector2(0.5, 0.88))
+	deck.rotation.x = -PI * 0.5
+	ConceptArt.card(vis, "building/shelves", 1.24, Vector3(-1.38, 0.04, -1.08))
+	# Brew counter & Guest tea table (wooden base cutout matching primary tea pavilion)
+	for at_t: Vector3 in [Vector3(-0.62, 0.04, -0.82), Vector3(0.80, 0.04, 0.44)]:
+		var tbl := ConceptArt.card(vis, "ramen/service_table", 1.48, at_t)
+		tbl.region_enabled = true
+		tbl.region_rect = Rect2(0, 335, 512, 177)
+		tbl.offset.y = 57
+		tbl.scale.y = 1.30
+	ConceptArt.card(vis, "food/tea_kettle_hinged", 0.46, Vector3(-0.78, 0.68, -0.78))
+	ConceptArt.card(vis, "food/tea_tray", 0.46, Vector3( 0.68, 0.66, 0.46))
+	ConceptArt.card(vis, "food/tea_cup_full", 0.30, Vector3( 1.02, 0.66, 0.48))
+	_add_facility_staff_sprite(vis, "bear", Vector3(-0.58, 0.06, -0.10))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "tea", entrance_uv, 1.85, 2.9)
+	# Flat cushions squarely ON the wooden deck planks (y=0.065 -> zero Z-fighting, zero overhang!)
+	var tc1 := ConceptArt.card(vis, "garden/cushion", 0.86, Vector3(-0.18, 0.065, 0.86), Vector2(0.5, 0.5))
+	tc1.rotation.x = -PI * 0.5
+	var tc2 := ConceptArt.card(vis, "garden/cushion", 0.86, Vector3( 0.86, 0.065, 0.86), Vector2(0.5, 0.5))
+	tc2.rotation.x = -PI * 0.5
+
+	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.65, Vector3(0.0, 0.0, 0.54), Vector2(0.5, 0.88))
+	var chime := HingedMechanism3D.new()
+	chime.name = "Tea2WindChime"
+	chime.mode = HingedMechanism3D.Mode.LANTERN
+	chime.axis = Vector3.BACK
+	chime.radians_per_sec = 1.4
+	chime.reach_degrees = 6.2
+	chime.position = Vector3(1.92, 2.38, 0.54)
+	vis.add_child(chime)
+	ConceptArt.card(chime, "garden/wind_chime", 0.54, Vector3.ZERO, Vector2(0.5, 0.08))
+	ConceptArt.card(vis, "village/stone_lantern", 1.12, Vector3(-2.12, 0.0, 0.92))
+	vis.add_child(_make_a2_steam_particles("Tea2Steam", Vector3(-0.78, 1.05, -0.78), 3, 0.55))
+	ConceptArt.blocker(vis, "Tea2Footprint", Vector3(0.0, 1.0, -0.1), Vector3(3.6, 2.0, 1.95))
+
+	_register_facility_visual(bid, root_n, plot_vis, vis, "tea", entrance_uv, 1.95, 3.0)
 
 
 func _build_fox_shrine_and_torii() -> void:
@@ -1089,7 +1256,21 @@ func _build_south_entrance_and_plaza() -> void:
 	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3(-3.85, 0.0, 0.25))
 	# Keep east side of entrance completely open for the relocated South-East Departure Boulevard!
 	ConceptArt.card(vis, "garden/notice_board", 1.78, Vector3(-3.85, 0.0, -3.25))
-	ConceptArt.card(vis, "garden/stump", 1.12, Vector3(8.6, 0.0, -3.6))
+	# Open, clearly readable South-East Village Exit Plaza at U=4.0, V=18.0 (15.56, 0, 9.90)
+	# Wide unobstructed sandy meadow with flanking low stone lanterns & flat stepping stones — zero waterfall/rocks!
+	var exit_plaza := Node3D.new()
+	exit_plaza.name = "VillageExitPlaza_A2"
+	exit_plaza.position = _uv_to_world(4.0, 18.0, 0.0)
+	$Buildings.add_child(exit_plaza)
+	_landmark_nodes["exit"] = exit_plaza
+	var ev_exit := Node3D.new()
+	ev_exit.rotation.y = PI / 4.0
+	exit_plaza.add_child(ev_exit)
+	var ex_steps := ConceptArt.card(ev_exit, "terrain/steps", 1.75, Vector3(0.0, 0.03, 0.0))
+	ex_steps.rotation.x = -PI * 0.5
+	ConceptArt.card(ev_exit, "village/stone_lantern", 1.15, Vector3(-2.15, 0.0, 0.25))
+	ConceptArt.card(ev_exit, "village/stone_lantern", 1.15, Vector3( 2.15, 0.0, 0.25))
+	ConceptArt.card(ev_exit, "garden/notice_board", 1.45, Vector3(2.85, 0.0, -0.55))
 
 
 func _register_uv_obstacle(u: float, v: float, radius: float) -> void:
@@ -1396,6 +1577,59 @@ func _connect_building_manager_signals() -> void:
 		bm.building_constructed.connect(_on_building_constructed)
 	if bm.has_signal("building_state_changed") and not bm.building_state_changed.is_connected(_on_building_state_changed):
 		bm.building_state_changed.connect(_on_building_state_changed)
+	if bm.has_signal("building_upgraded") and not bm.building_upgraded.is_connected(_on_building_upgraded_demand):
+		bm.building_upgraded.connect(_on_building_upgraded_demand)
+	if guest_spawner != null:
+		guest_spawner.dynamic_demand_enabled = true
+		_sync_progression_guest_demand()
+
+
+func _on_building_upgraded_demand(_building_id: String, _new_level: int, _milestone: int) -> void:
+	_sync_progression_guest_demand()
+
+
+func _sync_progression_guest_demand() -> void:
+	## Progression-aware scalable guest demand & turnover sync.
+	if guest_spawner == null or not guest_spawner.dynamic_demand_enabled or get_tree() == null:
+		return
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
+	var unlocked_cnt: int = 8
+	var total_lvls: int = 8
+	var total_cap: int = 16
+	if bm != null and bm.has_method("get_all_buildings"):
+		unlocked_cnt = 0
+		total_lvls = 0
+		total_cap = 0
+		for bd: BuildingData in bm.call("get_all_buildings"):
+			if bd.is_unlocked_and_active() and bd.base_income_per_sec > 0.0:
+				unlocked_cnt += 1
+				total_lvls += maxi(1, bd.current_level)
+				total_cap += maxi(1, bd.get_effective_capacity())
+	var occ_ratio: float = 0.0
+	var q_pressure: float = 0.0
+	var staff_ratio: float = 1.0
+	if facility_registry != null:
+		var tot_s_cap: int = 0
+		var tot_s_occ: int = 0
+		var tot_q_cap: int = 0
+		var tot_q_occ: int = 0
+		var staffed_n: int = 0
+		var open_n: int = 0
+		for iid: String in facility_registry.get_all_facility_ids():
+			var f: Dictionary = facility_registry.get_facility(iid)
+			if not bool(f.get("unlocked", false)) or not bool(f.get("operational", false)):
+				continue
+			open_n += 1
+			if bool(f.get("staff_available", true)):
+				staffed_n += 1
+			tot_s_cap += int(f.get("capacity", 1))
+			tot_s_occ += int(f.get("occupancy", 0))
+			tot_q_cap += int(f.get("queue_capacity", 0))
+			tot_q_occ += int(f.get("queue_occupancy", 0))
+		occ_ratio = float(tot_s_occ) / float(maxi(1, tot_s_cap))
+		q_pressure = float(tot_q_occ) / float(maxi(1, tot_q_cap))
+		staff_ratio = float(staffed_n) / float(maxi(1, open_n))
+	guest_spawner.apply_progression_demand(unlocked_cnt, total_cap, total_lvls, occ_ratio, q_pressure, staff_ratio)
 
 
 func _on_building_constructed(building_id: String) -> void:
@@ -1430,6 +1664,7 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 		facility_registry.set_facility_reachable(building_id, true)
 	if yumori_ui != null and yumori_ui.has_method("schedule_refresh"):
 		yumori_ui.call("schedule_refresh")
+	_sync_progression_guest_demand()
 
 
 # ==============================================================================

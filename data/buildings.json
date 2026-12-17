@@ -154,7 +154,7 @@
 			"capacity": 2,
 			"max_physical_capacity": 2,
 			"staff_id": "staff_tanuki_shop",
-			"asset_ref": "res://assets/concept_a/building/basket.png"
+			"asset_ref": "res://assets/concept_a/building/shelves.png"
 		},
 		{
 			"building_id": "guest_house",
@@ -362,7 +362,7 @@
 			"capacity": 2,
 			"max_physical_capacity": 2,
 			"staff_id": "staff_tanuki_shop",
-			"asset_ref": "res://assets/concept_a/building/basket.png"
+			"asset_ref": "res://assets/concept_a/village/shrine.png"
 		},
 		{
 			"building_id": "massage_house_2",
@@ -388,7 +388,7 @@
 			"capacity": 2,
 			"max_physical_capacity": 2,
 			"staff_id": "staff_panda_masseur",
-			"asset_ref": "res://assets/concept_a/village/bathhouse.png"
+			"asset_ref": "res://assets/concept_a/village/ryokan.png"
 		},
 		{
 			"building_id": "guest_house_2",

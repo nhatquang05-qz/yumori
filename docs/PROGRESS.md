@@ -373,6 +373,45 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Windowed F5 Runtime Boot & Real GPU Visual QA (`docs/a2/screenshots/polish/01..08_*.png`):** F5 boot exited `0` with `0` stderr; inspected 10 GPU-rendered captures covering bridge & Onsen queue separation, 3 sequential zero-flicker Riverside Tea frames, underwater Koi containment, open South-East Exit Boulevard, immersed Capybara & Rabbit in Bamboo Tubs, Reception #2 with animated Otter clerk, clear Fox Shrine stairs, and live `F3` utilization diagnostics.
 - **Remaining Limitations:** Physical Android device touch/performance QA not executed on this desktop workstation; `ffmpeg` is not installed locally so runtime motion verification used sequential rendered PNG frames instead of MP4; remaining 13 Concept A2 animal sheets and licensed audio tracks remain external assets.
 
+## Concept A2 Facility Completion, Smart Quick Upgrade, Responsive UI & Dynamic Guest Turnover — Completed (2026-12-18)
+
+### 1. Complete Facility Visuals & Variation (`scripts/a2/concept_slice.gd`, `data/buildings.json`)
+- **Root Causes:** Secondary facilities (`food_stall_2`, `tea_house_2`) had only placed bare post-and-roof frames without floors, counters, or kitchen/tea interiors; `souvenir_shop` and `souvenir_shop_2` duplicated the generic reception desk; `massage_house_2` duplicated `massage_house`; and two foreground Sakura trees obstructed the SW shops and East Tea Pavilion.
+- **Completed Using 100% Approved Concept A2 Assets (`res://assets/concept_a/`):**
+  - **Riverside Ramen #2 (`food_stall_2`):** Full wooden floor deck (`ramen_floor`), shoji bowl-shelf back wall (`ramen_back_wall_shelves`), prep bench, stove hearth, counter with steaming ramen bowls & tray, 3 wooden stools, red noren, swinging lantern, and Cat Chef staff actor.
+  - **Village Souvenirs #1 (`souvenir_shop`):** Distinct wooden boutique deck, twin stocked craft shelves (`building/shelves`) displaying baskets, yuzu, towels, and tea trays, shop counter, sakura noren, hanging lantern, and Tanuki shopkeeper.
+  - **Shrine Charms #2 (`souvenir_shop_2`, new `_build_shrine_charms_shop`):** Dedicated Shrine Charm Pavilion combining ornate `village/shrine` sanctuary backdrop, wooden veranda deck, charm display shelves, ema wish-plaque board (`garden/notice_board`), crimson noren, stone lanterns, swaying wind chime, blessing counter, and Otter shrine attendant.
+  - **Koi Garden Tea #2 (`tea_house_2`):** Raised wooden pavilion deck (`tea_pavilion_floor`), roof & posts, back tea shelf, brew table with hinged kettle & rising steam, guest low tea table with tray & full cup, two flat zero-flicker floor cushions (`y=0.065`), wind chime, stone lantern, and Bear tea server.
+  - **Forest Spa #2 (`massage_house_2`):** Distinct timber spa lodge (`village/ryokan`) with bamboo privacy fences, indigo onsen noren, herbal steam, bucket/towels, flat wellness cushions, and Bear therapist (distinct from Zen Massage #1's bathhouse + Rabbit therapist).
+  - Shifted obstructing SW/East Sakura trees cleanly clear of shops/Tea #2, tucked `creek_patch` into the waterfall plunge pool, and added a solid collider + `2.25 m` NavMesh carve to `water/falls_rocks_static`.
+
+### 2. Representative Facility Icons & Bamboo Tub Alignment (`scripts/a2/concept_hud.gd`, `yumori_ui/hud.gd`, `scripts/a2/concept_slice.gd`)
+- Audited all 18 facilities and replaced every unrelated prop icon (`building/basket` on Shrine Charms / Village Souvenirs, `garden/yuzu` on Zen Massage / Forest Spa, bare sticks on Ramen/Tea) with consistent `ConceptHUD._make_facility_thumb()` building thumbnails (`village/shrine` for Shrine Charms, `village/ryokan` + pine for Forest Spa, `village/bathhouse` + cushion for Zen Massage, `ramen_back_wall_shelves` + ramen bowl for Ramen Kitchens, `tea_pavilion_posts_roof` + tea tray for Tea Pavilions, `reception_roof` + `shelves` for Village Souvenirs).
+- Fine-tuned Bamboo Tub `_TUB_SPECIES_OFFSETS` slightly upward (`+0.12..0.14 m` to `y = 0.82..0.92`, strictly between `TubBackAndWater z=-0.16` and `TubFrontRim z=+0.20`) across all 3 tubs and 7 species so heads and upper shoulders sit comfortably above the water while front cedar staves naturally occlude the lower body.
+
+### 3. Persistent Smart Quick Upgrade Bar & Container-Based Responsive Modals (`scripts/managers/building_manager.gd`, `scripts/systems/ui_integration_api.gd`, `yumori_ui/hud.gd`, `scripts/a2/concept_hud.gd`)
+- **Smart Quick Upgrade Engine (`BuildingManager.get_quick_upgrade_quote()`, `execute_quick_upgrade()`):**
+  - Evaluates all unlocked, `ACTIVE`, income-generating facilities using exact `BigNumber` 1-level cost (deterministic tie-break: lowest 1-level `BigNumber` cost → lower level → stable order; never converts large currency to float).
+  - Automatically picks the largest affordable bulk tier among **`x1000`, `x100`, `x10`, `x1`** via O(1) geometric series (`BigNumber`), or displays `x1` disabled when unaffordable.
+  - Validates quote signature before executing (rejects & refreshes stale quotes instead of silently buying a different target), deducts the exact displayed `BigNumber` cost, immediately recalculates income & saves state, and rotates straight to the next cheapest facility.
+  - Rendered persistently directly above the bottom navigation bar (`QuickUpgradeBar`, `y=994..1100`, `MOUSE_FILTER_STOP`) with thumbnail, name, `Lv. X → Lv. Y`, `+income/s`, and one-tap upgrade button while preserving full manual `x1 / x10 / x100 / MAX` upgrades.
+- **Complete Modal Layout Redesign (All 10 Modals + Facility Detail Card):**
+  - Replaced fragile manual pixel offsets with proper `MarginContainer → VBoxContainer → Header HBoxContainer (Title + dedicated ModalCloseButton) → Subtabs/Bulk HBoxContainer → ScrollContainer (SIZE_EXPAND_FILL) → VBoxContainer / GridContainer rows → optional Toast footer`, eliminating close-button overlaps, clipped rows, and wasted vertical whitespace across portrait `720×1280`, narrow mobile, tall mobile, and resized desktop viewports.
+
+### 4. Relocated Village Exit, Immediate Despawn & Progression-Aware Guest Turnover (`scenes/a2/concept_a_slice.tscn`, `scripts/living_artwork/animal_behavior_controller_3d.gd`, `scripts/living_artwork/guest_spawner_3d.gd`, `scripts/a2/concept_slice.gd`)
+- Relocated `Exit_A1` (`exit_main`) to the wide-open sunlit South-East Meadow Exit Plaza at `(15.56, 0.0, 9.90)` (`U=4.0, V=18.0`, `> 12 m` clear of waterfall rocks, framed by stepping stones & low stone lanterns) with wide sandy avenues directly from Reception & Koi Pond.
+- Updated `LEAVING` arrival handling (`effective_arrival = 1.05 m`) so guests immediately complete their visit lifecycle, release all reservations/slots, remove themselves from active registries, and despawn cleanly without waiting or walking into scenery (`0` nav-failure despawns).
+- Implemented `GuestSpawner3D.apply_progression_demand()` synced to facility unlocks, levels, capacity, staff ratio, and queue congestion (sub-linear `log(levels)` scaling capped at sustainable `dynamic_guest_hard_cap = 16`, staggered 5-lane entrance spawn offsets, and prompt replacement dispatch `0.65–1.65 s` after exits).
+
+### 5. Verification, Before/After Screenshots & Regression Suite
+- **Full Automated Regression Suite:** **38 / 38 PASS (`FAIL = 0`)**, including new `tests/test_quick_upgrade_and_completion.gd`:
+  - Smart Quick Upgrade exact-cost check (`deducted == quoted`), tier selection (`x1 / x10 / x100 / x1000`), target rotation (`reception → tea_house`), stale-quote safety, and beyond-`z` scale (`1e100` coins → `tea_house` `x1000` to `Lv. 1001`, spent `20.58l`).
+  - Demand scaling across progression tiers (`low=11 (2.87s) → med=16 (1.67s) → adv=16 (1.44s) <= cap 16`).
+  - Turnover & utilization simulation (`TURNOVER_SIM departed=1 replaced=8 active=16/16 visits=25 distinct=15 unexpected_despawns=0`), plus `test_guest_distribution_and_polish.gd` (`completed=23, visited=12/12, wip=0, bridge_q=0, despawns=0`) and `test_ui_integration.gd` (`ALL CHECKS PASSED`).
+- **Windowed F5 Runtime Boot:** Exited `0` with `0` stderr.
+- **Matched Before/After GPU OpenGL Screenshots (`docs/a2/screenshots/polish2/`):** `before_01..04_*.png` vs `after_01..08_*.png` covering Smart Quick Upgrade bar, rebuilt container modals & corrected icons, completed Riverside Ramen #2 / Village Souvenirs #1 / Shrine Charms #2 / Koi Garden Tea #2 / Forest Spa #2, fine-tuned Bamboo Tub alignment, and open South-East Exit Plaza.
+- **Remaining Limitations:** Physical Android device QA not executed on this desktop workstation; `ffmpeg` is not installed locally; remaining 13 Concept A2 animal sheets and licensed audio files await external delivery.
+
 ## Next Steps
 
 Deliver remaining Concept A2 animal sheets (13 species) and licensed audio assets, then perform physical Android device touch/performance QA.

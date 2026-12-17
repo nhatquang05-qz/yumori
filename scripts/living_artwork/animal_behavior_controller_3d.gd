@@ -384,11 +384,14 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 		AnimalStateMachine3D.State.LEAVING:
 			_release_current_point()
 			var exit_pt: InterestPoint3D = _pick_and_reserve([InterestPoint3D.PointType.EXIT])
-			fsm.transition_to(AnimalStateMachine3D.State.LEAVING, 32.0)
+			fsm.transition_to(AnimalStateMachine3D.State.LEAVING, 42.0)
 			if exit_pt != null:
-				_set_nav_target(exit_pt.get_slot_world_position(guest_id))
+				# Aim directly at the open Exit Plaza centerline with tiny lateral spread so simultaneous
+				# exiting guests never detour around each other or wander into foreground scenery!
+				var lateral := Vector3(_rng.randf_range(-0.35, 0.35), 0.0, _rng.randf_range(-0.35, 0.35))
+				_set_nav_target(Vector3(exit_pt.global_position.x, 0.0, exit_pt.global_position.z) + lateral)
 			else:
-				_set_nav_target(Vector3(-1.5, 0.0, 9.2))
+				_set_nav_target(Vector3(15.56, 0.0, 9.90))
 
 
 func _choose_next_activity() -> void:
@@ -448,6 +451,7 @@ func _on_arrived_at_target() -> void:
 					_release_current_point()
 					_enter_state(AnimalStateMachine3D.State.IDLE)
 		AnimalStateMachine3D.State.LEAVING:
+			_release_bridge_lease()
 			_release_current_point()
 			active = false
 			set_process(false)
@@ -461,14 +465,15 @@ func _step_movement(dt: float) -> void:
 		return
 
 	var dist_xz: float = Vector2(_animal.position.x - _target_pos.x, _animal.position.z - _target_pos.z).length()
+	var effective_arrival: float = 1.05 if fsm.current_state == AnimalStateMachine3D.State.LEAVING else arrival_distance
 	var nav_map: RID = _get_nav_map()
 	var nav_finished: bool = (
 		_nav_agent != null
 		and _is_nav_map_ready(nav_map)
-		and dist_xz <= arrival_distance * 2.5
+		and dist_xz <= effective_arrival * 2.2
 		and _nav_agent.is_navigation_finished()
 	)
-	if dist_xz <= arrival_distance or nav_finished:
+	if dist_xz <= effective_arrival or nav_finished:
 		_on_arrived_at_target()
 		return
 

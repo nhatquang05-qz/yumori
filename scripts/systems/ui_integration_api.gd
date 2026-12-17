@@ -86,6 +86,13 @@ static func get_all_buildings_view_model(root: Node, upgrade_mode: String = "x1"
 	return out
 
 
+static func get_quick_upgrade_view_model(root: Node) -> Dictionary:
+	var bm: Node = root.get_node_or_null("BuildingManager")
+	if bm != null and bm.has_method("get_quick_upgrade_quote"):
+		return bm.call("get_quick_upgrade_quote") as Dictionary
+	return {"valid": false, "can_afford": false}
+
+
 static func get_staff_view_model(root: Node) -> Array[Dictionary]:
 	var sm: Node = root.get_node_or_null("StaffManager")
 	return sm.call("get_all_staff") if sm else []
