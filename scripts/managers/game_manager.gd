@@ -26,6 +26,10 @@ func initialize_app() -> void:
 	if settings.has("audio") and settings["audio"] is Dictionary:
 		AudioManager.apply_settings(settings["audio"])
 
+	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
+	if econ != null and econ.has_method("load_from_save"):
+		econ.call("load_from_save", save_data)
+
 	is_initialized = true
 	app_state = AppState.READY
 	EventBus.app_initialized.emit()
@@ -49,6 +53,13 @@ func save_current_state() -> bool:
 	var settings: Dictionary = SaveManager.get_section("settings")
 	settings["audio"] = AudioManager.export_settings()
 	SaveManager.set_section("settings", settings)
+
+	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
+	if econ != null and econ.has_method("export_save_data"):
+		var state: Dictionary = SaveManager.get_section("state")
+		state["economy"] = econ.call("export_save_data")
+		SaveManager.set_section("state", state)
+
 	return SaveManager.save_game()
 
 

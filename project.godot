@@ -24,6 +24,7 @@ buses/default_bus_layout="res://resources/default_bus_layout.tres"
 
 EventBus="*res://scripts/core/event_bus.gd"
 SaveManager="*res://scripts/managers/save_manager.gd"
+EconomyManager="*res://scripts/managers/economy_manager.gd"
 AudioManager="*res://scripts/managers/audio_manager.gd"
 SceneManager="*res://scripts/managers/scene_manager.gd"
 GameManager="*res://scripts/managers/game_manager.gd"

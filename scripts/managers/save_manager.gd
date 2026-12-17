@@ -3,7 +3,7 @@ extends Node
 ## Offline-first local save manager using user:// storage.
 ## Supports atomic-style writes, backup fallback, and sequential save version migration.
 
-const CURRENT_SAVE_VERSION: int = 1
+const CURRENT_SAVE_VERSION: int = 2
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_FILE: String = "user://saves/save_data.json"
 const DEFAULT_BACKUP_FILE: String = "user://saves/save_data.bak"
@@ -69,7 +69,25 @@ func create_default_data() -> Dictionary:
 				"sfx_muted": false,
 			},
 		},
-		"state": {},
+		"state": {
+			"economy": _create_default_economy_state(),
+		},
+	}
+
+
+func _create_default_economy_state() -> Dictionary:
+	return {
+		"initialized": true,
+		"balances": {
+			"coins": 500,
+			"gems": 10,
+		},
+		"statistics": {
+			"total_revenue_coins": 0,
+			"revenue_by_service": {},
+			"total_guests_served": 0,
+			"usage_count_by_service": {},
+		},
 	}
 
 
@@ -193,6 +211,15 @@ func _migrate_step(data: Dictionary, from_version: int) -> Dictionary:
 			# Normalize legacy/unversioned payloads into v1 schema.
 			updated = _ensure_required_structure(updated)
 			updated["meta"]["save_version"] = 1
+		1:
+			# Migrate v1 -> v2: seed economy state ONLY if missing (never overwrite existing balances).
+			updated = _ensure_required_structure(updated)
+			if not (updated["state"] is Dictionary):
+				updated["state"] = {}
+			var st: Dictionary = updated["state"]
+			if not st.has("economy") or not (st["economy"] is Dictionary):
+				st["economy"] = _create_default_economy_state()
+			updated["meta"]["save_version"] = 2
 		_:
 			push_warning("SaveManager: No explicit migration handler for version %d." % from_version)
 	return updated
@@ -224,6 +251,11 @@ func _ensure_required_structure(data: Dictionary) -> Dictionary:
 		for audio_key: String in default_audio.keys():
 			if not audio_dict.has(audio_key):
 				audio_dict[audio_key] = default_audio[audio_key]
+
+	# Ensure state.economy exists without overwriting existing balances/statistics.
+	var state_dict: Dictionary = result["state"]
+	if not state_dict.has("economy") or not (state_dict["economy"] is Dictionary):
+		state_dict["economy"] = _create_default_economy_state()
 
 	return result
 

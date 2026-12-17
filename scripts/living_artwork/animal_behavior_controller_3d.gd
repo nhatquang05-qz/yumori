@@ -117,6 +117,22 @@ func get_state_name() -> String:
 	return AnimalStateMachine3D.get_state_name(fsm.current_state)
 
 
+func sync_service_duration(min_duration_sec: float) -> void:
+	## Ensures the AI timer never aborts an active station service prematurely.
+	if fsm.current_state == AnimalStateMachine3D.State.INTERACTING or fsm.current_state == AnimalStateMachine3D.State.RELAXING:
+		fsm.state_duration_sec = maxf(fsm.state_duration_sec, min_duration_sec)
+
+
+func complete_current_service() -> void:
+	## Called by MasterResortDirector3D once a station emits finished so the guest exits cleanly without getting stuck.
+	if not active:
+		return
+	if fsm.current_state == AnimalStateMachine3D.State.INTERACTING or fsm.current_state == AnimalStateMachine3D.State.RELAXING:
+		completed_activities += 1
+		_release_current_point()
+		_enter_state(AnimalStateMachine3D.State.IDLE)
+
+
 func _exit_tree() -> void:
 	_release_current_point()
 
@@ -145,8 +161,8 @@ func _process(delta: float) -> void:
 func _run_staggered_tick(tick_dt: float) -> void:
 	_update_separation_vector()
 
-	# Check guest stay lifecycle limit (only transition smoothly from stationary states)
-	if fsm.is_stationary_state() and fsm.current_state != AnimalStateMachine3D.State.LEAVING:
+	# Check guest stay lifecycle limit ONLY when IDLE so active services are never aborted mid-way
+	if fsm.current_state == AnimalStateMachine3D.State.IDLE:
 		if stay_elapsed_sec >= max_stay_sec or completed_activities >= 5:
 			_enter_state(AnimalStateMachine3D.State.LEAVING)
 			return

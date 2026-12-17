@@ -86,7 +86,7 @@ func _ready() -> void:
 		if n is ExpansionStation3D:
 			exp_stations.append(n as ExpansionStation3D)
 	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen, exp_stations)
-
+	_connect_economy_signals()
 	_refresh_hud()
 
 
@@ -387,14 +387,72 @@ func _setup_ambient_fireflies() -> void:
 	effects_root.add_child(_fireflies)
 
 
+func _connect_economy_signals() -> void:
+	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
+	if econ == null:
+		return
+	if econ.has_signal("currency_changed") and not econ.currency_changed.is_connected(_on_economy_currency_changed):
+		econ.currency_changed.connect(_on_economy_currency_changed)
+	if econ.has_signal("statistics_changed") and not econ.statistics_changed.is_connected(_on_economy_stats_changed):
+		econ.statistics_changed.connect(_on_economy_stats_changed)
+	if econ.has_signal("service_revenue_earned") and not econ.service_revenue_earned.is_connected(_on_service_revenue_earned):
+		econ.service_revenue_earned.connect(_on_service_revenue_earned)
+
+
+func _on_economy_currency_changed(_currency: String, _new_balance: int, _delta: int, _reason: String) -> void:
+	_refresh_hud()
+
+
+func _on_economy_stats_changed() -> void:
+	_refresh_hud()
+
+
+func _on_service_revenue_earned(_service_id: String, amount: int, _visit_id: String, world_pos: Vector3) -> void:
+	if amount <= 0 or effects_root == null:
+		return
+	_spawn_floating_coins_popup(amount, world_pos)
+
+
+func _spawn_floating_coins_popup(amount: int, world_pos: Vector3) -> void:
+	var lbl := Label3D.new()
+	lbl.text = "+%d Coins" % amount
+	lbl.font_size = 34
+	lbl.pixel_size = 0.0085
+	lbl.outline_size = 8
+	lbl.modulate = Color(1.0, 0.90, 0.42, 1.0)
+	lbl.outline_modulate = Color(0.20, 0.12, 0.05, 0.92)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.render_priority = 12
+	lbl.position = world_pos + Vector3(0.0, 2.35, 0.0)
+	effects_root.add_child(lbl)
+
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y + 1.15, 1.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 1.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(lbl, "outline_modulate:a", 0.0, 1.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(lbl.queue_free)
+
+
 func _refresh_hud() -> void:
 	if hud_label == null or wind_manager == null or env_3d == null:
 		return
 	var phases: Array[String] = ["MORNING", "DAY", "DUSK", "NIGHT"]
 	var p_name: String = phases[clampi(int(env_3d.current_phase), 0, 3)]
+	var coins: int = 0
+	var gems: int = 0
+	var session_rev: int = 0
+	var econ: Node = get_tree().get_root().get_node_or_null("EconomyManager")
+	if econ != null and econ.has_method("get_balance"):
+		coins = int(econ.call("get_balance", "coins"))
+		gems = int(econ.call("get_balance", "gems"))
+		if "stats" in econ and econ.stats != null:
+			session_rev = int(econ.stats.session_revenue_coins)
 	hud_label.text = (
-		"Yumori Master Onsen Resort — Drag: Pan | Wheel/Pinch: Zoom | 1/2/3: Wind | T: Time\n"
-		+ "Time: %s | Wind: %.1f | Active Guests: %d / %d" % [
-			p_name, wind_manager.base_strength, guest_spawner.get_active_guest_count(), guest_spawner.max_concurrent_guests
-		]
-	)
+		"Coins: %d | Gems: %d | Guests: %d / %d | Session: +%d Coins\n"
+		+ "Time: %s | Wind: %.1f — Drag: Pan | Wheel/Pinch: Zoom | 1/2/3: Wind | T: Time"
+	) % [
+		coins, gems, guest_spawner.get_active_guest_count(), guest_spawner.max_concurrent_guests, session_rev,
+		p_name, wind_manager.base_strength
+	]
