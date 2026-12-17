@@ -19,3 +19,8 @@ signal audio_settings_changed(bus_name: String, volume_linear: float, muted: boo
 signal world_tapped(world_position: Vector2)
 signal building_slot_selected(slot_id: String)
 signal environment_time_phase_changed(phase_name: String)
+
+signal animal_spawned(instance_id: String, species_id: String)
+signal animal_despawned(instance_id: String, species_id: String)
+signal animal_interacted(instance_id: String, species_id: String, state: String)
+signal animal_state_changed(instance_id: String, new_state: String)

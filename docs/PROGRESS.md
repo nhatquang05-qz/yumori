@@ -45,6 +45,14 @@
 - [x] **Day & Night Cycle & EnvironmentManager**: Implemented `scripts/systems/environment_manager.gd` and `data/environment_config.json` with 4 smooth phases (`morning`, `day`, `dusk`, `night`), configurable cycle duration, `effect_intensity`, `GraphicsQuality` presets (`LOW`, `MEDIUM`, `HIGH`), `PerformanceMode` (`FPS_60`, `POWER_SAVER_30`), and camera frustum culling to pause off-screen effects.
 - [x] **Verification**: Passed `tests/test_environment_animation.gd` and full regression suite (Phase 1.1 → 2.2 + `validate_assets.gd`).
 
+## Phase 3.1: Animal Entity System — Completed
+
+- [x] **Animal Database (20 Species)**: Created data-driven `data/animals.json`, `AnimalSpeciesData` (`scripts/entities/animal_species_data.gd`), and `AnimalDatabase` (`scripts/systems/animal_database.gd`) covering all 20 official species with unique ID, display name, species, rarity, description, personality, resort preferences, move speed, size scale, unlock condition, asset IDs, and per-state FPS.
+- [x] **Animal Entity & Animation Controller**: Created reusable `scenes/characters/animal_entity.tscn`, `AnimalEntity` (`scripts/entities/animal_entity.gd`), and `AnimalAnimationController` (`scripts/entities/animal_animation_controller.gd`) supporting all 7 states (`idle`, `walk`, `sit`, `bath`, `eat`, `sleep`, `happy`), flicker-free transitions, per-species/per-state FPS, foot-anchor alignment, and Y-sorting inside `WorldRoot/Entities`.
+- [x] **Animal Manager & Interaction**: Implemented `AnimalManager` (`scripts/systems/animal_manager.gd`) with lazy per-species `SpriteFrames` caching, entity pooling, capacity cap, spawn/despawn, lookup by ID, `EventBus` signals, and non-conflicting tap interaction (gentle highlight, name/state banner, temporary `happy` animation).
+- [x] **Development Preview Tool**: Implemented dev-only `AnimalDebugPreview` (`scripts/systems/animal_debug_preview.gd`, toggleable via `F9` / Inspector in debug builds, disabled in release) for spawning all 20 species, cycling all 7 states, checking anchors/Y-sorting, and multi-animal stress testing.
+- [x] **Verification**: Passed `tests/test_animal_system.gd` and full regression suite (Phase 1.1 → 2.3 + `validate_assets.gd`).
+
 ## Next Steps
 
-- Confirm environmental animation & visual polish in Godot Editor (F5), remove `Yumori-2.1-Godot/` once confirmed, and await approval for the next phase.
+- Await approval for Phase 3.2 (Animal AI, pathfinding, and resort behavior).

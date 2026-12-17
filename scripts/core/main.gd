@@ -15,6 +15,8 @@ extends Node2D
 @onready var effects_layer: WorldLayer = $EffectsLayer
 @onready var world_navigation: WorldNavigation = $WorldNavigation
 @onready var environment_manager: EnvironmentManager = $EnvironmentManager
+@onready var animal_manager: AnimalManager = $AnimalManager
+@onready var animal_debug_preview: AnimalDebugPreview = $AnimalDebugPreview
 @onready var camera_rig: Node2D = $CameraRig
 @onready var main_camera: WorldCamera = $CameraRig/Camera2D
 @onready var debug_overlay: WorldDebugOverlay = $WorldDebugOverlay
@@ -63,6 +65,18 @@ func _setup_world_foundation() -> void:
 	if not environment_manager.time_phase_changed.is_connected(_on_time_phase_changed):
 		environment_manager.time_phase_changed.connect(_on_time_phase_changed)
 
+	animal_manager.setup(asset_registry, entities_root)
+	if not animal_manager.animal_spawned.is_connected(_on_animal_spawned):
+		animal_manager.animal_spawned.connect(_on_animal_spawned)
+	if not animal_manager.animal_despawned.is_connected(_on_animal_despawned):
+		animal_manager.animal_despawned.connect(_on_animal_despawned)
+	if not animal_manager.animal_interacted.is_connected(_on_animal_interacted):
+		animal_manager.animal_interacted.connect(_on_animal_interacted)
+	if not animal_manager.animal_state_changed.is_connected(_on_animal_state_changed):
+		animal_manager.animal_state_changed.connect(_on_animal_state_changed)
+
+	animal_debug_preview.setup(animal_manager, main_camera, debug_overlay, ui_layer)
+
 	debug_overlay.world_coordinates = world_coordinates
 	debug_overlay.world_navigation = world_navigation
 	debug_overlay.building_slot_manager = building_slot_manager
@@ -71,6 +85,9 @@ func _setup_world_foundation() -> void:
 
 func _on_world_tapped(world_position: Vector2, _screen_position: Vector2) -> void:
 	EventBus.world_tapped.emit(world_position)
+	var hit_animal: AnimalEntity = animal_manager.handle_world_tap(world_position)
+	if hit_animal != null:
+		return
 	var hit_slot: BuildingSlot = building_slot_manager.find_slot_at_world_position(world_position)
 	if hit_slot != null:
 		hit_slot.trigger_interaction()
@@ -79,3 +96,19 @@ func _on_world_tapped(world_position: Vector2, _screen_position: Vector2) -> voi
 
 func _on_time_phase_changed(phase_name: String) -> void:
 	EventBus.environment_time_phase_changed.emit(phase_name)
+
+
+func _on_animal_spawned(instance_id: String, species_id: String) -> void:
+	EventBus.animal_spawned.emit(instance_id, species_id)
+
+
+func _on_animal_despawned(instance_id: String, species_id: String) -> void:
+	EventBus.animal_despawned.emit(instance_id, species_id)
+
+
+func _on_animal_interacted(instance_id: String, species_id: String, state: String) -> void:
+	EventBus.animal_interacted.emit(instance_id, species_id, state)
+
+
+func _on_animal_state_changed(instance_id: String, new_state: String) -> void:
+	EventBus.animal_state_changed.emit(instance_id, new_state)

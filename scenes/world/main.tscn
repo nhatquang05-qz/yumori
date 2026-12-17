@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/systems/world_layer.gd" id="2_world_layer"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/systems/world_camera.gd" id="5_world_cam"]
 [ext_resource type="Script" path="res://scripts/systems/world_debug_overlay.gd" id="6_debug_overlay"]
 [ext_resource type="Script" path="res://scripts/systems/environment_manager.gd" id="7_env_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/animal_manager.gd" id="8_animal_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/animal_debug_preview.gd" id="9_animal_dbg"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -46,6 +48,12 @@ script = ExtResource("4_world_nav")
 
 [node name="EnvironmentManager" type="Node2D" parent="."]
 script = ExtResource("7_env_mgr")
+
+[node name="AnimalManager" type="Node" parent="."]
+script = ExtResource("8_animal_mgr")
+
+[node name="AnimalDebugPreview" type="Node" parent="."]
+script = ExtResource("9_animal_dbg")
 
 [node name="CameraRig" type="Node2D" parent="."]
 
