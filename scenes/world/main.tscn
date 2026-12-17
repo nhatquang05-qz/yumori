@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/systems/world_layer.gd" id="2_world_layer"]
@@ -11,6 +11,14 @@
 [ext_resource type="Script" path="res://scripts/systems/animal_debug_preview.gd" id="9_animal_dbg"]
 [ext_resource type="PackedScene" path="res://onsen_242/onsen.tscn" id="10_onsen_map"]
 [ext_resource type="Script" path="res://scripts/systems/guest_spawner.gd" id="11_guest_spawner"]
+[ext_resource type="Script" path="res://scripts/systems/terrain_manager.gd" id="12_terrain_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/collision_manager.gd" id="13_collision_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/world_navigation_manager.gd" id="14_nav_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/wind_manager.gd" id="15_wind_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/water_manager.gd" id="16_water_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/lighting_manager.gd" id="17_lighting_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/environment_animation_manager.gd" id="18_env_anim_mgr"]
+[ext_resource type="Script" path="res://scripts/systems/graphics_quality_manager.gd" id="19_quality_mgr"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -80,6 +88,32 @@ script = ExtResource("11_guest_spawner")
 
 [node name="AnimalDebugPreview" type="Node" parent="."]
 script = ExtResource("9_animal_dbg")
+
+[node name="DynamicWorldSystems" type="Node" parent="."]
+
+[node name="GraphicsQualityManager" type="Node" parent="DynamicWorldSystems"]
+script = ExtResource("19_quality_mgr")
+
+[node name="CollisionManager" type="Node2D" parent="DynamicWorldSystems"]
+script = ExtResource("13_collision_mgr")
+
+[node name="WorldNavigationManager" type="Node" parent="DynamicWorldSystems"]
+script = ExtResource("14_nav_mgr")
+
+[node name="WindManager" type="Node" parent="DynamicWorldSystems"]
+script = ExtResource("15_wind_mgr")
+
+[node name="WaterManager" type="Node" parent="DynamicWorldSystems"]
+script = ExtResource("16_water_mgr")
+
+[node name="LightingManager" type="Node2D" parent="DynamicWorldSystems"]
+script = ExtResource("17_lighting_mgr")
+
+[node name="TerrainManager" type="Node2D" parent="DynamicWorldSystems"]
+script = ExtResource("12_terrain_mgr")
+
+[node name="EnvironmentAnimationManager" type="Node" parent="DynamicWorldSystems"]
+script = ExtResource("18_env_anim_mgr")
 
 [node name="CameraRig" type="Node2D" parent="."]
 

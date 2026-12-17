@@ -84,6 +84,13 @@
 - [x] **Guest Spawner**: Implemented `GuestSpawner` (`scripts/systems/guest_spawner.gd`) spawning guests at safe walkable entrance points with configurable random intervals, capacity limits, arrival at Reception, and automatic pooled despawn upon reaching the exit.
 - [x] **Performance & Live Visual Verification**: Verified staggered AI updates with 10, 20, and 30 simultaneous animals (`tests/test_animal_ai.gd`), inspected live Day & Night OpenGL Compatibility screenshots, and passed all 10 automated test suites.
 
+## Phase 2.5.1: Dynamic World Architecture — Completed
+
+- [x] **10 Modular Core Systems**: Implemented `TerrainManager` (`TileMapLayer` + free-placed HD modules + `LEGACY_FALLBACK`/`MODULAR_DYNAMIC`/`HYBRID` migration modes), `WorldObject` & `WorldObjectData`, `WorldObjectRegistry` (`data/world_objects.json`), `CollisionManager`, `WorldNavigationManager` (batched NavMesh rebake), `WindManager` (continuous GPU wind gusts), `WaterManager`, `LightingManager` (`DirectionalLight2D`, `PointLight2D`, `LightOccluder2D`), `EnvironmentAnimationManager`, and `GraphicsQualityManager` (`LOW`/`MEDIUM`/`HIGH`, `60/30 FPS`).
+- [x] **Safe Migration & Zero Breakage**: Preserved `OnsenMap` (`res://onsen_242/onsen.tscn`) as `LEGACY_FALLBACK`, kept all 220 assets, `AssetRegistry`, `AnimalEntity`, and Animal AI completely intact.
+- [x] **Documentation**: Created `docs/DYNAMIC_WORLD_ARCHITECTURE.md` and `docs/MODULAR_ASSET_SPECIFICATION.md` for Phase 2.5.2 modular terrain artwork production.
+- [x] **Verification**: Passed `tests/test_dynamic_world_architecture.gd` and all 10 existing regression suites (11/11 total).
+
 ## Next Steps
 
-- Await approval for Phase 3.3 / Phase 4 (Guest service interactions, building usage, or economy).
+- Integrate modular terrain artwork in Phase 2.5.2 once delivered by the art team, or proceed to Phase 3.3 / Phase 4 gameplay systems.

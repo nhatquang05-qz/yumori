@@ -26,6 +26,15 @@ const DEFAULT_MAP_MANIFEST_PATH: String = "res://data/world_map_manifest.json"
 @onready var animal_manager: AnimalManager = $AnimalManager
 @onready var guest_spawner: GuestSpawner = $GuestSpawner
 @onready var animal_debug_preview: AnimalDebugPreview = $AnimalDebugPreview
+@onready var onsen_map: Node2D = $OnsenMap
+@onready var graphics_quality_manager: GraphicsQualityManager = $DynamicWorldSystems/GraphicsQualityManager
+@onready var collision_manager: CollisionManager = $DynamicWorldSystems/CollisionManager
+@onready var world_navigation_manager: WorldNavigationManager = $DynamicWorldSystems/WorldNavigationManager
+@onready var wind_manager: WindManager = $DynamicWorldSystems/WindManager
+@onready var water_manager: WaterManager = $DynamicWorldSystems/WaterManager
+@onready var lighting_manager: LightingManager = $DynamicWorldSystems/LightingManager
+@onready var terrain_manager: TerrainManager = $DynamicWorldSystems/TerrainManager
+@onready var environment_animation_manager: EnvironmentAnimationManager = $DynamicWorldSystems/EnvironmentAnimationManager
 @onready var camera_rig: Node2D = $CameraRig
 @onready var main_camera: WorldCamera = $CameraRig/Camera2D
 @onready var debug_overlay: WorldDebugOverlay = $WorldDebugOverlay
@@ -108,6 +117,32 @@ func _setup_world_foundation() -> void:
 
 	if not environment_manager.time_phase_changed.is_connected(_on_time_phase_changed):
 		environment_manager.time_phase_changed.connect(_on_time_phase_changed)
+
+	# Wire Dynamic World Architecture managers (LEGACY_FALLBACK preserves OnsenMap until Phase 2.5.2).
+	world_navigation_manager.setup(world_navigation)
+	lighting_manager.setup(world_lighting_layer, environment_manager)
+	terrain_manager.setup(
+		asset_registry,
+		onsen_map,
+		terrain_layer,
+		water_layer,
+		ground_details_layer,
+		entities_root,
+		collision_manager,
+		world_navigation_manager,
+		wind_manager,
+		lighting_manager
+	)
+	var onsen_water_sprite: Sprite2D = onsen_map.get_node_or_null("Water") as Sprite2D
+	if onsen_water_sprite != null:
+		water_manager.register_water_sprite("onsen_stream", onsen_water_sprite)
+	environment_animation_manager.setup(
+		graphics_quality_manager,
+		wind_manager,
+		water_manager,
+		lighting_manager,
+		environment_manager
+	)
 
 	animal_manager.setup(asset_registry, entities_root, world_navigation)
 	if not animal_manager.animal_spawned.is_connected(_on_animal_spawned):
