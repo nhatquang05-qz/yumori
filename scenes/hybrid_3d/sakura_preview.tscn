@@ -1,0 +1,86 @@
+[gd_scene load_steps=10 format=3 uid="uid://c30srwb3uklin"]
+
+[ext_resource type="Script" uid="uid://cudmegtvmcc2q" path="res://scripts/hybrid_3d/sakura_preview.gd" id="1_preview"]
+[ext_resource type="PackedScene" uid="uid://bs3u4xgud3lu" path="res://scenes/hybrid_3d/sakura_tree_3d.tscn" id="2_sakura_tree"]
+[ext_resource type="Script" path="res://scripts/systems/wind_manager.gd" id="3_wind_mgr"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_Sakura"]
+sky_top_color = Color(0.52, 0.74, 0.94, 1)
+sky_horizon_color = Color(0.95, 0.88, 0.89, 1)
+ground_bottom_color = Color(0.36, 0.44, 0.31, 1)
+ground_horizon_color = Color(0.79, 0.84, 0.76, 1)
+
+[sub_resource type="Sky" id="Sky_Sakura"]
+sky_material = SubResource("SkyMat_Sakura")
+
+[sub_resource type="Environment" id="Env_Sakura"]
+background_mode = 2
+sky = SubResource("Sky_Sakura")
+ambient_light_source = 2
+ambient_light_color = Color(0.92, 0.89, 0.96, 1)
+ambient_light_energy = 0.34
+tonemap_mode = 3
+
+[sub_resource type="CylinderMesh" id="GroundMesh_1"]
+top_radius = 6.5
+bottom_radius = 6.8
+height = 0.35
+radial_segments = 32
+
+[sub_resource type="StandardMaterial3D" id="GroundMat_1"]
+albedo_color = Color(0.51, 0.65, 0.43, 1)
+roughness = 0.92
+
+[sub_resource type="LabelSettings" id="LabelSettings_1"]
+font_size = 15
+outline_size = 3
+outline_color = Color(0.18, 0.12, 0.16, 0.85)
+
+[node name="SakuraPreview" type="Node3D"]
+script = ExtResource("1_preview")
+
+[node name="WindManager" type="Node" parent="."]
+script = ExtResource("3_wind_mgr")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_Sakura")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 10, 0)
+light_color = Color(1, 0.96, 0.89, 1)
+light_energy = 0.62
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.707107, 0.353553, -0.612372, 0, 0.866025, 0.5, 0.707107, 0.353553, -0.612372, 0, 6, 0)
+light_color = Color(0.94, 0.86, 1, 1)
+light_energy = 0.18
+
+[node name="GroundDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.175, 0)
+mesh = SubResource("GroundMesh_1")
+surface_material_override/0 = SubResource("GroundMat_1")
+
+[node name="SakuraTree" parent="." instance=ExtResource("2_sakura_tree")]
+
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(0.707107, -0.37471, 0.59966, 0, 0.848048, 0.529919, -0.707107, -0.37471, 0.59966, 0, 1.95, 0)
+
+[node name="IsoCamera" type="Camera3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 11.5)
+projection = 1
+size = 6.8
+near = 0.1
+far = 100.0
+
+[node name="PreviewUI" type="CanvasLayer" parent="."]
+
+[node name="HintLabel" type="Label" parent="PreviewUI"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 680.0
+offset_bottom = 84.0
+text = "Yumori Sakura 3D — Drag: Orbit | Space: Auto-Orbit | 1/2/3: Wind | H: Alpha Scissor/Hash | L: LOD"
+label_settings = SubResource("LabelSettings_1")

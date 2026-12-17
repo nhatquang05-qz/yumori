@@ -1,8 +1,10 @@
 class_name WindManager
 extends Node
 
-## Centralized continuous wind simulation for modular foliage & cloth WorldObjects.
-## Drives ShaderMaterial uniforms continuously (no sprite frame animation for trees/bamboo).
+## Centralized continuous wind simulation for modular 2D foliage & Hybrid 3D vegetation.
+## Drives 2D ShaderMaterial uniforms and 3D skeletal/particle foliage controllers (e.g. SakuraTree3D).
+
+signal wind_changed(speed_scale: float, strength: float, direction_3d: Vector3)
 
 const FOLIAGE_SHADER_PATH: String = "res://shaders/foliage_sway.gdshader"
 
@@ -10,30 +12,98 @@ const FOLIAGE_SHADER_PATH: String = "res://shaders/foliage_sway.gdshader"
 @export_range(0.0, 2.0, 0.05) var base_strength: float = 1.0
 @export_range(0.0, 1.5, 0.05) var gust_strength: float = 0.35
 @export_range(0.05, 2.0, 0.05) var gust_frequency: float = 0.25
+@export_range(0.0, 3.0, 0.05) var wind_speed_scale: float = 1.0
+@export var wind_direction_3d: Vector3 = Vector3(1.0, 0.0, 0.35)
 
 var current_wind_intensity: float = 1.0
+var current_wind_speed: float = 1.0
 
 var _foliage_shader: Shader = null
 var _materials_by_id: Dictionary = {}
+var _foliage_3d_nodes: Array[Node] = []
 var _elapsed: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("wind_manager")
 	if ResourceLoader.exists(FOLIAGE_SHADER_PATH):
 		_foliage_shader = load(FOLIAGE_SHADER_PATH) as Shader
+	_sync_3d_foliage()
 
 
 func _process(delta: float) -> void:
-	if not wind_enabled or _materials_by_id.is_empty():
+	if not wind_enabled:
+		return
+	if _materials_by_id.is_empty() and _foliage_3d_nodes.is_empty():
 		return
 
 	_elapsed += delta
 	var gust: float = (0.5 + 0.5 * sin(_elapsed * gust_frequency * TAU)) * gust_strength
-	current_wind_intensity = clampf(base_strength + gust, 0.0, 2.0)
+	current_wind_intensity = clampf(base_strength + gust, 0.0, 2.5)
+	current_wind_speed = maxf(0.0, wind_speed_scale * clampf(0.65 + current_wind_intensity * 0.45, 0.0, 2.8))
 
 	for mat: ShaderMaterial in _materials_by_id.values():
 		if is_instance_valid(mat):
 			mat.set_shader_parameter("intensity", current_wind_intensity)
+
+	_sync_3d_foliage()
+
+
+func set_wind_speed(speed: float) -> void:
+	wind_speed_scale = clampf(speed, 0.0, 3.0)
+	current_wind_speed = maxf(0.0, wind_speed_scale * clampf(0.65 + current_wind_intensity * 0.45, 0.0, 2.8)) if wind_enabled else 0.0
+	_sync_3d_foliage()
+	wind_changed.emit(current_wind_speed, current_wind_intensity if wind_enabled else 0.0, wind_direction_3d.normalized())
+
+
+func set_wind_strength(strength: float) -> void:
+	base_strength = clampf(strength, 0.0, 2.0)
+	current_wind_intensity = clampf(base_strength, 0.0, 2.5) if wind_enabled else 0.0
+	current_wind_speed = maxf(0.0, wind_speed_scale * clampf(0.65 + current_wind_intensity * 0.45, 0.0, 2.8)) if wind_enabled else 0.0
+	for mat: ShaderMaterial in _materials_by_id.values():
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("intensity", current_wind_intensity)
+	_sync_3d_foliage()
+	wind_changed.emit(current_wind_speed, current_wind_intensity, wind_direction_3d.normalized())
+
+
+func set_wind_direction_3d(dir: Vector3) -> void:
+	if dir.length_squared() > 0.0001:
+		wind_direction_3d = dir.normalized()
+		_sync_3d_foliage()
+		wind_changed.emit(current_wind_speed, current_wind_intensity if wind_enabled else 0.0, wind_direction_3d)
+
+
+func register_foliage_3d(node: Node) -> bool:
+	if node == null or not node.has_method("apply_wind_state"):
+		return false
+	if not _foliage_3d_nodes.has(node):
+		_foliage_3d_nodes.append(node)
+	var dir: Vector3 = wind_direction_3d.normalized() if wind_direction_3d.length_squared() > 0.0001 else Vector3.RIGHT
+	node.call("apply_wind_state", current_wind_speed if wind_enabled else 0.0, current_wind_intensity if wind_enabled else 0.0, dir)
+	return true
+
+
+func unregister_foliage_3d(node: Node) -> void:
+	_foliage_3d_nodes.erase(node)
+
+
+func get_registered_3d_count() -> int:
+	return _foliage_3d_nodes.size()
+
+
+func _sync_3d_foliage() -> void:
+	if _foliage_3d_nodes.is_empty():
+		return
+	var dir: Vector3 = wind_direction_3d.normalized() if wind_direction_3d.length_squared() > 0.0001 else Vector3.RIGHT
+	var eff_speed: float = current_wind_speed if wind_enabled else 0.0
+	var eff_strength: float = current_wind_intensity if wind_enabled else 0.0
+	for i: int in range(_foliage_3d_nodes.size() - 1, -1, -1):
+		var node: Node = _foliage_3d_nodes[i]
+		if not is_instance_valid(node):
+			_foliage_3d_nodes.remove_at(i)
+			continue
+		node.call("apply_wind_state", eff_speed, eff_strength, dir)
 
 
 func register_world_object(world_object: WorldObject) -> bool:
@@ -69,6 +139,7 @@ func apply_quality_profile(profile: Dictionary) -> void:
 	for mat: ShaderMaterial in _materials_by_id.values():
 		if is_instance_valid(mat):
 			mat.set_shader_parameter("intensity", val)
+	_sync_3d_foliage()
 
 
 func get_registered_count() -> int:

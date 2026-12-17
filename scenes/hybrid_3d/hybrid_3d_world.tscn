@@ -1,8 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3 uid="uid://b7vm5k0llpily"]
 
-[ext_resource type="Script" path="res://scripts/hybrid_3d/hybrid_world_3d.gd" id="1_world_3d"]
-[ext_resource type="Script" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam_3d"]
-[ext_resource type="Script" path="res://scripts/hybrid_3d/hybrid_environment_3d.gd" id="3_env_3d"]
+[ext_resource type="Script" uid="uid://vqanx8on8u8j" path="res://scripts/hybrid_3d/hybrid_world_3d.gd" id="1_world_3d"]
+[ext_resource type="Script" uid="uid://dl6v7e51pkbs7" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam_3d"]
+[ext_resource type="Script" uid="uid://cnnugma4o02aq" path="res://scripts/hybrid_3d/hybrid_environment_3d.gd" id="3_env_3d"]
+[ext_resource type="Script" path="res://scripts/systems/wind_manager.gd" id="4_wind_mgr"]
+[ext_resource type="PackedScene" uid="uid://bs3u4xgud3lu" path="res://scenes/hybrid_3d/sakura_tree_3d.tscn" id="5_sakura_tree"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_1"]
 sky_top_color = Color(0.45, 0.68, 0.92, 1)
@@ -39,6 +41,9 @@ environment = SubResource("Env_1")
 [node name="HybridEnvironment3D" type="Node3D" parent="."]
 script = ExtResource("3_env_3d")
 
+[node name="WindManager" type="Node" parent="."]
+script = ExtResource("4_wind_mgr")
+
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 
 [node name="TerrainMesh" type="MeshInstance3D" parent="NavigationRegion3D"]
@@ -48,6 +53,23 @@ script = ExtResource("3_env_3d")
 [node name="WaterMesh" type="MeshInstance3D" parent="."]
 
 [node name="DebugTestGeometry" type="Node3D" parent="."]
+
+[node name="VegetationRoot" type="Node3D" parent="."]
+
+[node name="Sakura_NW" parent="VegetationRoot" instance=ExtResource("5_sakura_tree")]
+transform = Transform3D(1.0432, 0, 0.2795, 0, 1.08, 0, -0.2795, 0, 1.0432, -5.8, 0, -5.8)
+
+[node name="Sakura_NE" parent="VegetationRoot" instance=ExtResource("5_sakura_tree")]
+transform = Transform3D(0.5736, 0, -0.8192, 0, 1, 0, 0.8192, 0, 0.5736, 5.8, 0, -6.2)
+
+[node name="Sakura_W" parent="VegetationRoot" instance=ExtResource("5_sakura_tree")]
+transform = Transform3D(-0.3215, 0, 0.8833, 0, 0.94, 0, -0.8833, 0, -0.3215, -7.2, 0, 1.8)
+
+[node name="Sakura_E" parent="VegetationRoot" instance=ExtResource("5_sakura_tree")]
+transform = Transform3D(-0.7425, 0, -0.7425, 0, 1.05, 0, 0.7425, 0, -0.7425, 7.2, 0, 0.8)
+
+[node name="Sakura_SW" parent="VegetationRoot" instance=ExtResource("5_sakura_tree")]
+transform = Transform3D(0.6688, 0, 0.6022, 0, 0.9, 0, -0.6022, 0, 0.6688, -5.2, 0, 6.8)
 
 [node name="AnimalsRoot" type="Node3D" parent="."]
 

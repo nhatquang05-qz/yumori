@@ -1,0 +1,85 @@
+[gd_scene load_steps=9 format=3 uid="uid://kr2w80sv6rec"]
+
+[ext_resource type="Script" uid="uid://ed5eh0yvmbd7" path="res://scripts/living_artwork/living_onsen_world.gd" id="1_living_world"]
+[ext_resource type="Script" uid="uid://dl6v7e51pkbs7" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam_3d"]
+[ext_resource type="Script" uid="uid://cnnugma4o02aq" path="res://scripts/hybrid_3d/hybrid_environment_3d.gd" id="3_env_3d"]
+[ext_resource type="Script" path="res://scripts/systems/wind_manager.gd" id="4_wind_mgr"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_Living"]
+sky_top_color = Color(0.5, 0.72, 0.94, 1)
+sky_horizon_color = Color(0.92, 0.9, 0.92, 1)
+ground_bottom_color = Color(0.36, 0.46, 0.28, 1)
+ground_horizon_color = Color(0.76, 0.84, 0.74, 1)
+
+[sub_resource type="Sky" id="Sky_Living"]
+sky_material = SubResource("SkyMat_Living")
+
+[sub_resource type="Environment" id="Env_Living"]
+background_mode = 2
+sky = SubResource("Sky_Living")
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.97, 1, 1)
+ambient_light_energy = 0.42
+tonemap_exposure = 0.96
+
+[sub_resource type="LabelSettings" id="LabelSettings_Living"]
+font_size = 14
+outline_size = 3
+outline_color = Color(0.16, 0.12, 0.14, 0.85)
+
+[node name="LivingOnsenWorld" type="Node3D"]
+script = ExtResource("1_living_world")
+
+[node name="HybridCamera3D" type="Node3D" parent="."]
+script = ExtResource("2_cam_3d")
+default_ortho_size = 15.0
+max_ortho_size = 26.0
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 14, 0)
+light_color = Color(0.99, 0.99, 1, 1)
+light_energy = 0.4
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_opacity = 0.36
+shadow_blur = 2.2
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_Living")
+
+[node name="HybridEnvironment3D" type="Node3D" parent="."]
+script = ExtResource("3_env_3d")
+auto_advance_time = false
+
+[node name="WindManager" type="Node" parent="."]
+script = ExtResource("4_wind_mgr")
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+
+[node name="TerrainMesh" type="MeshInstance3D" parent="NavigationRegion3D"]
+
+[node name="TerrainBody" type="StaticBody3D" parent="NavigationRegion3D/TerrainMesh"]
+
+[node name="WaterRoot" type="Node3D" parent="."]
+
+[node name="BuildingsRoot" type="Node3D" parent="."]
+
+[node name="VegetationRoot" type="Node3D" parent="."]
+
+[node name="PropsRoot" type="Node3D" parent="."]
+
+[node name="AnimalsRoot" type="Node3D" parent="."]
+
+[node name="EffectsRoot" type="Node3D" parent="."]
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HudLabel" type="Label" parent="UILayer"]
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 700.0
+offset_bottom = 78.0
+text = "Yumori Living Artwork 2.5D Onsen"
+label_settings = SubResource("LabelSettings_Living")

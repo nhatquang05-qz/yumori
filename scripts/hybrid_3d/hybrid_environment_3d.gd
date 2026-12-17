@@ -109,6 +109,7 @@ func create_steam_particles(spawn_pos: Vector3) -> CPUParticles3D:
 	color_ramp.add_point(0.30, Color(1.0, 0.99, 0.97, 0.32))
 	color_ramp.set_color(2, Color(1.0, 1.0, 1.0, 0.0))
 	particles.color_ramp = color_ramp
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	add_child(particles)
 	_steam_particles = particles

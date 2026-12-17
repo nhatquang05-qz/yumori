@@ -1,0 +1,1 @@
+Use master_artboard.png as primary art direction; sakura_reference.png is the original 2D tree sprite. Other boards are supporting references, not production 3D assets. Preserve existing animal sprites.

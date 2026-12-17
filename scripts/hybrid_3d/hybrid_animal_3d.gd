@@ -75,7 +75,8 @@ func configure(
 	sprite_3d.sprite_frames = frames
 	sprite_3d.pixel_size = DEFAULT_PIXEL_SIZE * p_species_data.size_scale
 	sprite_3d.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite_3d.alpha_scissor_threshold = 0.42
 	sprite_3d.shaded = true
 	sprite_3d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	sprite_3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

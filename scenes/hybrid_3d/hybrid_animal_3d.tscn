@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://r5f5ewk52qti"]
 
-[ext_resource type="Script" path="res://scripts/hybrid_3d/hybrid_animal_3d.gd" id="1_hybrid_animal"]
+[ext_resource type="Script" uid="uid://te2poli0hoge" path="res://scripts/hybrid_3d/hybrid_animal_3d.gd" id="1_hybrid_animal"]
 
 [node name="HybridAnimal3D" type="Node3D"]
 script = ExtResource("1_hybrid_animal")

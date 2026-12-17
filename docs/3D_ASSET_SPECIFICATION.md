@@ -30,15 +30,23 @@ assets/models/
 
 ---
 
-## 3. Polygon Budget (Android 60 FPS — GL Compatibility)
+## 3. Tiêu chuẩn Stylized Organic 3D & Polygon Budget (Android 60 FPS — GL Compatibility)
 
-| Nhóm Model | Ngân sách Triangle (Tris) | Ghi chú |
-| --- | --- | --- |
-| Địa hình (mỗi khu vực/module) | `2,000 – 6,000 tris` | Tối ưu lưới phẳng ở sân đi bộ, chi tiết ở bậc đá & bờ suối |
-| Công trình chính (mỗi mốc cấp) | `1,500 – 4,000 tris` | Giữ mái ngói, khung gỗ và đèn lồng rõ nét ở góc isometric |
-| Cây lớn (anh đào, phong, cụm tre) | `600 – 1,800 tris` | Dùng alpha card tán lá mượt + vertex color trọng số gió |
-| Prop nhỏ (đèn đá, ghế, hàng rào, đá) | `150 – 600 tris` | Tái sử dụng cùng material/atlas khi có thể |
-| Cầu gỗ | `600 – 1,200 tris` | Mặt cầu phẳng mịn cho `NavigationRegion3D` |
+> **Quy chuẩn bắt buộc cho toàn bộ model môi trường Yumori (áp dụng từ mốc Sakura Organic v3):**
+> - **Organic Geometry**: Thân, cành, rễ và các khối tự nhiên phải dùng spline/Bezier mượt + nối chuyển tiếp liền mạch (Voxel Remesh/Smooth hoặc topology quad chảy mượt), áp dụng `Shade Smooth` và xử lý normals cẩn thận — **không để lộ cạnh low-poly sắc** ở khoảng cách camera gameplay isometric.
+> - **Blossom / Foliage Canopy**: Kết hợp **khối tạo thể tích điêu khắc hữu cơ** (multi-lobed organic volume, **tuyệt đối không dùng khối cầu trơn**) với **các flower/leaf card nhỏ, cong nhẹ (cupped/domed)** sắp xếp theo hướng phát triển của cành. Gán **Custom Split Normals hướng tâm + nâng sáng nhẹ lên trời** cho toàn bộ foliage cards để triệt tiêu đường cắt mặt phẳng và backface tối.
+> - **Hand-Painted Materials**: Texture vẽ tay đa sắc độ ấm (kèm AO mềm và RGB alpha-bleed dilation chống viền đen khi mipmap), `Roughness 0.78–0.90`, `Specular` thấp để tránh cảm giác nhựa/nhợt nhạt.
+> - **Visual QC bắt buộc**: So sánh trực tiếp với `artwork_3d/Yumori-3D-References/references/` (`master_artboard.png`) từ camera Isometric Orthographic chính thức (`Pitch = -35.264°`, `Yaw = +45°`) và nhiều góc phụ trước khi duyệt xuất.
+> - **Animation & Optimization**: Giữ liên tục chuyển động gió (`WindSway` skeletal rig với `Root` khóa chặt gốc + vertex color `Col` kênh R cho shader gió), chỉ tối ưu mesh & sinh **LOD1** *sau khi* đạt chất lượng thẩm mỹ, không hy sinh hình ảnh chỉ để giảm polygon.
+
+| Nhóm Model | Ngân sách Triangle (LOD0) | LOD1 (tùy chọn) | Ghi chú |
+| --- | --- | --- | --- |
+| Địa hình (mỗi khu vực/module) | `2,500 – 8,000 tris` | `1,200 – 3,500 tris` | Lưới mượt ở bậc đá, bờ suối, không lộ góc cạnh |
+| Công trình chính (mỗi mốc cấp) | `2,000 – 5,500 tris` | `1,000 – 2,500 tris` | Giữ mái ngói, khung gỗ và đèn lồng rõ nét ở góc isometric |
+| Cây lớn Hero (anh đào, phong) | `6,000 – 12,000 tris` | `3,500 – 6,000 tris` | Thân/rễ/cành mượt liền mạch + khối thể tích hữu cơ + curved flower cards (Custom Radial Normals) + rig gió |
+| Bụi cây / cụm tre | `1,500 – 4,500 tris` | `800 – 2,000 tris` | Curved leaf cards + vertex wind weights |
+| Prop nhỏ (đèn đá, ghế, hàng rào, đá) | `300 – 1,200 tris` | `150 – 500 tris` | Bevel mềm, Shade Smooth, tái sử dụng atlas khi có thể |
+| Cầu gỗ | `800 – 2,000 tris` | `400 – 900 tris` | Vòm cong mượt, mặt cầu chuẩn cho `NavigationRegion3D` |
 
 ---
 
@@ -72,4 +80,21 @@ assets/models/
 2. Kiểm tra UV không chồng lỗi, kiểm tra hướng pháp tuyến (`Face Orientation`).
 3. Đặt tên rõ ràng `snake_case` (`mdl_hot_spring_lv1.glb`, `mdl_sakura_tree.glb`) vào đúng thư mục trong `assets/models/`.
 4. Export **glTF 2.0 (`.glb`)**: bật `+Y Up`, bật `Apply Modifiers`, bật `Vertex Colors` (nếu có wind weight), bật `Animations` (nếu có).
-5. Nạp vào scene bằng `GLBAssetLoader.load_glb_scene()`.
+## 7. Chuẩn kỹ thuật & thẩm mỹ thực vật 3D (Mẫu tham chiếu: `SakuraTree3D`)
+
+Toàn bộ model cây/thực vật 3D tiếp theo (`Maple`, `Bamboo`, `Hydrangea`, bụi cây) phải tuân thủ kiến trúc mẫu của **`scenes/hybrid_3d/sakura_tree_3d.tscn`** & **`scripts/hybrid_3d/sakura_tree_3d.gd`**:
+
+1. **Xuất GLB sạch**: Chỉ chọn `Rig` + mesh sản xuất khi xuất `.glb` (`sakura.glb` LOD0 & `sakura_lod1.glb` LOD1); **không xuất** `Ref_Master_Plane`, `Ref_*`, camera hay đèn (chỉ giữ trong `.blend`).
+2. **Skeletal WindSway + `WindManager`**:
+   - Khóa chặt gốc `Root` tại `(0, 0, 0)`, phát lặp mượt `Animation.LOOP_LINEAR` cho track `WindSway`.
+   - Ngẫu nhiên hóa pha bắt đầu (`start_phase_sec`) giữa các cây theo seed vị trí + instance ID để tránh đung đưa đồng bộ máy móc.
+   - Tự đăng ký vào `WindManager` (`group: "wind_manager"`) để điều chỉnh tập trung **tốc độ (`set_wind_speed`)**, **cường độ (`set_wind_strength`)**, và **hướng gió 3D (`set_wind_direction_3d`)**.
+3. **Material tán lá (GL Compatibility / Android)**:
+   - Mặc định dùng **`TRANSPARENCY_ALPHA_SCISSOR`** (`alpha_scissor_threshold = 0.45`, `cull_mode = CULL_DISABLED`, `depth_draw_mode = DEPTH_DRAW_OPAQUE_ONLY`) để đổ bóng đúng hình cánh hoa, không lỗi depth-sorting và tối ưu nhất trên Android GL Compatibility.
+   - Hỗ trợ chuyển sang **`TRANSPARENCY_ALPHA_HASH`** khi cần kiểm thử; tắt `emission_enabled` trên vật liệu hoa để tránh cháy sáng dưới ánh sáng ngày GL Compatibility.
+4. **Hiệu ứng hạt (`GPUParticles3D`)**: Dùng chung 1 `QuadMesh` + `StandardMaterial3D` + texture cánh hoa tĩnh (`static`) cho toàn bộ instance để tiết kiệm VRAM/draw-call; tự giảm số hạt khi chuyển sang `LOD1` và đổi hướng rơi theo `WindManager`.
+5. **Bóng đổ, Va chạm & Điều hướng**:
+   - Bật `SHADOW_CASTING_SETTING_ON` cho toàn bộ mesh thân/cành/tán.
+   - Gắn `TrunkCollision` (`StaticBody3D` + `CylinderShape3D`) và `NavObstacle` (`NavigationObstacle3D`, `affect_navigation_mesh = true`, `carve_navigation_mesh = true`, `avoidance_enabled = true`) tại gốc thân.
+6. **LOD tối ưu Android**: Luôn cung cấp song song `LOD0` và `LOD1`, chuyển tự động theo kích thước camera Orthographic (`lod1_ortho_size_threshold`) và **tắt `AnimationPlayer.active = false` ở LOD đang ẩn** để không tốn CPU cập nhật 2 skeleton.
+7. **Kiểm định hiệu năng bắt buộc**: Chạy `tests/test_sakura_3d.gd` xác nhận 10 / 20 / 30 cây đồng thời đạt ổn định > 60 FPS trên OpenGL Compatibility.
