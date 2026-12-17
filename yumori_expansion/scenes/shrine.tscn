@@ -1,0 +1,25 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/shrine.png" id="2"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/bell.png" id="3"]
+[node name="shrine" type="Node3D"]
+script = ExtResource("1")
+activity = "shrine"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="Art" type="Sprite3D" parent="."]
+position = Vector3(0,1.65,0)
+texture = ExtResource("2")
+pixel_size = 0.009
+cast_shadow = 0
+render_priority = 0
+
+[node name="Bell" type="Sprite3D" parent="."]
+position = Vector3(1.03,2.44,0.1)
+texture = ExtResource("3")
+pixel_size = 0.0016
+cast_shadow = 0
+render_priority = 1
+offset = Vector2(0,200)
+

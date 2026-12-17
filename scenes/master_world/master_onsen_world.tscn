@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/master_world/master_onsen_world.gd" id="1_world"]
 [ext_resource type="Script" uid="uid://dl6v7e51pkbs7" path="res://scripts/hybrid_3d/hybrid_camera_3d.gd" id="2_cam"]
@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/master_world/food_stall_3d.tscn" id="14_food"]
 [ext_resource type="PackedScene" path="res://scenes/master_world/master_bridge_3d.tscn" id="15_bridge"]
 [ext_resource type="PackedScene" path="res://scenes/living_artwork/living_sakura_25d.tscn" id="16_sakura"]
+[ext_resource type="Script" path="res://scripts/master_world/expansion_station_3d.gd" id="17_exp"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_Master"]
 sky_top_color = Color(0.46, 0.68, 0.88, 1)
@@ -132,6 +133,7 @@ nav_obstacle_radius = 2.0
 
 [node name="Bridge_Center" parent="WaterSystem/Bridges" instance=ExtResource("15_bridge")]
 transform = Transform3D(0.9816, 0, -0.1908, 0, 1, 0, 0.1908, 0, 0.9816, 4.65, 0, 4.2)
+bridge_style = 0
 bridge_texture_path = "res://assets/master_world/props/wooden_bridge.png"
 span_length = 5.8
 deck_width = 2.8
@@ -140,7 +142,16 @@ artwork_width = 5.6
 
 [node name="Bridge_SouthEast_Red" parent="WaterSystem/Bridges" instance=ExtResource("15_bridge")]
 transform = Transform3D(0.9588, 0, 0.284, 0, 1, 0, -0.284, 0, 0.9588, 4.85, 0, 12.5)
+bridge_style = 1
 bridge_texture_path = "res://assets/master_world/props/red_bridge.png"
+span_length = 5.8
+deck_width = 2.8
+arch_height = 0.55
+artwork_width = 5.8
+
+[node name="Bridge_North_Stone" parent="WaterSystem/Bridges" instance=ExtResource("15_bridge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, -6.0)
+bridge_style = 2
 span_length = 5.8
 deck_width = 2.8
 arch_height = 0.55
@@ -202,11 +213,75 @@ nav_obstacle_radius = 2.2
 
 [node name="Watermill_NW" type="Node3D" parent="Buildings"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 0, -13.6)
-script = ExtResource("9_prop")
-texture_path = "res://assets/master_world/buildings/watermill.png"
-world_width = 5.4
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/watermill.tscn"
+service_point_id = "service_watermill"
+is_interactive_service = true
+point_type = 5
+preferred_animation = "happy"
+visual_scale = 1.35
 collision_radius = 1.6
 nav_obstacle_radius = 2.0
+
+[node name="SouvenirShop_SW" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0, 10.6)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/souvenir.tscn"
+service_point_id = "service_souvenir"
+is_interactive_service = true
+point_type = 5
+preferred_animation = "happy"
+visual_scale = 1.22
+collision_radius = 1.4
+nav_obstacle_radius = 1.8
+
+[node name="PrivateBath_NW" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.2, 0, -10.8)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/private_bath.tscn"
+service_point_id = "service_private_bath"
+is_interactive_service = true
+point_type = 5
+preferred_animation = "bath"
+illustrative_species_id = "capybara"
+visual_scale = 1.18
+collision_radius = 1.45
+nav_obstacle_radius = 1.85
+
+[node name="ChangingRoom_NW" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.8, 0, -9.2)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/changing.tscn"
+is_interactive_service = false
+visual_scale = 1.12
+collision_radius = 1.15
+nav_obstacle_radius = 1.5
+
+[node name="InnInterior_East" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 0, -7.8)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/inn.tscn"
+service_point_id = "service_inn"
+is_interactive_service = true
+point_type = 3
+preferred_animation = "sleep"
+illustrative_species_id = "bear"
+visual_scale = 1.15
+collision_radius = 1.35
+nav_obstacle_radius = 1.75
+
+[node name="MassageInterior_East" type="Node3D" parent="Buildings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.2, 0, 6.2)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/massage.tscn"
+service_point_id = "service_massage"
+is_interactive_service = true
+point_type = 5
+preferred_animation = "sit"
+illustrative_species_id = "shiba"
+visual_scale = 1.15
+collision_radius = 1.35
+nav_obstacle_radius = 1.75
 
 [node name="ZenGarden_East" type="Node3D" parent="Buildings"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 0, 0.2)
@@ -233,7 +308,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0, -7.4)
 tree_width = 5.4
 
 [node name="Sakura_SouthWest" parent="Vegetation" instance=ExtResource("16_sakura")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0, 12.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.4, 0, 13.4)
 tree_width = 4.4
 
 [node name="WeepingSakura_SE" type="Node3D" parent="Vegetation"]
@@ -382,6 +457,18 @@ texture_path = "res://assets/master_world/props/stone_lantern.png"
 world_width = 1.5
 collision_radius = 0.32
 nav_obstacle_radius = 0.5
+
+[node name="Picnic_West" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.4, 0, 4.4)
+script = ExtResource("17_exp")
+station_scene_path = "res://yumori_expansion/scenes/picnic.tscn"
+service_point_id = "rest_picnic_expansion"
+is_interactive_service = true
+point_type = 3
+preferred_animation = "sit"
+visual_scale = 1.08
+collision_radius = 1.0
+nav_obstacle_radius = 1.35
 
 [node name="InterestPoints" type="Node3D" parent="."]
 

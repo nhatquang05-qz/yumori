@@ -11,10 +11,11 @@ var _reception: ReceptionBooth3D = null
 var _onsen: MainOnsenPool3D = null
 var _tea_house: DiningStall3D = null
 var _food_stall: DiningStall3D = null
+var _expansion_stations: Dictionary = {} # service_point_id -> ExpansionStation3D
 var _spawner: GuestSpawner3D = null
 var _registry: InterestPointRegistry3D = null
 
-## Tracks active service bindings: guest_id -> { "kind": "reception"|"onsen"|"tea"|"ramen", "animal": HybridAnimal3D }
+## Tracks active service bindings: guest_id -> { "kind": "reception"|"onsen"|"tea"|"ramen"|"expansion", "animal": HybridAnimal3D, "station": ExpansionStation3D }
 var _active_services: Dictionary = {}
 var _guest_visited_reception: Dictionary = {}
 var _guest_visited_onsen: Dictionary = {}
@@ -26,7 +27,8 @@ func setup(
 	reception: ReceptionBooth3D,
 	onsen: MainOnsenPool3D,
 	tea_house: DiningStall3D,
-	food_stall: DiningStall3D
+	food_stall: DiningStall3D,
+	expansion_stations: Array[ExpansionStation3D] = []
 ) -> void:
 	_spawner = spawner
 	_registry = registry
@@ -34,6 +36,17 @@ func setup(
 	_onsen = onsen
 	_tea_house = tea_house
 	_food_stall = food_stall
+	_expansion_stations.clear()
+
+	for st: ExpansionStation3D in expansion_stations:
+		if st == null or not st.is_interactive_service or st.service_point_id.is_empty():
+			continue
+		_expansion_stations[st.service_point_id] = st
+		if st.station_node != null:
+			if st.station_node.has_signal("finished") and not st.station_node.finished.is_connected(_on_expansion_finished):
+				st.station_node.finished.connect(_on_expansion_finished.bind(st))
+			if st.station_node.has_signal("cancelled") and not st.station_node.cancelled.is_connected(_on_expansion_cancelled):
+				st.station_node.cancelled.connect(_on_expansion_cancelled.bind(st))
 
 	if _tea_house != null:
 		if not _tea_house.dish_ready.is_connected(_on_dining_dish_ready):
@@ -79,9 +92,34 @@ func _on_guest_state_changed(guest_id: String, state_name: String) -> void:
 		return
 	var animal: HybridAnimal3D = ctrl.get_parent() as HybridAnimal3D
 
-	if state_name == "INTERACTING":
+	if state_name == "MOVING_TO_TARGET":
+		# Clean up any previous service first
+		if _active_services.has(guest_id):
+			_cleanup_guest_service(guest_id, animal)
+		var pt_move: InterestPoint3D = ctrl.current_point
+		if pt_move != null and _expansion_stations.has(pt_move.point_id):
+			var st: ExpansionStation3D = _expansion_stations[pt_move.point_id] as ExpansionStation3D
+			if st != null and st.reserve(guest_id):
+				_active_services[guest_id] = {"kind": "expansion", "animal": animal, "station": st, "started": false}
+		return
+
+	if state_name == "INTERACTING" or state_name == "RELAXING":
 		var pt: InterestPoint3D = ctrl.current_point
 		if pt == null:
+			return
+		if _expansion_stations.has(pt.point_id):
+			var st: ExpansionStation3D = _expansion_stations[pt.point_id] as ExpansionStation3D
+			if st != null:
+				# Use single visit_id (guest_id): reserve if not already reserved on approach, then start_service
+				var existing: Dictionary = _active_services.get(guest_id, {})
+				var already_reserved: bool = existing.get("kind", "") == "expansion" and existing.get("station", null) == st
+				if not already_reserved:
+					if not st.reserve(guest_id):
+						return
+				if st.start_service(guest_id, animal):
+					_active_services[guest_id] = {"kind": "expansion", "animal": animal, "station": st, "started": true}
+			return
+		if state_name != "INTERACTING":
 			return
 		match pt.point_id:
 			"service_reception":
@@ -101,7 +139,12 @@ func _on_guest_state_changed(guest_id: String, state_name: String) -> void:
 					_food_stall.order(guest_id)
 					_active_services[guest_id] = {"kind": "ramen", "animal": animal}
 	else:
-		# Guest left INTERACTING state (finished or cancelled/stuck) -> release any active station cleanly!
+		# Guest left MOVING_TO_TARGET / INTERACTING / RELAXING (finished, waiting, cancelled, or leaving)
+		if state_name == "WAITING":
+			# Keep expansion reservation while waiting right at Approach before INTERACTING/RELAXING
+			var existing_w: Dictionary = _active_services.get(guest_id, {})
+			if existing_w.get("kind", "") == "expansion" and not bool(existing_w.get("started", false)):
+				return
 		if _active_services.has(guest_id):
 			_cleanup_guest_service(guest_id, animal)
 
@@ -123,6 +166,22 @@ func _on_dining_finished(visit_id: String) -> void:
 
 func _on_dining_cancelled(visit_id: String) -> void:
 	_active_services.erase(visit_id)
+
+
+func _on_expansion_finished(visit_id: String, station: ExpansionStation3D) -> void:
+	var info: Dictionary = _active_services.get(visit_id, {})
+	var animal: HybridAnimal3D = info.get("animal", null) as HybridAnimal3D
+	_active_services.erase(visit_id)
+	if station != null and animal != null and is_instance_valid(animal):
+		station.restore_guest(animal)
+
+
+func _on_expansion_cancelled(visit_id: String, station: ExpansionStation3D) -> void:
+	var info: Dictionary = _active_services.get(visit_id, {})
+	var animal: HybridAnimal3D = info.get("animal", null) as HybridAnimal3D
+	_active_services.erase(visit_id)
+	if station != null and animal != null and is_instance_valid(animal):
+		station.restore_guest(animal)
 
 
 func _on_guest_left(guest_id: String) -> void:
@@ -152,3 +211,8 @@ func _cleanup_guest_service(guest_id: String, animal: HybridAnimal3D) -> void:
 		"ramen":
 			if _food_stall != null:
 				_food_stall.cancel(guest_id)
+		"expansion":
+			var st: ExpansionStation3D = info.get("station", null) as ExpansionStation3D
+			if st != null:
+				st.cancel(guest_id, target_animal)
+				st.restore_guest(target_animal)

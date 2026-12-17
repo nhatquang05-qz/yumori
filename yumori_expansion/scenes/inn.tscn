@@ -1,0 +1,41 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/room.png" id="2"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/bedding.png" id="3"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/asleep.png" id="4"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/rabbit.png" id="5"]
+[node name="inn" type="Node3D"]
+script = ExtResource("1")
+activity = "inn"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="Room" type="Sprite3D" parent="."]
+position = Vector3(0,1.57,0)
+texture = ExtResource("2")
+pixel_size = 0.0097
+cast_shadow = 0
+render_priority = 0
+
+[node name="Bed" type="Sprite3D" parent="."]
+position = Vector3(0.58,0.8,0.1)
+texture = ExtResource("3")
+pixel_size = 0.0042
+cast_shadow = 0
+render_priority = 1
+
+[node name="Resting" type="Sprite3D" parent="."]
+position = Vector3(0.58,0.8,0.11)
+texture = ExtResource("4")
+pixel_size = 0.0043
+cast_shadow = 0
+render_priority = 1
+
+[node name="Staff" type="Sprite3D" parent="."]
+position = Vector3(-0.58,0.89,0.2)
+texture = ExtResource("5")
+pixel_size = 0.00385
+cast_shadow = 0
+render_priority = 2
+hframes = 4
+

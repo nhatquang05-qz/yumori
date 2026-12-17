@@ -1,0 +1,43 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/mill.png" id="2"]
+[ext_resource type="Shader" path="res://yumori_expansion/water.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/wheel.png" id="4"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/otter.png" id="5"]
+[sub_resource type="ShaderMaterial" id="flow"]
+shader = ExtResource("3")
+shader_parameter/painted = ExtResource("2")
+shader_parameter/flow = 0
+[node name="watermill" type="Node3D"]
+script = ExtResource("1")
+activity = "watermill"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="House" type="Sprite3D" parent="."]
+position = Vector3(0,1.72,0)
+texture = ExtResource("2")
+pixel_size = 0.006
+cast_shadow = 0
+render_priority = 0
+
+material_override = SubResource("flow")
+[node name="Axle" type="Node3D" parent="."]
+position = Vector3(0.8,1.18,0.12)
+scale = Vector3(0.84,1,1)
+[node name="Wheel" type="Sprite3D" parent="Axle"]
+position = Vector3(0,0,0)
+texture = ExtResource("4")
+pixel_size = 0.0045
+cast_shadow = 0
+render_priority = 0
+offset = Vector2(5,11)
+render_priority = 2
+[node name="Staff" type="Sprite3D" parent="."]
+position = Vector3(-1.23,0.49,0.26)
+texture = ExtResource("5")
+pixel_size = 0.004
+cast_shadow = 0
+render_priority = 3
+hframes = 4
+

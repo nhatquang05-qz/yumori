@@ -1,0 +1,41 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/spa.png" id="2"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/bed.png" id="3"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/oils.png" id="4"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/panda.png" id="5"]
+[node name="massage" type="Node3D"]
+script = ExtResource("1")
+activity = "massage"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="Room" type="Sprite3D" parent="."]
+position = Vector3(0,1.57,0)
+texture = ExtResource("2")
+pixel_size = 0.0097
+cast_shadow = 0
+render_priority = 0
+
+[node name="Bed" type="Sprite3D" parent="."]
+position = Vector3(0,0.8,0.1)
+texture = ExtResource("3")
+pixel_size = 0.0042
+cast_shadow = 0
+render_priority = 1
+
+[node name="Oils" type="Sprite3D" parent="."]
+position = Vector3(1.53,0.42,0.25)
+texture = ExtResource("4")
+pixel_size = 0.0025
+cast_shadow = 0
+render_priority = 3
+
+[node name="Staff" type="Sprite3D" parent="."]
+position = Vector3(0,1.04,0.2)
+texture = ExtResource("5")
+pixel_size = 0.0051
+cast_shadow = 0
+render_priority = 2
+hframes = 4
+

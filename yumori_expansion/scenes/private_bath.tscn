@@ -1,0 +1,31 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/tub.png" id="2"]
+[ext_resource type="Shader" path="res://yumori_expansion/water.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/bath.png" id="4"]
+[sub_resource type="ShaderMaterial" id="flow"]
+shader = ExtResource("3")
+shader_parameter/painted = ExtResource("2")
+shader_parameter/flow = 0
+[node name="private_bath" type="Node3D"]
+script = ExtResource("1")
+activity = "private_bath"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="Tub" type="Sprite3D" parent="."]
+position = Vector3(0,1.62,0)
+texture = ExtResource("2")
+pixel_size = 0.0064
+cast_shadow = 0
+render_priority = 0
+
+material_override = SubResource("flow")
+[node name="Resting" type="Sprite3D" parent="."]
+position = Vector3(-0.14,1.73,0.12)
+texture = ExtResource("4")
+pixel_size = 0.007
+cast_shadow = 0
+render_priority = 1
+hframes = 4
+

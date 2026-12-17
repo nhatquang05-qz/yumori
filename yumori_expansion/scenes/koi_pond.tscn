@@ -1,0 +1,38 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://yumori_expansion/station.gd" id="1"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/pond.png" id="2"]
+[ext_resource type="Shader" path="res://yumori_expansion/water.gdshader" id="3"]
+[ext_resource type="Texture2D" path="res://yumori_expansion/art/koi.png" id="4"]
+[sub_resource type="ShaderMaterial" id="flow"]
+shader = ExtResource("3")
+shader_parameter/painted = ExtResource("2")
+shader_parameter/flow = 0
+[node name="koi_pond" type="Node3D"]
+script = ExtResource("1")
+activity = "koi_pond"
+[node name="Approach" type="Marker3D" parent="."]
+position = Vector3(0,0,1.8)
+
+[node name="Pool" type="Sprite3D" parent="."]
+position = Vector3(0,1.45,0)
+texture = ExtResource("2")
+pixel_size = 0.011
+cast_shadow = 0
+render_priority = 0
+
+material_override = SubResource("flow")
+[node name="Koi0" type="Sprite3D" parent="."]
+position = Vector3(0,1.55,0.1)
+texture = ExtResource("4")
+pixel_size = 0.0018
+cast_shadow = 0
+render_priority = 1
+metadata/base_y = 1.55
+[node name="Koi1" type="Sprite3D" parent="."]
+position = Vector3(0,1.55,0.2)
+texture = ExtResource("4")
+pixel_size = 0.0018
+cast_shadow = 0
+render_priority = 2
+metadata/base_y = 1.55
+

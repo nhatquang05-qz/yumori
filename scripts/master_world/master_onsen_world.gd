@@ -19,6 +19,8 @@ extends Node3D
 const MASTER_TERRAIN_SHADER: String = "res://shaders/master_world/master_terrain.gdshader"
 const WOODLAND_TEX: String = "res://assets/master_world/terrain/woodland_floor.png"
 const MOSS_OCHRE_TEX: String = "res://assets/master_world/terrain/moss_ochre_ground.png"
+const EXPANSION_BELL_TEX: String = "res://yumori_expansion/art/bell.png"
+const EXPANSION_KOI_TEX: String = "res://yumori_expansion/art/koi.png"
 
 @onready var camera_rig: HybridCamera3D = $HybridCamera3D
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -43,6 +45,9 @@ const MOSS_OCHRE_TEX: String = "res://assets/master_world/terrain/moss_ochre_gro
 var _terrain_shader_mat: ShaderMaterial = null
 var _fireflies: GPUParticles3D = null
 var _phase_cycle_idx: int = 1
+var _shrine_bell: Sprite3D = null
+var _koi_sprites: Array[Sprite3D] = []
+var _expansion_anim_t: float = 0.0
 var asset_registry: AssetRegistry = AssetRegistry.new()
 var animal_database: AnimalDatabase = AnimalDatabase.new()
 
@@ -52,6 +57,8 @@ func _ready() -> void:
 	animal_database.load_from_json()
 
 	_setup_multi_tier_terrain()
+	_augment_shrine_bell()
+	_augment_koi_pond_fish()
 	_register_scene_night_lights()
 	_bake_master_navigation_3d()
 
@@ -74,14 +81,22 @@ func _ready() -> void:
 	var onsen: MainOnsenPool3D = buildings_root.get_node_or_null("MainOnsenPool3D") as MainOnsenPool3D
 	var tea: DiningStall3D = buildings_root.get_node_or_null("TeaHouse3D") as DiningStall3D
 	var ramen: DiningStall3D = buildings_root.get_node_or_null("FoodStall3D") as DiningStall3D
-	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen)
+	var exp_stations: Array[ExpansionStation3D] = []
+	for n: Node in get_tree().get_nodes_in_group("master_expansion_stations"):
+		if n is ExpansionStation3D:
+			exp_stations.append(n as ExpansionStation3D)
+	resort_director.setup(guest_spawner, interest_point_registry, reception, onsen, tea, ramen, exp_stations)
 
 	_refresh_hud()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_expansion_anim_t += minf(delta, 0.05)
 	if _fireflies != null and env_3d != null:
 		_fireflies.emitting = env_3d.night_factor > 0.15 or env_3d.current_phase == HybridEnvironment3D.TimePhase.DUSK
+	if _shrine_bell != null:
+		_shrine_bell.rotation.z = sin(_expansion_anim_t * 1.45) * 0.065
+	_update_koi_pond_fish()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -191,10 +206,16 @@ func _carve_scene_obstacles_recursive(node: Node, source: NavigationMeshSourceGe
 		_add_circle_carve(source, (node as Node3D).global_position, 1.55)
 	elif node is LivingSakura25D:
 		_add_circle_carve(source, (node as Node3D).global_position, 0.85)
+	elif node is ExpansionStation3D:
+		var st: ExpansionStation3D = node as ExpansionStation3D
+		if st.nav_obstacle_radius > 0.05:
+			_add_circle_carve(source, st.global_position, st.nav_obstacle_radius)
+		return
 	elif node is LivingArtworkProp3D:
 		var prop: LivingArtworkProp3D = node as LivingArtworkProp3D
 		if prop.nav_obstacle_radius > 0.05:
 			_add_circle_carve(source, prop.global_position, prop.nav_obstacle_radius)
+		return
 	for child: Node in node.get_children():
 		_carve_scene_obstacles_recursive(child, source)
 
@@ -214,6 +235,81 @@ func _register_scene_night_lights() -> void:
 			var l: OmniLight3D = b.call("get_night_light") as OmniLight3D
 			if l != null:
 				env_3d.register_night_light(l)
+
+
+func _augment_shrine_bell() -> void:
+	# Reuses the existing FoxShrine_NE artwork and attaches the swaying expansion bell directly (no duplicate shrine).
+	var shrine: Node3D = buildings_root.get_node_or_null("FoxShrine_NE") as Node3D
+	if shrine == null or not ResourceLoader.exists(EXPANSION_BELL_TEX):
+		return
+	if shrine.get_node_or_null("ShrineBellPivot") != null:
+		return
+	var pivot := Node3D.new()
+	pivot.name = "ShrineBellPivot"
+	pivot.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+	shrine.add_child(pivot)
+
+	var bell := Sprite3D.new()
+	bell.name = "ShrineBell"
+	bell.texture = load(EXPANSION_BELL_TEX) as Texture2D
+	bell.pixel_size = 0.0052
+	bell.position = Vector3(0.0, 2.35, 0.04)
+	bell.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	bell.alpha_scissor_threshold = 0.42
+	bell.render_priority = 0
+	bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.add_child(bell)
+	_shrine_bell = bell
+
+
+func _augment_koi_pond_fish() -> void:
+	# Keeps ONLY the single existing KoiPond_SE background and places 2 koi swimming horizontally in XZ inside the rim.
+	var pond: Node3D = get_node_or_null("WaterSystem/KoiPond_SE") as Node3D
+	if pond == null or not ResourceLoader.exists(EXPANSION_KOI_TEX):
+		return
+	if pond.get_node_or_null("Koi0") != null:
+		return
+	var koi_tex: Texture2D = load(EXPANSION_KOI_TEX) as Texture2D
+	_koi_sprites.clear()
+	for i: int in range(2):
+		var koi := Sprite3D.new()
+		koi.name = "Koi%d" % i
+		koi.texture = koi_tex
+		koi.hframes = 4
+		koi.frame = i * 2
+		koi.pixel_size = 0.0036
+		koi.axis = Vector3.AXIS_Y
+		koi.position = Vector3(0.0, 0.09, 0.0)
+		koi.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		koi.alpha_scissor_threshold = 0.42
+		koi.render_priority = 0
+		koi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pond.add_child(koi)
+		_koi_sprites.append(koi)
+	_update_koi_pond_fish()
+
+
+func _update_koi_pond_fish() -> void:
+	if _koi_sprites.is_empty():
+		return
+	# Two gentle elliptical orbits in horizontal XZ inside KoiPond_SE shoreline (world_width=6.2 -> usable radius ~1.4m)
+	var radii_x: Array[float] = [1.35, 0.92]
+	var radii_z: Array[float] = [0.88, 0.62]
+	var speeds: Array[float] = [0.42, -0.54]
+	for i: int in range(_koi_sprites.size()):
+		var koi: Sprite3D = _koi_sprites[i]
+		if koi == null or not is_instance_valid(koi):
+			continue
+		var phase: float = _expansion_anim_t * speeds[i] + float(i) * PI
+		var rx: float = radii_x[i]
+		var rz: float = radii_z[i]
+		var px: float = cos(phase) * rx
+		var pz: float = sin(phase) * rz
+		var vx: float = -sin(phase) * rx * speeds[i]
+		var vz: float = cos(phase) * rz * speeds[i]
+		koi.position = Vector3(px, 0.09, pz)
+		koi.rotation.y = atan2(-vz, vx)
+		koi.frame = int(_expansion_anim_t * 6.0 + float(i) * 2.0) % 4
 
 
 func _apply_soft_daylight_calibration() -> void:
