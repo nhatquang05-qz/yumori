@@ -153,6 +153,15 @@ var _hold_repeat_count: int = 0
 var _hold_suppress_until_frame: int = -1
 var _hold_silent_dispatch: bool = false
 
+## D2.7 Fine Audio Settings UI state (preserves collapse state, scroll & debounced commits)
+var _advanced_audio_expanded: bool = false
+var _pending_volume_commits: Dictionary = {} # key -> { "val": float, "gen": int }
+var _volume_commit_gen: int = 0
+var _slider_dragging: Dictionary = {}        # key -> bool
+var _slider_grabber_tex: Texture2D = null
+var _slider_grabber_hl_tex: Texture2D = null
+var _slider_grabber_dis_tex: Texture2D = null
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -175,8 +184,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		cancel_hold_upgrade(true)
+		_flush_pending_volume_commits()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		cancel_hold_upgrade(true)
+		_flush_pending_volume_commits()
 		if not selected_building_id.is_empty():
 			close_facility_card()
 		elif page >= 0:
@@ -642,7 +653,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "QuestManager", "daily_quests_refreshed", _on_any_1)
 	_connect_sig(root, "StaffManager", "staff_exp_changed", _on_any_3)
 	_connect_sig(root, "StaffManager", "staff_leveled_up", _on_any_2)
-	_connect_sig(root, "SettingsManager", "settings_changed", _on_any_2)
+	_connect_sig(root, "SettingsManager", "settings_changed", _on_settings_changed)
 	_connect_sig(root, "TutorialManager", "tutorial_step_changed", _on_any_2)
 	_connect_sig(root, "TutorialManager", "tutorial_finished", _on_any_1)
 
@@ -660,6 +671,14 @@ func _on_any_1(_a: Variant) -> void:
 	schedule_refresh()
 
 func _on_any_2(_a: Variant, _b: Variant) -> void:
+	schedule_refresh()
+
+
+func _on_settings_changed(key: Variant, val: Variant) -> void:
+	var k: String = str(key)
+	if page == 7 and k in ["master_volume", "music_volume", "ambience_volume", "sfx_volume", "ui_volume"]:
+		settings_vm[k] = float(val)
+		return
 	schedule_refresh()
 
 func _on_any_3(_a: Variant, _b: Variant, _c: Variant) -> void:
@@ -707,6 +726,8 @@ func refresh(root: Node) -> void:
 func show_page(n: int) -> void:
 	cancel_hold_upgrade(true)
 	var p_prev: int = page
+	if p_prev == 7 and n != 7:
+		_flush_pending_volume_commits()
 	_save_current_scroll()
 	var opening_new: bool = (n >= 0 and page != n)
 	selected_building_id = ""
@@ -751,7 +772,11 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 	_action_in_flight = true
 	requested.emit(action, id)
 	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
-	var is_purchase_action: bool = action in ["building_upgrade", "building_upgrade_bulk", "quick_upgrade", "staff_upgrade", "building_construct", "zone_unlock"]
+	var is_purchase_action: bool = action in [
+		"building_upgrade", "building_upgrade_bulk", "quick_upgrade", "staff_upgrade", "building_construct", "zone_unlock",
+		"setting_master", "setting_music", "setting_ambience", "setting_sfx", "setting_ui", "setting_muted",
+		"setting_quiet_mode", "setting_sound_toggle",
+	]
 	if not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
 		am_act.call("play_ui_sfx", "ui_click")
 
@@ -846,6 +871,10 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				if dm_c != null and dm_c.has_method("cancel_preview"):
 					dm_c.call("cancel_preview")
 					ok = true
+			"setting_master":
+				if set_mgr != null and set_mgr.has_method("set_master_volume"):
+					set_mgr.call("set_master_volume", clampf(float(extra), 0.0, 1.0))
+					ok = true
 			"setting_music":
 				if set_mgr != null:
 					set_mgr.call("set_music_volume", clampf(float(extra), 0.0, 1.0))
@@ -854,6 +883,10 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				if set_mgr != null:
 					set_mgr.call("set_sfx_volume", clampf(float(extra), 0.0, 1.0))
 					ok = true
+			"setting_ui":
+				if set_mgr != null and set_mgr.has_method("set_ui_volume"):
+					set_mgr.call("set_ui_volume", clampf(float(extra), 0.0, 1.0))
+					ok = true
 			"setting_ambience":
 				if set_mgr != null and set_mgr.has_method("set_ambience_volume"):
 					set_mgr.call("set_ambience_volume", clampf(float(extra), 0.0, 1.0))
@@ -861,6 +894,16 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 			"setting_muted":
 				if set_mgr != null and set_mgr.has_method("set_muted"):
 					set_mgr.call("set_muted", not bool(set_mgr.get("muted")))
+					ok = true
+			"setting_quiet_mode":
+				if set_mgr != null and set_mgr.has_method("toggle_quiet_mode"):
+					set_mgr.call("toggle_quiet_mode")
+					ok = true
+			"setting_sound_toggle":
+				if set_mgr != null and set_mgr.has_method("set_sound_toggle"):
+					var cur_toggles: Dictionary = settings_vm.get("sound_toggles", {}) as Dictionary
+					var next_en: bool = not bool(cur_toggles.get(id, true))
+					set_mgr.call("set_sound_toggle", id, next_en)
 					ok = true
 			"setting_quality":
 				if set_mgr != null:
@@ -2093,14 +2136,203 @@ func _render_page_6_offline(body: VBoxContainer) -> void:
 	vb.add_child(claim_btn)
 
 
+func _flush_pending_volume_commits() -> void:
+	if _pending_volume_commits.is_empty():
+		return
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var set_mgr: Node = root.get_node_or_null("SettingsManager") if root != null else null
+	var snapshot: Dictionary = _pending_volume_commits.duplicate(true)
+	_pending_volume_commits.clear()
+	_slider_dragging.clear()
+	if set_mgr != null and set_mgr.has_method("commit_bus_volume"):
+		for k: String in snapshot.keys():
+			var item: Dictionary = snapshot[k] as Dictionary
+			set_mgr.call("commit_bus_volume", k, float(item.get("val", 1.0)))
+
+
+func _ensure_slider_grabber_textures() -> void:
+	if _slider_grabber_tex != null:
+		return
+	_slider_grabber_tex = _build_circle_grabber_tex(26, Color("fff8ea"), Color("6e4427"), Color(0, 0, 0, 0))
+	_slider_grabber_hl_tex = _build_circle_grabber_tex(28, Color("fffdf6"), Color("4ea688"), Color(0.31, 0.65, 0.53, 0.35))
+	_slider_grabber_dis_tex = _build_circle_grabber_tex(26, Color("e3d8c9"), Color("a3917e"), Color(0, 0, 0, 0))
+
+
+func _build_circle_grabber_tex(size_px: int, fill_col: Color, border_col: Color, glow_col: Color) -> ImageTexture:
+	var img := Image.create(size_px, size_px, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var center: float = (float(size_px) - 1.0) * 0.5
+	var outer_r: float = float(size_px) * 0.5 - 1.0
+	var border_r: float = outer_r - (1.8 if glow_col.a > 0.01 else 0.0)
+	var inner_r: float = border_r - 2.4
+	for y: int in range(size_px):
+		for x: int in range(size_px):
+			var d: float = Vector2(float(x) - center, float(y) - center).length()
+			if d <= inner_r:
+				img.set_pixel(x, y, fill_col)
+			elif d <= border_r:
+				var aa: float = clampf((border_r - d) / 1.1, 0.0, 1.0)
+				img.set_pixel(x, y, Color(border_col.r, border_col.g, border_col.b, border_col.a * aa if glow_col.a <= 0.01 else 1.0))
+			elif glow_col.a > 0.01 and d <= outer_r:
+				var gaa: float = clampf((outer_r - d) / 1.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(glow_col.r, glow_col.g, glow_col.b, glow_col.a * gaa))
+	return ImageTexture.create_from_image(img)
+
+
+func _style_yumori_hslider(sl: HSlider) -> void:
+	_ensure_slider_grabber_textures()
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("d4bfa6")
+	track.border_color = Color("9e7e5c")
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	track.content_margin_left = 14
+	track.content_margin_right = 14
+
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("4ea688")
+	fill.set_corner_radius_all(6)
+	fill.content_margin_top = 6
+	fill.content_margin_bottom = 6
+
+	var fill_hl := StyleBoxFlat.new()
+	fill_hl.bg_color = Color("5cb898")
+	fill_hl.set_corner_radius_all(6)
+	fill_hl.content_margin_top = 6
+	fill_hl.content_margin_bottom = 6
+
+	sl.add_theme_stylebox_override("slider", track)
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill_hl)
+	sl.add_theme_icon_override("grabber", _slider_grabber_tex)
+	sl.add_theme_icon_override("grabber_highlight", _slider_grabber_hl_tex)
+	sl.add_theme_icon_override("grabber_disabled", _slider_grabber_dis_tex)
+
+
+func _make_audio_step_btn(glyph: String, on_click: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = glyph
+	btn.custom_minimum_size = Vector2(48, 48)
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.add_theme_font_size_override("font_size", 22)
+	btn.add_theme_color_override("font_color", Color("4c2c1a"))
+	btn.add_theme_color_override("font_hover_color", Color("3a1f10"))
+	btn.add_theme_color_override("font_pressed_color", Color("2b150a"))
+	btn.add_theme_color_override("font_disabled_color", Color("a99887"))
+	var st_norm := StyleBoxFlat.new()
+	st_norm.bg_color = Color("efe1ca")
+	st_norm.border_color = Color("9e7e5c")
+	st_norm.set_border_width_all(1)
+	st_norm.set_corner_radius_all(10)
+	var st_hov := st_norm.duplicate() as StyleBoxFlat
+	st_hov.bg_color = Color("f7ecd9")
+	var st_prs := st_norm.duplicate() as StyleBoxFlat
+	st_prs.bg_color = Color("dfc9aa")
+	var st_dis := st_norm.duplicate() as StyleBoxFlat
+	st_dis.bg_color = Color("e8dfd2")
+	st_dis.border_color = Color("c9b9a6")
+	btn.add_theme_stylebox_override("normal", st_norm)
+	btn.add_theme_stylebox_override("hover", st_hov)
+	btn.add_theme_stylebox_override("pressed", st_prs)
+	btn.add_theme_stylebox_override("focus", st_hov)
+	btn.add_theme_stylebox_override("disabled", st_dis)
+	if on_click.is_valid():
+		btn.pressed.connect(on_click)
+	return btn
+
+
+func _make_audio_mode_btn(label_text: String, is_active: bool, active_bg: String, on_click: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, 50)
+	btn.add_theme_font_size_override("font_size", 16)
+	var st_norm := StyleBoxFlat.new()
+	if is_active:
+		st_norm.bg_color = Color(active_bg)
+		st_norm.border_color = Color(active_bg).darkened(0.22)
+		btn.add_theme_color_override("font_color", Color("fffdf8"))
+		btn.add_theme_color_override("font_hover_color", Color("fffdf8"))
+		btn.add_theme_color_override("font_pressed_color", Color("fffdf8"))
+	else:
+		st_norm.bg_color = Color("efe1ca")
+		st_norm.border_color = Color("9e7e5c")
+		btn.add_theme_color_override("font_color", Color("4c2c1a"))
+		btn.add_theme_color_override("font_hover_color", Color("3a1f10"))
+		btn.add_theme_color_override("font_pressed_color", Color("2b150a"))
+	st_norm.set_border_width_all(2)
+	st_norm.set_corner_radius_all(12)
+	var st_hov := st_norm.duplicate() as StyleBoxFlat
+	st_hov.bg_color = st_norm.bg_color.lightened(0.06)
+	var st_prs := st_norm.duplicate() as StyleBoxFlat
+	st_prs.bg_color = st_norm.bg_color.darkened(0.08)
+	btn.add_theme_stylebox_override("normal", st_norm)
+	btn.add_theme_stylebox_override("hover", st_hov)
+	btn.add_theme_stylebox_override("pressed", st_prs)
+	btn.add_theme_stylebox_override("focus", st_hov)
+	if on_click.is_valid():
+		btn.pressed.connect(on_click)
+	return btn
+
+
+func _make_soft_divider() -> ColorRect:
+	var sep := ColorRect.new()
+	sep.color = Color(0.62, 0.48, 0.35, 0.25)
+	sep.custom_minimum_size = Vector2(0, 1)
+	sep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return sep
+
+
 func _render_page_7_settings(body: VBoxContainer) -> void:
 	var sc: ScrollContainer = _make_scroll_in(body)
 	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
-	_add_slider_row(list, "Nhạc nền", float(settings_vm.get("music_volume", 1.0)), "setting_music")
-	_add_slider_row(list, "Âm thanh hiệu ứng", float(settings_vm.get("sfx_volume", 1.0)), "setting_sfx")
-	_add_slider_row(list, "Môi trường tự nhiên", float(settings_vm.get("ambience_volume", 1.0)), "setting_ambience")
-	_add_toggle_row(list, "Tắt toàn bộ âm thanh", "Bật" if bool(settings_vm.get("muted", false)) else "Tắt", "setting_muted")
+	# 1. Unified Warm Paper Audio Frame (Top Mode Buttons + 5 Fine Volume Sliders)
+	var audio_card: PanelContainer = _make_panel_container("paper", 16, 16, 14)
+	list.add_child(audio_card)
+	var audio_vb := VBoxContainer.new()
+	audio_vb.add_theme_constant_override("separation", 10)
+	audio_card.get_node("Margin").add_child(audio_vb)
+
+	var is_muted: bool = bool(settings_vm.get("muted", false))
+	var is_quiet_disp: bool = bool(settings_vm.get("quiet_display_active", false))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 10)
+	audio_vb.add_child(mode_row)
+	mode_row.add_child(_make_audio_mode_btn(
+		"Tắt tất cả: Đang tắt" if is_muted else "Tắt tất cả",
+		is_muted,
+		"b85a4b",
+		func() -> void: dispatch_action("setting_muted", "setting_muted")
+	))
+	mode_row.add_child(_make_audio_mode_btn(
+		"Yên tĩnh: Bật" if is_quiet_disp else "Yên tĩnh",
+		is_quiet_disp,
+		"4ea688",
+		func() -> void: dispatch_action("setting_quiet_mode", "setting_quiet_mode")
+	))
+
+	audio_vb.add_child(_make_soft_divider())
+
+	var slider_specs: Array[Array] = [
+		["Âm lượng tổng", "master_volume", float(settings_vm.get("master_volume", 1.0))],
+		["Nhạc nền",      "music_volume",  float(settings_vm.get("music_volume", 1.0))],
+		["Môi trường",    "ambience_volume", float(settings_vm.get("ambience_volume", 1.0))],
+		["Hiệu ứng",      "sfx_volume",    float(settings_vm.get("sfx_volume", 1.0))],
+		["Giao diện",     "ui_volume",     float(settings_vm.get("ui_volume", settings_vm.get("sfx_volume", 1.0)))],
+	]
+	for idx: int in range(slider_specs.size()):
+		var sp: Array = slider_specs[idx]
+		_add_fine_slider_row(audio_vb, str(sp[0]), str(sp[1]), float(sp[2]))
+		if idx < slider_specs.size() - 1:
+			audio_vb.add_child(_make_soft_divider())
+
+	# 2. Collapsible "Âm thanh nâng cao" Section (shared declarative registry from AudioManager)
+	_render_advanced_audio_section(list)
+
+	# 3. Existing Non-Audio Settings Preserved Intact
 	var q_map: Dictionary = {"HIGH": "Cao", "MEDIUM": "Trung bình", "LOW": "Thấp"}
 	_add_toggle_row(list, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
 	_add_toggle_row(list, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
@@ -2112,22 +2344,259 @@ func _render_page_7_settings(body: VBoxContainer) -> void:
 	_restore_scroll(sc)
 
 
-func _add_slider_row(list: VBoxContainer, title: String, val: float, action: String) -> void:
+func _add_fine_slider_row(parent_vb: VBoxContainer, title: String, key: String, val: float) -> void:
+	var row_vb := VBoxContainer.new()
+	row_vb.add_theme_constant_override("separation", 4)
+	parent_vb.add_child(row_vb)
+
+	var init_pct: int = clampi(roundi(clampf(val, 0.0, 1.0) * 100.0), 0, 100)
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	row_vb.add_child(hdr)
+	var name_lbl: Label = _make_flow_label(title, 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(name_lbl)
+	var pct_lbl: Label = _make_flow_label("%d%%" % init_pct, 16, HORIZONTAL_ALIGNMENT_RIGHT, "6e4427", false)
+	pct_lbl.custom_minimum_size = Vector2(64, 0)
+	hdr.add_child(pct_lbl)
+
+	var ctrl_row := HBoxContainer.new()
+	ctrl_row.add_theme_constant_override("separation", 8)
+	ctrl_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_vb.add_child(ctrl_row)
+
+	var sl := HSlider.new()
+	sl.name = "Slider_" + key
+	sl.min_value = 0.0
+	sl.max_value = 100.0
+	sl.step = 1.0
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.custom_minimum_size = Vector2(120, 48)
+	sl.mouse_filter = Control.MOUSE_FILTER_STOP
+	sl.scrollable = true
+	sl.set_value_no_signal(float(init_pct))
+	_style_yumori_hslider(sl)
+
+	var minus_btn: Button = _make_audio_step_btn("−", Callable())
+	minus_btn.name = "Minus_" + key
+	var plus_btn: Button = _make_audio_step_btn("+", Callable())
+	plus_btn.name = "Plus_" + key
+	minus_btn.disabled = (init_pct <= 0)
+	plus_btn.disabled = (init_pct >= 100)
+
+	var apply_pct := func(target_pct: int, immediate_commit: bool, from_drag: bool) -> void:
+		var clamped_pct: int = clampi(target_pct, 0, 100)
+		sl.set_value_no_signal(float(clamped_pct))
+		pct_lbl.text = "%d%%" % clamped_pct
+		minus_btn.disabled = (clamped_pct <= 0)
+		plus_btn.disabled = (clamped_pct >= 100)
+		var norm_val: float = float(clamped_pct) / 100.0
+		settings_vm[key] = norm_val
+
+		var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+		var set_mgr: Node = root.get_node_or_null("SettingsManager") if root != null else null
+		if set_mgr != null and set_mgr.has_method("preview_bus_volume"):
+			set_mgr.call("preview_bus_volume", key, norm_val)
+
+		_volume_commit_gen += 1
+		var my_gen: int = _volume_commit_gen
+		if immediate_commit:
+			_pending_volume_commits.erase(key)
+			if set_mgr != null and set_mgr.has_method("commit_bus_volume"):
+				set_mgr.call("commit_bus_volume", key, norm_val)
+		elif not from_drag:
+			_pending_volume_commits[key] = {"val": norm_val, "gen": my_gen}
+			if get_tree() != null:
+				get_tree().create_timer(0.25).timeout.connect(func() -> void:
+					var cur_entry: Variant = _pending_volume_commits.get(key, null)
+					if cur_entry is Dictionary and int((cur_entry as Dictionary).get("gen", -1)) == my_gen:
+						_pending_volume_commits.erase(key)
+						var r2: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+						var sm2: Node = r2.get_node_or_null("SettingsManager") if r2 != null else null
+						if sm2 != null and sm2.has_method("commit_bus_volume"):
+							sm2.call("commit_bus_volume", key, norm_val)
+				)
+		else:
+			_pending_volume_commits[key] = {"val": norm_val, "gen": my_gen}
+
+	minus_btn.pressed.connect(func() -> void:
+		apply_pct.call(roundi(sl.value) - 1, false, false)
+	)
+	plus_btn.pressed.connect(func() -> void:
+		apply_pct.call(roundi(sl.value) + 1, false, false)
+	)
+	sl.drag_started.connect(func() -> void:
+		_slider_dragging[key] = true
+	)
+	sl.value_changed.connect(func(new_v: float) -> void:
+		apply_pct.call(roundi(new_v), false, bool(_slider_dragging.get(key, false)))
+	)
+	sl.drag_ended.connect(func(_changed: bool) -> void:
+		_slider_dragging[key] = false
+		apply_pct.call(roundi(sl.value), true, false)
+	)
+
+	ctrl_row.add_child(minus_btn)
+	ctrl_row.add_child(sl)
+	ctrl_row.add_child(plus_btn)
+
+
+func _render_advanced_audio_section(list: VBoxContainer) -> void:
 	var card: PanelContainer = _make_panel_container("paper", 16, 16, 12)
 	list.add_child(card)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	card.get_node("Margin").add_child(vb)
-	vb.add_child(_make_flow_label("%s (%d%%)" % [title, int(round(val * 100.0))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
-	var sl := HSlider.new()
-	sl.min_value = 0.0
-	sl.max_value = 1.0
-	sl.step = 0.05
-	sl.value = clampf(val, 0.0, 1.0)
-	sl.custom_minimum_size = Vector2(0, 32)
-	sl.mouse_filter = Control.MOUSE_FILTER_STOP
-	sl.drag_ended.connect(func(_changed: bool) -> void: dispatch_action(action, action, sl.value))
-	vb.add_child(sl)
+
+	var hdr_btn := Button.new()
+	hdr_btn.custom_minimum_size = Vector2(0, 48)
+	hdr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	var st_h := StyleBoxFlat.new()
+	st_h.bg_color = Color("efe1ca")
+	st_h.border_color = Color("b69775")
+	st_h.set_border_width_all(1)
+	st_h.set_corner_radius_all(10)
+	st_h.content_margin_left = 14
+	st_h.content_margin_right = 14
+	var st_hh := st_h.duplicate() as StyleBoxFlat
+	st_hh.bg_color = Color("f6ebd7")
+	hdr_btn.add_theme_stylebox_override("normal", st_h)
+	hdr_btn.add_theme_stylebox_override("hover", st_hh)
+	hdr_btn.add_theme_stylebox_override("pressed", st_h)
+	hdr_btn.add_theme_stylebox_override("focus", st_hh)
+	var h_row := HBoxContainer.new()
+	h_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_row.add_theme_constant_override("separation", 8)
+	var h_margin := MarginContainer.new()
+	h_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_margin.add_theme_constant_override("margin_left", 14)
+	h_margin.add_theme_constant_override("margin_right", 14)
+	h_margin.add_child(h_row)
+	hdr_btn.add_child(h_margin)
+	var h_title: Label = _make_flow_label("Âm thanh nâng cao", 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	h_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_row.add_child(h_title)
+	var h_state: Label = _make_flow_label("Thu gọn" if _advanced_audio_expanded else "Mở rộng", 14, HORIZONTAL_ALIGNMENT_RIGHT, "7a583b", false)
+	h_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_row.add_child(h_state)
+	hdr_btn.pressed.connect(func() -> void:
+		_save_current_scroll()
+		_advanced_audio_expanded = not _advanced_audio_expanded
+		render(false)
+	)
+	vb.add_child(hdr_btn)
+
+	if not _advanced_audio_expanded:
+		return
+
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var am: Node = root.get_node_or_null("AudioManager") if root != null else null
+	var defs: Array = am.call("get_sound_toggle_defs") if (am != null and am.has_method("get_sound_toggle_defs")) else []
+	var toggles: Dictionary = settings_vm.get("sound_toggles", {}) as Dictionary
+
+	var cur_group: String = ""
+	for raw_d in defs:
+		var d: Dictionary = raw_d as Dictionary
+		var grp: String = str(d.get("group", ""))
+		var t_key: String = str(d.get("key", ""))
+		var t_label: String = str(d.get("label", t_key))
+		if grp != cur_group:
+			if not cur_group.is_empty():
+				vb.add_child(_make_soft_divider())
+			cur_group = grp
+			var g_lbl: Label = _make_flow_label(grp, 14, HORIZONTAL_ALIGNMENT_LEFT, "8a6240", false)
+			vb.add_child(g_lbl)
+		var is_on: bool = bool(toggles.get(t_key, true))
+		_add_sound_switch_row(vb, t_label, t_key, is_on)
+
+
+func _add_sound_switch_row(parent_vb: VBoxContainer, label_text: String, toggle_key: String, is_on: bool) -> void:
+	var row_btn := Button.new()
+	row_btn.name = "SoundToggle_" + toggle_key
+	row_btn.custom_minimum_size = Vector2(0, 48)
+	row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	var st_idle := StyleBoxFlat.new()
+	st_idle.bg_color = Color(0, 0, 0, 0)
+	st_idle.set_corner_radius_all(8)
+	var st_hov := StyleBoxFlat.new()
+	st_hov.bg_color = Color(0.62, 0.48, 0.35, 0.12)
+	st_hov.set_corner_radius_all(8)
+	row_btn.add_theme_stylebox_override("normal", st_idle)
+	row_btn.add_theme_stylebox_override("hover", st_hov)
+	row_btn.add_theme_stylebox_override("pressed", st_hov)
+	row_btn.add_theme_stylebox_override("focus", st_hov)
+
+	var mg := MarginContainer.new()
+	mg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mg.add_theme_constant_override("margin_left", 6)
+	mg.add_theme_constant_override("margin_right", 6)
+	row_btn.add_child(mg)
+
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", 10)
+	mg.add_child(hb)
+
+	var lbl: Label = _make_flow_label(label_text, 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(lbl)
+
+	# Compact visual switch pill with clear ON/OFF text + knob side
+	var pill := PanelContainer.new()
+	pill.custom_minimum_size = Vector2(88, 34)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p_st := StyleBoxFlat.new()
+	p_st.bg_color = Color("4ea688") if is_on else Color("c9b8a3")
+	p_st.border_color = Color("3c826a") if is_on else Color("9e8870")
+	p_st.set_border_width_all(1)
+	p_st.set_corner_radius_all(17)
+	p_st.content_margin_left = 8
+	p_st.content_margin_right = 8
+	p_st.content_margin_top = 3
+	p_st.content_margin_bottom = 3
+	pill.add_theme_stylebox_override("panel", p_st)
+	hb.add_child(pill)
+
+	var phb := HBoxContainer.new()
+	phb.alignment = BoxContainer.ALIGNMENT_CENTER
+	phb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phb.add_theme_constant_override("separation", 6)
+	pill.add_child(phb)
+
+	var knob := Panel.new()
+	knob.custom_minimum_size = Vector2(20, 20)
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var k_st := StyleBoxFlat.new()
+	k_st.bg_color = Color("fffaf0")
+	k_st.border_color = Color("6e4427")
+	k_st.set_border_width_all(1)
+	k_st.set_corner_radius_all(10)
+	knob.add_theme_stylebox_override("panel", k_st)
+
+	var state_lbl: Label = _make_flow_label("Bật" if is_on else "Tắt", 13, HORIZONTAL_ALIGNMENT_CENTER, "fffdf8" if is_on else "4c2c1a", false)
+	state_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	state_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	if is_on:
+		phb.add_child(state_lbl)
+		phb.add_child(knob)
+	else:
+		phb.add_child(knob)
+		phb.add_child(state_lbl)
+
+	row_btn.pressed.connect(func() -> void:
+		_save_current_scroll()
+		dispatch_action("setting_sound_toggle", toggle_key)
+	)
+	parent_vb.add_child(row_btn)
 
 
 func _add_toggle_row(list: VBoxContainer, title: String, btn_text: String, action: String) -> void:

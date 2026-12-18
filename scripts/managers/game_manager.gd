@@ -23,13 +23,18 @@ func initialize_app() -> void:
 
 	var save_data: Dictionary = SaveManager.load_game()
 	var settings: Dictionary = save_data.get("settings", {})
-	if settings.has("audio") and settings["audio"] is Dictionary:
-		AudioManager.apply_settings(settings["audio"])
-
 	var root: Window = get_tree().get_root()
 	var set_mgr: Node = root.get_node_or_null("SettingsManager")
-	if set_mgr != null and settings.has("preferences") and settings["preferences"] is Dictionary:
-		set_mgr.call("apply_settings", settings["preferences"])
+	if settings.has("audio") and settings["audio"] is Dictionary:
+		AudioManager.apply_settings(settings["audio"])
+	if set_mgr != null:
+		if set_mgr.has_method("sync_from_audio_manager"):
+			set_mgr.call("sync_from_audio_manager")
+		if settings.has("preferences") and settings["preferences"] is Dictionary:
+			if set_mgr.has_method("apply_non_audio_preferences"):
+				set_mgr.call("apply_non_audio_preferences", settings["preferences"])
+			else:
+				set_mgr.call("apply_settings", settings["preferences"])
 
 	# Load core gameplay managers in strict dependency order
 	for mgr_name: String in [
@@ -74,8 +79,11 @@ func save_current_state() -> bool:
 	var settings: Dictionary = SaveManager.get_section("settings")
 	settings["audio"] = AudioManager.export_settings()
 	var set_mgr: Node = root.get_node_or_null("SettingsManager")
-	if set_mgr != null and set_mgr.has_method("export_settings"):
-		settings["preferences"] = set_mgr.call("export_settings")
+	if set_mgr != null:
+		if set_mgr.has_method("export_preferences_only"):
+			settings["preferences"] = set_mgr.call("export_preferences_only")
+		elif set_mgr.has_method("export_settings"):
+			settings["preferences"] = set_mgr.call("export_settings")
 	SaveManager.set_section("settings", settings)
 
 	var state: Dictionary = SaveManager.get_section("state")

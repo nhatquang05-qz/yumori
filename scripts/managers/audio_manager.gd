@@ -11,6 +11,8 @@ extends Node
 
 signal music_state_changed(state_name: String)
 signal sfx_triggered(event_id: String, stream_loaded: bool)
+signal sound_toggle_changed(toggle_key: String, enabled: bool)
+signal quiet_mode_changed(active: bool)
 
 const BUS_MASTER: String = "Master"
 const BUS_MUSIC: String = "Music"
@@ -21,6 +23,30 @@ const BUS_UI: String = "UI"
 const AUDIO_CATALOG_PATH: String = "res://data/audio_catalog.json"
 const SFX_POOL_SIZE: int = 8
 const UI_POOL_SIZE: int = 4
+const REWARD_COALESCE_MS: int = 600
+const QUIET_MODE_KEYS: PackedStringArray = ["coins", "hearts", "footsteps", "hold_upgrade"]
+
+const SOUND_TOGGLE_DEFS: Array[Dictionary] = [
+	{"key": "coins",         "group": "Thưởng",                  "label": "Nhận xu",             "ids": ["sfx_coins"]},
+	{"key": "hearts",        "group": "Thưởng",                  "label": "Nhận tim",            "ids": ["sfx_hearts_earn"]},
+	{"key": "zone_quest",    "group": "Thưởng",                  "label": "Mở khu và nhiệm vụ",  "ids": ["sfx_zone_unlock", "sfx_quest_complete"]},
+	{"key": "discover",      "group": "Thưởng",                  "label": "Gặp thú mới",         "ids": ["sfx_animal_discover"]},
+	{"key": "footsteps",     "group": "Hoạt động",               "label": "Bước chân",           "ids": ["step_wood_01", "step_wood_02", "step_wood_03", "step_stone_01", "step_stone_02", "step_stone_03", "step_grass_01", "step_grass_02", "step_grass_03"]},
+	{"key": "tea_pour",      "group": "Hoạt động",               "label": "Rót trà",             "ids": ["sfx_tea_pour"]},
+	{"key": "bath_splash",   "group": "Hoạt động",               "label": "Vào hồ",              "ids": ["sfx_bath_splash"]},
+	{"key": "massage_cloth", "group": "Hoạt động",               "label": "Khăn massage",        "ids": ["sfx_massage_cloth"]},
+	{"key": "upgrade",       "group": "Hoạt động",               "label": "Nâng cấp",            "ids": ["sfx_upgrade"]},
+	{"key": "hold_upgrade",  "group": "Hoạt động",               "label": "Nhịp giữ nâng cấp",   "ids": [], "context": "hold_upgrade"},
+	{"key": "decor",         "group": "Hoạt động",               "label": "Trang trí",           "ids": ["sfx_decor_place", "sfx_decor_recall"]},
+	{"key": "ui_click",      "group": "Giao diện",               "label": "Bấm nút",             "ids": ["ui_click"]},
+	{"key": "ui_modal",      "group": "Giao diện",               "label": "Mở và đóng bảng",     "ids": ["ui_modal_open", "ui_modal_close"]},
+	{"key": "amb_stream",    "group": "Thiên nhiên và công trình", "label": "Suối và thác",       "ids": ["amb_stream"]},
+	{"key": "amb_onsen",     "group": "Thiên nhiên và công trình", "label": "Nước hồ",            "ids": ["amb_onsen"]},
+	{"key": "amb_wildlife",  "group": "Thiên nhiên và công trình", "label": "Chim và dế",         "ids": ["amb_birds_day", "amb_night_env"]},
+	{"key": "svc_kitchen",   "group": "Thiên nhiên và công trình", "label": "Ấm trà và nồi ramen", "ids": ["svc_tea_house", "svc_food_stall"]},
+	{"key": "svc_watermill", "group": "Thiên nhiên và công trình", "label": "Guồng nước",         "ids": ["svc_watermill"]},
+	{"key": "svc_chime",     "group": "Thiên nhiên và công trình", "label": "Chuông gió",         "ids": ["svc_chime"]},
+]
 
 var _catalog: Dictionary = {}
 var _stream_cache: Dictionary = {}   # id -> AudioStream (or null if missing)
@@ -40,8 +66,9 @@ var _ui_cursor: int = 0
 var _is_background_paused: bool = false
 var _signals_bound: bool = false
 var _last_sfx_time_ms: Dictionary = {}        # event_id -> ticks_msec (anti-overlap throttle)
-var _last_coins_burst_ms: int = -1000         # 150ms burst coalesce for coins
-var _last_hearts_burst_ms: int = -1000        # 150ms burst coalesce for hearts
+var _last_coins_burst_ms: int = -1000         # REWARD_COALESCE_MS burst coalesce for coins
+var _last_hearts_burst_ms: int = -1000        # REWARD_COALESCE_MS burst coalesce for hearts
+var _hearts_timer_gen: int = 0                # Invalidates pending delayed hearts callback on disable
 var _hold_upgrade_active: bool = false
 var _last_hold_tick_sfx_ms: int = -1000
 var _step_last_actor_ms: Dictionary = {}      # actor_id -> ticks_msec (260ms per-actor cooldown)
@@ -50,13 +77,163 @@ var _step_last_surface_idx: Dictionary = {}   # surface -> 1..3 (never repeats s
 var _step_recent_actors: Dictionary = {}      # actor_id -> { "dist": float, "ms": int } (max 2 closest)
 var _service_sfx_fired: Dictionary = {}       # dedupe_key -> true (prevents duplicate action SFX)
 
+var _event_to_toggle_key: Dictionary = {}     # event_id -> toggle_key
+var _sound_toggles: Dictionary = {}           # toggle_key -> bool (default true)
+var _quiet_mode_active: bool = false
+var _quiet_mode_backup: Dictionary = {}       # quiet_key -> bool prior to enabling quiet mode
+var _play_gen_counter: int = 0
+var _player_meta: Dictionary = {}             # player_instance_id -> { "gen": int, "toggle_key": String, "fade_tween": Tween }
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_init_sound_toggles()
 	_ensure_audio_buses()
 	_setup_players()
 	load_catalog()
 	bind_gameplay_signals()
+
+
+func _init_sound_toggles() -> void:
+	_event_to_toggle_key.clear()
+	for d: Dictionary in SOUND_TOGGLE_DEFS:
+		var k: String = str(d.get("key", ""))
+		if k.is_empty():
+			continue
+		if not _sound_toggles.has(k):
+			_sound_toggles[k] = true
+		for eid in (d.get("ids", []) as Array):
+			_event_to_toggle_key[str(eid)] = k
+
+
+func get_sound_toggle_defs() -> Array[Dictionary]:
+	return SOUND_TOGGLE_DEFS
+
+
+func resolve_toggle_key(event_id: String, context: String = "") -> String:
+	if context == "hold_upgrade":
+		return "hold_upgrade"
+	return str(_event_to_toggle_key.get(event_id, ""))
+
+
+func is_sound_enabled(event_id: String, context: String = "") -> bool:
+	var key: String = resolve_toggle_key(event_id, context)
+	if key.is_empty():
+		return true
+	return bool(_sound_toggles.get(key, true))
+
+
+func get_sound_toggle(toggle_key: String) -> bool:
+	return bool(_sound_toggles.get(toggle_key, true))
+
+
+func get_sound_toggles_copy() -> Dictionary:
+	return _sound_toggles.duplicate(true)
+
+
+func is_quiet_mode_active() -> bool:
+	return _quiet_mode_active
+
+
+func is_quiet_display_active() -> bool:
+	if _quiet_mode_active:
+		return true
+	for k: String in QUIET_MODE_KEYS:
+		if bool(_sound_toggles.get(k, true)):
+			return false
+	return true
+
+
+func get_quiet_mode_backup_copy() -> Dictionary:
+	return _quiet_mode_backup.duplicate(true)
+
+
+func set_sound_toggle(toggle_key: String, enabled: bool, from_quiet_batch: bool = false) -> void:
+	if toggle_key.is_empty() or not _sound_toggles.has(toggle_key):
+		return
+	var prev: bool = bool(_sound_toggles.get(toggle_key, true))
+	_sound_toggles[toggle_key] = enabled
+
+	# Manual edit of any Quiet Mode key exits Quiet Mode while keeping current flag values.
+	if not from_quiet_batch and _quiet_mode_active and (toggle_key in QUIET_MODE_KEYS):
+		_quiet_mode_active = false
+		_quiet_mode_backup.clear()
+		quiet_mode_changed.emit(false)
+
+	if not enabled:
+		if toggle_key == "hearts":
+			_hearts_timer_gen += 1
+		_soft_stop_toggle_players(toggle_key)
+
+	if prev != enabled:
+		sound_toggle_changed.emit(toggle_key, enabled)
+
+
+func set_quiet_mode(enable: bool) -> void:
+	if enable:
+		if _quiet_mode_active:
+			return
+		# If all four flags are already manually off without a backup, stay in manual state (no batch overwrite).
+		var any_on: bool = false
+		for k: String in QUIET_MODE_KEYS:
+			if bool(_sound_toggles.get(k, true)):
+				any_on = true
+				break
+		if not any_on:
+			return
+		_quiet_mode_backup.clear()
+		for k: String in QUIET_MODE_KEYS:
+			_quiet_mode_backup[k] = bool(_sound_toggles.get(k, true))
+		_quiet_mode_active = true
+		for k: String in QUIET_MODE_KEYS:
+			set_sound_toggle(k, false, true)
+		quiet_mode_changed.emit(true)
+	else:
+		if not _quiet_mode_active or _quiet_mode_backup.is_empty():
+			# Manual all-off state without backup: do NOT batch-enable flags.
+			_quiet_mode_active = false
+			return
+		var restore: Dictionary = _quiet_mode_backup.duplicate(true)
+		_quiet_mode_active = false
+		_quiet_mode_backup.clear()
+		for k: String in QUIET_MODE_KEYS:
+			set_sound_toggle(k, bool(restore.get(k, true)), true)
+		quiet_mode_changed.emit(false)
+
+
+func toggle_quiet_mode() -> void:
+	if _quiet_mode_active:
+		set_quiet_mode(false)
+	else:
+		set_quiet_mode(true)
+
+
+func _soft_stop_toggle_players(toggle_key: String) -> void:
+	for pool: Array[AudioStreamPlayer] in [_sfx_players, _ui_players]:
+		for p: AudioStreamPlayer in pool:
+			if p == null or not p.playing:
+				continue
+			var pid: int = p.get_instance_id()
+			var meta: Dictionary = _player_meta.get(pid, {}) as Dictionary
+			if str(meta.get("toggle_key", "")) != toggle_key:
+				continue
+			var expected_gen: int = int(meta.get("gen", -1))
+			var prev_tw: Tween = meta.get("fade_tween", null) as Tween
+			if prev_tw != null and is_instance_valid(prev_tw):
+				prev_tw.kill()
+			var tw: Tween = create_tween()
+			meta["fade_tween"] = tw
+			_player_meta[pid] = meta
+			tw.tween_property(p, "volume_db", -45.0, 0.06)
+			tw.tween_callback(func() -> void:
+				if not is_instance_valid(p):
+					return
+				var cur_meta: Dictionary = _player_meta.get(pid, {}) as Dictionary
+				if int(cur_meta.get("gen", -2)) == expected_gen:
+					p.stop()
+					cur_meta["fade_tween"] = null
+					_player_meta[pid] = cur_meta
+			)
 
 
 func _notification(what: int) -> void:
@@ -196,16 +373,18 @@ func stop_bgm(fade_out_sec: float = 0.0) -> void:
 			deck.stop()
 
 
-func play_ui_sfx(event_id: String, extra_db: float = 0.0) -> bool:
-	return _play_catalog_sfx("ui", event_id, _ui_players, true, extra_db)
+func play_ui_sfx(event_id: String, extra_db: float = 0.0, context: String = "") -> bool:
+	return _play_catalog_sfx("ui", event_id, _ui_players, true, extra_db, 65, context)
 
 
-func play_gameplay_sfx(event_id: String, extra_db: float = 0.0) -> bool:
-	return _play_catalog_sfx("gameplay", event_id, _sfx_players, false, extra_db)
+func play_gameplay_sfx(event_id: String, extra_db: float = 0.0, context: String = "") -> bool:
+	return _play_catalog_sfx("gameplay", event_id, _sfx_players, false, extra_db, 65, context)
 
 
 func play_world_sfx(event_id: String, world_pos: Vector3, max_dist: float = 18.0, min_throttle_ms: int = 65) -> bool:
 	## Distance-attenuated 2D-pool one-shot for world events (resets player gain cleanly on every reuse).
+	if not is_sound_enabled(event_id):
+		return false
 	var listener_pos: Vector3 = _get_listener_world_pos()
 	var dist: float = Vector2(world_pos.x - listener_pos.x, world_pos.z - listener_pos.z).length()
 	if dist > max_dist:
@@ -217,7 +396,7 @@ func play_world_sfx(event_id: String, world_pos: Vector3, max_dist: float = 18.0
 
 func play_footstep_sfx(actor_id: String, surface: String, world_pos: Vector3) -> bool:
 	## Surface-aware footstep one-shot: non-repeating 01..03, max 2 closest actors, 260ms/actor & 85ms global cooldown.
-	if surface.is_empty() or _is_background_paused:
+	if surface.is_empty() or _is_background_paused or not is_sound_enabled("step_wood_01"):
 		return false
 	var now_ms: int = Time.get_ticks_msec()
 	if now_ms - _step_last_global_ms < 85:
@@ -256,6 +435,8 @@ func play_footstep_sfx(actor_id: String, surface: String, world_pos: Vector3) ->
 
 func play_service_event_sfx(event_id: String, dedupe_key: String, world_pos: Vector3, max_dist: float = 18.0) -> bool:
 	## Plays a service action SFX strictly once per (guest, visit, action) key.
+	if not is_sound_enabled(event_id):
+		return false
 	if not dedupe_key.is_empty():
 		if _service_sfx_fired.has(dedupe_key):
 			return false
@@ -308,14 +489,18 @@ func _play_catalog_sfx(
 	pool: Array[AudioStreamPlayer],
 	is_ui: bool,
 	extra_db: float = 0.0,
-	min_throttle_ms: int = 65
+	min_throttle_ms: int = 65,
+	context: String = ""
 ) -> bool:
+	if not is_sound_enabled(event_id, context):
+		return false
 	# Throttle identical rapid SFX to prevent harsh overlapping
 	var now_ms: int = Time.get_ticks_msec()
-	var prev_ms: int = int(_last_sfx_time_ms.get(event_id, -1000))
+	var throttle_key: String = "%s|%s" % [event_id, context] if not context.is_empty() else event_id
+	var prev_ms: int = int(_last_sfx_time_ms.get(throttle_key, -1000))
 	if now_ms - prev_ms < min_throttle_ms:
 		return false
-	_last_sfx_time_ms[event_id] = now_ms
+	_last_sfx_time_ms[throttle_key] = now_ms
 
 	var sec: Dictionary = _catalog.get(category, {}) as Dictionary
 	var entry: Dictionary = sec.get(event_id, {}) as Dictionary
@@ -328,6 +513,17 @@ func _play_catalog_sfx(
 		return false
 
 	var player: AudioStreamPlayer = _acquire_player(pool, is_ui)
+	var pid: int = player.get_instance_id()
+	var old_meta: Dictionary = _player_meta.get(pid, {}) as Dictionary
+	var old_tw: Tween = old_meta.get("fade_tween", null) as Tween
+	if old_tw != null and is_instance_valid(old_tw):
+		old_tw.kill()
+	_play_gen_counter += 1
+	_player_meta[pid] = {
+		"gen": _play_gen_counter,
+		"toggle_key": resolve_toggle_key(event_id, context),
+		"fade_tween": null,
+	}
 	player.stream = stream
 	player.volume_db = vol_db
 	player.play()
@@ -396,39 +592,48 @@ func _is_positive_amount_str(val: Variant) -> bool:
 
 
 func _on_service_revenue_earned(_sid: String, amt: int, _vid: String, _pos: Vector3) -> void:
-	if amt <= 0:
+	if amt <= 0 or not is_sound_enabled("sfx_coins"):
 		return
 	var now_ms: int = Time.get_ticks_msec()
-	if now_ms - _last_coins_burst_ms < 150:
+	if now_ms - _last_coins_burst_ms < REWARD_COALESCE_MS:
 		return
-	_last_coins_burst_ms = now_ms
-	play_gameplay_sfx("sfx_coins")
+	if play_gameplay_sfx("sfx_coins"):
+		_last_coins_burst_ms = now_ms
 
 
 func _on_service_paid_at(coins_val: Variant, hearts_val: Variant, _at_pos: Vector3) -> void:
 	var now_ms: int = Time.get_ticks_msec()
 	var fired_coins: bool = false
-	if _is_positive_amount_str(coins_val) and (now_ms - _last_coins_burst_ms >= 150):
-		_last_coins_burst_ms = now_ms
-		play_gameplay_sfx("sfx_coins")
-		fired_coins = true
-	if _is_positive_amount_str(hearts_val) and (now_ms - _last_hearts_burst_ms >= 150):
-		_last_hearts_burst_ms = now_ms
-		if fired_coins or (now_ms - _last_coins_burst_ms < 120):
-			# Stagger hearts chime ~100ms after coins on the same service payout
-			if get_tree() != null:
-				get_tree().create_timer(0.10).timeout.connect(func() -> void: play_gameplay_sfx("sfx_hearts_earn"))
+	if _is_positive_amount_str(coins_val) and is_sound_enabled("sfx_coins") and (now_ms - _last_coins_burst_ms >= REWARD_COALESCE_MS):
+		if play_gameplay_sfx("sfx_coins"):
+			_last_coins_burst_ms = now_ms
+			fired_coins = true
+	if _is_positive_amount_str(hearts_val) and is_sound_enabled("sfx_hearts_earn") and (now_ms - _last_hearts_burst_ms >= REWARD_COALESCE_MS):
+		var coins_just_fired: bool = fired_coins or (is_sound_enabled("sfx_coins") and (now_ms - _last_coins_burst_ms < 120))
+		if coins_just_fired and get_tree() != null:
+			_last_hearts_burst_ms = now_ms
+			var expected_gen: int = _hearts_timer_gen
+			get_tree().create_timer(0.10).timeout.connect(func() -> void:
+				if _hearts_timer_gen != expected_gen or _is_background_paused:
+					return
+				if not is_sound_enabled("sfx_hearts_earn"):
+					return
+				play_gameplay_sfx("sfx_hearts_earn")
+			)
 		else:
-			play_gameplay_sfx("sfx_hearts_earn")
+			if play_gameplay_sfx("sfx_hearts_earn"):
+				_last_hearts_burst_ms = now_ms
 
 
 func _on_building_upgraded(_bid: String, _lvl: int, _m: int) -> void:
 	if _hold_upgrade_active:
-		# Continuous hold: gentle soft UI click max once per 250ms, never stacking sfx_upgrade!
+		# Continuous hold: gentle soft UI click max once per 250ms, gated by hold_upgrade toggle (not general ui_click)!
+		if not is_sound_enabled("ui_click", "hold_upgrade"):
+			return
 		var now_ms: int = Time.get_ticks_msec()
 		if now_ms - _last_hold_tick_sfx_ms >= 250:
-			_last_hold_tick_sfx_ms = now_ms
-			play_ui_sfx("ui_click", -5.0)
+			if play_ui_sfx("ui_click", -5.0, "hold_upgrade"):
+				_last_hold_tick_sfx_ms = now_ms
 		return
 	play_gameplay_sfx("sfx_upgrade")
 
@@ -491,16 +696,57 @@ func is_bus_muted(bus_name: String) -> bool:
 
 
 func apply_settings(audio_settings: Dictionary) -> void:
-	set_bus_volume(BUS_MASTER, float(audio_settings.get("master_volume", 1.0)))
-	set_bus_volume(BUS_MUSIC, float(audio_settings.get("music_volume", audio_settings.get("bgm_volume", 1.0))))
-	set_bus_volume(BUS_AMBIENCE, float(audio_settings.get("ambience_volume", 1.0)))
-	set_bus_volume(BUS_SFX, float(audio_settings.get("sfx_volume", 1.0)))
-	set_bus_volume(BUS_UI, float(audio_settings.get("ui_volume", audio_settings.get("sfx_volume", 1.0))))
-	set_bus_muted(BUS_MASTER, bool(audio_settings.get("master_muted", false)))
-	set_bus_muted(BUS_MUSIC, bool(audio_settings.get("music_muted", audio_settings.get("bgm_muted", false))))
-	set_bus_muted(BUS_AMBIENCE, bool(audio_settings.get("ambience_muted", false)))
-	set_bus_muted(BUS_SFX, bool(audio_settings.get("sfx_muted", false)))
-	set_bus_muted(BUS_UI, bool(audio_settings.get("ui_muted", audio_settings.get("sfx_muted", false))))
+	if audio_settings.is_empty():
+		return
+	if audio_settings.has("master_volume"):
+		set_bus_volume(BUS_MASTER, float(audio_settings["master_volume"]))
+	if audio_settings.has("music_volume"):
+		set_bus_volume(BUS_MUSIC, float(audio_settings["music_volume"]))
+	elif audio_settings.has("bgm_volume"):
+		set_bus_volume(BUS_MUSIC, float(audio_settings["bgm_volume"]))
+	if audio_settings.has("ambience_volume"):
+		set_bus_volume(BUS_AMBIENCE, float(audio_settings["ambience_volume"]))
+	if audio_settings.has("sfx_volume"):
+		set_bus_volume(BUS_SFX, float(audio_settings["sfx_volume"]))
+	if audio_settings.has("ui_volume"):
+		set_bus_volume(BUS_UI, float(audio_settings["ui_volume"]))
+	elif audio_settings.has("sfx_volume"):
+		# Legacy save without ui_volume inherits saved sfx_volume
+		set_bus_volume(BUS_UI, float(audio_settings["sfx_volume"]))
+
+	if audio_settings.has("master_muted"):
+		set_bus_muted(BUS_MASTER, bool(audio_settings["master_muted"]))
+	elif audio_settings.has("muted"):
+		set_bus_muted(BUS_MASTER, bool(audio_settings["muted"]))
+	if audio_settings.has("music_muted"):
+		set_bus_muted(BUS_MUSIC, bool(audio_settings["music_muted"]))
+	elif audio_settings.has("bgm_muted"):
+		set_bus_muted(BUS_MUSIC, bool(audio_settings["bgm_muted"]))
+	if audio_settings.has("ambience_muted"):
+		set_bus_muted(BUS_AMBIENCE, bool(audio_settings["ambience_muted"]))
+	if audio_settings.has("sfx_muted"):
+		set_bus_muted(BUS_SFX, bool(audio_settings["sfx_muted"]))
+	if audio_settings.has("ui_muted"):
+		set_bus_muted(BUS_UI, bool(audio_settings["ui_muted"]))
+	elif audio_settings.has("sfx_muted"):
+		set_bus_muted(BUS_UI, bool(audio_settings["sfx_muted"]))
+
+	# Restore per-sound toggles (new keys default to true so player choices are never overwritten)
+	_init_sound_toggles()
+	var saved_toggles: Dictionary = audio_settings.get("sound_toggles", {}) as Dictionary
+	for k: String in _sound_toggles.keys():
+		var en: bool = bool(saved_toggles.get(k, true))
+		_sound_toggles[k] = en
+		sound_toggle_changed.emit(k, en)
+
+	_quiet_mode_backup.clear()
+	var raw_backup: Variant = audio_settings.get("quiet_mode_backup", {})
+	if raw_backup is Dictionary:
+		for qk: String in QUIET_MODE_KEYS:
+			if (raw_backup as Dictionary).has(qk):
+				_quiet_mode_backup[qk] = bool((raw_backup as Dictionary)[qk])
+	_quiet_mode_active = bool(audio_settings.get("quiet_mode_active", false)) and not _quiet_mode_backup.is_empty()
+	quiet_mode_changed.emit(_quiet_mode_active)
 
 
 func export_settings() -> Dictionary:
@@ -519,6 +765,9 @@ func export_settings() -> Dictionary:
 		"ambience_muted": is_bus_muted(BUS_AMBIENCE),
 		"sfx_muted": is_bus_muted(BUS_SFX),
 		"ui_muted": is_bus_muted(BUS_UI),
+		"sound_toggles": _sound_toggles.duplicate(true),
+		"quiet_mode_active": _quiet_mode_active,
+		"quiet_mode_backup": _quiet_mode_backup.duplicate(true),
 	}
 
 

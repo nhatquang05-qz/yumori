@@ -28,7 +28,14 @@ func setup(world: Node3D) -> void:
 	_world = world
 	_setup_listener()
 	_register_world_emitters()
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am != null and am.has_signal("sound_toggle_changed") and not am.is_connected("sound_toggle_changed", _on_sound_toggle_changed):
+		am.connect("sound_toggle_changed", _on_sound_toggle_changed)
 	_sync_time_phase()
+	_refresh_active_voices()
+
+
+func _on_sound_toggle_changed(_toggle_key: String, _enabled: bool) -> void:
 	_refresh_active_voices()
 
 
@@ -210,6 +217,7 @@ func _refresh_active_voices() -> void:
 		return
 	var lpos: Vector3 = listener.global_position
 	var candidates: Array[Dictionary] = []
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 
 	for s: Dictionary in _sources:
 		var p: AudioStreamPlayer3D = s["player"] as AudioStreamPlayer3D
@@ -219,7 +227,8 @@ func _refresh_active_voices() -> void:
 		if tnode != null and is_instance_valid(tnode):
 			p.global_position = tnode.global_position + Vector3(0.0, 1.0, 0.0)
 		var filt: String = str(s["filter"])
-		var allowed: bool = (filt == "any") or (filt == "night" and _is_night) or (filt == "day" and not _is_night)
+		var toggle_ok: bool = (am == null or not am.has_method("is_sound_enabled") or bool(am.call("is_sound_enabled", str(s["id"]))))
+		var allowed: bool = toggle_ok and ((filt == "any") or (filt == "night" and _is_night) or (filt == "day" and not _is_night))
 		var dist: float = p.global_position.distance_to(lpos)
 		var was_active: bool = p.playing and not bool(s.get("fading_out", false))
 		var max_d: float = float(s["max_distance"]) + (HYSTERESIS_M if was_active else 0.0)

@@ -62,15 +62,22 @@ func create_default_data() -> Dictionary:
 		"settings": {
 			"audio": {
 				"master_volume": 1.0,
+				"music_volume": 1.0,
 				"bgm_volume": 1.0,
+				"ambience_volume": 1.0,
 				"sfx_volume": 1.0,
+				"ui_volume": 1.0,
 				"master_muted": false,
+				"music_muted": false,
 				"bgm_muted": false,
+				"ambience_muted": false,
 				"sfx_muted": false,
+				"ui_muted": false,
+				"sound_toggles": {},
+				"quiet_mode_active": false,
+				"quiet_mode_backup": {},
 			},
 			"preferences": {
-				"music_volume": 1.0,
-				"sfx_volume": 1.0,
 				"graphics_quality": "HIGH",
 				"fps_limit": 60,
 				"language": "en",
@@ -298,17 +305,40 @@ func _ensure_required_structure(data: Dictionary) -> Dictionary:
 		if not meta.has(meta_key):
 			meta[meta_key] = default_meta[meta_key]
 
-	# Ensure nested audio settings keys exist.
+	# Ensure nested audio & preferences dictionaries exist while preserving legacy values before defaults.
 	var settings: Dictionary = result["settings"]
 	var default_settings: Dictionary = defaults["settings"]
+	if not settings.has("preferences") or not (settings["preferences"] is Dictionary):
+		settings["preferences"] = default_settings["preferences"].duplicate(true)
+	var pref_dict: Dictionary = settings["preferences"]
+
 	if not settings.has("audio") or not (settings["audio"] is Dictionary):
 		settings["audio"] = default_settings["audio"].duplicate(true)
-	else:
-		var audio_dict: Dictionary = settings["audio"]
-		var default_audio: Dictionary = default_settings["audio"]
-		for audio_key: String in default_audio.keys():
-			if not audio_dict.has(audio_key):
-				audio_dict[audio_key] = default_audio[audio_key]
+	var audio_dict: Dictionary = settings["audio"]
+	# Migrate legacy keys cleanly before filling any truly missing defaults (never overwrite real saved values with 1.0).
+	if not audio_dict.has("music_volume"):
+		if audio_dict.has("bgm_volume"):
+			audio_dict["music_volume"] = float(audio_dict["bgm_volume"])
+		elif pref_dict.has("music_volume"):
+			audio_dict["music_volume"] = float(pref_dict["music_volume"])
+	if not audio_dict.has("ambience_volume") and pref_dict.has("ambience_volume"):
+		audio_dict["ambience_volume"] = float(pref_dict["ambience_volume"])
+	if not audio_dict.has("sfx_volume") and pref_dict.has("sfx_volume"):
+		audio_dict["sfx_volume"] = float(pref_dict["sfx_volume"])
+	if not audio_dict.has("ui_volume"):
+		if audio_dict.has("sfx_volume"):
+			audio_dict["ui_volume"] = float(audio_dict["sfx_volume"])
+		elif pref_dict.has("sfx_volume"):
+			audio_dict["ui_volume"] = float(pref_dict["sfx_volume"])
+	if not audio_dict.has("master_muted") and pref_dict.has("muted"):
+		audio_dict["master_muted"] = bool(pref_dict["muted"])
+	if not audio_dict.has("music_muted") and audio_dict.has("bgm_muted"):
+		audio_dict["music_muted"] = bool(audio_dict["bgm_muted"])
+
+	var default_audio: Dictionary = default_settings["audio"]
+	for audio_key: String in default_audio.keys():
+		if not audio_dict.has(audio_key):
+			audio_dict[audio_key] = default_audio[audio_key].duplicate(true) if (default_audio[audio_key] is Dictionary) else default_audio[audio_key]
 
 	# Ensure state containers exist without overwriting existing player data.
 	var state_dict: Dictionary = result["state"]
@@ -316,9 +346,6 @@ func _ensure_required_structure(data: Dictionary) -> Dictionary:
 	for sk: String in default_state.keys():
 		if not state_dict.has(sk) or typeof(state_dict[sk]) != typeof(default_state[sk]):
 			state_dict[sk] = default_state[sk].duplicate(true)
-
-	if not settings.has("preferences") or not (settings["preferences"] is Dictionary):
-		settings["preferences"] = default_settings["preferences"].duplicate(true)
 
 	return result
 

@@ -533,6 +533,19 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Wired `sfx_tea_pour` on OFF→ON kettle pour, `sfx_bath_splash` on actual water entry (`MainOnsenPool3D`, private tubs, `main_onsen_2`), `sfx_massage_cloth` on massage `towel` step (deduped per visit and cleared on exit/cancel), `sfx_hearts_earn` staggered `~100 ms` after coins on positive `service_paid_at`, idempotent `bind_gameplay_signals()`, and hold-to-upgrade audio (single tap → `sfx_upgrade`, hold repeat → soft `ui_click` `-5 dB` throttled `250 ms`, zero sound on release/out-of-coins/cancel/error).
 - **Targeted Verification:** Verified headless in Godot 4.4.1 (`0` missing stems, `11/11` Ogg loop, `23/23` WAV no-loop, real A2 anchors, `<= 4` active spatial voices across day/night switch, service SFX & dedupe, footsteps & cooldown, hold-upgrade & mute, and zero duplicate signals on reload). Physical Android device audio QA has not been run yet.
 
+## Phase D2.7 — Fine Volume Controls, Quiet Mode & Per-Sound Toggles — Completed (2026-12-18)
+
+- **Settings & Persistence (`scripts/managers/audio_manager.gd`, `scripts/managers/settings_manager.gd`, `scripts/managers/save_manager.gd`, `scripts/managers/game_manager.gd`):**
+  - Separated `Master`, `Music`, `Ambience`, `SFX`, and `UI` volumes (`set_sfx_volume` no longer overwrites `UI`; added `master_volume` & `ui_volume` with `preview_bus_volume` / `commit_bus_volume`).
+  - Consolidated audio volumes, mutes, `sound_toggles`, `quiet_mode_active`, and `quiet_mode_backup` into a single canonical save location (`settings.audio`), preserving legacy saves (`bgm_volume` alias, missing `ui_volume` inheriting saved `sfx_volume`, new toggles defaulting ON, never resetting missing buses to 100%).
+- **Per-Sound Gating, 600 ms Reward Coalescing & Spatial Filtering (`audio_manager.gd`, `world_spatial_audio_3d.gd`):**
+  - Added shared declarative `SOUND_TOGGLE_DEFS` (19 toggles in 4 groups: `Thưởng`, `Hoạt động`, `Giao diện`, `Thiên nhiên và công trình`) gating `_play_catalog_sfx`, world/service/footstep SFX, and `hold_upgrade` separately from normal `ui_click`.
+  - Added generation-tagged soft-fade stop when turning a toggle OFF, `REWARD_COALESCE_MS = 600` separately for coins/hearts, immediate hearts playback when coins are disabled, and timer invalidation when hearts are disabled mid-stagger.
+  - Filtered disabled emitters immediately in `WorldSpatialAudio3D._refresh_active_voices` with fade-out slot release and `<= 4` concurrent cap without restarting music.
+- **Settings Page 7 UI (`yumori_ui/hud.gd`):**
+  - Built unified warm paper audio frame with `Tắt tất cả` + `Yên tĩnh` (with backup/restore & manual-edit exit semantics), 5 Yumori-themed `0..100` (`step = 1`) sliders with `−`/`+` buttons (`>= 48` UI units, live bus update, debounced/drag-end/close/background commit, zero HUD rebuild or click spam), and collapsible `Âm thanh nâng cao` preserving open state & scroll.
+- **Targeted Verification:** Verified headless in Godot 4.4.1 (`verify_d2_7_audio_settings.gd` + `tests/test_ui_integration.gd`). Physical Android device audio/touch QA has not been run yet.
+
 ## Next Steps
 
 Proceed to physical Android device audio/touch/performance QA and remaining Phase D tasks upon user approval.
