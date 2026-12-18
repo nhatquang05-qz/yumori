@@ -125,8 +125,8 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 	_walk_active = true
 	_walk_pose_ready = false
 	_walk_target_local = target_clean
-	_walk_stride_m = clampf(d_xz * 0.44, 0.04, 0.50)
-	_walk_speed_mps = clampf(2.95 * clampf(d_xz / 0.28, 0.48, 1.0), 0.55, 2.95)
+	_walk_stride_m = clampf(d_xz * 0.62, 0.08, 0.80)
+	_walk_speed_mps = clampf(1.20 * clampf(d_xz / 0.40, 0.45, 1.0), 0.38, 1.20)
 	_walk_anim_name = use_anim
 	_walk_pending_step = pending_step
 	_walk_returning_home = returning_home

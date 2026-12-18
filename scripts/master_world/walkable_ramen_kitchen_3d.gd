@@ -549,16 +549,17 @@ func _build_kitchen_layout() -> void:
 			kitchen_root.add_child(_make_prop_sprite("Stool_%d" % (i + 1), stool_tex, 0.0022, Vector3(sx, 0.22, 1.32)))
 
 		# Tabletop bowl placement anchor (STRICTLY separate from customer & chef foot markers!)
-		var prop_mk: Marker3D = _add_marker("Prop_Seat_%d" % (i + 1), Vector3(sx, 0.66, 0.64))
+		var prop_mk: Marker3D = _add_marker("Prop_Seat_%d" % (i + 1), Vector3(sx, 0.52 if concept_art else 0.66, 0.74 if concept_art else 0.64))
 		seat_prop_anchors.append(prop_mk)
 
 		var bowl_sp: Sprite3D = null
 		if _bowl_tex != null:
 			if concept_art:
-				bowl_sp = ConceptArt.card(kitchen_root, "food/food_ramen", 0.44, Vector3(sx, 0.70, 0.73), ConceptPropsCatalog.PIVOT_UV)
+				bowl_sp = ConceptArt.card(kitchen_root, "food/food_ramen", 0.44, Vector3(sx, 0.52, 0.74), ConceptPropsCatalog.PIVOT_UV)
 				bowl_sp.name = "ServedBowl_%d" % (i + 1)
 				bowl_sp.hframes = 1
 				bowl_sp.vframes = 1
+				ConceptPropsCatalog.add_contact_shadow(bowl_sp, 0.44)
 				bowl_sp.visible = false
 			else:
 				bowl_sp = _make_prop_sprite("ServedBowl_%d" % (i + 1), _bowl_tex, 0.0017, Vector3(sx, 0.68, 0.68))
@@ -588,8 +589,8 @@ func _build_kitchen_layout() -> void:
 			"bowl_stage": "none",
 		})
 		if concept_art:
-			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_chopsticks", 0.28, Vector3(sx - 0.30, 0.70, 0.71), "RamenChopsticks_%d" % (i + 1))
-			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_spoon", 0.26, Vector3(sx + 0.30, 0.70, 0.71), "RamenSpoon_%d" % (i + 1))
+			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_chopsticks", 0.25, Vector3(sx - 0.28, 0.52, 0.75), "RamenChopsticks_%d" % (i + 1))
+			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_spoon", 0.23, Vector3(sx + 0.28, 0.52, 0.75), "RamenSpoon_%d" % (i + 1))
 
 	# 9. External Queue InterestPoint3D when all 3 seats are full
 	queue_point = InterestPoint3D.new()
@@ -668,10 +669,10 @@ func _build_concept_kitchen() -> void:
 	ConceptArt.card(kitchen_root, "food/food_vegetables", 0.52, Vector3(-1.92, 1.38, -1.82), Vector2(0.5, 0.55))
 	ConceptArt.card(kitchen_root, "food/food_noodles_raw", 0.44, Vector3(-1.35, 1.38, -1.82), Vector2(0.5, 0.55))
 	ConceptArt.card(kitchen_root, "food/food_ladle", 0.36, Vector3(1.76, 0.92, -1.16), Vector2(0.5, 0.55))
-	# C2 Ramen counter props: busing clear tray + condiment sets (zero collision, reused cached textures)
-	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_clear_tray", 0.56, Vector3(-1.98, 0.70, 0.66), "RamenClearTray")
-	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.34, Vector3(-0.72, 0.70, 0.68), "RamenCondiments_1")
-	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.34, Vector3( 0.72, 0.70, 0.68), "RamenCondiments_2")
+	# C2 Ramen counter props: seated squarely ON wooden counter surface (y=0.52, inside counter edges, zero collision!)
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_clear_tray", 0.46, Vector3(-1.82, 0.52, 0.72), "RamenClearTray")
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.30, Vector3(-0.72, 0.52, 0.73), "RamenCondiments_1")
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.30, Vector3( 0.72, 0.52, 0.73), "RamenCondiments_2")
 	ConceptArt.blocker(kitchen_root, "RearWall", Vector3(0, 0.65, -1.95), Vector3(5, 1.3, 0.18))
 	for x: float in [-1.45, 1.15]:
 		ConceptArt.blocker(kitchen_root, "WorkBench", Vector3(x, 0.4, -1.39), Vector3(1.48, 0.8, 0.62))

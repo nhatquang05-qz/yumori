@@ -118,8 +118,10 @@ func place_tea_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["state"] = "ORDERED"
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
-		# Walk physically to the cushion XZ first, then step cleanly onto cushion elevation (y=0.095) -> zero snap!
-		var seat_y: float = 0.095 if concept_art else 0.0
+		# Walk physically to the cushion XZ first, then settle gently INTO the cushion center (species-aware sit offset)!
+		var sp_id: String = animal.species_data.id if (animal.species_data != null) else ""
+		var seat_y: float = (0.068 + ConceptPropsCatalog.get_sit_surface_y_offset(sp_id, "sit")) if concept_art else 0.0
+		seat_y = maxf(seat_y, 0.035) if concept_art else 0.0
 		var seat_xz := Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
 		var sit_cb := func() -> void:
 			if idx < seat_records.size() and str(seat_records[idx]["visit_id"]) == visit_id and is_instance_valid(animal):
@@ -476,7 +478,7 @@ func set_seat_sweets_stage(seat_idx: int, stage: String) -> void:
 		sp.texture = tex
 		sp.hframes = 1
 		sp.vframes = 1
-		sp.pixel_size = 0.34 / maxf(float(tex.get_width()), 1.0)
+		sp.pixel_size = 0.30 / maxf(float(tex.get_width()), 1.0)
 	sp.visible = true
 
 
@@ -589,22 +591,24 @@ func _build_pavilion_layout() -> void:
 	marker_tray = _add_marker("TrayPickup", Vector3(-1.52, 0.0, 0.12) if concept_art else Vector3(-0.65, 0.0, -0.15))
 	marker_around_table = _add_marker("AroundTableWaypoint", Vector3(-0.35, 0.0, 0.35))
 
-	# 5. Two Tea Cushions & Tabletop Cup Anchors squarely ON the wooden pavilion floor (zero overhang, zero Z-fighting!)
-	# Both cushions lie FLAT on the deck (y=0.065, above floor y=0.03), while seated guests sit cleanly at y=0.095.
+	# 5. Two Tea Cushions & Tabletop Cup Anchors squarely ON the flat wooden pavilion floor (100% inside deck, zero overhang!)
+	# Both cushions lie FLAT on the upper wooden planks (y=0.048, well inside z in [-1.35, +0.84]).
 	var seat_cfgs: Array[Dictionary] = [
 		{
-			"seat_pos": Vector3(0.96, 0.0, -0.10) if concept_art else Vector3(0.95, 0.0, -0.35),
-			"prop_pos": Vector3(0.50 if concept_art else 0.75, 0.60, 0.42),
-			"serve_pos": Vector3(-0.10, 0.0, 0.15),
-			"entry_pos": Vector3(0.96, 0.0, -0.65),
-			"exit_pos": Vector3(0.15, 0.0, -0.55),
+			"seat_pos": Vector3(0.86, 0.0, -0.46) if concept_art else Vector3(0.95, 0.0, -0.35),
+			"prop_pos": Vector3(0.56, 0.44, 0.10) if concept_art else Vector3(0.75, 0.60, 0.42),
+			"sweets_pos": Vector3(0.78, 0.44, 0.11),
+			"serve_pos": Vector3(-0.08, 0.0, -0.08),
+			"entry_pos": Vector3(0.86, 0.0, -0.92),
+			"exit_pos": Vector3(0.10, 0.0, -0.68),
 		},
 		{
-			"seat_pos": Vector3(0.96, 0.0, 0.96) if concept_art else Vector3(0.95, 0.0, 1.38),
-			"prop_pos": Vector3(0.50 if concept_art else 1.12, 0.60, 0.68),
-			"serve_pos": Vector3(-0.10, 0.0, 0.95),
-			"entry_pos": Vector3(0.96, 0.0, 1.65),
-			"exit_pos": Vector3(0.25, 0.0, 1.65),
+			"seat_pos": Vector3(0.86, 0.0, 0.48) if concept_art else Vector3(0.95, 0.0, 1.38),
+			"prop_pos": Vector3(1.06, 0.44, 0.10) if concept_art else Vector3(1.12, 0.60, 0.68),
+			"sweets_pos": Vector3(1.28, 0.44, 0.11),
+			"serve_pos": Vector3(-0.08, 0.0, 0.42),
+			"entry_pos": Vector3(0.86, 0.0, 1.15),
+			"exit_pos": Vector3(0.20, 0.0, 1.15),
 		},
 	]
 	seat_points.clear()
@@ -618,12 +622,13 @@ func _build_pavilion_layout() -> void:
 		var cfg: Dictionary = seat_cfgs[i]
 		var sp_pos: Vector3 = cfg["seat_pos"]
 		var pr_pos: Vector3 = cfg["prop_pos"]
+		var sw_pos: Vector3 = cfg.get("sweets_pos", pr_pos + Vector3(0.22, 0.0, 0.01))
 		var sv_pos: Vector3 = cfg["serve_pos"]
 
 		if cushion_tex != null:
 			if concept_art:
-				# Flat cushion on wooden deck (y=0.065) -> NEVER coplanar with upright BILLBOARD_FIXED_Y seated animals!
-				var cush := ConceptArt.card(pavilion_root, "garden/cushion", 0.92, Vector3(sp_pos.x, 0.065, sp_pos.z), Vector2(0.5, 0.5))
+				# Flat cushion on upper wooden deck planks (y=0.048, width=0.72 -> front edge 0.84, zero step overhang!)
+				var cush := ConceptArt.card(pavilion_root, "garden/cushion", 0.72, Vector3(sp_pos.x, 0.048, sp_pos.z), Vector2(0.5, 0.5))
 				cush.name = "TeaCushion_%d" % (i + 1)
 				cush.rotation.x = -PI * 0.5
 				cush.render_priority = 0
@@ -634,13 +639,19 @@ func _build_pavilion_layout() -> void:
 
 		var cup_sp: Sprite3D = null
 		if _cup_tex != null:
-			cup_sp = _make_prop_sprite("ServedCup_%d" % (i + 1), _cup_tex, 0.0014, pr_pos)
-			cup_sp.visible = false
-			pavilion_root.add_child(cup_sp)
+			if concept_art:
+				cup_sp = ConceptArt.card(pavilion_root, "food/tea_cup_empty", 0.26, pr_pos, ConceptPropsCatalog.PIVOT_UV)
+				cup_sp.name = "ServedCup_%d" % (i + 1)
+				ConceptPropsCatalog.add_contact_shadow(cup_sp, 0.26)
+				cup_sp.visible = false
+			else:
+				cup_sp = _make_prop_sprite("ServedCup_%d" % (i + 1), _cup_tex, 0.0014, pr_pos)
+				cup_sp.visible = false
+				pavilion_root.add_child(cup_sp)
 		cup_sprites.append(cup_sp)
 		var sw_sp: Sprite3D = null
 		if concept_art:
-			sw_sp = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_wagashi", 0.34, pr_pos + Vector3(0.32, -0.02, 0.04), "TeaSweetsPlate_%d" % (i + 1))
+			sw_sp = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_wagashi", 0.30, sw_pos, "TeaSweetsPlate_%d" % (i + 1))
 			sw_sp.visible = false
 		sweets_sprites.append(sw_sp)
 
@@ -689,14 +700,14 @@ func _build_concept_pavilion() -> void:
 	floor_card.rotation.x = -PI * 0.5
 	ConceptArt.card(pavilion_root, "village/tea_pavilion_posts_roof", 5.45, Vector3(0, 0, 0.65), Vector2(0.5, 0.88))
 	ConceptArt.card(pavilion_root, "building/shelves", 1.35, Vector3(-1.63, 0, -1.33))
-	ConceptArt.card(pavilion_root, "food/tea_tray", 0.48, Vector3(-1.32, 0.64, -0.75), Vector2(0.5, 0.65))
-	# C3 Tea brew-station props (whisk & matcha hide during Bear's brew animation so zero duplication!)
-	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_canister", 0.34, Vector3(-1.18, 0.66, -0.96), "TeaProp_Canister")
-	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_scoop", 0.28, Vector3(-0.98, 0.66, -0.96), "TeaProp_Scoop")
-	_brew_whisk_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_whisk", 0.28, Vector3(-0.60, 0.66, -0.96), "TeaProp_Whisk")
-	_brew_matcha_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_matcha", 0.34, Vector3(-0.82, 0.66, -0.94), "TeaProp_Matcha")
+	ConceptArt.card(pavilion_root, "food/tea_tray", 0.44, Vector3(-1.32, 0.44, -0.88), Vector2(0.5, 0.90))
+	# C3 Tea brew-station props seated squarely ON brew table surface (y=0.44, whisk & matcha hide during Bear's brew!)
+	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_canister", 0.30, Vector3(-1.18, 0.44, -0.96), "TeaProp_Canister")
+	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_scoop", 0.25, Vector3(-0.96, 0.44, -0.95), "TeaProp_Scoop")
+	_brew_whisk_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_whisk", 0.25, Vector3(-0.48, 0.44, -0.95), "TeaProp_Whisk")
+	_brew_matcha_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_matcha", 0.30, Vector3(-0.74, 0.44, -0.94), "TeaProp_Matcha")
 	# The supplied service table has a ramen bowl painted on top. Use only its wooden base.
-	for at in [Vector3(-0.8, 0, -1.0), Vector3(0.96, 0, 0.58)]:
+	for at in [Vector3(-0.8, 0, -1.0), Vector3(0.86, 0, 0.06)]:
 		var table := ConceptArt.card(pavilion_root, "ramen/service_table", 1.65, at)
 		table.region_enabled = true
 		table.region_rect = Rect2(0, 335, 512, 177)

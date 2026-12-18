@@ -13,7 +13,7 @@ signal arrived_at_target(tag: StringName, feet_world: Vector3)
 const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tscn"
 
 @export var species_id: String = "cat"
-@export var walk_speed: float = 2.45
+@export var walk_speed: float = 1.25
 @export var arrival_tolerance: float = 0.14
 
 var concept_art := false
@@ -119,8 +119,8 @@ func walk_along_path(world_waypoints: Array[Vector3], tag: StringName) -> void:
 
 func _configure_segment_stride(from_pos: Vector3, to_pos: Vector3) -> void:
 	var seg_d: float = Vector2(to_pos.x - from_pos.x, to_pos.z - from_pos.z).length()
-	_segment_stride_m = clampf(seg_d * 0.44, 0.04, 0.54)
-	_segment_speed_mps = clampf(walk_speed * clampf(seg_d / 0.42, 0.36, 1.0), 0.42, walk_speed)
+	_segment_stride_m = clampf(seg_d * 0.62, 0.10, 0.84)
+	_segment_speed_mps = clampf(walk_speed * clampf(seg_d / 0.45, 0.42, 1.0), 0.38, walk_speed)
 
 
 func walk_to(world_target: Vector3, tag: StringName) -> void:
@@ -260,7 +260,8 @@ func _advance(delta: float) -> void:
 			if animal != null:
 				animal.begin_walk_step(walk_anim, _segment_stride_m)
 			return
-		var step_dist: float = minf(_segment_speed_mps * dt, dist)
+		var approach_f: float = clampf(dist / 0.28, 0.48, 1.0)
+		var step_dist: float = minf(_segment_speed_mps * approach_f * dt, dist)
 		var move_dir: Vector3 = to_t / dist
 		var next_pos := Vector3(curr.x + move_dir.x * step_dist, 0.0, curr.z + move_dir.z * step_dist)
 		global_position = next_pos

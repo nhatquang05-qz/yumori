@@ -76,9 +76,9 @@ func _run() -> void:
 
 	# 1. Verify centralized timing config
 	var cfg: Dictionary = hud.get_hold_timing_config()
-	_check(is_equal_approx(float(cfg["initial_delay_sec"]), 0.35), "T1 initial delay is 350ms")
-	_check(is_equal_approx(float(cfg["repeat_start_sec"]), 0.14), "T1 repeat start is 140ms")
-	_check(is_equal_approx(float(cfg["repeat_min_sec"]), 0.08), "T1 repeat min is 80ms")
+	_check(is_equal_approx(float(cfg["initial_delay_sec"]), 0.30), "T1 initial delay is 300ms")
+	_check(is_equal_approx(float(cfg["repeat_start_sec"]), 0.12), "T1 repeat start is 120ms")
+	_check(is_equal_approx(float(cfg["repeat_min_sec"]), 0.075), "T1 repeat min is 75ms")
 
 	# 2. Facility Detail Card: Single Tap = strictly +1 level; Hold 1.5s = multiple levels; Release = 0 extra!
 	hud.open_facility_card("reception")
@@ -204,24 +204,22 @@ func _run() -> void:
 	_check(not hud.is_hold_upgrade_active(), "T8 QuickBatchButton (mode toggle) NEVER activates hold")
 	hud._input(_make_mouse_btn(qb_btn.get_global_rect().get_center(), false))
 
-	# Hold QuickUpgradeButton until Quick Upgrade either switches target or 50 ticks pass
-	var other_levels_before: Dictionary = {}
+	# Hold QuickUpgradeButton continuously (Penguin Isle style): upgrades across live recommended buildings while held!
+	var total_lv_before := 0
 	for bd_o: BuildingData in bm.get_all_buildings():
-		if bd_o.building_id != q_bid0:
-			other_levels_before[bd_o.building_id] = bd_o.current_level
+		total_lv_before += bd_o.current_level
 	hud._input(_make_mouse_btn(q_center, true))
 	_check(hud.is_hold_upgrade_active(), "T8 QuickUpgradeButton hold activated for target '%s'" % q_bid0)
 	for _i in range(50):
 		hud._process(0.04)
-		if not hud.is_hold_upgrade_active():
-			break
-	# Verify ZERO other buildings were accidentally upgraded if Quick Upgrade switched targets!
-	var accidentally_upgraded_other := false
-	for obid: String in other_levels_before.keys():
-		if bm.get_building(obid).current_level != int(other_levels_before[obid]):
-			accidentally_upgraded_other = true
-	_check(not accidentally_upgraded_other, "T8 QuickUpgrade hold NEVER upgraded a different building after target switch")
+	var total_lv_after := 0
+	var upgraded_buildings := 0
+	for bd_o2: BuildingData in bm.get_all_buildings():
+		total_lv_after += bd_o2.current_level
+		if bd_o2.current_level > 1:
+			upgraded_buildings += 1
 	hud._input(_make_mouse_btn(q_center, false))
+	_check(total_lv_after >= total_lv_before + 10, "T8 QuickUpgrade hold continuously upgraded across buildings (+%d levels, %d facilities)" % [total_lv_after - total_lv_before, upgraded_buildings])
 
 	# 8. MAX mode stops cleanly after single valid batch!
 	hud.open_facility_card("reception")

@@ -783,14 +783,14 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
 		var sx_inn: float = -1.35 if si == 0 else 1.45
 		var sm := Marker3D.new()
 		sm.name = "SleepSpot_%d" % si
-		sm.position = Vector3(sx_inn, 0.06, 1.55)
+		sm.position = Vector3(sx_inn, 0.052, 1.74)
 		vis.add_child(sm)
-		# C4 Ryokan bedding props: futon under sleeper, pillow under head, quilt over body (leaving face clear!)
-		var futon := ConceptPropsCatalog.make_prop(vis, "prop_spa_futon", 1.28, Vector3(sx_inn, 0.036, 1.55), "InnFuton_%d" % si, Vector2(0.5, 0.5))
+		# C4 Ryokan bedding props: futon under sleeper, pillow snugly on futon head, quilt over body (leaving face clear!)
+		var futon := ConceptPropsCatalog.make_prop(vis, "prop_spa_futon", 1.28, Vector3(sx_inn, 0.036, 1.55), "InnFuton_%d" % si, Vector2(0.5, 0.5), false)
 		futon.rotation.x = -PI * 0.5
-		var pil := ConceptPropsCatalog.make_prop(vis, "prop_spa_pillow", 0.44, Vector3(sx_inn, 0.056, 1.38), "InnPillow_%d" % si, Vector2(0.5, 0.5))
+		var pil := ConceptPropsCatalog.make_prop(vis, "prop_spa_pillow", 0.42, Vector3(sx_inn, 0.052, 1.46), "InnPillow_%d" % si, Vector2(0.5, 0.5), false)
 		pil.rotation.x = -PI * 0.5
-		var qlt := ConceptPropsCatalog.make_prop(vis, "prop_spa_quilt", 0.96, Vector3(sx_inn, 0.072, 1.66), "InnQuilt_%d" % si, Vector2(0.5, 0.5))
+		var qlt := ConceptPropsCatalog.make_prop(vis, "prop_spa_quilt", 0.96, Vector3(sx_inn, 0.068, 1.66), "InnQuilt_%d" % si, Vector2(0.5, 0.5), false)
 		qlt.rotation.x = -PI * 0.5
 		qlt.visible = false
 	ConceptArt.blocker(vis, "RyokanFootprint", Vector3(0.0, 1.1, -0.15), Vector3(4.2, 2.2, 2.0))
@@ -972,7 +972,7 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 			var sw2_node: Sprite3D = vis.get_node_or_null("Tea2SweetsPlate_0") as Sprite3D if is_instance_valid(vis) else null
 			var w2_prop: Node3D = vis.get_node_or_null("Tea2Prop_Whisk") as Node3D if is_instance_valid(vis) else null
 			var m2_prop: Node3D = vis.get_node_or_null("Tea2Prop_Matcha") as Node3D if is_instance_valid(vis) else null
-			_tea2_pour_target = Vector3(1.02, 0.78, 0.48)
+			_tea2_pour_target = Vector3(0.98, 0.54, 0.11)
 			var t2_brew_start := func() -> void:
 				if w2_prop != null and is_instance_valid(w2_prop): w2_prop.visible = false
 				if m2_prop != null and is_instance_valid(m2_prop): m2_prop.visible = false
@@ -1275,14 +1275,16 @@ func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entr
 	_add_b2_b6_staff(bid, vis, "tanuki_shop", Vector3(0.0, 0.08, -0.18), false)
 	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 3.65, Vector3(0.0, 0.04, 0.54), Vector2(0.5, 0.92))
 	counter.scale.y = 0.52
-	var s_basket := ConceptArt.card(vis, "building/basket", 0.64, Vector3(-1.26, 0.68, 0.58))
+	var s_basket := ConceptArt.card(vis, "building/basket", 0.54, Vector3(-1.00, 0.37, 0.58), ConceptPropsCatalog.PIVOT_UV)
 	s_basket.name = "ServiceProp"
-	# C5 Village Souvenirs props: pre-wrap gift box, release-only furoshiki parcel, and paper bag display!
-	ConceptPropsCatalog.make_prop(vis, "prop_shop_box", 0.38, Vector3(-0.52, 0.68, 0.60), "ShopProp_Box")
-	var sh_furo := ConceptPropsCatalog.make_prop(vis, "prop_shop_furoshiki", 0.40, Vector3(0.02, 0.70, 0.62), "ShopProp_Furoshiki")
+	ConceptPropsCatalog.add_contact_shadow(s_basket, 0.54)
+	# C5 Village Souvenirs props seated squarely ON wooden counter surface (y=0.37, clear of both pillars!)
+	ConceptPropsCatalog.make_prop(vis, "prop_shop_box", 0.34, Vector3(-0.46, 0.37, 0.59), "ShopProp_Box")
+	var sh_furo := ConceptPropsCatalog.make_prop(vis, "prop_shop_furoshiki", 0.36, Vector3(0.02, 0.38, 0.60), "ShopProp_Furoshiki")
 	sh_furo.visible = false
-	ConceptPropsCatalog.make_prop(vis, "prop_shop_bag", 0.44, Vector3(0.76, 0.68, 0.60), "ShopProp_Bag")
-	ConceptArt.card(vis, "garden/yuzu", 0.46, Vector3( 1.24, 0.70, 0.58))
+	ConceptPropsCatalog.make_prop(vis, "prop_shop_bag", 0.40, Vector3(0.54, 0.37, 0.59), "ShopProp_Bag")
+	var s_yuzu := ConceptArt.card(vis, "garden/yuzu", 0.38, Vector3(0.98, 0.37, 0.58), ConceptPropsCatalog.PIVOT_UV)
+	ConceptPropsCatalog.add_contact_shadow(s_yuzu, 0.38)
 	ConceptArt.card(vis, "building/reception_roof", 4.65, Vector3(0.0, 0.0, 0.22))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.72, 0.72), Vector3(-0.78, 2.02, 0.42), true)
 	ConceptArt.cloth_or_foliage(vis, "building/noren_sakura", Vector2(0.72, 0.72), Vector3( 0.78, 2.02, 0.42), true)
@@ -1340,13 +1342,14 @@ func _build_shrine_charms_shop(bid: String, node_name: String, uv_pos: Vector2, 
 	tbl.region_rect = Rect2(0, 335, 512, 177)
 	tbl.offset.y = 57
 	tbl.scale.y = 1.30
-	# C5 Shrine Charms props: 4-charm display rack replaces old tea tray, ema plaque beside board, release-only single omamori!
-	var sh_disp := ConceptPropsCatalog.make_prop(vis, "prop_shop_display", 0.66, Vector3(-0.44, 0.68, 0.60), "ServiceProp")
+	# C5 Shrine Charms props seated squarely ON blessing counter surface (y=0.50, z=0.60)!
+	var sh_disp := ConceptPropsCatalog.make_prop(vis, "prop_shop_display", 0.62, Vector3(-0.42, 0.50, 0.60), "ServiceProp")
 	sh_disp.name = "ServiceProp"
-	var sh_oma := ConceptPropsCatalog.make_prop(vis, "prop_shop_omamori", 0.32, Vector3(0.18, 0.68, 0.62), "ShrineProp_Omamori")
+	var sh_oma := ConceptPropsCatalog.make_prop(vis, "prop_shop_omamori", 0.30, Vector3(0.18, 0.50, 0.61), "ShrineProp_Omamori")
 	sh_oma.visible = false
-	ConceptPropsCatalog.make_prop(vis, "prop_shop_ema", 0.44, Vector3(1.48, 0.80, -0.14), "ShrineProp_Ema")
-	ConceptArt.card(vis, "building/basket", 0.50, Vector3( 0.72, 0.68, 0.58))
+	ConceptPropsCatalog.make_prop(vis, "prop_shop_ema", 0.42, Vector3(1.48, 0.76, -0.14), "ShrineProp_Ema", ConceptPropsCatalog.PIVOT_UV, false)
+	var sh_bsk := ConceptArt.card(vis, "building/basket", 0.46, Vector3(0.68, 0.50, 0.59), ConceptPropsCatalog.PIVOT_UV)
+	ConceptPropsCatalog.add_contact_shadow(sh_bsk, 0.46)
 
 	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.55, Vector3(0.0, 0.0, 0.45), Vector2(0.5, 0.88))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.70, 0.72), Vector3(-0.74, 2.08, 0.52), true)
@@ -1414,13 +1417,13 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 	ConceptPropsCatalog.make_prop(vis, "prop_spa_oil", 0.34, Vector3(-1.62 if is_forest_spa else 1.52, 0.02, 1.05), "SpaProp_Oil")
 	for mi: int in range(2):
 		var mx: float = -0.75 if mi == 0 else 0.75
-		var mat_sp := ConceptPropsCatalog.make_prop(vis, "prop_spa_mat", 1.12, Vector3(mx, 0.054, 1.28), "SpaMat_%d" % mi, Vector2(0.5, 0.5))
+		var mat_sp := ConceptPropsCatalog.make_prop(vis, "prop_spa_mat", 1.12, Vector3(mx, 0.046, 1.28), "SpaMat_%d" % mi, Vector2(0.5, 0.5), false)
 		mat_sp.rotation.x = -PI * 0.5
-		var bol_sp := ConceptPropsCatalog.make_prop(vis, "prop_spa_bolster", 0.42, Vector3(mx, 0.068, 1.12), "SpaBolster_%d" % mi, Vector2(0.5, 0.5))
+		var bol_sp := ConceptPropsCatalog.make_prop(vis, "prop_spa_bolster", 0.40, Vector3(mx, 0.060, 1.18), "SpaBolster_%d" % mi, Vector2(0.5, 0.5), false)
 		bol_sp.rotation.x = -PI * 0.5
 		var mm := Marker3D.new()
 		mm.name = "MassageSpot_%d" % mi
-		mm.position = Vector3(mx, 0.08, 1.28)
+		mm.position = Vector3(mx, 0.058, 1.50)
 		vis.add_child(mm)
 	ConceptArt.blocker(vis, "MassageFootprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
 
@@ -1513,19 +1516,21 @@ func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 
 	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 4.05, Vector3(0.0, 0.0, 0.58), Vector2(0.5, 0.92))
 	counter.scale.y = 0.55
-	var bowl0 := ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3(-0.88, 0.72, 0.62), Vector2(0.5, 0.65))
+	var bowl0 := ConceptArt.card(vis, "food/food_ramen", 0.42, Vector3(-0.88, 0.48, 0.63), ConceptPropsCatalog.PIVOT_UV)
 	bowl0.name = "Ramen2Bowl_0"
+	ConceptPropsCatalog.add_contact_shadow(bowl0, 0.42)
 	bowl0.visible = false
-	var bowl1 := ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3( 0.88, 0.72, 0.62), Vector2(0.5, 0.65))
+	var bowl1 := ConceptArt.card(vis, "food/food_ramen", 0.42, Vector3( 0.88, 0.48, 0.63), ConceptPropsCatalog.PIVOT_UV)
 	bowl1.name = "Ramen2Bowl_1"
+	ConceptPropsCatalog.add_contact_shadow(bowl1, 0.42)
 	bowl1.visible = false
-	# C2 Ramen #2 counter props: busing clear tray, condiments, chopsticks & spoons
-	ConceptPropsCatalog.make_prop(vis, "prop_ramen_clear_tray", 0.50, Vector3(0.0, 0.68, 0.62), "Ramen2ClearTray")
-	ConceptPropsCatalog.make_prop(vis, "prop_ramen_condiments", 0.32, Vector3(-0.36, 0.68, 0.64), "Ramen2Condiments_1")
-	ConceptPropsCatalog.make_prop(vis, "prop_ramen_condiments", 0.32, Vector3( 0.36, 0.68, 0.64), "Ramen2Condiments_2")
+	# C2 Ramen #2 counter props seated squarely ON wooden counter surface (y=0.48, z=0.63!)
+	ConceptPropsCatalog.make_prop(vis, "prop_ramen_clear_tray", 0.44, Vector3(0.0, 0.48, 0.62), "Ramen2ClearTray")
+	ConceptPropsCatalog.make_prop(vis, "prop_ramen_condiments", 0.28, Vector3(-0.38, 0.48, 0.63), "Ramen2Condiments_1")
+	ConceptPropsCatalog.make_prop(vis, "prop_ramen_condiments", 0.28, Vector3( 0.38, 0.48, 0.63), "Ramen2Condiments_2")
 	for bx: float in [-0.88, 0.88]:
-		ConceptPropsCatalog.make_prop(vis, "prop_ramen_chopsticks", 0.26, Vector3(bx - 0.28, 0.68, 0.65), "Ramen2Chopsticks_%d" % (0 if bx < 0.0 else 1))
-		ConceptPropsCatalog.make_prop(vis, "prop_ramen_spoon", 0.24, Vector3(bx + 0.28, 0.68, 0.65), "Ramen2Spoon_%d" % (0 if bx < 0.0 else 1))
+		ConceptPropsCatalog.make_prop(vis, "prop_ramen_chopsticks", 0.24, Vector3(bx - 0.26, 0.48, 0.64), "Ramen2Chopsticks_%d" % (0 if bx < 0.0 else 1))
+		ConceptPropsCatalog.make_prop(vis, "prop_ramen_spoon", 0.22, Vector3(bx + 0.26, 0.48, 0.64), "Ramen2Spoon_%d" % (0 if bx < 0.0 else 1))
 	for sx: float in [-1.15, 0.0, 1.15]:
 		ConceptArt.card(vis, "ramen/ramen_stool", 0.52, Vector3(sx, 0.02, 1.16))
 
@@ -1566,25 +1571,28 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 	var deck := ConceptArt.card(vis, "village/tea_pavilion_floor", 4.75, Vector3(0.0, 0.03, 1.50), Vector2(0.5, 0.88))
 	deck.rotation.x = -PI * 0.5
 	ConceptArt.card(vis, "building/shelves", 1.24, Vector3(-1.38, 0.04, -1.08))
-	# Brew counter & Guest tea table (wooden base cutout matching primary tea pavilion)
-	for at_t: Vector3 in [Vector3(-0.62, 0.04, -0.82), Vector3(0.80, 0.04, 0.44)]:
-		var tbl := ConceptArt.card(vis, "ramen/service_table", 1.48, at_t)
+	# Brew counter & Guest tea table (wooden base cutout matching primary tea pavilion, pulled cleanly inside deck!)
+	for at_t: Vector3 in [Vector3(-0.62, 0.04, -0.82), Vector3(0.74, 0.04, 0.06)]:
+		var tbl := ConceptArt.card(vis, "ramen/service_table", 1.44, at_t)
 		tbl.region_enabled = true
 		tbl.region_rect = Rect2(0, 335, 512, 177)
 		tbl.offset.y = 57
 		tbl.scale.y = 1.30
-	var brew_k := ConceptArt.card(vis, "food/tea_kettle_hinged", 0.46, Vector3(-0.78, 0.68, -0.78))
+	var brew_k := ConceptArt.card(vis, "food/tea_kettle_hinged", 0.42, Vector3(-0.78, 0.50, -0.78), ConceptPropsCatalog.PIVOT_UV)
 	brew_k.name = "tea_kettle_hinged"
-	ConceptArt.card(vis, "food/tea_tray", 0.46, Vector3( 0.68, 0.66, 0.46))
-	var cup0 := ConceptArt.card(vis, "food/tea_cup_full", 0.30, Vector3( 1.02, 0.66, 0.48))
+	ConceptPropsCatalog.add_contact_shadow(brew_k, 0.42)
+	var t2_tray := ConceptArt.card(vis, "food/tea_tray", 0.42, Vector3(0.68, 0.50, 0.10), ConceptPropsCatalog.PIVOT_UV)
+	ConceptPropsCatalog.add_contact_shadow(t2_tray, 0.42)
+	var cup0 := ConceptArt.card(vis, "food/tea_cup_full", 0.26, Vector3(0.98, 0.50, 0.11), ConceptPropsCatalog.PIVOT_UV)
 	cup0.name = "Tea2Cup_0"
+	ConceptPropsCatalog.add_contact_shadow(cup0, 0.26)
 	cup0.visible = false
-	# C3 Tea #2 brew-station & paired wagashi/plate props (whisk & matcha hide during brew!)
-	ConceptPropsCatalog.make_prop(vis, "prop_tea_canister", 0.32, Vector3(-1.26, 0.76, -1.02), "Tea2Prop_Canister")
-	ConceptPropsCatalog.make_prop(vis, "prop_tea_scoop", 0.26, Vector3(-0.96, 0.66, -0.78), "Tea2Prop_Scoop")
-	ConceptPropsCatalog.make_prop(vis, "prop_tea_whisk", 0.26, Vector3(-0.32, 0.66, -0.78), "Tea2Prop_Whisk")
-	ConceptPropsCatalog.make_prop(vis, "prop_tea_matcha", 0.32, Vector3(-0.54, 0.66, -0.76), "Tea2Prop_Matcha")
-	var sw2 := ConceptPropsCatalog.make_prop(vis, "prop_tea_wagashi", 0.34, Vector3(0.42, 0.66, 0.48), "Tea2SweetsPlate_0")
+	# C3 Tea #2 brew-station & paired wagashi/plate props seated squarely ON table surface (y=0.50)!
+	ConceptPropsCatalog.make_prop(vis, "prop_tea_canister", 0.28, Vector3(-1.26, 0.62, -1.02), "Tea2Prop_Canister")
+	ConceptPropsCatalog.make_prop(vis, "prop_tea_scoop", 0.24, Vector3(-0.96, 0.50, -0.78), "Tea2Prop_Scoop")
+	ConceptPropsCatalog.make_prop(vis, "prop_tea_whisk", 0.24, Vector3(-0.30, 0.50, -0.78), "Tea2Prop_Whisk")
+	ConceptPropsCatalog.make_prop(vis, "prop_tea_matcha", 0.28, Vector3(-0.54, 0.50, -0.76), "Tea2Prop_Matcha")
+	var sw2 := ConceptPropsCatalog.make_prop(vis, "prop_tea_wagashi", 0.28, Vector3(0.42, 0.50, 0.11), "Tea2SweetsPlate_0")
 	sw2.visible = false
 	_add_b2_b6_staff(bid, vis, "bear_tea", Vector3(-0.58, 0.06, -0.10), false)
 
@@ -1617,11 +1625,16 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 	_tea2_stream_mesh.visible = false
 	vis.add_child(_tea2_stream_mesh)
 
-	# Flat cushions squarely ON the wooden deck planks (y=0.065 -> zero Z-fighting, zero overhang!)
-	var tc1 := ConceptArt.card(vis, "garden/cushion", 0.86, Vector3(-0.18, 0.065, 0.86), Vector2(0.5, 0.5))
-	tc1.rotation.x = -PI * 0.5
-	var tc2 := ConceptArt.card(vis, "garden/cushion", 0.86, Vector3( 0.86, 0.065, 0.86), Vector2(0.5, 0.5))
-	tc2.rotation.x = -PI * 0.5
+	# Flat cushions 100% INSIDE the upper wooden deck planks (y=0.048, width=0.66 -> front edge 0.73, zero step overhang!)
+	for tci: int in range(2):
+		var c_pos := Vector3(0.74, 0.048, -0.36 if tci == 0 else 0.40)
+		var tc := ConceptArt.card(vis, "garden/cushion", 0.66, c_pos, Vector2(0.5, 0.5))
+		tc.name = "Tea2Cushion_%d" % (tci + 1)
+		tc.rotation.x = -PI * 0.5
+		var tmk := Marker3D.new()
+		tmk.name = "Tea2Seat_%d" % tci
+		tmk.position = Vector3(c_pos.x, 0.068, c_pos.z)
+		vis.add_child(tmk)
 
 	ConceptArt.card(vis, "village/tea_pavilion_posts_roof", 4.65, Vector3(0.0, 0.0, 0.54), Vector2(0.5, 0.88))
 	var chime := HingedMechanism3D.new()
@@ -2693,16 +2706,20 @@ func _begin_facility_service(
 			spot_marker = counter.get_node_or_null("SleepSpot_%d" % (s_idx % 2)) as Node3D
 		elif ftype == "massage":
 			spot_marker = counter.get_node_or_null("MassageSpot_%d" % (s_idx % 2)) as Node3D
+		elif bid == "tea_house_2":
+			spot_marker = counter.get_node_or_null("Tea2Seat_%d" % (s_idx % 2)) as Node3D
 
 	_guest_active_plan[guest_id] = plan
 	if spot_marker != null:
 		plan["return_pos"] = animal.global_position
 		_guest_active_plan[guest_id] = plan
 		var spot_pos: Vector3 = spot_marker.global_position
+		var sp_id_m: String = animal.species_data.id if (animal.species_data != null) else ""
+		var settled_y: float = maxf(spot_pos.y + ConceptPropsCatalog.get_sit_surface_y_offset(sp_id_m, action), 0.032)
 		var anim_id_m: int = animal.get_instance_id()
 		var ctrl_id_m: int = ctrl.get_instance_id()
-		# Staff prepares towel/linen as the guest genuinely walks across the veranda onto the mat/futon;
-		# guest ONLY switches into 'sleep' / 'massage' AFTER stepping onto the mat and planting feet!
+		# Staff prepares towel/linen as the guest genuinely walks across the veranda onto the mat/futon/cushion;
+		# guest ONLY switches into 'sleep' / 'massage' / 'sit' AFTER stepping onto the spot and planting feet!
 		_start_facility_staff_visit(bid, ftype, guest_id, vid, s_idx, dur, animal)
 		ctrl.command_interact_in_place(dur, "idle")
 		var on_at_mat := func() -> void:
@@ -2720,8 +2737,8 @@ func _begin_facility_service(
 			var c_o: Object = instance_from_id(ctrl_id_m)
 			if str(_guest_active_plan.get(guest_id, {}).get("visit_id", "")) != vid or c_o == null or not is_instance_valid(c_o):
 				return
-			(c_o as AnimalBehaviorController3D).command_vertical_transition(spot_pos.y, 1.8, on_at_mat)
-		ctrl.command_step_to_world_position(Vector3(spot_pos.x, 0.0, spot_pos.z), on_at_mat_xz, 1.15)
+			(c_o as AnimalBehaviorController3D).command_vertical_transition(settled_y, 1.1, on_at_mat)
+		ctrl.command_step_to_world_position(Vector3(spot_pos.x, 0.0, spot_pos.z), on_at_mat_xz, 0.85)
 		return
 
 	_start_facility_staff_visit(bid, ftype, guest_id, vid, s_idx, dur, animal)

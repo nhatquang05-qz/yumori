@@ -87,9 +87,9 @@ const NINE_PATCH_MARGINS: Dictionary = {
 }
 
 ## Centralized press-and-hold continuous upgrade timing (configurable constants)
-const HOLD_INITIAL_DELAY_SEC: float = 0.35
-const HOLD_REPEAT_START_SEC: float = 0.14
-const HOLD_REPEAT_MIN_SEC: float = 0.08
+const HOLD_INITIAL_DELAY_SEC: float = 0.30
+const HOLD_REPEAT_START_SEC: float = 0.12
+const HOLD_REPEAT_MIN_SEC: float = 0.075
 const HOLD_RAMP_STEPS: int = 8
 const HOLD_DRAG_CANCEL_PX: float = 14.0
 const REPEATABLE_UPGRADE_ACTIONS: PackedStringArray = [
@@ -124,6 +124,7 @@ var _refresh_queued: bool = false
 var _action_in_flight: bool = false
 var _scroll_positions: Dictionary = {} # page -> int
 var _active_scroll: ScrollContainer = null
+var _scroll_restore_pending: bool = false
 var _toast_text: String = ""
 var _toast_ok: bool = true
 var _toast_timer: SceneTreeTimer = null
@@ -135,6 +136,7 @@ var _hold_targets: Array[Dictionary] = []
 var _hold_active: bool = false
 var _hold_pointer_kind: String = "" # "mouse" | "touch"
 var _hold_pointer_id: int = -1
+var _hold_used_real_mouse: bool = false
 var _hold_touch_ids: Dictionary = {}
 var _hold_action: String = ""
 var _hold_id: String = ""
@@ -204,6 +206,7 @@ func cancel_hold_upgrade(suppress_click: bool = false) -> void:
 	_hold_active = false
 	_hold_pointer_kind = ""
 	_hold_pointer_id = -1
+	_hold_used_real_mouse = false
 	_hold_action = ""
 	_hold_id = ""
 	_hold_mode = ""
@@ -225,14 +228,43 @@ func _register_hold_upgrade_button(
 ) -> void:
 	if btn == null or not (action in REPEATABLE_UPGRADE_ACTIONS):
 		return
-	_hold_targets.append({
+	var entry: Dictionary = {
 		"btn": btn,
 		"action": action,
 		"id": id,
 		"mode": mode_key,
 		"extra": extra,
 		"in_scroll": in_scroll,
-	})
+	}
+	_hold_targets.append(entry)
+	if not btn.disabled:
+		btn.button_down.connect(_on_hold_button_down.bind(btn, action, id, mode_key, in_scroll))
+
+
+func _on_hold_button_down(btn: Button, action: String, id: String, mode_key: String, in_scroll: bool) -> void:
+	## Starts HUD-level hold directly from Godot's own GUI hit-test (100% accurate across all stretch/DPI modes!).
+	if btn == null or not is_instance_valid(btn) or btn.disabled:
+		return
+	if _hold_active and _hold_action == action and _hold_id == id and _hold_mode == mode_key:
+		return
+	if _hold_touch_ids.size() > 1:
+		return
+	var vp: Viewport = get_viewport()
+	var pos: Vector2 = vp.get_mouse_position() if vp != null else Vector2.ZERO
+	var kind: String = "touch" if not _hold_touch_ids.is_empty() else "mouse"
+	var pid: int = -1
+	if kind == "touch":
+		for k: Variant in _hold_touch_ids.keys():
+			pid = int(k)
+			pos = _hold_touch_ids[k] as Vector2
+			break
+	_begin_hold_from_target({
+		"btn": btn,
+		"action": action,
+		"id": id,
+		"mode": mode_key,
+		"in_scroll": in_scroll,
+	}, kind, pid, pos)
 
 
 func _on_upgrade_button_pressed(action: String, id: String, extra: Variant = null) -> void:
@@ -245,20 +277,34 @@ func _on_upgrade_button_pressed(action: String, id: String, extra: Variant = nul
 	dispatch_action(action, id, extra)
 
 
+func _get_button_screen_rect(btn: Button) -> Rect2:
+	## Computes the button's exact viewport-logical rect (matches InputEventMouseButton/ScreenTouch.position
+	## under stretch/mode="canvas_items" AND includes canvas.position & canvas.scale!).
+	if btn == null or not is_instance_valid(btn):
+		return Rect2()
+	var xform: Transform2D = btn.get_global_transform()
+	var p0: Vector2 = xform * Vector2.ZERO
+	var p1: Vector2 = xform * btn.size
+	return Rect2(
+		Vector2(minf(p0.x, p1.x), minf(p0.y, p1.y)),
+		Vector2(absf(p1.x - p0.x), absf(p1.y - p0.y))
+	)
+
+
 func _is_pos_inside_button(btn: Button, screen_pos: Vector2) -> bool:
 	if btn == null or not is_instance_valid(btn) or not btn.is_visible_in_tree():
 		return false
-	# Right after render() destroys & recreates container children, Container._sort_children() is deferred
-	# until the next frame (new buttons momentarily sit at local (0,0) with min_size!). Use last laid-out rect until sorted!
+	# Right after render() destroys & recreates container children, Container._sort_children() and deferred
+	# _restore_scroll() settle over the next 1-2 frames. Keep last laid-out screen rect until layout settles!
 	if Engine.get_process_frames() <= _hold_layout_pending_frame:
 		if _hold_last_valid_rect.size.x > 1.0 and _hold_last_valid_rect.size.y > 1.0:
 			return _hold_last_valid_rect.has_point(screen_pos)
-	var r: Rect2 = btn.get_global_rect()
+	var r: Rect2 = _get_button_screen_rect(btn)
 	if r.size.x > 1.0 and r.size.y > 1.0:
 		_hold_last_valid_rect = r
-		return r.has_point(screen_pos)
+		return r.grow(6.0).has_point(screen_pos)
 	if _hold_last_valid_rect.size.x > 1.0 and _hold_last_valid_rect.size.y > 1.0:
-		return _hold_last_valid_rect.has_point(screen_pos)
+		return _hold_last_valid_rect.grow(6.0).has_point(screen_pos)
 	return false
 
 
@@ -267,14 +313,19 @@ func _find_hold_target_at(screen_pos: Vector2) -> Dictionary:
 		var t: Dictionary = _hold_targets[i]
 		var b: Button = t.get("btn", null) as Button
 		if b != null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
-			if b.get_global_rect().has_point(screen_pos):
+			if _get_button_screen_rect(b).has_point(screen_pos):
 				return t
 	return {}
 
 
 func _find_live_hold_target(action: String, id: String, mode_key: String) -> Dictionary:
 	for t: Dictionary in _hold_targets:
-		if str(t.get("action", "")) == action and str(t.get("id", "")) == id and str(t.get("mode", "")) == mode_key:
+		var t_act: String = str(t.get("action", ""))
+		if t_act != action:
+			continue
+		# Penguin Isle-style on-screen Quick Upgrade follows the live recommended building continuously while held!
+		var matched: bool = (action == "quick_upgrade") or (str(t.get("id", "")) == id and str(t.get("mode", "")) == mode_key)
+		if matched:
 			var b: Button = t.get("btn", null) as Button
 			if b != null and is_instance_valid(b) and b.is_visible_in_tree():
 				return t
@@ -285,6 +336,7 @@ func _begin_hold_from_target(t: Dictionary, pointer_kind: String, pointer_id: in
 	_hold_active = true
 	_hold_pointer_kind = pointer_kind
 	_hold_pointer_id = pointer_id
+	_hold_used_real_mouse = (pointer_kind == "mouse" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	_hold_action = str(t.get("action", ""))
 	_hold_id = str(t.get("id", ""))
 	_hold_mode = str(t.get("mode", ""))
@@ -292,7 +344,7 @@ func _begin_hold_from_target(t: Dictionary, pointer_kind: String, pointer_id: in
 	_hold_press_pos = pos
 	_hold_curr_pos = pos
 	var init_btn: Button = t.get("btn", null) as Button
-	_hold_last_valid_rect = init_btn.get_global_rect() if (init_btn != null and is_instance_valid(init_btn)) else Rect2()
+	_hold_last_valid_rect = _get_button_screen_rect(init_btn) if (init_btn != null and is_instance_valid(init_btn)) else Rect2()
 	_hold_scroll_start_v = _active_scroll.scroll_vertical if (_active_scroll != null and is_instance_valid(_active_scroll)) else 0
 	_hold_elapsed = 0.0
 	_hold_next_fire_at = HOLD_INITIAL_DELAY_SEC
@@ -308,6 +360,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var te := event as InputEventScreenTouch
+		# Ignore mouse-emulated touch events on desktop (pointing/emulate_touch_from_mouse=true) so mouse holds never conflict!
+		if te.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		if te.canceled:
 			_hold_touch_ids.erase(te.index)
 			if _hold_active:
@@ -328,6 +383,8 @@ func _input(event: InputEvent) -> void:
 				cancel_hold_upgrade(_hold_repeat_count > 0)
 	elif event is InputEventScreenDrag:
 		var de := event as InputEventScreenDrag
+		if de.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		if _hold_touch_ids.has(de.index):
 			_hold_touch_ids[de.index] = de.position
 		if _hold_active and _hold_pointer_kind == "touch" and _hold_pointer_id == de.index:
@@ -360,8 +417,10 @@ func _handle_hold_pointer_move(pos: Vector2) -> void:
 	_hold_curr_pos = pos
 	if _hold_in_scroll:
 		var moved_px: float = _hold_curr_pos.distance_to(_hold_press_pos)
-		var cur_scroll: int = _active_scroll.scroll_vertical if (_active_scroll != null and is_instance_valid(_active_scroll)) else _hold_scroll_start_v
-		if moved_px > HOLD_DRAG_CANCEL_PX or absi(cur_scroll - _hold_scroll_start_v) >= 2:
+		var scroll_changed: bool = false
+		if Engine.get_process_frames() > _hold_layout_pending_frame and _active_scroll != null and is_instance_valid(_active_scroll):
+			scroll_changed = absi(_active_scroll.scroll_vertical - _hold_scroll_start_v) >= 2
+		if moved_px > HOLD_DRAG_CANCEL_PX or scroll_changed:
 			cancel_hold_upgrade(true)
 			return
 	var live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
@@ -376,7 +435,10 @@ func _process(delta: float) -> void:
 	if get_tree() == null or get_tree().paused or not visible or canvas == null or not canvas.is_visible_in_tree():
 		cancel_hold_upgrade(true)
 		return
-	if _hold_in_scroll and _active_scroll != null and is_instance_valid(_active_scroll):
+	if _hold_pointer_kind == "mouse" and _hold_used_real_mouse and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		cancel_hold_upgrade(_hold_repeat_count > 0)
+		return
+	if _hold_in_scroll and Engine.get_process_frames() > _hold_layout_pending_frame and _active_scroll != null and is_instance_valid(_active_scroll):
 		if absi(_active_scroll.scroll_vertical - _hold_scroll_start_v) >= 2:
 			cancel_hold_upgrade(true)
 			return
@@ -414,12 +476,15 @@ func _process(delta: float) -> void:
 			var q_bid: String = str(fresh_q.get("building_id", ""))
 			var q_cnt: int = int(fresh_q.get("count", 0))
 			var q_tier: String = str(fresh_q.get("tier_label", "x%d" % q_cnt))
-			if q_bid != _hold_id or q_tier != _hold_mode or q_cnt <= 0 or not bool(fresh_q.get("can_afford", false)):
-				# Target building or tier changed or no longer affordable -> STOP immediately!
+			if q_bid.is_empty() or q_cnt <= 0 or not bool(fresh_q.get("can_afford", false)):
+				# No affordable quick upgrade remaining -> STOP immediately!
 				_hold_silent_dispatch = false
 				cancel_hold_upgrade(true)
 				return
-			ok = dispatch_action("quick_upgrade", _hold_id, {
+			# Follow live recommended facility continuously while held (Penguin Isle style)!
+			_hold_id = q_bid
+			_hold_mode = q_tier
+			ok = dispatch_action("quick_upgrade", q_bid, {
 				"count": q_cnt,
 				"quote_signature": str(fresh_q.get("quote_signature", "")),
 			})
@@ -437,9 +502,10 @@ func _process(delta: float) -> void:
 
 	_hold_repeat_count += 1
 	_hold_suppress_until_frame = Engine.get_process_frames() + 1
-	if root != null and not demo and _hold_action != "quick_upgrade":
+	if root != null and not demo:
+		_refresh_queued = false
 		refresh(root)
-	# Verify after redraw that the EXACT same logical target is still active & affordable (stops instantly on Quick Upgrade target switch!)
+	# Verify after redraw that the button is still visible & affordable (stops instantly when coins run out or popup closes!)
 	var after_live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
 	if after_live.is_empty():
 		cancel_hold_upgrade(true)
@@ -656,6 +722,8 @@ func show_page(n: int) -> void:
 
 
 func _save_current_scroll() -> void:
+	if _scroll_restore_pending:
+		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
 		_scroll_positions[page] = _active_scroll.scroll_vertical
 
@@ -1094,7 +1162,7 @@ func render(animate_open: bool = false) -> void:
 	_save_current_scroll()
 	_active_scroll = null
 	_hold_targets.clear()
-	_hold_layout_pending_frame = Engine.get_process_frames()
+	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 
 	for c: Node in canvas.get_children():
 		canvas.remove_child(c)
@@ -1424,7 +1492,14 @@ func _make_scroll_list(sc: ScrollContainer, sep: int = 10) -> VBoxContainer:
 func _restore_scroll(sc: ScrollContainer) -> void:
 	if _scroll_positions.has(page):
 		var saved_v: int = int(_scroll_positions[page])
-		sc.call_deferred("set_v_scroll", saved_v)
+		_scroll_restore_pending = true
+		call_deferred("_apply_restored_scroll", sc, saved_v)
+
+
+func _apply_restored_scroll(sc: ScrollContainer, saved_v: int) -> void:
+	if sc != null and is_instance_valid(sc) and sc == _active_scroll:
+		sc.scroll_vertical = saved_v
+	_scroll_restore_pending = false
 
 
 func _render_page_0_profile(body: VBoxContainer) -> void:

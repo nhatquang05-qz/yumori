@@ -73,16 +73,100 @@ static func get_texture(prop_id: String) -> Texture2D:
 	return ConceptArt.texture("props/" + prop_id)
 
 
+static var _shadow_tex: ImageTexture = null
+static var _sit_y_offset_cache: Dictionary = {}
+
+
+static func get_sit_surface_y_offset(species_id: String, anim_action: String = "sit") -> float:
+	## Computes a gentle species-aware Y sink offset from the actual sit/sleep/massage sprite's
+	## opaque bottom pixel vs stand foot_margin so guests settle naturally INTO cushions/mats/futons.
+	var key: String = "%s:%s" % [species_id, anim_action]
+	if _sit_y_offset_cache.has(key):
+		return float(_sit_y_offset_cache[key])
+	var spec: Dictionary = GuestAnimationManifest.get_animation_entry(species_id, anim_action)
+	var path: String = str(spec.get("path", ""))
+	var foot_margin: float = float(spec.get("foot_margin_px", 15.0))
+	var sink_m: float = -0.022
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var tex: Texture2D = GuestAnimationManifest.get_cached_texture(path)
+		if tex != null:
+			var img: Image = tex.get_image()
+			if img != null and img.get_width() >= 256 and img.get_height() >= 256:
+				var fh: int = img.get_height()
+				var fw: int = mini(256, img.get_width())
+				var max_y: int = 0
+				for y: int in range(fh - 1, 0, -2):
+					var found: bool = false
+					for x: int in range(0, fw, 4):
+						if img.get_pixel(x, y).a > 0.25:
+							max_y = y
+							found = true
+							break
+					if found:
+						break
+				var actual_margin_px: float = float(fh - 1 - max_y)
+				# Extra transparent padding below sit pose -> lower slightly so bottom touches cushion center
+				var extra_pad_px: float = clampf(actual_margin_px - foot_margin, -8.0, 26.0)
+				var px_size: float = GuestAnimationManifest.get_render_scale(species_id, 1.0) * GuestAnimationManifest.get_base_pixel_size()
+				sink_m = -0.018 - extra_pad_px * px_size
+	sink_m = clampf(sink_m, -0.10, 0.02)
+	_sit_y_offset_cache[key] = sink_m
+	return sink_m
+
+
+static func _get_contact_shadow_tex() -> ImageTexture:
+	if _shadow_tex != null:
+		return _shadow_tex
+	const W: int = 48
+	const H: int = 24
+	var img: Image = Image.create(W, H, false, Image.FORMAT_RGBA8)
+	var cx: float = (float(W) - 1.0) * 0.5
+	var cy: float = (float(H) - 1.0) * 0.5
+	for y: int in range(H):
+		for x: int in range(W):
+			var dx: float = (float(x) - cx) / maxf(cx * 0.92, 1.0)
+			var dy: float = (float(y) - cy) / maxf(cy * 0.88, 1.0)
+			var d2: float = dx * dx + dy * dy
+			var a: float = 0.0 if d2 >= 1.0 else pow(1.0 - d2, 1.65) * 0.26
+			img.set_pixel(x, y, Color(0.27, 0.18, 0.12, a))
+	_shadow_tex = ImageTexture.create_from_image(img)
+	return _shadow_tex
+
+
+static func add_contact_shadow(prop_sprite: Sprite3D, width_m: float, depth_ratio: float = 0.42, y_offset: float = 0.004) -> Sprite3D:
+	## Adds a subtle warm watercolor contact shadow directly under a prop's bottom anchor (no render_priority hack).
+	if prop_sprite == null:
+		return null
+	var sh := Sprite3D.new()
+	sh.name = "ContactShadow"
+	var tex: ImageTexture = _get_contact_shadow_tex()
+	sh.texture = tex
+	sh.pixel_size = (width_m * 0.72) / maxf(float(tex.get_width()), 1.0)
+	sh.scale = Vector3(1.0, depth_ratio / 0.5, 1.0)
+	sh.rotation.x = -PI * 0.5
+	sh.position = Vector3(0.0, y_offset, -0.004)
+	sh.shaded = false
+	sh.transparent = true
+	sh.no_depth_test = false
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	prop_sprite.add_child(sh)
+	return sh
+
+
 static func make_prop(
 	parent: Node3D,
 	prop_id: String,
 	width_m: float,
 	local_pos: Vector3,
 	node_name: String = "",
-	pivot: Vector2 = PIVOT_UV
+	pivot: Vector2 = PIVOT_UV,
+	with_shadow: bool = true
 ) -> Sprite3D:
 	var sp: Sprite3D = ConceptArt.card(parent, "props/" + prop_id, width_m, local_pos, pivot)
 	sp.name = prop_id if node_name.is_empty() else node_name
 	sp.hframes = 1
 	sp.vframes = 1
+	# Add subtle contact shadow for upright surface/floor props (skip flat rotated mats/futons where pivot is center)
+	if with_shadow and pivot.y > 0.75:
+		add_contact_shadow(sp, width_m)
 	return sp

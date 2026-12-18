@@ -97,9 +97,9 @@ func setup(
 		_animal.ai_active = false
 
 	_rng.randomize()
-	var base_spd: float = 2.2
+	var base_spd: float = 1.05
 	if _animal != null and _animal.species_data != null:
-		base_spd = clampf(_animal.species_data.move_speed / 28.0, 1.35, 3.2)
+		base_spd = clampf(_animal.species_data.move_speed / 48.0, 0.78, 1.32)
 	_move_speed = base_spd * _rng.randf_range(0.92, 1.08)
 	max_stay_sec = _rng.randf_range(55.0, 105.0)
 	_ai_tick_accum = fmod(float(stagger_index) * 0.043, ai_tick_interval)
@@ -186,9 +186,9 @@ func command_step_to_world_position(
 			on_arrived.call()
 		return tok
 	_precision_target = Vector3(world_pos.x, _animal.global_position.y, world_pos.z)
-	_precision_stride_m = clampf(d_xz * 0.44, 0.04, 0.52)
-	var base_spd: float = maxf(_move_speed * speed_scale, 0.65)
-	_precision_speed_mps = clampf(base_spd * clampf(d_xz / 0.28, 0.45, 1.0), 0.45, base_spd)
+	_precision_stride_m = clampf(d_xz * 0.62, 0.08, 0.78)
+	var base_spd: float = clampf(_move_speed * speed_scale, 0.48, 1.12)
+	_precision_speed_mps = clampf(base_spd * clampf(d_xz / 0.42, 0.42, 1.0), 0.34, base_spd)
 	_precision_on_arrived = on_arrived
 	_precision_step_active = true
 	_precision_pose_ready = false
@@ -410,7 +410,8 @@ func _tick_precision_step(dt: float) -> void:
 		_precision_pose_ready = true
 		_face_toward_world(_precision_target)
 		_animal.begin_walk_step("walk", _precision_stride_m)
-	var step_d: float = minf(_precision_speed_mps * dt, dist)
+	var approach_f: float = clampf(dist / 0.30, 0.45, 1.0)
+	var step_d: float = minf(_precision_speed_mps * approach_f * dt, dist)
 	var dir: Vector3 = to_t / dist
 	var next_g := Vector3(curr.x + dir.x * step_d, curr.y, curr.z + dir.z * step_d)
 	_animal.global_position = next_g
@@ -754,7 +755,7 @@ func _step_movement(dt: float) -> void:
 		_animal.position = next_world
 		var inst_speed: float = moved_xz / maxf(dt, 0.001)
 		_last_frame_xz = Vector2(next_world.x, next_world.z)
-		_animal.advance_walk_stride(moved_xz, clampf(dist_xz * 0.44, 0.18, 0.56), "walk")
+		_animal.advance_walk_stride(moved_xz, clampf(dist_xz * 0.65, 0.24, 0.88), "walk")
 		actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
 		_is_walking_anim = true
 		_update_facing_from_velocity()
@@ -775,7 +776,7 @@ func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
 		return
 	if not _is_walking_anim and actual_speed_mps >= WALK_ENTER_SPEED_MPS and inst_speed >= WALK_EXIT_SPEED_MPS:
 		_is_walking_anim = true
-		_animal.begin_walk_step("walk", 0.52)
+		_animal.begin_walk_step("walk", 0.84)
 	elif _is_walking_anim and (actual_speed_mps < WALK_EXIT_SPEED_MPS or inst_speed < 0.04):
 		_is_walking_anim = false
 		_animal.plant_feet_idle("idle")
