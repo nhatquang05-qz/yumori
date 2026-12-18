@@ -8,7 +8,7 @@
 
 # Android & export artifacts
 /android/
-export_presets.cfg
+export_credentials.cfg
 builds/
 *.apk
 *.aab

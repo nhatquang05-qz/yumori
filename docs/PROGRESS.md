@@ -597,6 +597,19 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
     - **Seed 73:** `total 8 → 4` (`bridge_cong 3 → 0`, `no_prog 4 → 3`, `timeout 1 → 1`), `pay 45 → 43`, `dep 6 → 6`, `inv = 0`, `max_sp = 4`, `max_wait (+1/-1) = (8.03 s, 11.07 s)`, `end_wait = 2`.
   - Remaining isolated `no_progress` near `(4.81, 0, -9.01)` and `(-1.0, 0, 3.2)` noted for future nav polish. Physical Android touch/audio QA remains pending D5.
 
+## Phase D5.1 — Android Test Build & Export Setup — Completed (2026-12-18)
+
+- **Environment Setup:** Verified Godot `4.4.1.stable.official.49a5bc7b6`, Android SDK (`C:/Users/duong/AppData/Local/Android/Sdk`, `build-tools 36.0.0`, `platform-tools/adb.exe`, `platforms/android-37.0`), Android Studio JBR (`C:/Program Files/Android/Android Studio/jbr`, OpenJDK `25.0.4.1`; system Java unchanged), generated standard debug keystore (`~/.android/debug.keystore`), configured `editor_settings-4.4.tres`, and installed official Godot `4.4.1.stable` Android debug export template (`android_debug.apk` + `version.txt`).
+- **Export Preset & Git Safety (`export_presets.cfg`, `.gitignore`):**
+  - Created `"Android Debug"` preset (`com.yumori.resort.debug`, `Yumori Debug`, `0.1.0` / `versionCode 1`, `arm64-v8a`, non-Gradle APK, zero extra permissions, zero credentials/personal paths).
+  - Configured `include_filter` (`data/*.json, yumori_resort/*.json`) and `exclude_filter` excluding dev folders (`docs/`, `tests/`, `tools/`, `artwork_3d/`, `Yumori_A1/`, `Yumori-*`, demo/preview files, archives/docs).
+  - Updated `.gitignore` to allow tracking root `export_presets.cfg` while ignoring `export_credentials.cfg`, `.godot/`, `builds/`, `*.apk`, `*.aab`, `*.keystore`, `*.jks`.
+- **APK Export & Verification (`builds/android/Yumori-D5.1-debug.apk` — PASS):**
+  - Exported cleanly via Godot 4.4.1 headless CLI (`191.59 MB`, `200,897,419` bytes, `0` export/import/parse errors).
+  - Verified with `aapt2 dump badging` (`com.yumori.resort.debug`, `0.1.0` / `1`, `minSdk 21`, `targetSdk 34`, `arm64-v8a`) and `apksigner verify` (v1/v2/v3 PASS, `CN=Android Debug`).
+  - Verified APK contents (`2,190` entries): `17/17` `data/*.json` (including `d3_balance_override.json`, `audio_catalog.json`, `guest_animation_manifest.json`), `yumori_resort/catalog.json`, `34/34` audio imports, `19` shaders, `default_bus_layout.tres.remap`, `boot.tscn.remap`, `concept_a_slice.tscn.remap`, `0` case mismatches across `788` `res://` paths, and `0` dev/pack leaks.
+- **Status:** Physical Android device installation and on-device testing have NOT been executed yet (pending D5.2).
+
 ## Next Steps
 
-Proceed to D5 GPU/Android device profiling & touch/audio QA.
+Install `builds/android/Yumori-D5.1-debug.apk` on a physical Android device for D5.2 on-device touch, audio, thermal, and FPS QA.
