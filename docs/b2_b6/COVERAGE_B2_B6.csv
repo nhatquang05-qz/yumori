@@ -1,0 +1,41 @@
+phase,role,facilities,action,source_type,playback,fps,frames,asset_path,status,notes
+B2,cat_ramen,"food_stall, food_stall_2",idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_cat_ramen_idle.png,VALID,Offset idle blink F0->1-2-3->0
+B2,cat_ramen,"food_stall, food_stall_2",walk,reuse,while_active,6.5,4,res://assets/concept_a/animals/chr_cat_walk.png,VALID,SHA256 verified against REUSE.csv
+B2,cat_ramen,"food_stall, food_stall_2",prep,reuse,while_active,6,4,res://assets/concept_a/animals/chr_cat_prep.png,VALID,Chopping board & knife
+B2,cat_ramen,"food_stall, food_stall_2",work,reuse,while_active,6,4,res://assets/concept_a/animals/chr_cat_work.png,VALID,Boiling pot & ladle
+B2,cat_ramen,"food_stall, food_stall_2",serve,reuse,while_active,6,4,res://assets/concept_a/animals/chr_cat_serve.png,VALID,Carry bowl while walking (no duplicate HandPropAnchor)
+B2,cat_ramen,"food_stall, food_stall_2",pass,new,once,6,4,res://assets/concept_a/staff/chr_staff_cat_ramen_pass.png,VALID,Bowl in paws F0-F2; placed on counter at F3
+B2,cat_ramen,"food_stall, food_stall_2",clear,new,once,6,4,res://assets/concept_a/staff/chr_staff_cat_ramen_clear.png,VALID,Empty bowl picked up at F1 (hides tabletop bowl)
+B2,cat_ramen,"food_stall, food_stall_2",wipe,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_cat_ramen_wipe.png,VALID,Blue cloth counter wipe after clear
+B3,bear_tea,"tea_house, tea_house_2",idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_bear_tea_idle.png,VALID,Offset idle blink
+B3,bear_tea,"tea_house, tea_house_2",walk,reuse,while_active,6.5,4,res://assets/concept_a/animals/chr_bear_walk.png,VALID,Empty-handed walk
+B3,bear_tea,"tea_house, tea_house_2",serve,reuse,while_active,6,4,res://assets/concept_a/animals/chr_bear_serve.png,VALID,Carries tray+kettle+cup in strip (no extra prop)
+B3,bear_tea,"tea_house, tea_house_2",brew,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_bear_tea_brew.png,VALID,Matcha bowl & whisk
+B3,bear_tea,"tea_house, tea_house_2",pour,new,once,6,4,res://assets/concept_a/staff/chr_staff_bear_tea_pour.png,VALID,Empty paws + single hinged tea_kettle_hinged + tea_stream (chr_bear_pour reference only)
+B3,bear_tea,"tea_house, tea_house_2",give,new,once,6,4,res://assets/concept_a/staff/chr_staff_bear_tea_give.png,VALID,Cup in paws F0-F2 (tabletop cup hidden); placed at F3
+B3,bear_tea,"tea_house, tea_house_2",bow,new,pingpong_once,6,7,res://assets/concept_a/staff/chr_staff_bear_tea_bow.png,VALID,Ping-pong 0-1-2-3-2-1-0 single pass
+B3,bear_tea,"tea_house, tea_house_2",clear,new,once,6,4,res://assets/concept_a/staff/chr_staff_bear_tea_clear.png,VALID,Cup already in paws at F0 (tabletop cup hidden at F0)
+B4,rabbit_spa,massage_house,idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_rabbit_spa_idle.png,VALID,Never massages empty space
+B4,rabbit_spa,massage_house,towel,new,once,6,4,res://assets/concept_a/staff/chr_staff_rabbit_spa_towel.png,VALID,White towel prep (hides static towel prop)
+B4,rabbit_spa,massage_house,massage,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_rabbit_spa_massage.png,VALID,Aligned beside occupied guest shoulder
+B4,rabbit_spa,massage_house,clean,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_rabbit_spa_clean.png,VALID,Purple cloth clean after last guest leaves
+B4,bear_spa,massage_house_2,idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_bear_spa_idle.png,VALID,Never massages empty space
+B4,bear_spa,massage_house_2,towel,new,once,6,4,res://assets/concept_a/staff/chr_staff_bear_spa_towel.png,VALID,White towel prep
+B4,bear_spa,massage_house_2,massage,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_bear_spa_massage.png,VALID,Aligned beside guest shoulder clear of Tea #2 roof
+B4,bear_spa,massage_house_2,clean,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_bear_spa_clean.png,VALID,Blue cloth clean after last guest leaves
+B4,rabbit_inn,"guest_house, guest_house_2",idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_rabbit_inn_idle.png,VALID,Open terrace clear of stairs
+B4,rabbit_inn,"guest_house, guest_house_2",linen,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_rabbit_inn_linen.png,VALID,Folded blanket prep
+B4,rabbit_inn,"guest_house, guest_house_2",bed,new,once,6,4,res://assets/concept_a/staff/chr_staff_rabbit_inn_bed.png,VALID,Spreads futon on open terrace opposite sleeper (never covers sleeping guest)
+B4,rabbit_inn,"guest_house, guest_house_2",pillow,new,once,6,4,res://assets/concept_a/staff/chr_staff_rabbit_inn_pillow.png,VALID,Places pillow cleanly
+B5,tanuki_shop,souvenir_shop,idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_tanuki_shop_idle.png,VALID,Offset idle blink
+B5,tanuki_shop,souvenir_shop,wrap,new,once,6,4,res://assets/concept_a/staff/chr_staff_tanuki_shop_wrap.png,VALID,Furoshiki gift wrapping
+B5,tanuki_shop,souvenir_shop,give,new,once,6,4,res://assets/concept_a/staff/chr_staff_tanuki_shop_give.png,VALID,Gift in paws F0-F2; released F3; guest never shows yellow ticket frame
+B5,tanuki_shop,souvenir_shop,bow,new,pingpong_once,6,7,res://assets/concept_a/staff/chr_staff_tanuki_shop_bow.png,VALID,Ping-pong 0-1-2-3-2-1-0 single pass
+B5,otter_shrine,souvenir_shop_2,idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_otter_shrine_idle.png,VALID,Offset idle blink
+B5,otter_shrine,souvenir_shop_2,wrap,new,once,6,4,res://assets/concept_a/staff/chr_staff_otter_shrine_wrap.png,VALID,Omamori charm tying
+B5,otter_shrine,souvenir_shop_2,give,new,once,6,4,res://assets/concept_a/staff/chr_staff_otter_shrine_give.png,VALID,Charm in paws F0-F2; released F3; guest never shows yellow ticket frame
+B5,otter_shrine,souvenir_shop_2,bow,new,once,6,4,res://assets/concept_a/staff/chr_staff_otter_shrine_bow.png,VALID,F3 already upright (playback=once)
+B6,otter_mill,Buildings/Watermill_A1,idle,new,blink_once,5,4,res://assets/concept_a/staff/chr_staff_otter_mill_idle.png,VALID,Dry bank outside wheel sweep & bridge rail; zero economy/queue/orders
+B6,otter_mill,Buildings/Watermill_A1,inspect,new,once,6,4,res://assets/concept_a/staff/chr_staff_otter_mill_inspect.png,VALID,Magnifying glass inspection
+B6,otter_mill,Buildings/Watermill_A1,repair,new,while_active,6,4,res://assets/concept_a/staff/chr_staff_otter_mill_repair.png,VALID,Wooden mallet on fixed frame (wheel keeps rotating continuously)
+B6,otter_mill,Buildings/Watermill_A1,oil,new,once,6,4,res://assets/concept_a/staff/chr_staff_otter_mill_oil.png,VALID,Oil can lubrication before resting back to idle

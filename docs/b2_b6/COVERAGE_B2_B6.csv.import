@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ceuvn3r1yxucq"
+
+[deps]
+
+files=["res://docs/b2_b6/COVERAGE_B2_B6.role.translation", "res://docs/b2_b6/COVERAGE_B2_B6.facilities.translation", "res://docs/b2_b6/COVERAGE_B2_B6.action.translation", "res://docs/b2_b6/COVERAGE_B2_B6.source.translation", "res://docs/b2_b6/COVERAGE_B2_B6.playback.translation", "res://docs/b2_b6/COVERAGE_B2_B6.fps.translation", "res://docs/b2_b6/COVERAGE_B2_B6.frames.translation", "res://docs/b2_b6/COVERAGE_B2_B6.asset.translation", "res://docs/b2_b6/COVERAGE_B2_B6.status.translation", "res://docs/b2_b6/COVERAGE_B2_B6.notes.translation"]
+
+source_file="res://docs/b2_b6/COVERAGE_B2_B6.csv"
+dest_files=["res://docs/b2_b6/COVERAGE_B2_B6.role.translation", "res://docs/b2_b6/COVERAGE_B2_B6.facilities.translation", "res://docs/b2_b6/COVERAGE_B2_B6.action.translation", "res://docs/b2_b6/COVERAGE_B2_B6.source.translation", "res://docs/b2_b6/COVERAGE_B2_B6.playback.translation", "res://docs/b2_b6/COVERAGE_B2_B6.fps.translation", "res://docs/b2_b6/COVERAGE_B2_B6.frames.translation", "res://docs/b2_b6/COVERAGE_B2_B6.asset.translation", "res://docs/b2_b6/COVERAGE_B2_B6.status.translation", "res://docs/b2_b6/COVERAGE_B2_B6.notes.translation"]
+
+[params]
+
+compress=true
+delimiter=0

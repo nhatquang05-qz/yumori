@@ -459,6 +459,24 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Desktop GPU Visual QA (OpenGL 3.3.0 Compatibility):** Real F5 boot (`180` frames) and `test_b1_staff.gd` GPU captures (`35` PNGs each at `%TEMP%\yumori_b1\verify1280` and `verify1600`) passed with `EXIT = 0, 0 B stderr` at both `720×1280` and `720×1600`; visually verified all 7 stations across idle, busy, ticket handover, care, clean, and `main_onsen_2` waterline submersion.
 - **Remaining Limitations:** Physical Android device QA not yet executed; licensed audio assets and Phases B2–B6 remain upcoming.
 
+## Phases B2–B6: Resort Staff Animations Integration (Ramen, Tea, Massage/Ryokan, Souvenir/Shrine, Watermill) — Completed (2026-12-18)
+
+### 1. Asset Verification & Dedicated Staff Registry (`assets/concept_a/staff/`, `scripts/systems/staff_animation_registry.gd`, `docs/b2_b6/COVERAGE_B2_B6.csv`)
+- Verified 34/34 new PNGs (`136` frames, `1024×256` RGBA) from `Yumori-B2-B6/manifest.csv` and 7/7 existing entries (`6` reuse + `1` `reference_only`) from `REUSE.csv` against SHA-256 with `0` conflicts (preserved all 6 B1 sheets and all 200 A7 guest sheets).
+- Built `StaffAnimationRegistry` (`8` roles, `40` actions, `160` frames, `8` shared cached `SpriteFrames`, `pivot = (128, 241)`, `blink_once` / `once` / `pingpong_once` / `while_active`) strictly separated from `GuestAnimationManifest`.
+
+### 2. Full B2–B6 Runtime Wiring (`scripts/master_world/{staff_actor_3d,walkable_ramen_kitchen_3d,walkable_tea_pavilion_3d}.gd`, `scripts/a2/{facility_staff_actor_3d,concept_slice}.gd`)
+- **B2 (`food_stall`, `food_stall_2` — `cat_ramen`):** Walkable `StaffActor3D` and secondary `FacilityStaffActor3D` resolve `walk`/`prep`/`work`/`serve`/`pass` (F3 bowl placement, no duplicate bowls)/`clear` (F1 bowl pickup)/`wipe` (blue cloth) with mid-cancel callback invalidation.
+- **B3 (`tea_house`, `tea_house_2` — `bear_tea`):** `walk`/`brew`/`serve`/`pour` (empty paws + single hinged `tea_kettle_hinged` + aimed `tea_stream`; hides static brew kettle on `tea_house_2`, never uses `chr_bear_pour`)/`give` (F0–2 tabletop cup hidden, F3 placed)/`bow` (`pingpong_once` 7-frame)/`clear` (F0 hide).
+- **B4 (`massage_house` `rabbit_spa`, `massage_house_2` `bear_spa`, `guest_house` 1–2 `rabbit_inn`):** Visit-bound `towel → massage → clean` (never massages empty space) and Ryokan `linen → bed → pillow` on open terrace clear of stairs and sleeping guests.
+- **B5 (`souvenir_shop` `tanuki_shop`, `souvenir_shop_2` `otter_shrine`):** `wrap → give (F0–2 prop, F3 released) → bow` (`pingpong_once` for Tanuki, `once` for Otter); guest completion stops `receive` before `ticket_handover_frame` so yellow reception tickets never appear at souvenir/shrine counters.
+- **B6 (`Buildings/Watermill_A1` — `otter_mill`):** Local visual-only maintenance schedule (`idle → inspect → repair → oil → idle`) on dry bank (`Vector3(0.72, 0.02, 0.56)`) clear of rotating `WatermillWheelHinge` and bridge rail, with zero economy/queue/service side effects.
+
+### 3. Verification, GPU Visual QA & Regression (`tests/test_b2_b6_staff.gd`, `docs/b2_b6/B2_B6_QA_REPORT.md`)
+- **Full Automated Regression (`tests/*.gd`, isolated `APPDATA`, `--fixed-fps 24`):** **43 / 43 PASS (`FAIL = 0`)**, including `test_b2_b6_staff.gd` (**288 checks PASS, 10 payments, 8 shared SpriteFrames builds, `0 B` stderr**), `test_b1_staff.gd` (**225 PASS, `0 B` stderr**), `test_a7_guest_animation_qa.gd` (**740/740 PASS, `0 B` stderr**), `test_a1_slice_and_service.gd` (**PASS, `0 B` stderr**), `test_quick_upgrade_and_completion.gd` (**PASS, `0 B` stderr**), and `verify_a2_balance.gd` (**PASS, `0 B` stderr**).
+- **Desktop GPU Visual QA (OpenGL 3.3.0 Compatibility, `720×1280` & `720×1600`):** Real F5 boot (`180` frames) and `test_b2_b6_staff.gd` GPU captures (`38` PNGs each at `%TEMP%\yumori_b2_b6\gpu1280` and `gpu1600`) passed with `EXIT = 0, 0 B stderr`; visually inspected and refined Ryokan stairs clearance, `massage_house_2` roof clearance, and Watermill dry-bank placement.
+- **Remaining Limitations:** Physical Android device QA not yet executed; Phase B7, C1–C6, and D remain unstarted.
+
 ## Next Steps
 
-Proceed to Phase B2 (Ramen staff animations) upon user approval, deliver licensed audio assets, and execute physical Android device touch/performance QA.
+Proceed to Phase B7 (cross-resort staff + guest synchronization QA) upon user approval, deliver licensed audio assets, and execute physical Android device touch/performance QA.

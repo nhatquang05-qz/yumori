@@ -75,7 +75,7 @@ func setup_staff(asset_registry: AssetRegistry, animal_database: AnimalDatabase)
 		staff_actor.name = "ChefActor3D"
 		add_child(staff_actor)
 	staff_actor.concept_art = concept_art
-	var ok: bool = staff_actor.setup_species(staff_species_id, asset_registry, animal_database)
+	var ok: bool = staff_actor.setup_staff_role("cat_ramen", staff_species_id, asset_registry, animal_database) if concept_art else staff_actor.setup_species(staff_species_id, asset_registry, animal_database)
 	if ok and marker_entry != null:
 		staff_actor.global_position = Vector3(marker_entry.global_position.x, 0.0, marker_entry.global_position.z)
 		if not staff_actor.arrived_at_target.is_connected(_on_staff_arrived):
@@ -294,21 +294,53 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 		&"pass":
 			_log("STAFF_ACTION ticket=%s step=pass -> Seat %d" % [ticket, seat_idx + 1])
 			var prop_world: Vector3 = seat_prop_anchors[seat_idx].global_position
-			staff_actor.perform_action("serve" if concept_art else "happy", pass_duration_sec, prop_world, func() -> void:
-				if route_fsm.get_active_ticket() == ticket:
-					staff_actor.carrying_dish = false
-					staff_actor.set_carried_prop(null)
-					route_fsm.finish(ticket, &"pass")
-			)
+			if concept_art:
+				staff_actor.carrying_dish = false
+				# Bowl is in cat's paws on F0-F2 of pass; place onto counter precisely at F3!
+				if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
+					seat_bowl_sprites[seat_idx].visible = false
+				var pass_done := func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						staff_actor.set_carried_prop(null)
+						route_fsm.finish(ticket, &"pass")
+				var pass_frame := func(f_idx: int) -> void:
+					if f_idx >= 3 and route_fsm.get_active_ticket() == ticket:
+						if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
+							seat_bowl_sprites[seat_idx].visible = true
+				staff_actor.perform_action("pass", maxf(pass_duration_sec, 0.68), prop_world, pass_done, pass_frame)
+			else:
+				staff_actor.perform_action("happy", pass_duration_sec, prop_world, func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						staff_actor.carrying_dish = false
+						staff_actor.set_carried_prop(null)
+						route_fsm.finish(ticket, &"pass")
+				)
 		&"clear":
 			_log("STAFF_ACTION ticket=%s step=clear Seat %d" % [ticket, seat_idx + 1])
 			var prop_world: Vector3 = seat_prop_anchors[seat_idx].global_position
-			staff_actor.perform_action("happy", clear_duration_sec, prop_world, func() -> void:
-				if route_fsm.get_active_ticket() == ticket:
+			if concept_art:
+				# Empty bowl transitions from counter into cat's paws at F1 of clear, then wipe counter with blue cloth!
+				var wipe_done := func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						route_fsm.finish(ticket, &"clear")
+				var clear_done := func() -> void:
+					if route_fsm.get_active_ticket() != ticket:
+						return
 					if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
 						seat_bowl_sprites[seat_idx].visible = false
-					route_fsm.finish(ticket, &"clear")
-			)
+					staff_actor.perform_action("wipe", 0.72, prop_world, wipe_done)
+				var clear_frame := func(f_idx: int) -> void:
+					if f_idx >= 1 and route_fsm.get_active_ticket() == ticket:
+						if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
+							seat_bowl_sprites[seat_idx].visible = false
+				staff_actor.perform_action("clear", 0.68, prop_world, clear_done, clear_frame)
+			else:
+				staff_actor.perform_action("happy", clear_duration_sec, prop_world, func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
+							seat_bowl_sprites[seat_idx].visible = false
+						route_fsm.finish(ticket, &"clear")
+				)
 
 
 func _on_route_handed_over(ticket: String) -> void:

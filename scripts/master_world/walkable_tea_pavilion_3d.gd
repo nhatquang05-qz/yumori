@@ -67,7 +67,7 @@ func setup_staff(asset_registry: AssetRegistry, animal_database: AnimalDatabase)
 		server_actor.name = "BearTeaServer3D"
 		add_child(server_actor)
 	server_actor.concept_art = concept_art
-	var ok: bool = server_actor.setup_species(server_species_id, asset_registry, animal_database)
+	var ok: bool = server_actor.setup_staff_role("bear_tea", server_species_id, asset_registry, animal_database) if concept_art else server_actor.setup_species(server_species_id, asset_registry, animal_database)
 	if ok and marker_shelf != null:
 		server_actor.global_position = Vector3(marker_shelf.global_position.x, 0.0, marker_shelf.global_position.z)
 		if not server_actor.arrived_at_target.is_connected(_on_staff_arrived):
@@ -259,7 +259,7 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 	match step:
 		&"shelf":
 			_log("TEA_ACTION ticket=%s step=get_kettle" % ticket)
-			server_actor.perform_action("happy", 0.55, marker_shelf.global_position + Vector3(0, 0, -0.6), func() -> void:
+			server_actor.perform_action("idle" if concept_art else "happy", 0.40 if concept_art else 0.55, marker_shelf.global_position + Vector3(0, 0, -0.6), func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
 					if concept_art:
 						pavilion_root.get_node("tea_tray").show()
@@ -269,7 +269,7 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 			)
 		&"brew":
 			_log("TEA_ACTION ticket=%s step=brew_tea" % ticket)
-			server_actor.perform_action("happy", brew_duration_sec, marker_brew.global_position + Vector3(0, 0, -0.6), func() -> void:
+			server_actor.perform_action("brew" if concept_art else "happy", brew_duration_sec, marker_brew.global_position + Vector3(0, 0, -0.6), func() -> void:
 				if route_fsm.get_active_ticket() == ticket:
 					if not concept_art:
 						server_actor.set_carried_prop(_pot_tex, 0.0022)
@@ -289,22 +289,60 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 			if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 				cup_sprites[seat_idx].visible = true
 			server_actor.set_carried_prop(null)
-			_set_kettle_pouring(true, _pour_target + Vector3(-0.245, 0.35, 0.02) if concept_art else prop_local + Vector3(0.32, 0.44, 0.04))
-			server_actor.perform_action("happy", pour_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
-				_set_kettle_pouring(false, Vector3.ZERO)
-				if route_fsm.get_active_ticket() == ticket:
-					if concept_art:
+			# Attach single hinged kettle strictly aligned to Bear's empty pouring paws and aim stream into cup!
+			var kettle_pos: Vector3 = (_pour_target + Vector3(-0.245, 0.35, 0.02)) if concept_art else (prop_local + Vector3(0.32, 0.44, 0.04))
+			_set_kettle_pouring(true, kettle_pos)
+			if concept_art:
+				var bow_done := func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						route_fsm.finish(ticket, &"deliver")
+				var give_done := func() -> void:
+					if route_fsm.get_active_ticket() != ticket:
+						return
+					if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
+						cup_sprites[seat_idx].visible = true
+					server_actor.perform_action("bow", 0.85, table_prop_anchors[seat_idx].global_position, bow_done)
+				var give_frame := func(f_idx: int) -> void:
+					if f_idx >= 3 and route_fsm.get_active_ticket() == ticket:
+						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
+							cup_sprites[seat_idx].visible = true
+				var pour_done := func() -> void:
+					_set_kettle_pouring(false, Vector3.ZERO)
+					if route_fsm.get_active_ticket() != ticket:
+						return
+					# Hide tabletop cup on F0-F2 of give (cup is in Bear's hands); place filled cup onto table at F3!
+					if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 						cup_sprites[seat_idx].texture = ConceptArt.texture("food/tea_cup_full")
-					route_fsm.finish(ticket, &"deliver")
-			)
+						cup_sprites[seat_idx].visible = false
+					server_actor.perform_action("give", 0.68, table_prop_anchors[seat_idx].global_position, give_done, give_frame)
+				server_actor.perform_action("pour", pour_duration_sec, table_prop_anchors[seat_idx].global_position, pour_done)
+			else:
+				server_actor.perform_action("happy", pour_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
+					_set_kettle_pouring(false, Vector3.ZERO)
+					if route_fsm.get_active_ticket() == ticket:
+						route_fsm.finish(ticket, &"deliver")
+				)
 		&"clear":
 			_log("TEA_ACTION ticket=%s step=clear_cup seat=%d" % [ticket, seat_idx + 1])
-			server_actor.perform_action("happy", clear_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
-				if route_fsm.get_active_ticket() == ticket:
-					if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
-						cup_sprites[seat_idx].visible = false
-					route_fsm.finish(ticket, &"clear")
-			)
+			if concept_art:
+				# Bear's clear sheet already holds the empty cup from F0 -> hide tabletop cup immediately at F0!
+				var clear_done_t := func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
+							cup_sprites[seat_idx].visible = false
+						route_fsm.finish(ticket, &"clear")
+				var clear_frame_t := func(f_idx: int) -> void:
+					if f_idx >= 0 and route_fsm.get_active_ticket() == ticket:
+						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
+							cup_sprites[seat_idx].visible = false
+				server_actor.perform_action("clear", clear_duration_sec, table_prop_anchors[seat_idx].global_position, clear_done_t, clear_frame_t)
+			else:
+				server_actor.perform_action("happy", clear_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
+					if route_fsm.get_active_ticket() == ticket:
+						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
+							cup_sprites[seat_idx].visible = false
+						route_fsm.finish(ticket, &"clear")
+				)
 
 
 func _on_route_handed_over(ticket: String) -> void:

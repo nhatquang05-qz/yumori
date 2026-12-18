@@ -84,7 +84,14 @@ const _TUB_SPECIES_OFFSETS: Dictionary = {
 
 
 const BathAttendant := preload("res://scripts/a2/bath_attendant.gd")
+const FacilityStaffActor := preload("res://scripts/a2/facility_staff_actor_3d.gd")
 var bath_attendants: Dictionary = {}
+var facility_staff_actors: Dictionary = {} # building_id -> FacilityStaffActor3D (B2-B6)
+var _facility_active_visits: Dictionary = {} # building_id -> Array[Dictionary] {guest_id, visit_id, slot_idx}
+var _tea2_kettle_hinge: HingedMechanism3D = null
+var _tea2_stream_mesh: MeshInstance3D = null
+var _tea2_pour_target: Vector3 = Vector3.ZERO
+var _tea2_vis: Node3D = null
 var _active_handover_tickets: Dictionary = {} # guest_id -> { "booth": ReceptionBooth3D, "visit_id": String }
 
 
@@ -176,7 +183,7 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = minf(delta, 0.05)
 	_koi_time += dt
-	_animate_attendants()
+	_update_tea2_pour_stream()
 	_update_swimming_koi()
 	_update_tub_bather_bob()
 	_demand_sync_timer += dt
@@ -582,7 +589,7 @@ func _build_landscape() -> void:
 		var steps := ConceptArt.card(garden, "terrain/steps", 1.45, at)
 		steps.rotation.x = -PI * 0.5
 
-	# --- 6. WATERMILL WITH CONTINUOUSLY ROTATING WHEEL ---
+	# --- 6. WATERMILL WITH CONTINUOUSLY ROTATING WHEEL + B6 MAINTENANCE OTTER ---
 	var mill: Node3D = $Buildings/Watermill_A1
 	mill.rotation.y = PI / 4.0
 	ConceptArt.card(mill, "village/mill_house", 3.6, Vector3.ZERO)
@@ -593,6 +600,10 @@ func _build_landscape() -> void:
 	wheel.position = Vector3(-1.35, 0.84, 0.22)
 	mill.add_child(wheel)
 	ConceptArt.card(wheel, "village/mill_wheel", 1.95, Vector3.ZERO, Vector2(0.5, 0.5))
+	# Safe dry-bank maintenance point beside fixed mill stone/timber frame, strictly outside wheel sweep, water, and bridge rail!
+	var mill_staff := _add_b2_b6_staff("watermill", mill, "otter_mill", Vector3(0.72, 0.02, 0.56), true)
+	if mill_staff != null:
+		mill_staff.enable_watermill_schedule(1.2)
 	_landmark_nodes["watermill"] = mill
 
 	# --- 7. CORE & MULTI-INSTANCE VILLAGE FACILITIES + LANDMARKS ---
@@ -736,7 +747,7 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
 	var inn_tray := ConceptArt.card(vis, "food/tea_tray", 0.44, Vector3(-0.35, 0.14, 0.92))
 	inn_tray.name = "ServiceProp"
 	ConceptArt.card(vis, "garden/towel", 0.46, Vector3(1.18, 0.04, 0.92))
-	_add_facility_staff_sprite(vis, "rabbit", Vector3(-0.83, 0.08, 0.68))
+	_add_b2_b6_staff(bid, vis, "rabbit_inn", Vector3(1.18, 0.08, 1.18), true)
 	for si: int in range(2):
 		var sm := Marker3D.new()
 		sm.name = "SleepSpot_%d" % si
@@ -819,64 +830,307 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	p_bath.add_child(ip)
 
 
-var _a2_attendants: Array[Sprite3D] = []
-var _next_pose_tick := 0.0
+func _add_b2_b6_staff(bid: String, vis: Node3D, role_id: String, local_pos: Vector3, default_flip_h: bool = false) -> FacilityStaffActor3D:
+	## Instantiates a single authentic B2-B6 FacilityStaffActor3D using StaffAnimationRegistry (0 guest idle fallback!).
+	var actor := FacilityStaffActor.new()
+	if not actor.setup(role_id, local_pos, facility_staff_actors.size(), default_flip_h):
+		actor.queue_free()
+		return null
+	vis.add_child(actor)
+	facility_staff_actors[bid] = actor
+	return actor
 
-func _animate_attendants() -> void:
-	if _koi_time < _next_pose_tick:
+
+func _set_tea2_pouring(pouring: bool, local_kettle_pos: Vector3 = Vector3.ZERO) -> void:
+	if _tea2_vis != null and is_instance_valid(_tea2_vis):
+		var brew_k: Node3D = _tea2_vis.get_node_or_null("tea_kettle_hinged") as Node3D
+		if brew_k != null:
+			brew_k.visible = not pouring
+	if _tea2_kettle_hinge == null or not is_instance_valid(_tea2_kettle_hinge):
 		return
-	_next_pose_tick = _koi_time + 0.16
-	for sp in _a2_attendants:
-		if not is_instance_valid(sp) or not sp.is_visible_in_tree():
-			continue
-		var atlas := sp.texture as AtlasTexture
-		var busy := float(sp.get_meta("until")) > _koi_time
-		var clock := _koi_time + float(sp.get_instance_id()%31)*0.23
-		var pose := int(clock*2.5)%15
-		var frame := pose if pose<4 else 0
-		if busy:
-			frame = int(clock*4.5)%4
-		atlas.atlas = sp.get_meta("service" if busy and sp.has_meta("service") else "stance") as Texture2D
-		atlas.region = Rect2(frame*256,0,256,256)
-		var prop: Node3D = sp.get_parent().get_node_or_null("ServiceProp") as Node3D if sp.get_parent() != null else null
-		if prop != null and is_instance_valid(prop):
-			if not prop.has_meta("base_y"):
-				prop.set_meta("base_y", prop.position.y)
-			var base_y: float = float(prop.get_meta("base_y"))
-			prop.position.y = base_y + (0.04 + sin(_koi_time * 5.0) * 0.025 if busy else 0.0)
+	if pouring:
+		_tea2_kettle_hinge.position = local_kettle_pos
+		_tea2_kettle_hinge.visible = true
+		_tea2_kettle_hinge.set_opened(true)
+	else:
+		_tea2_kettle_hinge.set_opened(false)
+		_tea2_kettle_hinge.visible = false
+		if _tea2_stream_mesh != null and is_instance_valid(_tea2_stream_mesh):
+			_tea2_stream_mesh.visible = false
 
 
-func _add_facility_staff_sprite(vis: Node3D, species_id: String, local_pos: Vector3) -> Sprite3D:
-	## Places an authentic Concept A2 standing staff actor inside a staffed facility (0 non-A2 textures!).
-	var sp := Sprite3D.new()
-	sp.name = "FacilityStaff_" + species_id
-	var sheet: Texture2D = ConceptArt.texture("animals/chr_%s_idle" % species_id)
-	sp.set_meta("stance",sheet)
-	sp.set_meta("until",0.0)
-	for task in ["serve","pour","work","bow"]:
-		var path := ConceptArt.ROOT+"animals/chr_%s_%s.png" % [species_id,task]
-		if ResourceLoader.exists(path):
-			sp.set_meta("service",load(path))
-			break
-	if not sp.has_meta("service") and species_id == "otter":
-		var bow_path := ConceptArt.ROOT + "animals/chr_reception_bow.png"
-		if ResourceLoader.exists(bow_path):
-			sp.set_meta("service", load(bow_path))
-	_a2_attendants.append(sp)
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = Rect2(256, 0, 256, 256)
-	atlas.filter_clip = true
-	sp.texture = atlas
-	sp.pixel_size = 0.0064
-	sp.centered = false
-	sp.offset = Vector2(-128.0, -15.0)
-	sp.position = local_pos
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sp.alpha_scissor_threshold = 0.35
-	sp.shaded = false
-	vis.add_child(sp)
-	return sp
+func _update_tea2_pour_stream() -> void:
+	if _tea2_kettle_hinge == null or _tea2_stream_mesh == null or _tea2_vis == null:
+		return
+	if not is_instance_valid(_tea2_kettle_hinge) or not is_instance_valid(_tea2_stream_mesh) or not is_instance_valid(_tea2_vis):
+		return
+	var show_stream: bool = _tea2_kettle_hinge.visible and (absf(_tea2_kettle_hinge.angle) > deg_to_rad(14.0))
+	_tea2_stream_mesh.visible = show_stream
+	if show_stream:
+		var lip: Vector3 = _tea2_vis.to_local(_tea2_kettle_hinge.to_global(Vector3(0.32, 0.05, 0.0)))
+		var delta_to_lip: Vector3 = lip - _tea2_pour_target
+		_tea2_stream_mesh.position = (_tea2_pour_target + lip) * 0.5
+		_tea2_stream_mesh.rotation.z = atan2(-delta_to_lip.x, delta_to_lip.y)
+		_tea2_stream_mesh.scale.y = maxf(delta_to_lip.length(), 0.05)
+
+
+func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, visit_id: String, slot_idx: int, dur: float, animal: HybridAnimal3D) -> void:
+	var actor: FacilityStaffActor3D = facility_staff_actors.get(bid, null) as FacilityStaffActor3D
+	if actor == null or not is_instance_valid(actor):
+		return
+	var list: Array = _facility_active_visits.get(bid, []) as Array
+	for i: int in range(list.size() - 1, -1, -1):
+		if str((list[i] as Dictionary).get("guest_id", "")) == guest_id:
+			list.remove_at(i)
+	list.append({"guest_id": guest_id, "visit_id": visit_id, "slot_idx": slot_idx, "animal": weakref(animal)})
+	_facility_active_visits[bid] = list
+
+	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
+	match bid:
+		"food_stall_2":
+			var bowl_name: String = "Ramen2Bowl_%d" % (slot_idx % 2)
+			var pass_x: float = -0.82 if (slot_idx % 2) == 0 else 0.82
+			var b_node: Node3D = vis.get_node_or_null(bowl_name) as Node3D if is_instance_valid(vis) else null
+			if b_node != null:
+				b_node.visible = false
+			var r2_pass_frame := func(f_idx: int) -> void:
+				if f_idx >= 3 and actor.active_visit_id == visit_id and b_node != null and is_instance_valid(b_node):
+					b_node.visible = true
+			var r2_pass_done := func() -> void:
+				if actor.active_visit_id == visit_id and is_instance_valid(animal):
+					animal.set_state("eat", true)
+					if b_node != null and is_instance_valid(b_node):
+						b_node.visible = false
+			actor.start_sequence(visit_id, guest_id, [
+				{"action": "prep", "duration": 0.65, "local_pos": Vector3(-0.92, 0.06, -0.45), "flip_h": true},
+				{"action": "work", "duration": 0.72, "local_pos": Vector3( 0.74, 0.06, -0.45), "flip_h": false},
+				{
+					"action": "pass",
+					"duration": 0.68,
+					"local_pos": Vector3(pass_x, 0.06, 0.05),
+					"flip_h": false,
+					"on_frame": r2_pass_frame,
+					"on_done": r2_pass_done,
+				},
+			])
+		"tea_house_2":
+			var cup_node: Node3D = vis.get_node_or_null("Tea2Cup_0") as Node3D if is_instance_valid(vis) else null
+			_tea2_pour_target = Vector3(1.02, 0.78, 0.48)
+			var t2_pour_start := func() -> void:
+				if actor.active_visit_id == visit_id:
+					if cup_node != null and is_instance_valid(cup_node):
+						(cup_node as Sprite3D).texture = ConceptArt.texture("food/tea_cup_empty")
+						cup_node.visible = true
+					_set_tea2_pouring(true, _tea2_pour_target + Vector3(-0.26, 0.34, 0.02))
+			var t2_pour_done := func() -> void:
+				_set_tea2_pouring(false)
+			var t2_give_start := func() -> void:
+				if cup_node != null and is_instance_valid(cup_node):
+					(cup_node as Sprite3D).texture = ConceptArt.texture("food/tea_cup_full")
+					cup_node.visible = false # Cup is in Bear's hands on F0-F2!
+			var t2_give_frame := func(f_idx: int) -> void:
+				if f_idx >= 3 and actor.active_visit_id == visit_id and cup_node != null and is_instance_valid(cup_node):
+					cup_node.visible = true
+			var t2_bow_done := func() -> void:
+				if actor.active_visit_id == visit_id and is_instance_valid(animal):
+					animal.set_state("drink", true)
+					if cup_node != null and is_instance_valid(cup_node):
+						cup_node.visible = false
+			actor.start_sequence(visit_id, guest_id, [
+				{"action": "brew", "duration": 0.55, "local_pos": Vector3(-0.62, 0.06, -0.25), "flip_h": true},
+				{
+					"action": "pour",
+					"duration": 0.65,
+					"local_pos": Vector3(0.32, 0.06, 0.36),
+					"flip_h": false,
+					"on_start": t2_pour_start,
+					"on_done": t2_pour_done,
+				},
+				{
+					"action": "give",
+					"duration": 0.58,
+					"local_pos": Vector3(0.32, 0.06, 0.36),
+					"flip_h": false,
+					"on_start": t2_give_start,
+					"on_frame": t2_give_frame,
+				},
+				{
+					"action": "bow",
+					"duration": 0.72,
+					"local_pos": Vector3(0.32, 0.06, 0.36),
+					"flip_h": false,
+					"on_done": t2_bow_done,
+				},
+			])
+		"massage_house", "massage_house_2":
+			_dispatch_massage_staff(bid, guest_id, visit_id, slot_idx, dur)
+		"guest_house", "guest_house_2":
+			# Prepare room on the open terrace opposite the sleeping guest — clearly in front of stairs and NEVER covering sleeper!
+			var prep_pos: Vector3 = Vector3(1.42, 0.08, 1.48) if (slot_idx % 2) == 0 else Vector3(-1.32, 0.08, 1.48)
+			var face_left: bool = (slot_idx % 2) == 0
+			actor.start_sequence(visit_id, guest_id, [
+				{"action": "linen",  "duration": 0.70, "local_pos": prep_pos, "flip_h": face_left},
+				{"action": "bed",    "duration": 0.72, "local_pos": prep_pos, "flip_h": face_left},
+				{"action": "pillow", "duration": 0.68, "local_pos": prep_pos, "flip_h": face_left},
+			])
+		"souvenir_shop", "souvenir_shop_2":
+			var bow_dur: float = 0.85 if bid == "souvenir_shop" else 0.70
+			actor.start_sequence(visit_id, guest_id, [
+				{"action": "wrap", "duration": 0.80, "flip_h": false},
+				{"action": "give", "duration": 0.75, "flip_h": false},
+				{"action": "bow",  "duration": bow_dur, "flip_h": false},
+			])
+
+
+func _dispatch_massage_staff(bid: String, guest_id: String, visit_id: String, slot_idx: int, dur: float) -> void:
+	var actor: FacilityStaffActor3D = facility_staff_actors.get(bid, null) as FacilityStaffActor3D
+	if actor == null or not is_instance_valid(actor):
+		return
+	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
+	var towel_prop: Node3D = vis.get_node_or_null("ServiceProp") as Node3D if is_instance_valid(vis) else null
+	# Position right beside the occupied cushion shoulder (MassageSpot_0=-0.75, MassageSpot_1=+0.75, z=1.28)
+	var is_left_slot: bool = (slot_idx % 2) == 0
+	var stand_pos: Vector3
+	if bid == "massage_house_2":
+		stand_pos = Vector3(0.05, 0.06, 1.24) if is_left_slot else Vector3(1.32, 0.06, 1.18)
+	else:
+		stand_pos = Vector3(-1.32, 0.06, 1.12) if is_left_slot else Vector3(1.32, 0.06, 1.12)
+	var face_left: bool = true if (bid == "massage_house_2" and is_left_slot) else (not is_left_slot)
+	var massage_dur: float = maxf(dur - 0.65, 1.6)
+	var tw_start := func() -> void:
+		if towel_prop != null and is_instance_valid(towel_prop):
+			towel_prop.visible = false
+	var tw_done := func() -> void:
+		if towel_prop != null and is_instance_valid(towel_prop):
+			towel_prop.visible = true
+	actor.start_sequence(visit_id, guest_id, [
+		{
+			"action": "towel",
+			"duration": 0.68,
+			"local_pos": stand_pos,
+			"flip_h": face_left,
+			"on_start": tw_start,
+			"on_done": tw_done,
+		},
+		{
+			"action": "massage",
+			"duration": massage_dur,
+			"local_pos": stand_pos,
+			"flip_h": face_left,
+		},
+	])
+
+
+func _finish_facility_staff_visit(bid: String, guest_id: String, visit_id: String, slot_idx: int, completed: bool) -> void:
+	var actor: FacilityStaffActor3D = facility_staff_actors.get(bid, null) as FacilityStaffActor3D
+	var list: Array = _facility_active_visits.get(bid, []) as Array
+	var had_entry: bool = false
+	for i: int in range(list.size() - 1, -1, -1):
+		var e: Dictionary = list[i] as Dictionary
+		if str(e.get("guest_id", "")) == guest_id:
+			list.remove_at(i)
+			had_entry = true
+	_facility_active_visits[bid] = list
+	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
+
+	if bid == "tea_house_2":
+		_set_tea2_pouring(false)
+	if bid in ["massage_house", "massage_house_2"] and is_instance_valid(vis):
+		var tp: Node3D = vis.get_node_or_null("ServiceProp") as Node3D
+		if tp != null:
+			tp.visible = true
+
+	if actor == null or not is_instance_valid(actor):
+		return
+
+	if not completed:
+		# Cancelled mid-visit: invalidate stale callbacks, clean props, never massage empty space!
+		if bid == "food_stall_2" and is_instance_valid(vis):
+			var b_c: Node3D = vis.get_node_or_null("Ramen2Bowl_%d" % (slot_idx % 2)) as Node3D
+			if b_c != null:
+				b_c.visible = false
+		elif bid == "tea_house_2" and is_instance_valid(vis):
+			var c_c: Node3D = vis.get_node_or_null("Tea2Cup_0") as Node3D
+			if c_c != null:
+				c_c.visible = false
+		if actor.active_visit_id == visit_id or actor.active_guest_id == guest_id:
+			if bid in ["massage_house", "massage_house_2"]:
+				if not list.is_empty():
+					var nxt: Dictionary = list[0] as Dictionary
+					_dispatch_massage_staff(bid, str(nxt["guest_id"]), str(nxt["visit_id"]), int(nxt["slot_idx"]), 3.0)
+				elif had_entry:
+					actor.start_sequence(visit_id + "#clean", "", [{"action": "clean", "duration": 1.15}])
+				else:
+					actor.cancel_sequence(true)
+			else:
+				actor.cancel_sequence(true)
+		return
+
+	# Completed service: run post-guest clear/wipe/clean/reset steps!
+	match bid:
+		"food_stall_2":
+			var bowl_name: String = "Ramen2Bowl_%d" % (slot_idx % 2)
+			var pass_x: float = -0.82 if (slot_idx % 2) == 0 else 0.82
+			var b_node: Node3D = vis.get_node_or_null(bowl_name) as Node3D if is_instance_valid(vis) else null
+			if b_node != null:
+				b_node.visible = true
+			var r2_clr_frame := func(f_idx: int) -> void:
+				if f_idx >= 1 and b_node != null and is_instance_valid(b_node):
+					b_node.visible = false
+			var r2_clr_done := func() -> void:
+				if b_node != null and is_instance_valid(b_node):
+					b_node.visible = false
+			actor.start_sequence(visit_id + "#clear", "", [
+				{
+					"action": "clear",
+					"duration": 0.68,
+					"local_pos": Vector3(pass_x, 0.06, 0.05),
+					"flip_h": false,
+					"on_frame": r2_clr_frame,
+					"on_done": r2_clr_done,
+				},
+				{"action": "wipe", "duration": 0.72, "local_pos": Vector3(pass_x, 0.06, 0.05), "flip_h": false},
+			])
+		"tea_house_2":
+			var cup_node: Node3D = vis.get_node_or_null("Tea2Cup_0") as Node3D if is_instance_valid(vis) else null
+			if cup_node != null:
+				(cup_node as Sprite3D).texture = ConceptArt.texture("food/tea_cup_empty")
+				cup_node.visible = true
+			var t2_clr_frame := func(f_idx: int) -> void:
+				if f_idx >= 0 and cup_node != null and is_instance_valid(cup_node):
+					cup_node.visible = false
+			var t2_clr_done := func() -> void:
+				if cup_node != null and is_instance_valid(cup_node):
+					cup_node.visible = false
+			actor.start_sequence(visit_id + "#clear", "", [
+				{
+					"action": "clear",
+					"duration": 0.68,
+					"local_pos": Vector3(0.32, 0.06, 0.36),
+					"flip_h": false,
+					"on_frame": t2_clr_frame,
+					"on_done": t2_clr_done,
+				},
+			])
+		"massage_house", "massage_house_2":
+			if not list.is_empty():
+				var nxt2: Dictionary = list[0] as Dictionary
+				_dispatch_massage_staff(bid, str(nxt2["guest_id"]), str(nxt2["visit_id"]), int(nxt2["slot_idx"]), 3.0)
+			else:
+				actor.start_sequence(visit_id + "#clean", "", [
+					{"action": "clean", "duration": 1.25},
+				])
+		"guest_house", "guest_house_2":
+			if list.is_empty():
+				actor.start_sequence(visit_id + "#tidy", "", [
+					{"action": "linen",  "duration": 0.65},
+					{"action": "bed",    "duration": 0.68},
+					{"action": "pillow", "duration": 0.65},
+				])
+		"souvenir_shop", "souvenir_shop_2":
+			if not actor.is_busy():
+				var bow_d: float = 0.85 if bid == "souvenir_shop" else 0.70
+				actor.start_sequence(visit_id + "#bow", "", [{"action": "bow", "duration": bow_d, "flip_h": false}])
 
 
 func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2, starter: bool) -> void:
@@ -902,7 +1156,7 @@ func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entr
 	ConceptArt.card(vis, "garden/towel", 0.44, Vector3(-0.92, 1.02, -1.06))
 	ConceptArt.card(vis, "food/tea_tray", 0.48, Vector3(1.12, 0.64, -1.06))
 	ConceptArt.card(vis, "garden/yuzu", 0.42, Vector3(1.42, 1.02, -1.06))
-	_add_facility_staff_sprite(vis, "tanuki", Vector3(0.0, 0.08, -0.20))
+	_add_b2_b6_staff(bid, vis, "tanuki_shop", Vector3(0.0, 0.08, -0.18), false)
 	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 3.65, Vector3(0.0, 0.04, 0.54), Vector2(0.5, 0.92))
 	counter.scale.y = 0.52
 	var s_basket := ConceptArt.card(vis, "building/basket", 0.64, Vector3(-1.26, 0.68, 0.58))
@@ -958,7 +1212,7 @@ func _build_shrine_charms_shop(bid: String, node_name: String, uv_pos: Vector2, 
 	ConceptArt.card(vis, "village/shrine", 3.65, Vector3(0.0, 0.02, -1.25))
 	ConceptArt.card(vis, "building/shelves", 1.32, Vector3(-1.36, 0.04, -0.35))
 	ConceptArt.card(vis, "garden/notice_board", 1.38, Vector3( 1.48, 0.04, -0.22))
-	_add_facility_staff_sprite(vis, "otter", Vector3(0.0, 0.08, -0.18))
+	_add_b2_b6_staff(bid, vis, "otter_shrine", Vector3(0.0, 0.08, -0.16), false)
 
 	# Wooden charm blessing counter (clean wooden table base cutout + lucky charm displays)
 	var tbl := ConceptArt.card(vis, "ramen/service_table", 2.25, Vector3(0.0, 0.04, 0.56))
@@ -1019,7 +1273,7 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 		ConceptArt.card(vis, "garden/bamboo_fence", 1.75, Vector3(-2.25, 0.0, 0.35))
 		ConceptArt.card(vis, "garden/bamboo_fence", 1.75, Vector3( 2.25, 0.0, 0.35))
 		ConceptArt.cloth_or_foliage(vis, "building/noren_onsen", Vector2(0.60, 0.70), Vector3(-2.15, 0.92, 0.44), true)
-		_add_facility_staff_sprite(vis, "bear", Vector3(0.0, 0.05, 0.72))
+		_add_b2_b6_staff(bid, vis, "bear_spa", Vector3(0.0, 0.05, 0.78), false)
 		ConceptArt.card(vis, "garden/bucket", 0.56, Vector3(-1.45, 0.0, 0.95))
 		var m2_towel := ConceptArt.card(vis, "garden/towel", 0.52, Vector3( 1.45, 0.0, 0.95))
 		m2_towel.name = "ServiceProp"
@@ -1027,7 +1281,7 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 	else:
 		# Zen Massage #1: warm bathhouse sanctuary with flat wellness cushions, stone lantern & Rabbit therapist
 		ConceptArt.card(vis, "village/bathhouse", 4.6, Vector3.ZERO)
-		_add_facility_staff_sprite(vis, "rabbit", Vector3(0.0, 0.05, 0.65))
+		_add_b2_b6_staff(bid, vis, "rabbit_spa", Vector3(0.0, 0.05, 0.72), false)
 		var m1_towel := ConceptArt.card(vis, "garden/towel", 0.52, Vector3(-1.55, 0.0, 0.75))
 		m1_towel.name = "ServiceProp"
 		ConceptArt.card(vis, "village/stone_lantern", 1.15, Vector3(1.85, 0.0, 0.72))
@@ -1124,14 +1378,16 @@ func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	ConceptArt.card(vis, "food/food_vegetables", 0.44, Vector3(-1.55, 1.18, -1.52), Vector2(0.5, 0.55))
 	ConceptArt.card(vis, "food/food_noodles_raw", 0.38, Vector3(-1.05, 1.18, -1.52), Vector2(0.5, 0.55))
 	ConceptArt.card(vis, "food/food_ladle", 0.32, Vector3(1.52, 0.84, -0.95), Vector2(0.5, 0.55))
-	_add_facility_staff_sprite(vis, "cat", Vector3(-0.12, 0.06, -0.28))
+	_add_b2_b6_staff(bid, vis, "cat_ramen", Vector3(-0.12, 0.06, -0.28), false)
 
 	var counter := ConceptArt.card(vis, "ramen/ramen_counter_front", 4.05, Vector3(0.0, 0.0, 0.58), Vector2(0.5, 0.92))
 	counter.scale.y = 0.55
 	var bowl0 := ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3(-0.88, 0.72, 0.62), Vector2(0.5, 0.65))
 	bowl0.name = "Ramen2Bowl_0"
+	bowl0.visible = false
 	var bowl1 := ConceptArt.card(vis, "food/food_ramen", 0.44, Vector3( 0.88, 0.72, 0.62), Vector2(0.5, 0.65))
 	bowl1.name = "Ramen2Bowl_1"
+	bowl1.visible = false
 	ConceptArt.card(vis, "food/food_tray", 0.48, Vector3( 0.0, 0.70, 0.62), Vector2(0.5, 0.65))
 	for sx: float in [-1.15, 0.0, 1.15]:
 		ConceptArt.card(vis, "ramen/ramen_stool", 0.52, Vector3(sx, 0.02, 1.16))
@@ -1180,11 +1436,42 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 		tbl.region_rect = Rect2(0, 335, 512, 177)
 		tbl.offset.y = 57
 		tbl.scale.y = 1.30
-	ConceptArt.card(vis, "food/tea_kettle_hinged", 0.46, Vector3(-0.78, 0.68, -0.78))
+	var brew_k := ConceptArt.card(vis, "food/tea_kettle_hinged", 0.46, Vector3(-0.78, 0.68, -0.78))
+	brew_k.name = "tea_kettle_hinged"
 	ConceptArt.card(vis, "food/tea_tray", 0.46, Vector3( 0.68, 0.66, 0.46))
 	var cup0 := ConceptArt.card(vis, "food/tea_cup_full", 0.30, Vector3( 1.02, 0.66, 0.48))
 	cup0.name = "Tea2Cup_0"
-	_add_facility_staff_sprite(vis, "bear", Vector3(-0.58, 0.06, -0.10))
+	cup0.visible = false
+	_add_b2_b6_staff(bid, vis, "bear_tea", Vector3(-0.58, 0.06, -0.10), false)
+
+	# Hinged pouring kettle + matcha tea stream for B3 Koi Garden Tea #2 (1 kettle only: hides Tea2BrewKettle while pouring!)
+	_tea2_vis = vis
+	_tea2_kettle_hinge = HingedMechanism3D.new()
+	_tea2_kettle_hinge.name = "Tea2PourKettleHinge"
+	_tea2_kettle_hinge.mode = HingedMechanism3D.Mode.DOOR
+	_tea2_kettle_hinge.axis = Vector3.FORWARD
+	_tea2_kettle_hinge.reach_degrees = 32.0
+	_tea2_kettle_hinge.radians_per_sec = 3.2
+	_tea2_kettle_hinge.visible = false
+	vis.add_child(_tea2_kettle_hinge)
+	var t2_kettle := ConceptArt.card(_tea2_kettle_hinge, "food/tea_kettle_hinged", 0.46, Vector3.ZERO, Vector2(0.22, 0.45))
+	t2_kettle.flip_h = true
+
+	_tea2_stream_mesh = MeshInstance3D.new()
+	_tea2_stream_mesh.name = "Tea2PourStream"
+	var t2_rib := QuadMesh.new()
+	t2_rib.size = Vector2(0.075, 1.0)
+	_tea2_stream_mesh.mesh = t2_rib
+	var t2_mat := StandardMaterial3D.new()
+	t2_mat.albedo_texture = ConceptArt.texture("water/tea_stream")
+	t2_mat.uv1_scale = Vector3(0.3, 0.87, 1.0)
+	t2_mat.uv1_offset = Vector3(0.35, 0.06, 0.0)
+	t2_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	t2_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	t2_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tea2_stream_mesh.material_override = t2_mat
+	_tea2_stream_mesh.visible = false
+	vis.add_child(_tea2_stream_mesh)
 
 	# Flat cushions squarely ON the wooden deck planks (y=0.065 -> zero Z-fighting, zero overhang!)
 	var tc1 := ConceptArt.card(vis, "garden/cushion", 0.86, Vector3(-0.18, 0.065, 0.86), Vector2(0.5, 0.5))
@@ -2107,9 +2394,6 @@ func _begin_facility_service(
 	facility_registry.occupy_reserved_slot(bid, guest_id)
 	plan["started_service"] = true
 	var counter := _facility_nodes.get(bid,{}).get("built_vis") as Node3D
-	if is_instance_valid(counter):
-		for attendant in counter.find_children("FacilityStaff_*","Sprite3D",true,false):
-			attendant.set_meta("until",_koi_time+dur)
 
 	# 1. Reception #1 or Reception #2 (both have real animated bowing Otter clerk!)
 	if (bid == "reception" or bid == "reception_2") and desk != null:
@@ -2177,20 +2461,10 @@ func _begin_facility_service(
 			ctrl.command_interact_in_place(dur, "bath" if use_bath_anim else "idle")
 			return
 
-	# 6. All other active facilities & multi-instance buildings (Souvenir 1-2, Inn 1-2, Massage 1-2, Rec 2, Ramen 2, Tea 2)
+	# 6. All other active facilities & multi-instance buildings (Souvenir 1-2, Inn 1-2, Massage 1-2, Ramen 2, Tea 2)
 	var s_idx: int = int(plan.get("slot_index", 0))
 	if is_instance_valid(counter):
-		if bid == "food_stall_2":
-			var b_prop: Node3D = counter.get_node_or_null("Ramen2Bowl_%d" % (s_idx % 2)) as Node3D
-			if b_prop != null:
-				b_prop.visible = false
-				plan["hidden_prop"] = b_prop
-		elif bid == "tea_house_2":
-			var c_prop: Node3D = counter.get_node_or_null("Tea2Cup_0") as Node3D
-			if c_prop != null:
-				c_prop.visible = false
-				plan["hidden_prop"] = c_prop
-		elif ftype == "inn":
+		if ftype == "inn":
 			var s_mk: Node3D = counter.get_node_or_null("SleepSpot_%d" % (s_idx % 2)) as Node3D
 			if s_mk != null:
 				plan["return_pos"] = animal.global_position
@@ -2209,6 +2483,7 @@ func _begin_facility_service(
 					animal.sprite_3d.flip_h = false
 				_tween_guest_position(guest_id, animal, m_mk.global_position, 0.25)
 	_guest_active_plan[guest_id] = plan
+	_start_facility_staff_visit(bid, ftype, guest_id, vid, s_idx, dur, animal)
 	var has_sf: bool = animal.sprite_3d != null and animal.sprite_3d.sprite_frames != null
 	var action: String = "idle"
 	match ftype:
@@ -2221,9 +2496,11 @@ func _begin_facility_service(
 		"reception":
 			action = "greet"
 		"ramen":
-			action = "eat"
+			# Wait seated until food_stall_2 cat_ramen passes bowl at F3 (switches guest to eat!)
+			action = "sit" if (bid == "food_stall_2" and has_sf and animal.sprite_3d.sprite_frames.has_animation(&"sit")) else "eat"
 		"tea":
-			action = "drink"
+			# Wait seated until tea_house_2 bear_tea pours & gives cup (switches guest to drink!)
+			action = "sit" if (bid == "tea_house_2" and has_sf and animal.sprite_3d.sprite_frames.has_animation(&"sit")) else "drink"
 		"public_onsen", "private_bath":
 			action = "bath"
 	ctrl.command_interact_in_place(dur, action)
@@ -2321,6 +2598,8 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_active_tub_bathers.erase(guest_id)
 		if bath_attendants.has(bid):
 			bath_attendants[bid].depart(guest_id)
+		if facility_staff_actors.has(bid):
+			_finish_facility_staff_visit(bid, guest_id, vid, int(plan.get("slot_index", 0)), true)
 		var h_prop: Node3D = plan.get("hidden_prop", null) as Node3D
 		if h_prop != null and is_instance_valid(h_prop):
 			h_prop.visible = true
@@ -2343,12 +2622,24 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_award_economy_revenue(sid, vid, pos_v)
 		if facility_registry != null and not bid.is_empty():
 			facility_registry.mark_service_completed(bid, guest_id)
-		# Souvenir handover: play 'receive' once upon purchase completion (never before!), then 'happy' once!
+		# Souvenir/Shrine handover: stop guest receive BEFORE yellow reception ticket frame so guests never hold a ticket instead of a gift/charm!
 		if ftype == "souvenir" and ctrl != null and is_instance_valid(ctrl) and animal != null and is_instance_valid(animal) and animal.sprite_3d != null and animal.sprite_3d.sprite_frames != null and animal.sprite_3d.sprite_frames.has_animation(&"receive"):
 			ctrl.stop_lifecycle()
-			animal.play_once_then("receive", func() -> void:
+			var t_frame_s: int = maxi(1, animal.get_receive_ticket_frame())
+			var animal_id_s: int = animal.get_instance_id()
+			var transitioned := [false]
+			var to_happy := func() -> void:
+				if transitioned[0]:
+					return
+				transitioned[0] = true
 				_play_happy_then_advance(guest_id, ftype, bid)
-			)
+			var on_souv_frame := func(f_idx: int) -> void:
+				if f_idx >= t_frame_s and not transitioned[0]:
+					var obj_s: Object = instance_from_id(animal_id_s)
+					if obj_s != null and is_instance_valid(obj_s):
+						(obj_s as HybridAnimal3D).cancel_one_shot()
+					to_happy.call()
+			animal.play_once_then("receive", to_happy, on_souv_frame)
 		else:
 			_play_happy_then_advance(guest_id, ftype, bid)
 		return
@@ -2446,6 +2737,9 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 	var bid: String = str(plan.get("building_id", ""))
 	if bath_attendants.has(bid):
 		bath_attendants[bid].depart(guest_id)
+	var vid: String = str(plan.get("visit_id", ""))
+	if facility_staff_actors.has(bid) and not completed:
+		_finish_facility_staff_visit(bid, guest_id, vid, int(plan.get("slot_index", 0)), false)
 	var h_prop_c: Node3D = plan.get("hidden_prop", null) as Node3D
 	if h_prop_c != null and is_instance_valid(h_prop_c):
 		h_prop_c.visible = true
@@ -2453,7 +2747,6 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 		var rp: Vector3 = plan["return_pos"] as Vector3
 		anim_c.global_position = Vector3(rp.x, 0.0, rp.z)
 		anim_c.set_state("idle", true)
-	var vid: String = str(plan.get("visit_id", ""))
 	_visit_to_guest.erase(vid)
 	if facility_registry != null and not completed:
 		facility_registry.release_guest(guest_id)

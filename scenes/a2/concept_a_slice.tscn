@@ -26,6 +26,7 @@ tonemap_exposure = 0.97
 
 [node name="ConceptASlice" type="Node3D"]
 script = ExtResource("1_slice")
+populate_bath = null
 terrain_shader = "res://shaders/master_world/concept_ground.gdshader"
 woodland_texture = "res://assets/concept_a/terrain/lawn.png"
 moss_ochre_texture = "res://assets/concept_a/terrain/sand.png"
