@@ -579,6 +579,24 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **Seed 73:** `stuck_total 17 → 3` (`no_progress 14 → 2`, `0` riverbank `(-6.25, 0, 0.50)` stalls), `visits 47 → 48`, `departures 7 → 9`, `inv_viol = 0`; HUD refresh closed `p50 24.28 → 0.50 ms` (`p95 27.03 → 0.69 ms`), Page 1 `p50 52.74 → 4.54 ms` (`p95 55.63 → 4.98 ms`).
   - **Functional & Teardown (`verify_d4_functional.gd`):** **12 / 12 PASS**, exit retained resources reduced from `14 → 2`. Remaining isolated `no_progress` near East bridge approach `(-0.45, 0, -4.75)` and `(4.81, 0, -9.01)` logged for future polish. GPU rendering & physical Android FPS remain pending D5.
 
+## Phase D4.7 — Audio Slider Drag Preservation, Fair Bridge Queue & Shutdown Verification — Completed (2026-12-18)
+
+- **1. Audio Slider Drag Preservation (`yumori_ui/hud.gd`):**
+  - Guarded `refresh()` on Page 7 while `_slider_dragging.values().has(true)`: updates only top-bar HUD values via `_patch_top_bar_in_place()`, sets `_deferred_refresh_after_drag = true` (preserving structural dirty state), and returns before `render()`. Numeric-only ticks on Page 7 also patch the top bar in-place without rebuilding sliders or losing scroll/focus.
+  - Cleared `_slider_dragging.erase(key)` on `drag_ended` (flushing deferred refresh once all sliders release) and cleared `_slider_dragging` BEFORE the early return in `_flush_pending_volume_commits()` (including focus-out, pause, page switch, and `WM_CLOSE_REQUEST`).
+- **2. Fair Bridge Queue, Progress Tracking & Corner Recovery (`master_bridge_3d.gd`, `animal_behavior_controller_3d.gd`):**
+  - Added per-bridge FIFO `_wait_queue` using simulation-time staleness (`_sim_time_sec`) and explicit `cancel_wait()` on grant/leave/dir-change/cancel/despawn/unload, preventing newer same-direction arrivals from cutting ahead of older opposite-direction waiters, with offset wait slots on the bank.
+  - Added `report_crosser_progress()` (`+0.20 m` forward step along bridge local X × dir) and `has_recent_crossing_progress(2.0)` shared with waiters so valid bridge waits (bounded to `18 s`) do not falsely trigger `bridge_congestion` or `state_timeout`, while mid-bridge active crossers are never cut mid-deck.
+  - Added gentle riverbank corner recovery (`i > 1`, `0.055 < d_xz < 0.85`, `0.5 s` slow-progress threshold, `1.8 s` cooldown, canceled on target/path change or bridge entry).
+- **3. App Exit & Audio Shutdown Verification (`hud.gd`, `audio_manager.gd`, `world_spatial_audio_3d.gd`):**
+  - Verified `AudioManager.shutdown_all_audio()` runs only on app close (`WM_CLOSE_REQUEST`, `PREDELETE`, `_exit_tree`), never on pause/scene-switch/background/Back; added `WM_CLOSE_REQUEST` slider flush in `hud.gd`.
+- **4. Targeted Verification (`--fixed-fps 30`, isolated saves):**
+  - **Unit Suite (`verify_d4_7_units.gd`):** **38 / 38 PASS (`fails=0`)** — all 5 sliders kept exact `instance_id` across 35 frames under `schedule_refresh(true)` then committed `38%`, mid-drag close at `44%` flushed & cleared flags, tap-without-change + focus-out cleared drag flag, ±1% UI/SFX independence & save/load, fair bridge A/B/C + B-cancel ghost-ticket check, and world unload→reload keeping day music.
+  - **2 × 120 s Benchmarks (vs `0cee9ce` baseline):**
+    - **Seed 41:** `total 6 → 3` (`bridge_cong 2 → 0`, `no_prog 2 → 2`, `timeout 2 → 1`), `pay 43 → 44`, `dep 7 → 8`, `inv = 0`, `max_sp = 4`, `max_wait (+1/-1) = (6.20 s, 10.37 s)`, `end_wait = 0`.
+    - **Seed 73:** `total 8 → 4` (`bridge_cong 3 → 0`, `no_prog 4 → 3`, `timeout 1 → 1`), `pay 45 → 43`, `dep 6 → 6`, `inv = 0`, `max_sp = 4`, `max_wait (+1/-1) = (8.03 s, 11.07 s)`, `end_wait = 2`.
+  - Remaining isolated `no_progress` near `(4.81, 0, -9.01)` and `(-1.0, 0, 3.2)` noted for future nav polish. Physical Android touch/audio QA remains pending D5.
+
 ## Next Steps
 
-Proceed to D5 GPU/Android device profiling & visual QA, and optionally polish the remaining isolated East bridge approach corner `(-0.45, 0, -4.75)`.
+Proceed to D5 GPU/Android device profiling & touch/audio QA.

@@ -19,6 +19,8 @@ const AGENT_RADIUS_M: float = 0.50
 const EDGE_SAFETY_MARGIN_M: float = 0.12
 const NAV_CORRIDOR_HALF_W: float = 0.95
 const CROSSING_LEASE_TIMEOUT_SEC: float = 8.0
+const WAIT_TICKET_STALE_SEC: float = 0.65
+const PROGRESS_STEP_M: float = 0.20
 
 @export var concept_art := false
 @export var bridge_style: BridgeStyle = BridgeStyle.WOOD
@@ -36,7 +38,12 @@ var visuals_root: Node3D = null
 
 ## Single-lane oncoming-guest traffic control (prevents head-on crowding & rail clipping)
 var _active_direction: int = 0 # +1 (West->East), -1 (East->West), 0 (idle)
-var _active_crossers: Dictionary = {} # guest_id -> expire_msec
+var _active_crossers: Dictionary = {} # guest_id -> expire_sec (simulation time)
+var _crosser_progress: Dictionary = {} # guest_id -> best local_x * active_direction
+var _wait_queue: Dictionary = {} # guest_id -> { "dir": int, "seq": int, "last_seen_sec": float }
+var _wait_seq: int = 0
+var _sim_time_sec: float = 0.0
+var _last_bridge_progress_sec: float = -100.0
 var _yield_count: int = 0
 var _debug_mesh: MeshInstance3D = null
 
@@ -49,6 +56,17 @@ func _ready() -> void:
 	_build_markers()
 	_build_bridge_visual()
 	_build_bridge_physics()
+
+
+func _process(delta: float) -> void:
+	_sim_time_sec += minf(delta, 0.1)
+
+
+func _exit_tree() -> void:
+	_active_crossers.clear()
+	_crosser_progress.clear()
+	_wait_queue.clear()
+	_active_direction = 0
 
 
 func arch_point(t: float, z_local: float) -> Vector3:
@@ -129,53 +147,145 @@ func can_pass_head_on(agent_radius: float = AGENT_RADIUS_M) -> bool:
 	return (get_safe_corridor_half_width(agent_radius) * 2.0) >= (agent_radius * 2.0 + EDGE_SAFETY_MARGIN_M * 2.0)
 
 
-func request_crossing(guest_id: String, dir_sign: int) -> bool:
-	## Grants crossing access; if oncoming traffic occupies the narrow wooden deck in the opposite
-	## direction, returns false so the arriving guest yields cleanly at the bridge-head until free.
+func request_crossing(guest_id: String, dir_sign: int, spacing_blocked: bool = false) -> bool:
+	## Fair FIFO single-lane crossing control:
+	## - Active crossers always renew and finish crossing.
+	## - Each waiting guest holds at most one ticket (dir, monotonic seq, last_seen_sec).
+	## - When an older opposite-direction waiter exists, newer same-direction arrivals do NOT cut in.
+	## - When the bridge clears, the oldest waiting side goes first.
 	if guest_id.is_empty() or dir_sign == 0:
 		return true
-	var now_ms: int = Time.get_ticks_msec()
-	_prune_expired_crossers(now_ms)
+	_prune_expired_crossers()
+	_prune_stale_waiters()
+
 	if _active_crossers.has(guest_id):
-		_active_crossers[guest_id] = now_ms + int(CROSSING_LEASE_TIMEOUT_SEC * 1000.0)
+		_active_crossers[guest_id] = _sim_time_sec + CROSSING_LEASE_TIMEOUT_SEC
+		_wait_queue.erase(guest_id)
 		return true
-	if _active_crossers.is_empty() or _active_direction == dir_sign or can_pass_head_on():
+
+	# Register or refresh single wait ticket for this guest (preserve FIFO seq if same direction)
+	if _wait_queue.has(guest_id):
+		var cur_t: Dictionary = _wait_queue[guest_id] as Dictionary
+		if int(cur_t.get("dir", 0)) != dir_sign:
+			_wait_seq += 1
+			cur_t["dir"] = dir_sign
+			cur_t["seq"] = _wait_seq
+		cur_t["last_seen_sec"] = _sim_time_sec
+		_wait_queue[guest_id] = cur_t
+	else:
+		_wait_seq += 1
+		_wait_queue[guest_id] = {
+			"dir": dir_sign,
+			"seq": _wait_seq,
+			"last_seen_sec": _sim_time_sec,
+		}
+
+	if spacing_blocked:
+		return false
+
+	var my_seq: int = int((_wait_queue[guest_id] as Dictionary).get("seq", _wait_seq))
+	var head_on_ok: bool = can_pass_head_on()
+	var has_older_opposite: bool = false
+	var oldest_seq: int = 2147483647
+	var oldest_dir: int = 0
+	for w_gid: String in _wait_queue.keys():
+		var wt: Dictionary = _wait_queue[w_gid] as Dictionary
+		var w_seq: int = int(wt.get("seq", 0))
+		var w_dir: int = int(wt.get("dir", 0))
+		if w_seq < oldest_seq:
+			oldest_seq = w_seq
+			oldest_dir = w_dir
+		if w_dir == -dir_sign and w_seq < my_seq:
+			has_older_opposite = true
+
+	var can_enter: bool = false
+	if _active_crossers.is_empty():
+		can_enter = head_on_ok or (oldest_dir == 0) or (oldest_dir == dir_sign) or (not has_older_opposite)
+	elif head_on_ok:
+		can_enter = true
+	elif _active_direction == dir_sign and not has_older_opposite:
+		can_enter = true
+
+	if can_enter:
 		_active_direction = dir_sign
-		_active_crossers[guest_id] = now_ms + int(CROSSING_LEASE_TIMEOUT_SEC * 1000.0)
+		_active_crossers[guest_id] = _sim_time_sec + CROSSING_LEASE_TIMEOUT_SEC
+		_last_bridge_progress_sec = _sim_time_sec
+		_wait_queue.erase(guest_id)
 		return true
+
 	_yield_count += 1
 	return false
+
+
+func cancel_wait(guest_id: String) -> void:
+	if guest_id.is_empty():
+		return
+	_wait_queue.erase(guest_id)
+
+
+func report_crosser_progress(guest_id: String, world_pos: Vector3) -> void:
+	if guest_id.is_empty() or not _active_crossers.has(guest_id) or _active_direction == 0:
+		return
+	var proj: float = to_local(world_pos).x * float(_active_direction)
+	if not _crosser_progress.has(guest_id):
+		_crosser_progress[guest_id] = proj
+		_last_bridge_progress_sec = _sim_time_sec
+	elif proj >= float(_crosser_progress[guest_id]) + PROGRESS_STEP_M:
+		_crosser_progress[guest_id] = proj
+		_last_bridge_progress_sec = _sim_time_sec
+
+
+func has_recent_crossing_progress(window_sec: float = 2.0) -> bool:
+	_prune_expired_crossers()
+	if _active_crossers.is_empty():
+		return false
+	return (_sim_time_sec - _last_bridge_progress_sec) <= window_sec
 
 
 func release_crossing(guest_id: String) -> void:
 	if guest_id.is_empty():
 		return
 	_active_crossers.erase(guest_id)
+	_crosser_progress.erase(guest_id)
+	_wait_queue.erase(guest_id)
 	if _active_crossers.is_empty():
 		_active_direction = 0
 
 
 func is_guest_crossing(guest_id: String) -> bool:
-	_prune_expired_crossers(Time.get_ticks_msec())
+	_prune_expired_crossers()
 	return _active_crossers.has(guest_id)
 
 
 func get_active_direction() -> int:
-	_prune_expired_crossers(Time.get_ticks_msec())
+	_prune_expired_crossers()
 	return _active_direction
 
 
 func get_active_crosser_count() -> int:
-	_prune_expired_crossers(Time.get_ticks_msec())
+	_prune_expired_crossers()
 	return _active_crossers.size()
+
+
+func get_wait_queue_size() -> int:
+	_prune_stale_waiters()
+	return _wait_queue.size()
 
 
 func get_yield_count() -> int:
 	return _yield_count
 
 
-func get_wait_world_position(dir_sign: int) -> Vector3:
-	var x_wait: float = -(span_length * 0.5 + 0.85) if dir_sign > 0 else (span_length * 0.5 + 0.85)
+func get_wait_world_position(dir_sign: int, guest_id: String = "") -> Vector3:
+	var slot_idx: int = 0
+	if not guest_id.is_empty() and _wait_queue.has(guest_id):
+		var my_seq: int = int((_wait_queue[guest_id] as Dictionary).get("seq", 0))
+		for w_gid: String in _wait_queue.keys():
+			var wt: Dictionary = _wait_queue[w_gid] as Dictionary
+			if int(wt.get("dir", 0)) == dir_sign and int(wt.get("seq", 0)) < my_seq:
+				slot_idx += 1
+	var step_back: float = minf(float(slot_idx) * 0.72, 1.44)
+	var x_wait: float = -(span_length * 0.5 + 0.85 + step_back) if dir_sign > 0 else (span_length * 0.5 + 0.85 + step_back)
 	return to_global(Vector3(x_wait, 0.0, -dir_sign * 1.18 if concept_art else 0.0))
 
 
@@ -238,15 +348,26 @@ func set_debug_overlay(enabled: bool) -> void:
 	_debug_mesh.visible = true
 
 
-func _prune_expired_crossers(now_ms: int) -> void:
+func _prune_expired_crossers() -> void:
 	var stale: Array[String] = []
 	for gid: String in _active_crossers.keys():
-		if int(_active_crossers[gid]) <= now_ms:
+		if float(_active_crossers[gid]) <= _sim_time_sec:
 			stale.append(gid)
 	for gid: String in stale:
 		_active_crossers.erase(gid)
+		_crosser_progress.erase(gid)
 	if _active_crossers.is_empty():
 		_active_direction = 0
+
+
+func _prune_stale_waiters() -> void:
+	var stale: Array[String] = []
+	for gid: String in _wait_queue.keys():
+		var wt: Dictionary = _wait_queue[gid] as Dictionary
+		if (_sim_time_sec - float(wt.get("last_seen_sec", -10.0))) > WAIT_TICKET_STALE_SEC:
+			stale.append(gid)
+	for gid: String in stale:
+		_wait_queue.erase(gid)
 
 
 func get_deck_elevation_at(world_pos: Vector3) -> float:

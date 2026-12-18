@@ -63,11 +63,20 @@ var _last_progress_pos: Vector3 = Vector3.ZERO
 var _facing_cooldown: float = 0.0
 var _look_around_timer: float = 0.0
 var _active_bridge: MasterBridge3D = null
+var _waiting_bridge: MasterBridge3D = null
+var _waiting_bridge_dir: int = 0
 var _yielding_for_bridge: bool = false
 var _bridge_yield_elapsed: float = 0.0
+var _valid_bridge_wait_sec: float = 0.0
 var _last_walk_step_frame: int = -1
 var _current_path_desired_dist: float = 1.15
 var _bridges_provider: Callable = Callable()
+var _corner_nudge_active: bool = false
+var _corner_nudge_target: Vector3 = Vector3.ZERO
+var _corner_nudge_timer: float = 0.0
+var _corner_nudge_cooldown: float = 0.0
+var _slow_progress_sec: float = 0.0
+var _bridge_timeout_grace_sec: float = 0.0
 
 var _precision_token: int = 0
 var _precision_step_active: bool = false
@@ -155,10 +164,28 @@ func stop_lifecycle() -> void:
 	_is_walking_anim = false
 	_separation_vec = Vector3.ZERO
 	custom_destination_tag = ""
+	_cancel_corner_nudge()
 	cancel_precision_motion()
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	_release_current_point()
 	set_process(false)
+
+
+func _cancel_corner_nudge() -> void:
+	_corner_nudge_active = false
+	_corner_nudge_timer = 0.0
+	_slow_progress_sec = 0.0
+
+
+func _cancel_bridge_wait() -> void:
+	if _waiting_bridge != null and is_instance_valid(_waiting_bridge):
+		_waiting_bridge.cancel_wait(guest_id)
+	_waiting_bridge = null
+	_waiting_bridge_dir = 0
+	_yielding_for_bridge = false
+	_bridge_yield_elapsed = 0.0
+	_valid_bridge_wait_sec = 0.0
 
 
 func cancel_precision_motion() -> void:
@@ -357,6 +384,7 @@ func complete_current_service() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	_release_current_point()
 
@@ -692,12 +720,39 @@ func _step_movement(dt: float) -> void:
 		return
 
 	var next_pos: Vector3 = _target_pos
+	if _corner_nudge_cooldown > 0.0:
+		_corner_nudge_cooldown = maxf(0.0, _corner_nudge_cooldown - dt)
 	if _nav_agent != null and _is_nav_map_ready(nav_map):
 		var want_path_dist: float = 0.56 if (_active_bridge == null and not _yielding_for_bridge) else 1.15
 		if not is_equal_approx(_current_path_desired_dist, want_path_dist):
 			_current_path_desired_dist = want_path_dist
 			_nav_agent.path_desired_distance = want_path_dist
 		next_pos = _nav_agent.get_next_path_position()
+
+	# Gentle riverbank corner recovery: if slow-progressing off-bridge, briefly steer through previous waypoint i-1.
+	if _active_bridge != null or _yielding_for_bridge:
+		_cancel_corner_nudge()
+	elif _corner_nudge_active:
+		_corner_nudge_timer += dt
+		var d_nudge: float = Vector2(_corner_nudge_target.x - _animal.position.x, _corner_nudge_target.z - _animal.position.z).length()
+		if d_nudge <= 0.055 or _corner_nudge_timer >= 1.2:
+			_cancel_corner_nudge()
+			_corner_nudge_cooldown = 1.8
+		else:
+			next_pos = _corner_nudge_target
+	elif _slow_progress_sec >= 0.5 and _corner_nudge_cooldown <= 0.0 and _nav_agent != null and _is_nav_map_ready(nav_map):
+		var pts: PackedVector3Array = _nav_agent.get_current_navigation_path()
+		var p_idx: int = _nav_agent.get_current_navigation_path_index()
+		if p_idx > 1 and p_idx < pts.size():
+			var prev_wp: Vector3 = pts[p_idx - 1]
+			var d_prev: float = Vector2(prev_wp.x - _animal.position.x, prev_wp.z - _animal.position.z).length()
+			if d_prev > 0.055 and d_prev < 0.85:
+				var cl_wp: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, prev_wp)
+				if Vector2(cl_wp.x - prev_wp.x, cl_wp.z - prev_wp.z).length() <= 0.25:
+					_corner_nudge_active = true
+					_corner_nudge_target = cl_wp
+					_corner_nudge_timer = 0.0
+					next_pos = cl_wp
 	var on_bridge_span: bool = false
 	if _active_bridge != null and is_instance_valid(_active_bridge):
 		var cur_bl: Vector3 = _active_bridge.to_local(_animal.position)
@@ -718,7 +773,7 @@ func _step_movement(dt: float) -> void:
 
 	# Smooth slowdown near arrival prevents overshooting or vibrating
 	var slow_factor: float = clampf(dist_xz / maxf(arrival_distance * 2.2, 0.6), 0.35, 1.0)
-	var sep_applied: Vector3 = Vector3.ZERO if _active_bridge != null else _separation_vec
+	var sep_applied: Vector3 = Vector3.ZERO if _active_bridge != null else (_separation_vec * 0.25 if _corner_nudge_active else _separation_vec)
 	var desired_vel: Vector3 = to_next.normalized() * (_move_speed * slow_factor) + sep_applied
 	if desired_vel.length() > _move_speed * 1.15:
 		desired_vel = desired_vel.normalized() * (_move_speed * 1.15)
@@ -756,6 +811,7 @@ func _step_movement(dt: float) -> void:
 	# Keep crossing feet strictly inside the bridge's safe corridor between Rear & Front railings!
 	if _active_bridge != null and is_instance_valid(_active_bridge):
 		next_world = _active_bridge.clamp_to_safe_corridor(next_world)
+		_active_bridge.report_crosser_progress(guest_id, next_world)
 		var bl: Vector3 = _active_bridge.to_local(next_world)
 		if _bridge_entry_x_sign == 0 and absf(bl.x) > 0.4:
 			_bridge_entry_x_sign = -1 if bl.x < 0.0 else 1
@@ -886,50 +942,40 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 		if _active_bridge != found_bridge:
 			_release_bridge_lease()
 			_active_bridge = found_bridge
-		if not found_bridge.request_crossing(guest_id, dir_on):
+		if not found_bridge.request_crossing(guest_id, dir_on, false):
 			# Never freeze an animal that is already partway across the bridge deck — let it clear the span!
 			if already_on_deck or found_bridge.is_guest_crossing(guest_id):
-				_yielding_for_bridge = false
-				_bridge_yield_elapsed = 0.0
+				_cancel_bridge_wait()
 				return true
+			if _waiting_bridge != null and _waiting_bridge != found_bridge:
+				_waiting_bridge.cancel_wait(guest_id)
+			_waiting_bridge = found_bridge
+			_waiting_bridge_dir = dir_on
 			_yielding_for_bridge = true
 			_bridge_yield_elapsed += dt
-			if _bridge_yield_elapsed < 5.5:
-				_stuck_timer = 0.0
-			if _bridge_yield_elapsed >= 6.5 and found_bridge.get_active_direction() == 0:
-				_yielding_for_bridge = false
-				_bridge_yield_elapsed = 0.0
-				_play_animal_anim("walk")
-				return true
 			return false
-		_yielding_for_bridge = false
-		_bridge_yield_elapsed = 0.0
+		_cancel_bridge_wait()
 		return true
 
 	if approaching_bridge != null:
 		var same_dir_crowded: bool = _is_bridge_entry_crowded(approaching_bridge, curr_pos, approach_dir)
-		if not same_dir_crowded and approaching_bridge.request_crossing(guest_id, approach_dir):
+		if approaching_bridge.request_crossing(guest_id, approach_dir, same_dir_crowded):
 			if _active_bridge != approaching_bridge:
 				_release_bridge_lease()
 				_active_bridge = approaching_bridge
 			if _yielding_for_bridge:
-				_yielding_for_bridge = false
-				_bridge_yield_elapsed = 0.0
 				_play_animal_anim("walk")
+			_cancel_bridge_wait()
 			return true
 		else:
+			if _waiting_bridge != null and _waiting_bridge != approaching_bridge:
+				_waiting_bridge.cancel_wait(guest_id)
+			_waiting_bridge = approaching_bridge
+			_waiting_bridge_dir = approach_dir
 			_yielding_for_bridge = true
 			_bridge_yield_elapsed += dt
-			if _bridge_yield_elapsed < 8.5:
-				_stuck_timer = 0.0
-			# Never walk head-on into oncoming traffic while opposite direction still occupies the bridge!
-			if _bridge_yield_elapsed >= 9.5 and approaching_bridge.get_active_direction() == 0:
-				_yielding_for_bridge = false
-				_bridge_yield_elapsed = 0.0
-				_play_animal_anim("walk")
-				return true
 			if approaching_bridge.concept_art:
-				var shoulder := approaching_bridge.get_wait_world_position(approach_dir)
+				var shoulder := approaching_bridge.get_wait_world_position(approach_dir, guest_id)
 				var d_sh: float = Vector2(shoulder.x - curr_pos.x, shoulder.z - curr_pos.z).length()
 				if d_sh > 0.005:
 					if not _animal.is_walk_stride_active():
@@ -950,6 +996,7 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 					actual_speed_mps = 0.0
 			return false
 
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	return true
 
@@ -980,9 +1027,8 @@ func _release_bridge_lease() -> void:
 	if _active_bridge != null and is_instance_valid(_active_bridge):
 		_active_bridge.release_crossing(guest_id)
 	_active_bridge = null
-	_yielding_for_bridge = false
-	_bridge_yield_elapsed = 0.0
 	_bridge_entry_x_sign = 0
+	_bridge_timeout_grace_sec = 0.0
 
 
 func _sample_walkable_elevation(world_pos: Vector3) -> float:
@@ -998,22 +1044,52 @@ func _sample_walkable_elevation(world_pos: Vector3) -> float:
 
 
 func _check_navigation_health(tick_dt: float) -> void:
-	# 1. Timeout safety if state takes too long
+	var moved: float = Vector2(_animal.position.x - _last_progress_pos.x, _animal.position.z - _last_progress_pos.z).length()
+
+	# Valid bridge wait: if waiting at a bridge whose active crossers are genuinely advancing (+0.2m),
+	# credit bounded valid wait time (<= 18s) without triggering false no_progress or state_timeout.
+	var valid_wait_progressing: bool = (
+		_yielding_for_bridge
+		and _waiting_bridge != null
+		and is_instance_valid(_waiting_bridge)
+		and _waiting_bridge.has_recent_crossing_progress(2.0)
+		and _valid_bridge_wait_sec < 18.0
+	)
+	if valid_wait_progressing:
+		_valid_bridge_wait_sec += tick_dt
+		_stuck_timer = 0.0
+		_slow_progress_sec = 0.0
+		if fsm.state_duration_sec > 0.0:
+			fsm.state_duration_sec += tick_dt
+
+	# 1. Timeout safety if state takes too long (never cut a guest mid-bridge while actively moving!)
 	if fsm.state_duration_sec > 0.0 and fsm.state_elapsed_sec >= fsm.state_duration_sec:
-		_recover_from_stuck("state_timeout")
-		return
+		var crossing_and_moving: bool = (
+			_active_bridge != null
+			and is_instance_valid(_active_bridge)
+			and _active_bridge.is_guest_crossing(guest_id)
+			and moved >= 0.12
+			and _bridge_timeout_grace_sec < 8.0
+		)
+		if crossing_and_moving:
+			_bridge_timeout_grace_sec += tick_dt
+			fsm.state_duration_sec += tick_dt
+		else:
+			_recover_from_stuck("state_timeout")
+			return
 
 	# 2. Unreachable target check (only after get_next_path_position() has queried the synced nav map)
 	if _path_wait_frames == 0 and fsm.state_elapsed_sec >= 0.5 and _nav_agent != null and _is_nav_map_ready(_get_nav_map()) and not _nav_agent.is_target_reachable():
 		_recover_from_stuck("target_unreachable")
 		return
 
-	# 3. Net displacement stuck detector (distinguishes intentional bridge yield from true stall)
-	var moved: float = Vector2(_animal.position.x - _last_progress_pos.x, _animal.position.z - _last_progress_pos.z).length()
+	# 3. Net displacement stuck detector (distinguishes valid bridge wait from true stall)
 	if moved >= 0.22:
 		_last_progress_pos = _animal.position
 		_stuck_timer = 0.0
-	elif not _yielding_for_bridge or _bridge_yield_elapsed >= 4.5:
+		_slow_progress_sec = 0.0
+	elif not valid_wait_progressing:
+		_slow_progress_sec += tick_dt
 		_stuck_timer += tick_dt
 		if _stuck_timer >= stuck_timeout_sec:
 			_recover_from_stuck("bridge_congestion" if _yielding_for_bridge else "no_progress")
@@ -1026,6 +1102,8 @@ func _recover_from_stuck(reason: String = "no_progress") -> void:
 	actual_speed_mps = 0.0
 	_is_walking_anim = false
 	_play_animal_anim("idle")
+	_cancel_corner_nudge()
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	fsm.retry_count += 1
 
@@ -1173,6 +1251,8 @@ func _release_current_point() -> void:
 
 
 func _set_nav_target(world_target: Vector3) -> void:
+	_cancel_corner_nudge()
+	_cancel_bridge_wait()
 	var nav_map: RID = _get_nav_map()
 	var safe_target: Vector3 = Vector3(world_target.x, 0.0, world_target.z)
 	if _is_nav_map_ready(nav_map):

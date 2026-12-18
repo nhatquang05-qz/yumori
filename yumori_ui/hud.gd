@@ -157,7 +157,8 @@ var _hold_silent_dispatch: bool = false
 var _advanced_audio_expanded: bool = false
 var _pending_volume_commits: Dictionary = {} # key -> { "val": float, "gen": int }
 var _volume_commit_gen: int = 0
-var _slider_dragging: Dictionary = {}        # key -> bool
+var _slider_dragging: Dictionary = {}        # key -> true (erased on release/cancel)
+var _deferred_refresh_after_drag: bool = false
 var _slider_grabber_tex: Texture2D = null
 var _slider_grabber_hl_tex: Texture2D = null
 var _slider_grabber_dis_tex: Texture2D = null
@@ -195,7 +196,7 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -743,6 +744,13 @@ func refresh(root: Node) -> void:
 	_bound_root = root
 	bind_managers(root)
 
+	# Never tear down Page 7 sliders while the user is actively dragging one!
+	if page == 7 and _last_rendered_page == 7 and _slider_dragging.values().has(true):
+		data = UIIntegrationAPI.get_hud_view_model(root)
+		_patch_top_bar_in_place()
+		_deferred_refresh_after_drag = true
+		return
+
 	data = UIIntegrationAPI.get_hud_view_model(root)
 	if settings_vm.is_empty() or page == 7:
 		settings_vm = UIIntegrationAPI.get_settings_view_model(root)
@@ -777,8 +785,11 @@ func refresh(root: Node) -> void:
 			return
 		if page == 1 and build_subtab == 0 and _try_patch_page1_in_place():
 			return
+		if page == 7 and _patch_top_bar_in_place():
+			return
 
 	_hud_structure_dirty = false
+	_deferred_refresh_after_drag = false
 	render(false)
 
 
@@ -2352,17 +2363,21 @@ func _render_page_6_offline(body: VBoxContainer) -> void:
 
 
 func _flush_pending_volume_commits() -> void:
-	if _pending_volume_commits.is_empty():
-		return
-	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
-	var set_mgr: Node = root.get_node_or_null("SettingsManager") if root != null else null
-	var snapshot: Dictionary = _pending_volume_commits.duplicate(true)
-	_pending_volume_commits.clear()
+	var had_drag: bool = not _slider_dragging.is_empty()
 	_slider_dragging.clear()
-	if set_mgr != null and set_mgr.has_method("commit_bus_volume"):
-		for k: String in snapshot.keys():
-			var item: Dictionary = snapshot[k] as Dictionary
-			set_mgr.call("commit_bus_volume", k, float(item.get("val", 1.0)))
+	_volume_commit_gen += 1
+	if not _pending_volume_commits.is_empty():
+		var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+		var set_mgr: Node = root.get_node_or_null("SettingsManager") if root != null else null
+		var snapshot: Dictionary = _pending_volume_commits.duplicate(true)
+		_pending_volume_commits.clear()
+		if set_mgr != null and set_mgr.has_method("commit_bus_volume"):
+			for k: String in snapshot.keys():
+				var item: Dictionary = snapshot[k] as Dictionary
+				set_mgr.call("commit_bus_volume", k, float(item.get("val", 1.0)))
+	if had_drag and _deferred_refresh_after_drag and page == 7:
+		_deferred_refresh_after_drag = false
+		schedule_refresh(_hud_structure_dirty)
 
 
 func _ensure_slider_grabber_textures() -> void:
@@ -2647,8 +2662,11 @@ func _add_fine_slider_row(parent_vb: VBoxContainer, title: String, key: String, 
 		apply_pct.call(roundi(new_v), false, bool(_slider_dragging.get(key, false)))
 	)
 	sl.drag_ended.connect(func(_changed: bool) -> void:
-		_slider_dragging[key] = false
+		_slider_dragging.erase(key)
 		apply_pct.call(roundi(sl.value), true, false)
+		if _slider_dragging.is_empty() and _deferred_refresh_after_drag:
+			_deferred_refresh_after_drag = false
+			schedule_refresh(_hud_structure_dirty)
 	)
 
 	ctrl_row.add_child(minus_btn)
