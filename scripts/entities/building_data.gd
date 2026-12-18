@@ -25,6 +25,8 @@ var state: State = State.LOCKED
 var current_level: int = 1
 var max_level: int = 0 # 0 = unlimited levels!
 var unlock_resort_level: int = 1
+var required_guests_served: int = 0
+var required_zone: String = ""
 var construction_cost: int = 0
 var construction_cost_bn: BigNumber = BigNumber.zero()
 var construction_duration_sec: float = 0.0
@@ -59,6 +61,8 @@ static func from_dict(d: Dictionary) -> BuildingData:
 	b.current_level = 1
 	b.max_level = maxi(0, int(d.get("max_level", 0)))
 	b.unlock_resort_level = maxi(1, int(d.get("unlock_resort_level", 1)))
+	b.required_guests_served = maxi(0, int(d.get("required_guests_served", 0)))
+	b.required_zone = str(d.get("required_zone", ""))
 	b.construction_cost_bn = BigNumber.from_variant(d.get("construction_cost", 0))
 	b.construction_cost = maxi(0, b.construction_cost_bn.to_int_clamped())
 	b.construction_duration_sec = maxf(0.0, float(d.get("construction_duration_sec", 0.0)))

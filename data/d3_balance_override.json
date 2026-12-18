@@ -1,0 +1,221 @@
+{
+	"version": "D3-v1",
+	"initial_coins": 500,
+	"heart_variable_cap": 0.5,
+	"default_open_zones_add": ["zone_east"],
+	"facilities": {
+		"reception": {
+			"base_income_per_sec": 4.0,
+			"base_revenue": 65,
+			"construction_cost": 0,
+			"upgrade_base_cost": 450,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"main_onsen": {
+			"base_income_per_sec": 9.0,
+			"base_revenue": 120,
+			"construction_cost": 0,
+			"upgrade_base_cost": 900,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"private_bath": {
+			"base_income_per_sec": 14.0,
+			"base_revenue": 270,
+			"construction_cost": 0,
+			"upgrade_base_cost": 1400,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"food_stall": {
+			"base_income_per_sec": 11.0,
+			"base_revenue": 150,
+			"construction_cost": 0,
+			"upgrade_base_cost": 1100,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"tea_house": {
+			"base_income_per_sec": 7.5,
+			"base_revenue": 95,
+			"construction_cost": 0,
+			"upgrade_base_cost": 750,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"souvenir_shop": {
+			"base_income_per_sec": 18.0,
+			"base_revenue": 195,
+			"construction_cost": 0,
+			"upgrade_base_cost": 1800,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"guest_house": {
+			"base_income_per_sec": 26.0,
+			"base_revenue": 350,
+			"construction_cost": 0,
+			"upgrade_base_cost": 2600,
+			"required_guests_served": 0,
+			"unlock_resort_level": 1,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"massage_house": {
+			"base_income_per_sec": 23.0,
+			"base_revenue": 230,
+			"construction_cost": 14000,
+			"upgrade_base_cost": 2300,
+			"required_guests_served": 22,
+			"unlock_resort_level": 2,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"private_bath_2": {
+			"base_income_per_sec": 28.0,
+			"base_revenue": 340,
+			"construction_cost": 21000,
+			"upgrade_base_cost": 2800,
+			"required_guests_served": 80,
+			"unlock_resort_level": 4,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": "zone_northwest"
+		},
+		"tea_house_2": {
+			"base_income_per_sec": 33.0,
+			"base_revenue": 275,
+			"construction_cost": 37000,
+			"upgrade_base_cost": 3300,
+			"required_guests_served": 160,
+			"unlock_resort_level": 6,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"private_bath_3": {
+			"base_income_per_sec": 42.0,
+			"base_revenue": 480,
+			"construction_cost": 105000,
+			"upgrade_base_cost": 4200,
+			"required_guests_served": 325,
+			"unlock_resort_level": 9,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": "zone_northwest"
+		},
+		"food_stall_2": {
+			"base_income_per_sec": 52.0,
+			"base_revenue": 415,
+			"construction_cost": 190000,
+			"upgrade_base_cost": 5200,
+			"required_guests_served": 545,
+			"unlock_resort_level": 11,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"main_onsen_2": {
+			"base_income_per_sec": 65.0,
+			"base_revenue": 590,
+			"construction_cost": 365000,
+			"upgrade_base_cost": 6500,
+			"required_guests_served": 880,
+			"unlock_resort_level": 13,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"souvenir_shop_2": {
+			"base_income_per_sec": 80.0,
+			"base_revenue": 670,
+			"construction_cost": 740000,
+			"upgrade_base_cost": 8000,
+			"required_guests_served": 1410,
+			"unlock_resort_level": 15,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": "zone_northeast"
+		},
+		"massage_house_2": {
+			"base_income_per_sec": 98.0,
+			"base_revenue": 825,
+			"construction_cost": 1450000,
+			"upgrade_base_cost": 9800,
+			"required_guests_served": 2090,
+			"unlock_resort_level": 17,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"guest_house_2": {
+			"base_income_per_sec": 122.0,
+			"base_revenue": 1100,
+			"construction_cost": 2750000,
+			"upgrade_base_cost": 12200,
+			"required_guests_served": 3000,
+			"unlock_resort_level": 19,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		},
+		"reception_2": {
+			"base_income_per_sec": 155.0,
+			"base_revenue": 720,
+			"construction_cost": 5500000,
+			"upgrade_base_cost": 15500,
+			"required_guests_served": 4100,
+			"unlock_resort_level": 21,
+			"cost_growth": 1.14,
+			"income_growth": 1.0721523584,
+			"required_zone": ""
+		}
+	},
+	"zones": {
+		"zone_northwest": {
+			"unlock_cost_coins": 5500,
+			"unlock_resort_level": 3,
+			"required_guests_served": 52,
+			"required_buildings": ["main_onsen"]
+		},
+		"zone_northeast": {
+			"unlock_cost_coins": 75000,
+			"unlock_resort_level": 12,
+			"required_guests_served": 710,
+			"required_buildings": ["guest_house"]
+		}
+	},
+	"staff": {
+		"upgrade_base_cost": 45,
+		"upgrade_cost_growth": 1.21,
+		"revenue_bonus_per_level": 0.025,
+		"max_revenue_bonus": 0.475,
+		"max_staff_level": 20
+	},
+	"offline": {
+		"min_offline_seconds": 60,
+		"max_offline_seconds": 28800,
+		"offline_efficiency": 0.25
+	}
+}

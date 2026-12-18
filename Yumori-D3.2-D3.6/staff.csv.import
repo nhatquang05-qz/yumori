@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dj12dsjowsyh"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/staff.hearts.translation", "res://Yumori-D3.2-D3.6/staff.total.translation", "res://Yumori-D3.2-D3.6/staff.bonus.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/staff.csv"
+dest_files=["res://Yumori-D3.2-D3.6/staff.hearts.translation", "res://Yumori-D3.2-D3.6/staff.total.translation", "res://Yumori-D3.2-D3.6/staff.bonus.translation"]
+
+[params]
+
+compress=true
+delimiter=0

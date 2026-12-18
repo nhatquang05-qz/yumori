@@ -46,7 +46,8 @@ static func get_building_details(root: Node, building_id: String, upgrade_mode: 
 		return {}
 	var ips_bn: BigNumber = bm.call("get_facility_income_per_sec_bn", building_id) as BigNumber if bm.has_method("get_facility_income_per_sec_bn") else BigNumber.zero()
 	var upg_cost_bn: BigNumber = bm.call("get_upgrade_cost_bn", building_id) as BigNumber if bm.has_method("get_upgrade_cost_bn") else BigNumber.from_int(int(bm.call("get_upgrade_cost", building_id)))
-	var construct_bn: BigNumber = BigNumber.from_int(bd.construction_cost)
+	var construct_bn: BigNumber = bd.construction_cost_bn if bd.construction_cost_bn.is_positive() else BigNumber.from_int(bd.construction_cost)
+	var blockers: Dictionary = bm.call("get_construct_blockers", building_id) as Dictionary if bm.has_method("get_construct_blockers") else {}
 	var preview: Dictionary = bm.call("get_bulk_upgrade_preview", building_id, upgrade_mode) if bm.has_method("get_bulk_upgrade_preview") else {
 		"mode": upgrade_mode, "count": 1, "cost_str": upg_cost_bn.format(), "can_afford": bool(bm.call("can_upgrade", building_id)),
 		"next_level": bd.current_level + 1, "current_ips_str": ips_bn.format_rate(), "next_ips_str": ips_bn.format_rate(),
@@ -62,6 +63,12 @@ static func get_building_details(root: Node, building_id: String, upgrade_mode: 
 		"state": BuildingData.state_to_string(bd.state),
 		"level": bd.current_level,
 		"max_level": bd.max_level,
+		"unlock_resort_level": bd.unlock_resort_level,
+		"required_guests_served": bd.required_guests_served,
+		"required_zone": bd.required_zone,
+		"required_zone_name": str(blockers.get("required_zone_name", "")),
+		"missing_zone": bool(blockers.get("missing_zone", false)),
+		"construct_reason": str(blockers.get("reason_text", "")),
 		"capacity": bd.get_effective_capacity(),
 		"max_physical_capacity": bd.max_physical_capacity,
 		"effective_revenue": int(bm.call("get_effective_revenue", building_id)),

@@ -4,6 +4,8 @@ extends Node
 ## Supports atomic-style writes, backup fallback, and sequential save version migration.
 
 const CURRENT_SAVE_VERSION: int = 4
+const BALANCE_VERSION_LEGACY: String = "legacy"
+const BALANCE_VERSION_D3: String = "D3-v1"
 const DEFAULT_SAVE_DIR: String = "user://saves"
 const DEFAULT_SAVE_FILE: String = "user://saves/save_data.json"
 const DEFAULT_BACKUP_FILE: String = "user://saves/save_data.bak"
@@ -55,6 +57,7 @@ func create_default_data() -> Dictionary:
 	return {
 		"meta": {
 			"save_version": CURRENT_SAVE_VERSION,
+			"balance_version": BALANCE_VERSION_D3,
 			"created_at_unix": now_unix,
 			"updated_at_unix": now_unix,
 			"app_version": app_version,
@@ -142,6 +145,12 @@ func load_game() -> Dictionary:
 		return _data
 
 	var parsed: Dictionary = loaded_raw
+	# Distinguish genuine legacy saves (pre-D3 without balance_version) BEFORE filling defaults!
+	if not parsed.has("meta") or not (parsed["meta"] is Dictionary):
+		parsed["meta"] = {}
+	var raw_meta: Dictionary = parsed["meta"] as Dictionary
+	if not raw_meta.has("balance_version") or str(raw_meta["balance_version"]).is_empty():
+		raw_meta["balance_version"] = BALANCE_VERSION_LEGACY
 	var original_version: int = _extract_save_version(parsed)
 	var migrated: Dictionary = migrate_save_data(parsed)
 
@@ -153,6 +162,18 @@ func load_game() -> Dictionary:
 
 	EventBus.save_loaded.emit(_data)
 	return _data
+
+
+func get_balance_version_from_data(data: Dictionary) -> String:
+	if data.has("meta") and data["meta"] is Dictionary:
+		var bv: String = str((data["meta"] as Dictionary).get("balance_version", ""))
+		if bv == BALANCE_VERSION_D3 or bv == BALANCE_VERSION_LEGACY:
+			return bv
+	return BALANCE_VERSION_LEGACY
+
+
+func get_active_balance_version() -> String:
+	return get_balance_version_from_data(_data)
 
 
 func save_game(data_override: Dictionary = {}) -> bool:
@@ -209,6 +230,12 @@ func reset_save() -> bool:
 
 func migrate_save_data(raw_data: Dictionary) -> Dictionary:
 	var working: Dictionary = raw_data.duplicate(true)
+	# Preserve legacy rule-set if an existing save predates balance_version.
+	if not working.has("meta") or not (working["meta"] is Dictionary):
+		working["meta"] = {}
+	var pre_meta: Dictionary = working["meta"] as Dictionary
+	if not pre_meta.has("balance_version") or str(pre_meta["balance_version"]).is_empty():
+		pre_meta["balance_version"] = BALANCE_VERSION_LEGACY
 	var from_version: int = _extract_save_version(working)
 	var version: int = from_version
 

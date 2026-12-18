@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://6wnxbcrmqyt2"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/buildings.building.translation", "res://Yumori-D3.2-D3.6/buildings.type.translation", "res://Yumori-D3.2-D3.6/buildings.staff.translation", "res://Yumori-D3.2-D3.6/buildings.base.translation", "res://Yumori-D3.2-D3.6/buildings.base.translation", "res://Yumori-D3.2-D3.6/buildings.construction.translation", "res://Yumori-D3.2-D3.6/buildings.upgrade.translation", "res://Yumori-D3.2-D3.6/buildings.required.translation", "res://Yumori-D3.2-D3.6/buildings.unlock.translation", "res://Yumori-D3.2-D3.6/buildings.cost.translation", "res://Yumori-D3.2-D3.6/buildings.income.translation", "res://Yumori-D3.2-D3.6/buildings.required.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/buildings.csv"
+dest_files=["res://Yumori-D3.2-D3.6/buildings.building.translation", "res://Yumori-D3.2-D3.6/buildings.type.translation", "res://Yumori-D3.2-D3.6/buildings.staff.translation", "res://Yumori-D3.2-D3.6/buildings.base.translation", "res://Yumori-D3.2-D3.6/buildings.base.translation", "res://Yumori-D3.2-D3.6/buildings.construction.translation", "res://Yumori-D3.2-D3.6/buildings.upgrade.translation", "res://Yumori-D3.2-D3.6/buildings.required.translation", "res://Yumori-D3.2-D3.6/buildings.unlock.translation", "res://Yumori-D3.2-D3.6/buildings.cost.translation", "res://Yumori-D3.2-D3.6/buildings.income.translation", "res://Yumori-D3.2-D3.6/buildings.required.translation"]
+
+[params]
+
+compress=true
+delimiter=0

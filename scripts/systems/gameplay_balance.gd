@@ -7,8 +7,56 @@ extends RefCounted
 ## per-facility-type multipliers, staff bonuses, and offline production rates.
 
 const DEFAULT_PATH: String = "res://data/game_balance.json"
+const D3_OVERRIDE_PATH: String = "res://data/d3_balance_override.json"
+const BALANCE_VERSION_LEGACY: String = "legacy"
+const BALANCE_VERSION_D3: String = "D3-v1"
 
 var config: Dictionary = {}
+var active_balance_version: String = BALANCE_VERSION_LEGACY
+
+
+static func load_d3_override_dict(path: String = D3_OVERRIDE_PATH) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var text: String = f.get_as_text()
+	f.close()
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
+		return {}
+	return (json.data as Dictionary).duplicate(true)
+
+
+func apply_balance_version(version: String = BALANCE_VERSION_LEGACY, base_path: String = DEFAULT_PATH) -> bool:
+	## Loads base game_balance.json fresh (never mutating shared caches) and overlays D3-v1 when requested.
+	var ok: bool = load_from_json(base_path)
+	var normalized: String = BALANCE_VERSION_D3 if version == BALANCE_VERSION_D3 else BALANCE_VERSION_LEGACY
+	active_balance_version = normalized
+	if normalized != BALANCE_VERSION_D3:
+		return ok
+	var ov: Dictionary = load_d3_override_dict()
+	if ov.is_empty():
+		return ok
+	for sec_key: String in ["staff", "offline"]:
+		if ov.has(sec_key) and ov[sec_key] is Dictionary:
+			var dst: Dictionary = (config.get(sec_key, {}) as Dictionary).duplicate(true)
+			var src: Dictionary = ov[sec_key] as Dictionary
+			for k: Variant in src.keys():
+				dst[str(k)] = src[k]
+			config[sec_key] = dst
+	if ov.has("heart_variable_cap"):
+		config["heart_variable_cap"] = float(ov["heart_variable_cap"])
+	if ov.has("initial_coins"):
+		config["initial_coins"] = int(ov["initial_coins"])
+	return ok
+
+
+func get_heart_variable_cap() -> float:
+	if active_balance_version == BALANCE_VERSION_D3:
+		return float(config.get("heart_variable_cap", 0.5))
+	return -1.0
 
 
 func load_from_json(path: String = DEFAULT_PATH) -> bool:

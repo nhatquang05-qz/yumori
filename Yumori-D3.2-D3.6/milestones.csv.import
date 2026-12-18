@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://liie6hqvboi1"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/milestones.services.translation", "res://Yumori-D3.2-D3.6/milestones.upgrade.translation", "res://Yumori-D3.2-D3.6/milestones.seed.translation", "res://Yumori-D3.2-D3.6/milestones.massage.translation", "res://Yumori-D3.2-D3.6/milestones.zone.translation", "res://Yumori-D3.2-D3.6/milestones.private.translation", "res://Yumori-D3.2-D3.6/milestones.tea.translation", "res://Yumori-D3.2-D3.6/milestones.private.translation", "res://Yumori-D3.2-D3.6/milestones.food.translation", "res://Yumori-D3.2-D3.6/milestones.zone.translation", "res://Yumori-D3.2-D3.6/milestones.main.translation", "res://Yumori-D3.2-D3.6/milestones.souvenir.translation", "res://Yumori-D3.2-D3.6/milestones.massage.translation", "res://Yumori-D3.2-D3.6/milestones.guest.translation", "res://Yumori-D3.2-D3.6/milestones.reception.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/milestones.csv"
+dest_files=["res://Yumori-D3.2-D3.6/milestones.services.translation", "res://Yumori-D3.2-D3.6/milestones.upgrade.translation", "res://Yumori-D3.2-D3.6/milestones.seed.translation", "res://Yumori-D3.2-D3.6/milestones.massage.translation", "res://Yumori-D3.2-D3.6/milestones.zone.translation", "res://Yumori-D3.2-D3.6/milestones.private.translation", "res://Yumori-D3.2-D3.6/milestones.tea.translation", "res://Yumori-D3.2-D3.6/milestones.private.translation", "res://Yumori-D3.2-D3.6/milestones.food.translation", "res://Yumori-D3.2-D3.6/milestones.zone.translation", "res://Yumori-D3.2-D3.6/milestones.main.translation", "res://Yumori-D3.2-D3.6/milestones.souvenir.translation", "res://Yumori-D3.2-D3.6/milestones.massage.translation", "res://Yumori-D3.2-D3.6/milestones.guest.translation", "res://Yumori-D3.2-D3.6/milestones.reception.translation"]
+
+[params]
+
+compress=true
+delimiter=0

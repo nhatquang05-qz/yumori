@@ -26,6 +26,8 @@ var transaction_history_limit: int = 200
 var autosave_interval_sec: float = 15.0
 var idle_production_enabled: bool = false
 var idle_tick_interval_sec: float = 0.5
+var active_balance_version: String = GameplayBalance.BALANCE_VERSION_LEGACY
+var heart_variable_cap: float = -1.0
 
 var stats: ResortStatistics = ResortStatistics.new()
 
@@ -47,6 +49,19 @@ var _is_initialized_from_save: bool = false
 
 func _ready() -> void:
 	load_config(config_path)
+
+
+func apply_balance_version(version: String) -> void:
+	var norm: String = GameplayBalance.BALANCE_VERSION_D3 if version == GameplayBalance.BALANCE_VERSION_D3 else GameplayBalance.BALANCE_VERSION_LEGACY
+	active_balance_version = norm
+	if norm == GameplayBalance.BALANCE_VERSION_D3:
+		var ov: Dictionary = GameplayBalance.load_d3_override_dict()
+		heart_variable_cap = float(ov.get("heart_variable_cap", 0.5))
+		if ov.has("initial_coins"):
+			initial_coins = maxi(0, int(ov["initial_coins"]))
+	else:
+		heart_variable_cap = -1.0
+		load_config(config_path)
 
 
 func _process(delta: float) -> void:
@@ -295,8 +310,13 @@ func satisfaction_for(service_id: String, coins: BigNumber) -> BigNumber:
 			var staff: Dictionary = sm.call("get_staff",bd.staff_id)
 			if staff.get("unlocked",false):
 				score = float(staff.get("service_score",0.0))
-	# Soft start for small services. The linear component dominates late game.
-	return coins.mul_float(0.0002 + 0.0001*score).add(BigNumber.from_float(1.0+score))
+	# Soft start for small services; in D3-v1 variable coin component is capped at 0.5 via BigNumber comparison.
+	var var_bn: BigNumber = coins.mul_float(0.0002 + 0.0001 * score)
+	if heart_variable_cap > 0.0:
+		var cap_bn: BigNumber = BigNumber.from_float(heart_variable_cap)
+		if var_bn.gt(cap_bn):
+			var_bn = cap_bn
+	return var_bn.add(BigNumber.from_float(1.0 + score))
 
 
 func record_service_completed(service_id: String, visit_id: String, world_pos: Vector3 = Vector3.ZERO) -> int:

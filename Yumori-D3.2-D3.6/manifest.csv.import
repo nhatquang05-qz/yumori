@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dvici5odahbmn"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/manifest.bytes.translation", "res://Yumori-D3.2-D3.6/manifest.sha256.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/manifest.csv"
+dest_files=["res://Yumori-D3.2-D3.6/manifest.bytes.translation", "res://Yumori-D3.2-D3.6/manifest.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0

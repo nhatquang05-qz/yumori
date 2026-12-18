@@ -1,0 +1,18 @@
+﻿name,building_id,type,staff_id,base_income_per_sec,base_revenue,construction_cost,upgrade_base_cost,required_guests_served,unlock_resort_level,cost_growth,income_growth,required_zone
+Lễ tân,reception,reception,staff_bear_reception,4,65,0,450,0,1,1.14,1.0721523584,
+Hồ chung,main_onsen,public_onsen,,9,120,0,900,0,1,1.14,1.0721523584,
+Bồn riêng,private_bath,private_bath,,14,270,0,1400,0,1,1.14,1.0721523584,
+Ramen,food_stall,ramen,staff_shiba_chef,11,150,0,1100,0,1,1.14,1.0721523584,
+Trà,tea_house,tea,staff_cat_tea,7.5,95,0,750,0,1,1.14,1.0721523584,
+Quà,souvenir_shop,souvenir,staff_tanuki_shop,18,195,0,1800,0,1,1.14,1.0721523584,
+Ryokan,guest_house,inn,staff_rabbit_inn,26,350,0,2600,0,1,1.14,1.0721523584,
+Massage,massage_house,massage,staff_panda_masseur,23,230,14000,2300,22,2,1.14,1.0721523584,
+Bồn riêng 2,private_bath_2,private_bath,,28,340,21000,2800,80,4,1.14,1.0721523584,zone_northwest
+Trà 2,tea_house_2,tea,staff_cat_tea,33,275,37000,3300,160,6,1.14,1.0721523584,
+Bồn riêng 3,private_bath_3,private_bath,,42,480,105000,4200,325,9,1.14,1.0721523584,zone_northwest
+Ramen 2,food_stall_2,ramen,staff_shiba_chef,52,415,190000,5200,545,11,1.14,1.0721523584,
+Hồ chung 2,main_onsen_2,public_onsen,,65,590,365000,6500,880,13,1.14,1.0721523584,
+Quà 2,souvenir_shop_2,souvenir,staff_tanuki_shop,80,670,740000,8000,1410,15,1.14,1.0721523584,zone_northeast
+Massage 2,massage_house_2,massage,staff_panda_masseur,98,825,1450000,9800,2090,17,1.14,1.0721523584,
+Ryokan 2,guest_house_2,inn,staff_rabbit_inn,122,1100,2750000,12200,3000,19,1.14,1.0721523584,
+Lễ tân 2,reception_2,reception,staff_bear_reception,155,720,5500000,15500,4100,21,1.14,1.0721523584,

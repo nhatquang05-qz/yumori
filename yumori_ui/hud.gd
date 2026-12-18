@@ -1630,12 +1630,16 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 	tabs.add_theme_constant_override("separation", 10)
 	body.add_child(tabs)
 
-	var b_tab0: Button = _make_styled_button("Công trình", "green" if build_subtab == 0 else "gold", _set_build_subtab.bind(0), true, 17, Vector2(0, 44))
+	var b_tab0: Button = _make_styled_button("Công trình", "green" if build_subtab == 0 else "gold", _set_build_subtab.bind(0), true, 16, Vector2(0, 44))
 	b_tab0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab0)
-	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if build_subtab == 1 else "gold", _set_build_subtab.bind(1), true, 17, Vector2(0, 44))
+	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if build_subtab == 1 else "gold", _set_build_subtab.bind(1), true, 16, Vector2(0, 44))
 	b_tab1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab1)
+	var b_tab2: Button = _make_styled_button("Khu vực", "gold", show_page.bind(9), true, 16, Vector2(0, 44))
+	b_tab2.name = "OpenZonesTabBtn"
+	b_tab2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(b_tab2)
 
 	if build_subtab == 1:
 		_render_page_1_decor_subtab(body)
@@ -1692,14 +1696,27 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 
 		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
 		info.add_child(_make_flow_label(title_s, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
-		info.add_child(_make_flow_label("+%s • Sức chứa %d" % [ips_s, cap], 15, HORIZONTAL_ALIGNMENT_LEFT, "6a462b", false))
+		if bid == "watermill":
+			info.add_child(_make_flow_label("Cảnh quan · Không sinh xu", 14, HORIZONTAL_ALIGNMENT_LEFT, "6a462b", true))
+		else:
+			info.add_child(_make_flow_label("+%s • Sức chứa %d" % [ips_s, cap], 15, HORIZONTAL_ALIGNMENT_LEFT, "6a462b", false))
 
 		var sub_s: String = _translate_building_state(st_str)
 		var sub_col: String = "7a5538"
-		if st_str == "ACTIVE" and not prev.is_empty():
+		var construct_reason: String = str(b.get("construct_reason", ""))
+		var missing_zone: bool = bool(b.get("missing_zone", false))
+		if st_str == "AVAILABLE" and not construct_reason.is_empty():
+			sub_s = construct_reason
+			sub_col = "a04a2b"
+		elif st_str == "ACTIVE" and bid != "watermill" and not prev.is_empty():
 			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
 			sub_col = "386c2a"
-		info.add_child(_make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, false))
+		info.add_child(_make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, true))
+		if st_str == "AVAILABLE" and missing_zone:
+			var z_link: Button = _make_styled_button("Tới trang Mở khu", "cream", show_page.bind(9), true, 13, Vector2(0, 34))
+			z_link.name = "GotoZoneBtn_" + bid
+			z_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			info.add_child(z_link)
 
 		# Action button
 		var btn_label: String = ""
@@ -1820,6 +1837,13 @@ func _render_facility_card(p: Control) -> void:
 	var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
 	if st_str == "AVAILABLE":
 		var c_str: String = str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
+		var c_reason: String = str(b.get("construct_reason", ""))
+		if not c_reason.is_empty():
+			vb.add_child(_make_flow_label(c_reason, 14, HORIZONTAL_ALIGNMENT_LEFT, "a04a2b", true))
+		if bool(b.get("missing_zone", false)):
+			var z_card_btn: Button = _make_styled_button("Tới trang Mở khu vực", "cream", func() -> void: close_facility_card(); show_page(9), true, 15, Vector2(0, 44))
+			z_card_btn.name = "CardGotoZoneBtn"
+			vb.add_child(z_card_btn)
 		vb.add_child(_make_styled_button("Mở công trình ngay • %s xu" % c_str, "gold", dispatch_action.bind("building_construct", bid), bool(b.get("can_construct", false)), 19, Vector2(0, 68)))
 	elif st_str == "LOCKED":
 		vb.add_child(_make_styled_button("Mở khóa công trình", "gold", dispatch_action.bind("building_unlock", bid), true, 19, Vector2(0, 68)))
@@ -1932,21 +1956,33 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		info.add_theme_constant_override("separation", 4)
 		row.add_child(info)
+		var assigned_b: String = str(s.get("assigned_building", ""))
+		var is_mill_staff: bool = (assigned_b == "watermill" or sid == "staff_otter_mill")
 		info.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), int(s.get("level", 1))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
-		info.add_child(_make_flow_label("Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
-		var rev_pct: int = int(round(float(s.get("revenue_bonus", 0.0)) * 100.0))
-		var stat_lbl: Label = _make_flow_label("Xu +%d%% • Phục vụ %d/100" % [rev_pct, roundi(float(s.get("service_score", 0)) * 100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
-		stat_lbl.name = "StaffStats_" + sid
-		info.add_child(stat_lbl)
+		info.add_child(_make_flow_label("Phụ trách: %s" % ("Cối nước (Cảnh quan)" if is_mill_staff else assigned_b.capitalize()), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+		if is_mill_staff:
+			var stat_lbl: Label = _make_flow_label("Cối nước không sinh doanh thu", 14, HORIZONTAL_ALIGNMENT_LEFT, "7a5538", true)
+			stat_lbl.name = "StaffStats_" + sid
+			info.add_child(stat_lbl)
+			var mill_btn: Button = _make_styled_button("Cảnh quan", "cream", Callable(), false, 15, Vector2(148, 68))
+			mill_btn.name = "StaffUpgradeBtn_" + sid
+			mill_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(mill_btn)
+		else:
+			var rev_pct_f: float = float(s.get("revenue_bonus", 0.0)) * 100.0
+			var rev_str: String = ("%.1f" % rev_pct_f).rstrip("0").rstrip(".")
+			var stat_lbl: Label = _make_flow_label("Xu +%s%% • Phục vụ %d/100" % [rev_str, roundi(float(s.get("service_score", 0)) * 100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+			stat_lbl.name = "StaffStats_" + sid
+			info.add_child(stat_lbl)
 
-		var upg_cost: int = int(s.get("upgrade_cost", 0))
-		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
-		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
-		var sb: Button = _make_styled_button(b_txt, "green", _on_upgrade_button_pressed.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
-		sb.name = "StaffUpgradeBtn_" + sid
-		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(sb)
-		_register_hold_upgrade_button(sb, "staff_upgrade", sid, "x1", null, true)
+			var upg_cost: int = int(s.get("upgrade_cost", 0))
+			var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
+			var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
+			var sb: Button = _make_styled_button(b_txt, "green", _on_upgrade_button_pressed.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+			sb.name = "StaffUpgradeBtn_" + sid
+			sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(sb)
+			_register_hold_upgrade_button(sb, "staff_upgrade", sid, "x1", null, true)
 
 	_restore_scroll(sc)
 
@@ -2725,7 +2761,14 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		info.add_theme_constant_override("separation", 4)
 		row.add_child(info)
-		info.add_child(_make_flow_label(str(z.get("display_name", zid)), 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+		var zone_vi_names: Dictionary = {
+			"zone_northwest": "Khu Tây Bắc — Rừng tre & Bồn riêng",
+			"zone_northeast": "Khu Đông Bắc — Đền Cáo & Rừng phong",
+			"zone_east": "Khu Phía Đông — Ryokan & Thư giãn",
+			"zone_north": "Khu Phía Bắc — Thác nước",
+		}
+		var z_title: String = str(zone_vi_names.get(zid, str(z.get("display_name", zid))))
+		info.add_child(_make_flow_label(z_title, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 
 		if unlocked:
 			info.add_child(_make_flow_label("Đang hoạt động", 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
@@ -2736,8 +2779,9 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 			var req_lvl: int = int(z.get("unlock_resort_level", 1))
 			var req_g: int = int(z.get("required_guests_served", 0))
 			var cost: int = int(z.get("unlock_cost_coins", 0))
-			info.add_child(_make_flow_label("Cấp %d • %d khách • %s xu" % [req_lvl, req_g, fmt_num(cost)], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+			info.add_child(_make_flow_label("Cấp %d · %d lượt · %s xu" % [req_lvl, req_g, fmt_num(cost)], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
 			var ub2: Button = _make_styled_button("Mở\n%s" % fmt_num(cost), "green", dispatch_action.bind("zone_unlock", zid), can_u, 15, Vector2(142, 60))
+			ub2.name = "ZoneUnlockBtn_" + zid
 			ub2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(ub2)
 

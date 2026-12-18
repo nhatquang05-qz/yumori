@@ -15,6 +15,7 @@ signal total_income_changed(income_per_sec_str: String)
 const BUILDINGS_CONFIG_PATH: String = "res://data/buildings.json"
 
 var balance: GameplayBalance = GameplayBalance.new()
+var active_balance_version: String = GameplayBalance.BALANCE_VERSION_LEGACY
 var _buildings: Dictionary = {}        # building_id -> BuildingData
 var _building_order: Array[String] = [] # Stable display order matching buildings.json
 var _by_service_point: Dictionary = {} # service_point_id -> BuildingData
@@ -22,8 +23,53 @@ var _tx_seq: int = 0
 
 
 func _ready() -> void:
-	balance.load_from_json()
+	balance.apply_balance_version(active_balance_version)
 	load_database()
+
+
+func apply_balance_version(version: String) -> void:
+	var norm: String = GameplayBalance.BALANCE_VERSION_D3 if version == GameplayBalance.BALANCE_VERSION_D3 else GameplayBalance.BALANCE_VERSION_LEGACY
+	active_balance_version = norm
+	balance.apply_balance_version(norm)
+	load_database()
+	if norm == GameplayBalance.BALANCE_VERSION_D3:
+		_apply_d3_facility_overrides()
+	total_income_changed.emit(get_total_income_per_second_bn().format_rate())
+
+
+func _apply_d3_facility_overrides() -> void:
+	var ov: Dictionary = GameplayBalance.load_d3_override_dict()
+	var facs: Variant = ov.get("facilities", {})
+	if not (facs is Dictionary):
+		return
+	for bid_v: Variant in (facs as Dictionary).keys():
+		var bid: String = str(bid_v)
+		if bid == "watermill" or not _buildings.has(bid):
+			continue
+		var src: Variant = (facs as Dictionary)[bid_v]
+		if not (src is Dictionary):
+			continue
+		var d: Dictionary = src as Dictionary
+		var bd: BuildingData = _buildings[bid] as BuildingData
+		if d.has("base_income_per_sec"):
+			bd.base_income_per_sec = maxf(0.0, float(d["base_income_per_sec"]))
+		if d.has("base_revenue"):
+			bd.base_revenue = maxi(0, int(d["base_revenue"]))
+		if d.has("construction_cost"):
+			bd.construction_cost_bn = BigNumber.from_variant(d["construction_cost"])
+			bd.construction_cost = maxi(0, bd.construction_cost_bn.to_int_clamped())
+		if d.has("upgrade_base_cost"):
+			bd.upgrade_base_cost = maxi(10, int(d["upgrade_base_cost"]))
+		if d.has("income_growth"):
+			bd.income_growth = float(d["income_growth"])
+		if d.has("cost_growth"):
+			bd.cost_growth = float(d["cost_growth"])
+		if d.has("unlock_resort_level"):
+			bd.unlock_resort_level = maxi(1, int(d["unlock_resort_level"]))
+		if d.has("required_guests_served"):
+			bd.required_guests_served = maxi(0, int(d["required_guests_served"]))
+		if d.has("required_zone"):
+			bd.required_zone = str(d["required_zone"])
 
 
 func _process(delta: float) -> void:
@@ -237,16 +283,77 @@ func unlock_building(building_id: String) -> bool:
 	return true
 
 
-func can_construct(building_id: String) -> bool:
+func _get_zone_vi_name(zone_id: String) -> String:
+	match zone_id:
+		"zone_northwest":
+			return "Tây Bắc"
+		"zone_northeast":
+			return "Đông Bắc"
+		"zone_east":
+			return "Phía Đông"
+		"zone_north":
+			return "Phía Bắc"
+		_:
+			return zone_id
+
+
+func get_construct_blockers(building_id: String) -> Dictionary:
 	var bd: BuildingData = get_building(building_id)
+	var out: Dictionary = {
+		"can_construct": false,
+		"missing_level": false,
+		"resort_level": 1,
+		"req_level": 1,
+		"missing_guests": false,
+		"guests_served": 0,
+		"req_guests": 0,
+		"missing_zone": false,
+		"required_zone": "",
+		"required_zone_name": "",
+		"missing_coins": false,
+		"cost_bn": BigNumber.zero(),
+		"reason_text": "",
+	}
 	if bd == null or bd.state != BuildingData.State.AVAILABLE:
-		return false
+		return out
+
 	var econ: Node = _get_autoload("EconomyManager")
+	var rp: Node = _get_autoload("ResortProgressionManager")
+	var resort_lvl: int = int(rp.get("resort_level")) if rp != null else 1
+	var served: int = int(econ.stats.total_guests_served) if (econ != null and "stats" in econ and econ.stats != null) else 0
 	var cost_bn: BigNumber = bd.construction_cost_bn if bd.construction_cost_bn.is_positive() else BigNumber.from_int(bd.construction_cost)
-	if cost_bn.is_positive():
-		if econ == null or not econ.has_method("can_afford_bn") or not bool(econ.call("can_afford_bn", "coins", cost_bn)):
-			return false
-	return true
+
+	var miss_lvl: bool = resort_lvl < bd.unlock_resort_level
+	var miss_g: bool = bd.required_guests_served > 0 and served < bd.required_guests_served
+	var miss_z: bool = not bd.required_zone.is_empty() and (rp == null or not bool(rp.call("is_zone_unlocked", bd.required_zone)))
+	var miss_c: bool = cost_bn.is_positive() and (econ == null or not econ.has_method("can_afford_bn") or not bool(econ.call("can_afford_bn", "coins", cost_bn)))
+
+	var parts: PackedStringArray = []
+	if miss_lvl:
+		parts.append("Cấp resort %d/%d" % [resort_lvl, bd.unlock_resort_level])
+	if miss_g:
+		parts.append("Phục vụ %d/%d lượt" % [served, bd.required_guests_served])
+	if miss_z:
+		parts.append("Mở khu %s" % _get_zone_vi_name(bd.required_zone))
+
+	out["missing_level"] = miss_lvl
+	out["resort_level"] = resort_lvl
+	out["req_level"] = bd.unlock_resort_level
+	out["missing_guests"] = miss_g
+	out["guests_served"] = served
+	out["req_guests"] = bd.required_guests_served
+	out["missing_zone"] = miss_z
+	out["required_zone"] = bd.required_zone
+	out["required_zone_name"] = _get_zone_vi_name(bd.required_zone) if not bd.required_zone.is_empty() else ""
+	out["missing_coins"] = miss_c
+	out["cost_bn"] = cost_bn
+	out["reason_text"] = " · ".join(parts)
+	out["can_construct"] = (not miss_lvl) and (not miss_g) and (not miss_z) and (not miss_c)
+	return out
+
+
+func can_construct(building_id: String) -> bool:
+	return bool(get_construct_blockers(building_id).get("can_construct", false))
 
 
 func start_construction(building_id: String) -> bool:
@@ -513,8 +620,17 @@ func export_save_data() -> Dictionary:
 
 
 func load_from_save(save_data: Dictionary) -> void:
-	if _buildings.is_empty():
-		load_database()
+	var sm_save: Node = _get_autoload("SaveManager")
+	var target_ver: String = active_balance_version
+	if save_data.has("meta") and save_data["meta"] is Dictionary:
+		if sm_save != null and sm_save.has_method("get_balance_version_from_data"):
+			target_ver = str(sm_save.call("get_balance_version_from_data", save_data))
+		else:
+			var bv: String = str((save_data["meta"] as Dictionary).get("balance_version", ""))
+			if bv == GameplayBalance.BALANCE_VERSION_D3 or bv == GameplayBalance.BALANCE_VERSION_LEGACY:
+				target_ver = bv
+	if _buildings.is_empty() or target_ver != active_balance_version:
+		apply_balance_version(target_ver)
 	var state: Variant = save_data.get("state", {})
 	var b_raw: Variant = (state as Dictionary).get("buildings", {}) if (state is Dictionary) else {}
 	if b_raw is Dictionary:

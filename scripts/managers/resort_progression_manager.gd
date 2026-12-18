@@ -11,6 +11,7 @@ signal zone_unlocked(zone_id: String)
 const ZONES_CONFIG_PATH: String = "res://data/zones.json"
 
 var balance: GameplayBalance = GameplayBalance.new()
+var active_balance_version: String = GameplayBalance.BALANCE_VERSION_LEGACY
 var resort_level: int = 1
 var resort_exp: int = 0
 var max_resort_level: int = 50
@@ -21,10 +22,45 @@ var _service_to_zone: Dictionary = {} # service_point_id -> zone_id
 
 
 func _ready() -> void:
-	balance.load_from_json()
+	balance.apply_balance_version(active_balance_version)
 	var rp: Dictionary = balance.config.get("resort_progression", {}) as Dictionary
 	max_resort_level = clampi(int(rp.get("max_resort_level", 50)), 1, 100)
 	load_zones()
+
+
+func apply_balance_version(version: String) -> void:
+	var norm: String = GameplayBalance.BALANCE_VERSION_D3 if version == GameplayBalance.BALANCE_VERSION_D3 else GameplayBalance.BALANCE_VERSION_LEGACY
+	active_balance_version = norm
+	balance.apply_balance_version(norm)
+	var rp: Dictionary = balance.config.get("resort_progression", {}) as Dictionary
+	max_resort_level = clampi(int(rp.get("max_resort_level", 50)), 1, 100)
+	load_zones()
+	if norm == GameplayBalance.BALANCE_VERSION_D3:
+		_apply_d3_zone_overrides()
+
+
+func _apply_d3_zone_overrides() -> void:
+	var ov: Dictionary = GameplayBalance.load_d3_override_dict()
+	var open_add: Variant = ov.get("default_open_zones_add", ["zone_east"])
+	if open_add is Array:
+		for z_add: Variant in (open_add as Array):
+			var zid_a: String = str(z_add)
+			if _zones.has(zid_a):
+				(_zones[zid_a] as Dictionary)["default_unlocked"] = true
+				_unlocked_zones[zid_a] = true
+	var z_ov: Variant = ov.get("zones", {})
+	if z_ov is Dictionary:
+		for zid_v: Variant in (z_ov as Dictionary).keys():
+			var zid: String = str(zid_v)
+			if not _zones.has(zid) or not ((z_ov as Dictionary)[zid_v] is Dictionary):
+				continue
+			var dst: Dictionary = _zones[zid] as Dictionary
+			var src: Dictionary = (z_ov as Dictionary)[zid_v] as Dictionary
+			for k: Variant in src.keys():
+				dst[str(k)] = src[k]
+	# Ensure starter private_bath & watermill are NOT blocked while zone_northwest is locked in D3.
+	_service_to_zone.erase("service_private_bath")
+	_service_to_zone.erase("service_watermill")
 
 
 func load_zones(path: String = ZONES_CONFIG_PATH) -> bool:

@@ -11,16 +11,24 @@ signal offline_summary_ready(summary: Dictionary)
 signal offline_rewards_claimed(coins_earned: int, doubled: bool, session_tx_id: String)
 
 var balance: GameplayBalance = GameplayBalance.new()
+var active_balance_version: String = GameplayBalance.BALANCE_VERSION_LEGACY
 var last_active_unix: int = 0
 var last_save_unix: int = 0
 var pending_summary: Dictionary = {}
 
 var _claimed_session_ids: Dictionary = {}
 var _claimed_order: Array[String] = []
+var _claim_in_flight: bool = false
 
 
 func _ready() -> void:
-	balance.load_from_json()
+	balance.apply_balance_version(active_balance_version)
+
+
+func apply_balance_version(version: String) -> void:
+	var norm: String = GameplayBalance.BALANCE_VERSION_D3 if version == GameplayBalance.BALANCE_VERSION_D3 else GameplayBalance.BALANCE_VERSION_LEGACY
+	active_balance_version = norm
+	balance.apply_balance_version(norm)
 
 
 func record_activity(now_unix: int = -1) -> void:
@@ -30,6 +38,8 @@ func record_activity(now_unix: int = -1) -> void:
 
 
 func evaluate_offline_progress(now_unix: int = -1) -> Dictionary:
+	if has_pending_rewards():
+		return pending_summary.duplicate(true)
 	var now_ts: int = now_unix if now_unix > 0 else int(Time.get_unix_time_from_system())
 	pending_summary.clear()
 
@@ -114,38 +124,45 @@ func has_pending_rewards() -> bool:
 	return not pending_summary.is_empty() and bool(pending_summary.get("eligible", false)) and not bool(pending_summary.get("claimed", false))
 
 
-func claim_offline_rewards(double_via_ad: bool = false) -> int:
-	var paid_bn: BigNumber = claim_offline_rewards_bn(double_via_ad)
+func claim_offline_rewards(double_via_ad: bool = false, ad_reward_confirmed: bool = false) -> int:
+	var paid_bn: BigNumber = claim_offline_rewards_bn(double_via_ad, ad_reward_confirmed)
 	return paid_bn.to_int_clamped()
 
 
-func claim_offline_rewards_bn(double_via_ad: bool = false) -> BigNumber:
-	if not has_pending_rewards():
+func claim_offline_rewards_bn(double_via_ad: bool = false, ad_reward_confirmed: bool = false) -> BigNumber:
+	if _claim_in_flight or not has_pending_rewards():
 		return BigNumber.zero()
+	_claim_in_flight = true
 
 	var tx_id: String = str(pending_summary.get("session_tx_id", ""))
 	if tx_id.is_empty() or _claimed_session_ids.has(tx_id):
 		pending_summary["claimed"] = true
+		_claim_in_flight = false
 		return BigNumber.zero()
 
+	var apply_double: bool = double_via_ad and ad_reward_confirmed
 	var base_bn: BigNumber = BigNumber.from_variant(pending_summary.get("estimated_coins_bn", pending_summary.get("estimated_coins", 0)))
-	var payout_bn: BigNumber = base_bn.mul_float(2.0) if double_via_ad else base_bn
+	var payout_bn: BigNumber = base_bn.mul_float(2.0) if apply_double else base_bn
+
+	if payout_bn.is_positive():
+		var econ: Node = _get_autoload("EconomyManager")
+		if econ == null or not econ.has_method("add_currency_bn"):
+			_claim_in_flight = false
+			return BigNumber.zero()
+		if not bool(econ.call("add_currency_bn", "coins", payout_bn, "offline_reward", tx_id)):
+			_claim_in_flight = false
+			return BigNumber.zero()
 
 	_register_claimed_session(tx_id)
 	pending_summary["claimed"] = true
 	record_activity(int(pending_summary.get("to_unix", int(Time.get_unix_time_from_system()))))
-
-	if payout_bn.is_positive():
-		var econ: Node = _get_autoload("EconomyManager")
-		if econ != null and econ.has_method("add_currency_bn"):
-			if not bool(econ.call("add_currency_bn", "coins", payout_bn, "offline_reward", tx_id)):
-				return BigNumber.zero()
+	_claim_in_flight = false
 
 	var gm: Node = _get_autoload("GameManager")
 	if gm != null and gm.has_method("save_current_state") and bool(gm.get("is_initialized")):
 		gm.call("save_current_state")
 
-	offline_rewards_claimed.emit(payout_bn.to_int_clamped(), double_via_ad, tx_id)
+	offline_rewards_claimed.emit(payout_bn.to_int_clamped(), apply_double, tx_id)
 	return payout_bn
 
 
@@ -158,6 +175,7 @@ func export_save_data() -> Dictionary:
 		"last_active_unix": last_active_unix,
 		"last_save_unix": last_save_unix,
 		"claimed_session_ids": _claimed_order.duplicate(),
+		"pending_summary": pending_summary.duplicate(true) if has_pending_rewards() else {},
 	}
 
 
@@ -175,6 +193,11 @@ func load_from_save(save_data: Dictionary) -> void:
 		if ids is Array:
 			for s: Variant in (ids as Array):
 				_register_claimed_session(str(s))
+		var saved_pending: Variant = d.get("pending_summary", {})
+		if saved_pending is Dictionary and not (saved_pending as Dictionary).is_empty():
+			var p_tx: String = str((saved_pending as Dictionary).get("session_tx_id", ""))
+			if not p_tx.is_empty() and not _claimed_session_ids.has(p_tx) and bool((saved_pending as Dictionary).get("eligible", false)) and not bool((saved_pending as Dictionary).get("claimed", false)):
+				pending_summary = (saved_pending as Dictionary).duplicate(true)
 	else:
 		last_active_unix = 0
 		last_save_unix = 0

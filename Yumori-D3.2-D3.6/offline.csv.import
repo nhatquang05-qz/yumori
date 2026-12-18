@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ctbbgu884b12d"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/offline.away.translation", "res://Yumori-D3.2-D3.6/offline.base.translation", "res://Yumori-D3.2-D3.6/offline.optional.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/offline.csv"
+dest_files=["res://Yumori-D3.2-D3.6/offline.away.translation", "res://Yumori-D3.2-D3.6/offline.base.translation", "res://Yumori-D3.2-D3.6/offline.optional.translation"]
+
+[params]
+
+compress=true
+delimiter=0

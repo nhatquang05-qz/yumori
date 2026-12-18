@@ -546,6 +546,22 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Built unified warm paper audio frame with `Tắt tất cả` + `Yên tĩnh` (with backup/restore & manual-edit exit semantics), 5 Yumori-themed `0..100` (`step = 1`) sliders with `−`/`+` buttons (`>= 48` UI units, live bus update, debounced/drag-end/close/background commit, zero HUD rebuild or click spam), and collapsible `Âm thanh nâng cao` preserving open state & scroll.
 - **Targeted Verification:** Verified headless in Godot 4.4.1 (`verify_d2_7_audio_settings.gd` + `tests/test_ui_integration.gd`). Physical Android device audio/touch QA has not been run yet.
 
+## Phase D3.2–D3.6 — A2 Economy Balance, Expansion Gating & Offline Progression — Completed (2026-12-18)
+
+- **Save Preservation & Rule-Set Versioning (`data/d3_balance_override.json`, `save_manager.gd`, `game_manager.gd`, `gameplay_balance.gd`):**
+  - Separated `meta.balance_version` (`"D3-v1"` for new saves, `"legacy"` for pre-D3 saves without the key) from `save_version`. Applied active balance overrides across `EconomyManager`, `BuildingManager`, `ResortProgressionManager`, `StaffManager`, and `OfflineProgressManager` before state load/offline/HUD without mutating shared caches or altering legacy high-level saves.
+- **D3.2 Buildings & Formulas (`building_data.gd`, `building_manager.gd`, `economy_manager.gd`):**
+  - Merged D3 facility fields (`base_income_per_sec`, `base_revenue`, `construction_cost`, `upgrade_base_cost`, `income_growth = 1.0721523584`, `cost_growth = 1.14`, `unlock_resort_level`, `required_guests_served`, `required_zone`) per `building_id` while leaving `watermill` untouched as a non-revenue landmark. Starting 7 facilities yield `89.5 xu/s`; all 17 revenue facilities at L1/staff L1 yield `787.5 xu/s`.
+- **D3.3 Staff & Hearts (`staff_manager.gd`, `economy_manager.gd`, `yumori_ui/hud.gd`):**
+  - Applied D3 staff table (`45 * 1.21^(L-1)` hearts, 19 upgrades = `7,800` hearts, `2.5%/lvl` up to `47.5%`, `speed_bonus = 0.0`, real `BigNumber` balance check on spend) and capped `satisfaction_for` variable coin term at `0.5` via `BigNumber` comparison (`<= 2.5` hearts/visit). Marked `watermill` staff clearly as non-revenue on Page 2.
+- **D3.4 Offline (`offline_progress_manager.gd`):**
+  - Applied D3 offline config (`min = 60 s`, `max = 28,800 s`, `25%` efficiency), persisted unclaimed `pending_summary` across reload, guarded `evaluate_offline_progress` against wiping pending rewards, required `ad_reward_confirmed` for 2x, and validated credit before marking claimed.
+- **D3.5 Zone/Branch Gating & HUD (`building_manager.gd`, `resort_progression_manager.gd`, `ui_integration_api.gd`, `yumori_ui/hud.gd`):**
+  - Default-unlocked `zone_east` in D3, applied `zone_northwest` (Lv3, 52 served, 5,500 xu) and `zone_northeast` (Lv12, 710 served, 75,000 xu) without blocking starter `private_bath`/`watermill`, enforced level/served/zone/coins in `can_construct` & `start_construction`, surfaced Vietnamese blocker reasons + direct `"Khu vực"` / `"Tới trang Mở khu"` links to Page 9.
+- **D3.6 Verification:**
+  - Targeted unit/boundary suite (`verify_d3_balance.gd`): **47 / 47 PASS (`fails=0`)** across pricing (`450`, x10 `8701.783`, L100 `193.5m`, L1000 `317.1e57`), MAX boundary, offline (`59s=0`, `60s=1342.5`, `1h=80550`, `8h/12h=644400`), staff `7800` hearts & `2.5` hearts cap, gating boundaries, `787.5 xu/s`, and legacy save preservation.
+  - 180 s A2 headless telemetry (`--fixed-fps 10`, D3-v1): `33` visits served, `Lv.4`, `5,310` guest coins, `16,163` passive coins, `21,883.5` total coins, `34.67` hearts, `massage_house` ready at `110.6 s`; logged `5` stuck recoveries including `2` `no_progress` near `(-6.31, 0, 0.50)` / `(-6.19, 0, 0.50)` for future pathing polish. Physical Android QA has not been run yet.
+
 ## Next Steps
 
-Proceed to physical Android device audio/touch/performance QA and remaining Phase D tasks upon user approval.
+Address the logged `no_progress` pathing spot near `(-6.25, 0, 0.50)` in a dedicated navigation pass and execute physical Android device QA.

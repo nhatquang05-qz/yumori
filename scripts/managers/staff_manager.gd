@@ -12,13 +12,20 @@ signal staff_unlocked(staff_id: String)
 const STAFF_CONFIG_PATH: String = "res://data/staff.json"
 
 var balance: GameplayBalance = GameplayBalance.new()
+var active_balance_version: String = GameplayBalance.BALANCE_VERSION_LEGACY
 var _staff: Dictionary = {}            # staff_id -> Dictionary
 var _by_service_point: Dictionary = {} # service_point_id -> staff_id
 
 
 func _ready() -> void:
-	balance.load_from_json()
+	balance.apply_balance_version(active_balance_version)
 	load_database()
+
+
+func apply_balance_version(version: String) -> void:
+	var norm: String = GameplayBalance.BALANCE_VERSION_D3 if version == GameplayBalance.BALANCE_VERSION_D3 else GameplayBalance.BALANCE_VERSION_LEGACY
+	active_balance_version = norm
+	balance.apply_balance_version(norm)
 
 
 func load_database(path: String = STAFF_CONFIG_PATH) -> bool:
@@ -146,7 +153,11 @@ func can_upgrade_staff(staff_id: String) -> bool:
 		return false
 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
 	var econ: Node = _get_autoload("EconomyManager")
-	return econ != null and bool(econ.call("can_afford", "hearts", cost))
+	if econ == null:
+		return false
+	if econ.has_method("can_afford_bn"):
+		return bool(econ.call("can_afford_bn", "hearts", BigNumber.from_int(cost)))
+	return bool(econ.call("can_afford", "hearts", cost))
 
 
 func upgrade_staff(staff_id: String) -> bool:
@@ -157,7 +168,12 @@ func upgrade_staff(staff_id: String) -> bool:
 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
 	var econ: Node = _get_autoload("EconomyManager")
 	var tx_id: String = "staff_upgrade:%s:L%d->L%d" % [staff_id, lvl, lvl + 1]
-	if not bool(econ.call("spend_currency", "hearts", cost, "upgrade_%s" % staff_id, tx_id)):
+	var paid: bool = false
+	if econ.has_method("spend_currency_bn"):
+		paid = bool(econ.call("spend_currency_bn", "hearts", BigNumber.from_int(cost), "upgrade_%s" % staff_id, tx_id))
+	else:
+		paid = bool(econ.call("spend_currency", "hearts", cost, "upgrade_%s" % staff_id, tx_id))
+	if not paid:
 		return false
 	d["level"] = lvl + 1
 	d["exp"] = 0

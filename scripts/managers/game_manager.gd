@@ -22,6 +22,7 @@ func initialize_app() -> void:
 		return
 
 	var save_data: Dictionary = SaveManager.load_game()
+	var bal_ver: String = SaveManager.get_balance_version_from_data(save_data)
 	var settings: Dictionary = save_data.get("settings", {})
 	var root: Window = get_tree().get_root()
 	var set_mgr: Node = root.get_node_or_null("SettingsManager")
@@ -35,6 +36,18 @@ func initialize_app() -> void:
 				set_mgr.call("apply_non_audio_preferences", settings["preferences"])
 			else:
 				set_mgr.call("apply_settings", settings["preferences"])
+
+	# Apply active balance rule-set (D3-v1 for new saves, legacy for existing saves) BEFORE loading state/offline/HUD!
+	for bal_mgr_name: String in [
+		"EconomyManager",
+		"BuildingManager",
+		"ResortProgressionManager",
+		"StaffManager",
+		"OfflineProgressManager",
+	]:
+		var bmgr: Node = root.get_node_or_null(bal_mgr_name)
+		if bmgr != null and bmgr.has_method("apply_balance_version"):
+			bmgr.call("apply_balance_version", bal_ver)
 
 	# Load core gameplay managers in strict dependency order
 	for mgr_name: String in [

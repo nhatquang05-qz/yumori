@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d3uyhg5mw5ivt"
+
+[deps]
+
+files=["res://Yumori-D3.2-D3.6/snapshots.seed.translation", "res://Yumori-D3.2-D3.6/snapshots.online.translation", "res://Yumori-D3.2-D3.6/snapshots.expansions.translation", "res://Yumori-D3.2-D3.6/snapshots.services.translation", "res://Yumori-D3.2-D3.6/snapshots.resort.translation", "res://Yumori-D3.2-D3.6/snapshots.idle.translation", "res://Yumori-D3.2-D3.6/snapshots.wallet.translation", "res://Yumori-D3.2-D3.6/snapshots.service.translation", "res://Yumori-D3.2-D3.6/snapshots.building.translation", "res://Yumori-D3.2-D3.6/snapshots.staff.translation", "res://Yumori-D3.2-D3.6/snapshots.hearts.translation", "res://Yumori-D3.2-D3.6/snapshots.offline.translation"]
+
+source_file="res://Yumori-D3.2-D3.6/snapshots.csv"
+dest_files=["res://Yumori-D3.2-D3.6/snapshots.seed.translation", "res://Yumori-D3.2-D3.6/snapshots.online.translation", "res://Yumori-D3.2-D3.6/snapshots.expansions.translation", "res://Yumori-D3.2-D3.6/snapshots.services.translation", "res://Yumori-D3.2-D3.6/snapshots.resort.translation", "res://Yumori-D3.2-D3.6/snapshots.idle.translation", "res://Yumori-D3.2-D3.6/snapshots.wallet.translation", "res://Yumori-D3.2-D3.6/snapshots.service.translation", "res://Yumori-D3.2-D3.6/snapshots.building.translation", "res://Yumori-D3.2-D3.6/snapshots.staff.translation", "res://Yumori-D3.2-D3.6/snapshots.hearts.translation", "res://Yumori-D3.2-D3.6/snapshots.offline.translation"]
+
+[params]
+
+compress=true
+delimiter=0
