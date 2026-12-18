@@ -61,10 +61,16 @@ func _process(delta: float) -> void:
 			if srmat != null:
 				srmat.albedo_color.a = sin(sp_phase * PI) * 0.52
 
+	var stale_seats: Array[int] = []
 	for seat_idx: int in _occupied_seats.keys():
 		var info: Dictionary = _occupied_seats[seat_idx]
-		var ripple: MeshInstance3D = info.get("ripple") as MeshInstance3D
-		if ripple != null and is_instance_valid(ripple):
+		var raw_anim: Variant = info.get("animal")
+		if raw_anim == null or not is_instance_valid(raw_anim):
+			stale_seats.append(seat_idx)
+			continue
+		var raw_ripple: Variant = info.get("ripple")
+		if raw_ripple != null and is_instance_valid(raw_ripple):
+			var ripple: MeshInstance3D = raw_ripple as MeshInstance3D
 			var phase: float = fposmod(_elapsed * 0.55 + float(seat_idx) * 0.27, 1.0)
 			var s: float = lerpf(0.60, 1.28, phase) # Bounded cleanly inside pool stone shore!
 			ripple.scale = Vector3(s, 1.0, s * 0.65)
@@ -72,10 +78,13 @@ func _process(delta: float) -> void:
 			if smat != null:
 				smat.albedo_color.a = sin(phase * PI) * 0.45
 		# Gentle relaxing buoyancy bob on the water surface (no squash/stretch!)
-		var anim_animal: HybridAnimal3D = info.get("animal") as HybridAnimal3D
-		if anim_animal != null and is_instance_valid(anim_animal) and bool(info.get("settled", false)):
+		var anim_animal: HybridAnimal3D = raw_anim as HybridAnimal3D
+		if anim_animal != null and bool(info.get("settled", false)):
 			var bp: Vector3 = info.get("base_pos", anim_animal.global_position)
 			anim_animal.global_position.y = bp.y + sin(_elapsed * 1.65 + float(seat_idx) * 1.1) * 0.022
+	for stale_idx: int in stale_seats:
+		var stale_gid: String = str(_occupied_seats[stale_idx].get("guest_id", ""))
+		leave_bath(stale_gid, null)
 
 
 func get_active_seat_limit() -> int:
@@ -129,17 +138,23 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 	}
 	_occupied_seats[seat_idx] = entry_dict
 
+	var animal_id: int = animal.get_instance_id()
 	var on_settled := func() -> void:
 		if not _occupied_seats.has(seat_idx) or _occupied_seats[seat_idx].get("guest_id", "") != guest_id:
 			return
-		if animal == null or not is_instance_valid(animal):
+		var obj: Object = instance_from_id(animal_id)
+		if obj == null or not is_instance_valid(obj):
+			leave_bath(guest_id, null)
 			return
-		animal.global_position = seat_pos
-		animal.set_state("bath", true)
-		animal.set_waterline_submersion(true, 0.29)
-		animal.show_status_badge("water", 1.8)
+		var settled_animal: HybridAnimal3D = obj as HybridAnimal3D
+		if settled_animal == null:
+			return
+		settled_animal.global_position = seat_pos
+		settled_animal.set_state("bath", true)
+		settled_animal.set_waterline_submersion(true, 0.29)
+		settled_animal.show_status_badge("water", 1.8)
 
-		if not animal.has_baked_bath_ripple():
+		if not settled_animal.has_baked_bath_ripple():
 			var ripple: MeshInstance3D = _create_ripple_ring()
 			add_child(ripple)
 			if concept_art:
@@ -157,6 +172,7 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 	if animal.global_position.distance_to(seat_pos) > 0.35 and is_inside_tree():
 		animal.set_state("walk")
 		var tw: Tween = create_tween()
+		entry_dict["tween"] = tw
 		tw.tween_property(animal, "global_position", seat_pos, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(on_settled)
 	else:
@@ -169,12 +185,15 @@ func leave_bath(guest_id: String, animal: HybridAnimal3D) -> Vector3:
 	_reserved_seats.erase(guest_id)
 	if seat_idx != -1 and _occupied_seats.has(seat_idx):
 		var info: Dictionary = _occupied_seats[seat_idx]
-		var ripple: MeshInstance3D = info.get("ripple") as MeshInstance3D
-		if ripple != null and is_instance_valid(ripple):
-			ripple.queue_free()
-		var collar: MeshInstance3D = info.get("collar") as MeshInstance3D
-		if collar != null and is_instance_valid(collar):
-			collar.queue_free()
+		var raw_tw: Variant = info.get("tween")
+		if raw_tw != null and is_instance_valid(raw_tw):
+			(raw_tw as Tween).kill()
+		var raw_ripple: Variant = info.get("ripple")
+		if raw_ripple != null and is_instance_valid(raw_ripple):
+			(raw_ripple as MeshInstance3D).queue_free()
+		var raw_collar: Variant = info.get("collar")
+		if raw_collar != null and is_instance_valid(raw_collar):
+			(raw_collar as MeshInstance3D).queue_free()
 		_occupied_seats.erase(seat_idx)
 
 	var exit_pos: Vector3 = entry_point.global_position if entry_point != null else (global_position + Vector3(0.0, 0.0, 3.6))

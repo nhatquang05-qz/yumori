@@ -144,8 +144,9 @@ func cancel_visit(visit_id: String) -> bool:
 			_return_to_shelf()
 	if idx < cup_sprites.size() and cup_sprites[idx] != null:
 		cup_sprites[idx].visible = false
-	var prev_anim: HybridAnimal3D = seat_records[idx]["animal"] as HybridAnimal3D
-	if prev_anim != null and is_instance_valid(prev_anim):
+	var raw_prev: Variant = seat_records[idx].get("animal")
+	var prev_anim: HybridAnimal3D = raw_prev as HybridAnimal3D if (raw_prev != null and is_instance_valid(raw_prev)) else null
+	if prev_anim != null:
 		if prev_anim.contact_shadow != null:
 			prev_anim.contact_shadow.visible = true
 		prev_anim.global_position.y = 0.0
@@ -179,10 +180,14 @@ func _process(delta: float) -> void:
 	for i: int in range(seat_records.size()):
 		var rec: Dictionary = seat_records[i]
 		if str(rec["state"]) == "DRINKING":
+			var raw_cur: Variant = rec.get("animal")
+			if raw_cur != null and not is_instance_valid(raw_cur):
+				cancel_visit(str(rec["visit_id"]))
+				continue
 			rec["drink_timer"] = float(rec["drink_timer"]) + dt
 			if float(rec["drink_timer"]) >= drink_duration_sec:
 				var vid: String = str(rec["visit_id"])
-				var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
+				var anim: HybridAnimal3D = raw_cur as HybridAnimal3D if (raw_cur != null and is_instance_valid(raw_cur)) else null
 				rec["state"] = "NEEDS_CLEAR"
 				rec["animal"] = null
 				if concept_art:
@@ -311,16 +316,20 @@ func _on_route_handed_over(ticket: String) -> void:
 	if kind == "SERVE" and seat_idx >= 0 and seat_idx < seat_records.size():
 		var rec: Dictionary = seat_records[seat_idx]
 		if str(rec["visit_id"]) == ticket and str(rec["state"]) == "ORDERED":
-			rec["state"] = "DRINKING"
-			rec["drink_timer"] = 0.0
-			var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
-			if anim != null and is_instance_valid(anim):
-				if not anim.set_state("drink" if concept_art else "eat", true) and not concept_art:
-					anim.set_state("sit", true)
-			if concept_art and is_instance_valid(anim) and anim.current_state == "drink":
-				cup_sprites[seat_idx].hide()
-			_log("TEA_SERVED ticket=%s seat=%d (guest drinking)" % [ticket, seat_idx + 1])
-			tea_served.emit(ticket, seat_idx)
+			var raw_anim: Variant = rec.get("animal")
+			if raw_anim != null and not is_instance_valid(raw_anim):
+				cancel_visit(ticket)
+			else:
+				rec["state"] = "DRINKING"
+				rec["drink_timer"] = 0.0
+				var anim: HybridAnimal3D = raw_anim as HybridAnimal3D if raw_anim != null else null
+				if anim != null and is_instance_valid(anim):
+					if not anim.set_state("drink" if concept_art else "eat", true) and not concept_art:
+						anim.set_state("sit", true)
+				if concept_art and anim != null and is_instance_valid(anim) and anim.current_state == "drink":
+					cup_sprites[seat_idx].hide()
+				_log("TEA_SERVED ticket=%s seat=%d (guest drinking)" % [ticket, seat_idx + 1])
+				tea_served.emit(ticket, seat_idx)
 	elif kind == "CLEAR" and seat_idx >= 0 and seat_idx < seat_records.size():
 		var expected := str(seat_records[seat_idx]["visit_id"]) + "#clear"
 		if expected != ticket or seat_records[seat_idx]["state"] != "NEEDS_CLEAR":

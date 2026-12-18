@@ -1,0 +1,4176 @@
+{
+	"art_direction": "Concept A2",
+	"defaults": {
+		"base_pixel_size": 0.0064,
+		"facing_right": true,
+		"foot_margin_px": 15,
+		"frame_count": 4,
+		"frame_height": 256,
+		"frame_width": 256
+	},
+	"species": {
+		"arctic_fox": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_arctic_fox_walk.png"
+				}
+			},
+			"display_name": "Yuki",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A5",
+			"rarity": "epic",
+			"render_scale": 1.02,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.86,
+					0.02
+				]
+			},
+			"species_id": "arctic_fox",
+			"species_label": "Arctic Fox"
+		},
+		"bear": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 1
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_bear_walk.png"
+				}
+			},
+			"display_name": "Kuma",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "uncommon",
+			"render_scale": 1.12,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 1,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.82,
+					0.02
+				]
+			},
+			"species_id": "bear",
+			"species_label": "Brown Bear"
+		},
+		"capybara": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_capybara_walk.png"
+				}
+			},
+			"display_name": "Yumori-san",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": false,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "rare",
+			"render_scale": 1.08,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.68,
+					0.02
+				]
+			},
+			"species_id": "capybara",
+			"species_label": "Capybara"
+		},
+		"cat": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_cat_walk.png"
+				}
+			},
+			"display_name": "Mikan",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "common",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.9,
+					0.02
+				]
+			},
+			"species_id": "cat",
+			"species_label": "Cat"
+		},
+		"deer": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_deer_walk.png"
+				}
+			},
+			"display_name": "Shika",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A4",
+			"rarity": "rare",
+			"render_scale": 1.06,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.84,
+					0.02
+				]
+			},
+			"species_id": "deer",
+			"species_label": "Sika Deer"
+		},
+		"duck": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_duck_walk.png"
+				}
+			},
+			"display_name": "Yuzu",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A2",
+			"rarity": "common",
+			"render_scale": 0.95,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.89,
+					0.02
+				]
+			},
+			"species_id": "duck",
+			"species_label": "Duck"
+		},
+		"fox": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_fox_walk.png"
+				}
+			},
+			"display_name": "Kitsune",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A3",
+			"rarity": "uncommon",
+			"render_scale": 1.02,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.86,
+					0.02
+				]
+			},
+			"species_id": "fox",
+			"species_label": "Red Fox"
+		},
+		"hamster": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hamster_walk.png"
+				}
+			},
+			"display_name": "Mochi",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A2",
+			"rarity": "common",
+			"render_scale": 0.92,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.9,
+					0.02
+				]
+			},
+			"species_id": "hamster",
+			"species_label": "Hamster"
+		},
+		"hedgehog": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_hedgehog_walk.png"
+				}
+			},
+			"display_name": "Haru",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A3",
+			"rarity": "uncommon",
+			"render_scale": 0.95,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.9,
+					0.02
+				]
+			},
+			"species_id": "hedgehog",
+			"species_label": "Hedgehog"
+		},
+		"koala": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_koala_walk.png"
+				}
+			},
+			"display_name": "Nemu",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A4",
+			"rarity": "rare",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.87,
+					0.02
+				]
+			},
+			"species_id": "koala",
+			"species_label": "Koala"
+		},
+		"lop_rabbit": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_lop_rabbit_walk.png"
+				}
+			},
+			"display_name": "Komugi",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A6",
+			"rarity": "epic",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.88,
+					0.02
+				]
+			},
+			"species_id": "lop_rabbit",
+			"species_label": "Lop-Eared Rabbit"
+		},
+		"otter": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_otter_walk.png"
+				}
+			},
+			"display_name": "Kawa",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": false,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "uncommon",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.78,
+					0.02
+				]
+			},
+			"species_id": "otter",
+			"species_label": "River Otter"
+		},
+		"panda": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_panda_walk.png"
+				}
+			},
+			"display_name": "Take",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A4",
+			"rarity": "rare",
+			"render_scale": 1.12,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.82,
+					0.02
+				]
+			},
+			"species_id": "panda",
+			"species_label": "Giant Panda"
+		},
+		"penguin": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_penguin_walk.png"
+				}
+			},
+			"display_name": "Sora",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A5",
+			"rarity": "epic",
+			"render_scale": 0.98,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.88,
+					0.02
+				]
+			},
+			"species_id": "penguin",
+			"species_label": "Penguin"
+		},
+		"polar_bear": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_polar_bear_walk.png"
+				}
+			},
+			"display_name": "Shiro",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A6",
+			"rarity": "epic",
+			"render_scale": 1.15,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.8,
+					0.02
+				]
+			},
+			"species_id": "polar_bear",
+			"species_label": "Polar Bear"
+		},
+		"rabbit": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_rabbit_walk.png"
+				}
+			},
+			"display_name": "Usagi",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": false,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "common",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.74,
+					0.02
+				]
+			},
+			"species_id": "rabbit",
+			"species_label": "Rabbit"
+		},
+		"red_panda": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_red_panda_walk.png"
+				}
+			},
+			"display_name": "Aka",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A3",
+			"rarity": "rare",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.87,
+					0.02
+				]
+			},
+			"species_id": "red_panda",
+			"species_label": "Red Panda"
+		},
+		"shiba": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 1
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_shiba_walk.png"
+				}
+			},
+			"display_name": "Hachi",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "common",
+			"render_scale": 1.0,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 1,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.89,
+					0.02
+				]
+			},
+			"species_id": "shiba",
+			"species_label": "Shiba Inu"
+		},
+		"squirrel": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_squirrel_walk.png"
+				}
+			},
+			"display_name": "Kuri",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": true,
+			"phase": "A2",
+			"rarity": "common",
+			"render_scale": 0.95,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.88,
+					0.02
+				]
+			},
+			"species_id": "squirrel",
+			"species_label": "Squirrel"
+		},
+		"tanuki": {
+			"animations": {
+				"bath": {
+					"animation_id": "bath",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_bath.png"
+				},
+				"drink": {
+					"animation_id": "drink",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_drink.png"
+				},
+				"eat": {
+					"animation_id": "eat",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_eat.png"
+				},
+				"happy": {
+					"animation_id": "happy",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 5.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_happy.png"
+				},
+				"idle": {
+					"animation_id": "idle",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_idle.png"
+				},
+				"massage": {
+					"animation_id": "massage",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_massage.png"
+				},
+				"receive": {
+					"animation_id": "receive",
+					"events": {
+						"ticket_handover_frame": 2
+					},
+					"foot_margin_px": 15,
+					"fps": 4.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": false,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_receive.png"
+				},
+				"sit": {
+					"animation_id": "sit",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 2.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_sit.png"
+				},
+				"sleep": {
+					"animation_id": "sleep",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 1.5,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_sleep.png"
+				},
+				"walk": {
+					"animation_id": "walk",
+					"events": {
+
+					},
+					"foot_margin_px": 15,
+					"fps": 7.0,
+					"frame_count": 4,
+					"frame_height": 256,
+					"frame_width": 256,
+					"loop": true,
+					"pivot": [
+						128,
+						241
+					],
+					"texture_path": "res://assets/concept_a/animals/chr_tanuki_walk.png"
+				}
+			},
+			"display_name": "Ponta",
+			"facing_right": true,
+			"foot_margin_px": 15,
+			"has_baked_bath_ripple": true,
+			"has_baked_happy_shadow": false,
+			"phase": "A1",
+			"rarity": "legendary",
+			"render_scale": 1.04,
+			"service_anchors": {
+				"massage_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"reception_ticket_frame": 2,
+				"sleep_offset": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"tub_global_adjust": [
+					0.0,
+					0.24,
+					-0.1
+				],
+				"tub_offset": [
+					0.0,
+					0.88,
+					0.02
+				]
+			},
+			"species_id": "tanuki",
+			"species_label": "Tanuki"
+		}
+	},
+	"species_order": [
+		"capybara",
+		"rabbit",
+		"otter",
+		"shiba",
+		"cat",
+		"bear",
+		"tanuki",
+		"hamster",
+		"duck",
+		"squirrel",
+		"hedgehog",
+		"fox",
+		"red_panda",
+		"panda",
+		"koala",
+		"deer",
+		"penguin",
+		"arctic_fox",
+		"polar_bear",
+		"lop_rabbit"
+	],
+	"version": 1
+}

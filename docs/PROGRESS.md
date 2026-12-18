@@ -412,6 +412,35 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Matched Before/After GPU OpenGL Screenshots (`docs/a2/screenshots/polish2/`):** `before_01..04_*.png` vs `after_01..08_*.png` covering Smart Quick Upgrade bar, rebuilt container modals & corrected icons, completed Riverside Ramen #2 / Village Souvenirs #1 / Shrine Charms #2 / Koi Garden Tea #2 / Forest Spa #2, fine-tuned Bamboo Tub alignment, and open South-East Exit Plaza.
 - **Remaining Limitations:** Physical Android device QA not executed on this desktop workstation; `ffmpeg` is not installed locally; remaining 13 Concept A2 animal sheets and licensed audio files await external delivery.
 
+## Phase A7: Complete Guest Animation Integration & Quality Assurance (A7.1 → A7.7) — Completed (2026-12-18)
+
+### 1. Asset Inventory, Technical & Visual QA (`docs/a7/ASSET_INVENTORY.md`, `docs/a7/COVERAGE.csv`, `docs/a7/ARTWORK_FIX_REQUESTS.md`)
+- Audited all **20 official guest species × 10 required animations = 200 sprite sheets / 800 frames** (`1024×256` RGBA, 4 × `256×256`) in `assets/concept_a/animals/` (8 staff sheets preserved cleanly in separate namespace; 0 stray files; 0 duplicate SHA-256 sheets).
+- Verified `chr_capybara_happy.png` is approved A1.1–A1.3-v2 (`SHA256 = 7a8da57017b1b1d228589ebea3b5da36ee527b9a25e34697e92fece2beef6a36`, clean 2 arms + 2 legs).
+- Generated & visually inspected 5 full-roster contact sheets (`docs/a7/screenshots/contact_sheets/cs_01..05_*.png`).
+- **A7.3 Technical Fix:** Fixed `assets/concept_a/animals/chr_deer_idle.png` frame 3 (removed 146 disconnected floating speck pixels and recentered `dx = -28 px`, cutting `cx_span` from `28.4 px` to `1.1 px`), re-imported cleanly, and verified `200/200 VALID`, `flagged = 0`. Logged 0 blocking art defects and 2 non-blocking LOW/INFO artist notes in `docs/a7/ARTWORK_FIX_REQUESTS.md`.
+
+### 2. Unified Guest Animation Manifest & Shared Cache (`data/guest_animation_manifest.json`, `scripts/systems/guest_animation_manifest.gd`)
+- Centralized all 20 species × 10 actions (paths, frame size, FPS, loop flags, pivot margin, scale, facing, baked ripple/shadow flags, per-species service anchors, and `ticket_handover_frame = 2`) into `data/guest_animation_manifest.json` + `GuestAnimationManifest`.
+- Implemented static process-wide `Texture2D` & `SpriteFrames` caching so guests of the same species share a single `SpriteFrames` reference (`cached_sprite_frames = 20`, `cache_builds = 20`, `cache_hits = 76`, `+0.5 MB` RAM delta from 4 → 14 guests).
+- Wired `HybridAnimal3D`, `GuestSpawner3D`, and `ConceptSlice` directly to `GuestAnimationManifest`; added `cancel_one_shot()` cleanup in `HybridAnimal3D._exit_tree()`.
+
+### 3. Standalone Godot Animation Inspector (`tools/animation_inspector/animation_inspector.tscn`, `animation_inspector.gd`)
+- Built an independent Godot 4 inspector scene with 20-species & 10-animation dropdowns, Play/Pause, Prev/Next Frame, Frame Index, Speed slider, Loop toggle, Zoom `+/-`, Pivot/BBox/Ground overlays, Light/Dark/Checkerboard background, Texture Path & Coverage status, **9 real Concept A2 Service Preview modes**, live calibration controls (Pos X/Y/Z, Scale, Pivot, Flip H, Depth Z, Occlusion), and `Export Calibration JSON`.
+
+### 4. Complete Gameplay Integration & Despawn Safety (`scripts/a2/concept_slice.gd`, `scripts/master_world/main_onsen_pool_3d.gd`, `walkable_tea_pavilion_3d.gd`, `walkable_ramen_kitchen_3d.gd`)
+- Wired Souvenir Shop (`souvenir_shop`, `souvenir_shop_2`) purchase completion to play `receive` (once) → `happy` (once) while keeping revenue strictly once on completion and safe on cancel/despawn.
+- Fixed 3 mid-service guest-despawn freed-object bugs uncovered by A7.7 testing across `MainOnsenPool3D` (`_process` cast + tween callback `instance_from_id` + tween cleanup), `WalkableTeaPavilion3D`, and `WalkableRamenKitchen3D` → `0 B` stderr on mid-service despawn.
+
+### 5. Verification, Benchmarks & Reports (`tests/test_a7_guest_animation_qa.gd`, `docs/a7/`)
+- **Permanent A7 QA Suite (`tests/test_a7_guest_animation_qa.gd`):** **740 / 740 checks PASS (`0 B` stderr)** covering 20 species, 200 sheets, 800 frames, shared cache identity, Animation Inspector smoke + JSON export, all 18 facilities, Souvenir `receive→happy`, cancel/despawn safety, save/load & collection compatibility, and density benchmarks:
+  - `LOW (4)`: `2.030 ms/frame`, `mem = 406.4→406.4 MB`, `wip = 0`, `inv_errs = 0`
+  - `NORMAL (8)`: `2.796 ms/frame`, `mem = 406.6→406.6 MB`, `wip = 0`, `inv_errs = 0`
+  - `HIGH (14)`: `4.160 ms/frame`, `mem = 406.8→406.9 MB`, `wip = 0`, `inv_errs = 0`
+- **Full Regression Suite:** **41 / 41 PASS (`FAIL = 0`)** (`test_simulation_stress.gd`: `wip=0`, `despawns=0`; `test_guest_distribution_and_polish.gd`: `visited=12/12`, `wip=0`; `test_quick_upgrade_and_completion.gd`: `departed=5`, `distinct=16`, `despawns=0`; `verify_a2_balance.gd`: PASS).
+- **Desktop GPU Visual QA (OpenGL 3.3.0 Compatibility):** Real 9:16 F5 GPU boot (`720×1280`, 180 frames) exited `0` with `0 B` stderr; inspected 6 live GPU captures (`docs/a7/screenshots/01..06_*.png`) across `1280×720` Inspector, `20:9` (`720×1600`), and `9:16` (`720×1280`).
+- **Remaining Limitations:** Physical Android device QA not executed on this desktop workstation; licensed audio tracks still pending external delivery.
+
 ## Next Steps
 
-Deliver remaining Concept A2 animal sheets (13 species) and licensed audio assets, then perform physical Android device touch/performance QA.
+Deliver licensed audio assets, perform physical Android device touch/performance QA, and proceed to Phase B when approved.

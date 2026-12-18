@@ -271,7 +271,9 @@ func _is_concept_species_unlocked(species_id: String) -> bool:
 
 func _get_unlocked_concept_guests() -> Array[String]:
 	var pool: Array[String] = []
-	for sp_id: String in CONCEPT_GUESTS:
+	var manifest_ids: Array[String] = GuestAnimationManifest.get_all_species_ids()
+	var source_ids: Array[String] = manifest_ids if not manifest_ids.is_empty() else CONCEPT_GUESTS
+	for sp_id: String in source_ids:
 		if _is_concept_species_unlocked(sp_id):
 			pool.append(sp_id)
 	if pool.is_empty():

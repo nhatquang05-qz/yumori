@@ -1428,10 +1428,11 @@ func _update_tub_bather_bob() -> void:
 
 
 func get_tub_soak_world_position(building_id: String, species_id: String) -> Vector3:
-	## Computes species-aware immersion point strictly between TubBackAndWater (z=-0.16) and TubFrontRim (z=+0.20).
+	## Computes species-aware immersion point strictly between TubBackAndWater (z=-0.16) and TubFrontRim (z=+0.20)
+	## using the centralized GuestAnimationManifest calibration offsets.
 	var finfo: Dictionary = _facility_nodes.get(building_id, {}) as Dictionary
 	var vis: Node3D = finfo.get("built_vis", null) as Node3D
-	var local_off: Vector3 = _TUB_SPECIES_OFFSETS.get(species_id, Vector3(0.0, 0.76, 0.02)) as Vector3
+	var local_off: Vector3 = GuestAnimationManifest.get_tub_offset(species_id)
 	if vis != null and is_instance_valid(vis):
 		return vis.to_global(local_off + Vector3(0,0.24,-0.10))
 	return finfo.get("soak_pos", Vector3.ZERO) as Vector3
@@ -2232,7 +2233,14 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_award_economy_revenue(sid, vid, pos_v)
 		if facility_registry != null and not bid.is_empty():
 			facility_registry.mark_service_completed(bid, guest_id)
-		_play_happy_then_advance(guest_id, ftype, bid)
+		# Souvenir handover: play 'receive' once upon purchase completion (never before!), then 'happy' once!
+		if ftype == "souvenir" and ctrl != null and is_instance_valid(ctrl) and animal != null and is_instance_valid(animal) and animal.sprite_3d != null and animal.sprite_3d.sprite_frames != null and animal.sprite_3d.sprite_frames.has_animation(&"receive"):
+			ctrl.stop_lifecycle()
+			animal.play_once_then("receive", func() -> void:
+				_play_happy_then_advance(guest_id, ftype, bid)
+			)
+		else:
+			_play_happy_then_advance(guest_id, ftype, bid)
 		return
 
 	# Completed a scenic / rest point -> ready to depart cleanly!

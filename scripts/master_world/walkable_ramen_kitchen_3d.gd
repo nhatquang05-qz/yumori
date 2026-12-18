@@ -194,10 +194,14 @@ func _process(delta: float) -> void:
 	for i: int in range(seat_records.size()):
 		var rec: Dictionary = seat_records[i]
 		if str(rec["state"]) == "EATING":
+			var raw_cur: Variant = rec.get("animal")
+			if raw_cur != null and not is_instance_valid(raw_cur):
+				cancel_visit(str(rec["visit_id"]))
+				continue
 			rec["eat_timer"] = float(rec["eat_timer"]) + dt
 			if float(rec["eat_timer"]) >= eat_duration_sec:
 				var vid: String = str(rec["visit_id"])
-				var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
+				var anim: HybridAnimal3D = raw_cur as HybridAnimal3D if (raw_cur != null and is_instance_valid(raw_cur)) else null
 				rec["state"] = "NEEDS_CLEAR"
 				rec["animal"] = null
 				# Award revenue strictly ONCE on genuine completion via EconomyManager!
@@ -316,18 +320,22 @@ func _on_route_handed_over(ticket: String) -> void:
 	if kind == "COOK" and seat_idx >= 0 and seat_idx < seat_records.size():
 		var rec: Dictionary = seat_records[seat_idx]
 		if str(rec["visit_id"]) == ticket and str(rec["state"]) == "ORDERED":
-			# Place ramen bowl strictly on tabletop anchor & ONLY NOW start guest eating!
-			if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-				seat_bowl_sprites[seat_idx].visible = true
-			rec["state"] = "EATING"
-			rec["eat_timer"] = 0.0
-			var anim: HybridAnimal3D = rec["animal"] as HybridAnimal3D
-			if anim != null and is_instance_valid(anim):
-				if not anim.set_state("eat", true):
-					anim.set_state("sit", true)
-			if concept_art and is_instance_valid(anim) and anim.current_state == "eat":
-				seat_bowl_sprites[seat_idx].hide()
-				kitchen_root.get_node("Stool_%d" % (seat_idx + 1)).hide()
+			var raw_anim: Variant = rec.get("animal")
+			if raw_anim != null and not is_instance_valid(raw_anim):
+				cancel_visit(ticket)
+			else:
+				# Place ramen bowl strictly on tabletop anchor & ONLY NOW start guest eating!
+				if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
+					seat_bowl_sprites[seat_idx].visible = true
+				rec["state"] = "EATING"
+				rec["eat_timer"] = 0.0
+				var anim: HybridAnimal3D = raw_anim as HybridAnimal3D if raw_anim != null else null
+				if anim != null and is_instance_valid(anim):
+					if not anim.set_state("eat", true):
+						anim.set_state("sit", true)
+				if concept_art and anim != null and is_instance_valid(anim) and anim.current_state == "eat":
+					seat_bowl_sprites[seat_idx].hide()
+					kitchen_root.get_node("Stool_%d" % (seat_idx + 1)).hide()
 			_log("DELIVERED ticket=%s seat=%d (guest starts eating; 0 Coins yet)" % [ticket, seat_idx + 1])
 			dish_delivered.emit(ticket, seat_idx)
 	elif kind == "CLEAR" and seat_idx >= 0 and seat_idx < seat_records.size():

@@ -10,16 +10,6 @@ signal state_changed(species_id: String, new_state: String)
 const DEFAULT_PIXEL_SIZE: float = 0.011
 const WATERLINE_SHADER_PATH: String = "res://shaders/master_world/animal_waterline.gdshader"
 const UI_ICON_DIR: String = "res://yumori_ui/art/"
-const RECEIVE_TICKET_FRAMES: Dictionary = {"shiba": 1, "bear": 1}
-const BAKED_BATH_RIPPLE_SPECIES: PackedStringArray = [
-	"shiba", "cat", "bear", "tanuki",
-	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
-	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
-]
-const BAKED_HAPPY_SHADOW_SPECIES: PackedStringArray = [
-	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
-	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
-]
 
 @export var move_speed_3d: float = 2.4
 @export var arrival_distance: float = 0.45
@@ -58,6 +48,10 @@ static var _shared_shadow_material: StandardMaterial3D = null
 func _ready() -> void:
 	_rng.randomize()
 	_setup_contact_shadow()
+
+
+func _exit_tree() -> void:
+	cancel_one_shot()
 
 
 func configure(
@@ -114,54 +108,17 @@ func configure(
 
 
 ## Staff and supported visitors share the normal HybridAnimal3D state and foot-anchor API.
-## Loads all 10 guest animations (walk, idle, sit, sleep, massage, receive, happy, eat, drink, bath)
-## plus staff actions and preserves fallback cues (rest, relax, greet, browse).
+## Loads shared SpriteFrames and metadata from GuestAnimationManifest (zero per-guest SpriteFrames duplication).
 func _configure_concept_frames() -> bool:
-	var frames := SpriteFrames.new()
-	frames.remove_animation(&"default")
 	_fps_overrides.clear()
-	_foot_margins.clear()
-	var speeds := {"walk": 7.0, "serve": 7.0, "idle": 1.5, "sit": 2.0, "sleep": 1.5, "massage": 2.0, "receive": 4.0, "happy": 5.0}
-	for action: String in ["walk", "idle", "sit", "sleep", "massage", "receive", "happy", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
-		var path := "animals/chr_%s_%s" % [species_id, action]
-		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
-			continue
-		var sheet := ConceptArt.texture(path)
-		frames.add_animation(action)
-		frames.set_animation_speed(action, float(speeds.get(action, 4.0)))
-		frames.set_animation_loop(action, action not in ["happy", "receive"])
-		_foot_margins[action] = 15
-		for index in range(4):
-			var cell := AtlasTexture.new()
-			cell.atlas = sheet
-			cell.region = Rect2(index * 256, 0, 256, 256)
-			cell.filter_clip = true
-			frames.add_frame(action, cell)
-	if not frames.has_animation(&"walk"):
+	var frames: SpriteFrames = GuestAnimationManifest.get_or_build_sprite_frames(species_id)
+	if frames == null or not frames.has_animation(&"walk"):
 		return false
-	if not frames.has_animation(&"idle"):
-		frames.add_animation(&"idle")
-		frames.set_animation_speed(&"idle", 1.5)
-		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
-	else:
-		frames.set_animation_speed(&"idle", 1.5)
-		# Preserve fallback cues built from idle poses for any state/species lacking dedicated sheets.
-		var cues := {"rest": [0, 1, 1, 1, 2, 2, 1, 1], "relax": [0, 1, 2, 1, 1, 1], "greet": [0, 1, 2, 2, 3, 0], "browse": [0, 2, 2, 3, 0, 1, 0]}
-		for cue: String in cues:
-			if frames.has_animation(cue):
-				continue
-			frames.add_animation(cue)
-			frames.set_animation_speed(cue, 1.6 if cue == "rest" else 2.6)
-			_foot_margins[cue] = 15
-			for pose in cues[cue]:
-				frames.add_frame(cue, frames.get_frame_texture(&"idle", pose))
-		var stance := frames.get_frame_texture(&"idle", 0)
-		for hold in 4:
-			frames.add_frame(&"idle", stance)
-	_foot_margins["idle"] = 15
-	var sc: float = clampf(species_data.size_scale, 0.85, 1.18) if species_data != null else 1.0
+	_foot_margins = GuestAnimationManifest.get_foot_margins(species_id)
+	var fallback_scale: float = species_data.size_scale if species_data != null else 1.0
+	var sc: float = GuestAnimationManifest.get_render_scale(species_id, fallback_scale)
 	sprite_3d.sprite_frames = frames
-	sprite_3d.pixel_size = 0.0064 * sc
+	sprite_3d.pixel_size = GuestAnimationManifest.get_base_pixel_size() * sc
 	sprite_3d.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite_3d.alpha_scissor_threshold = 0.35
@@ -173,11 +130,11 @@ func _configure_concept_frames() -> bool:
 
 
 func get_receive_ticket_frame() -> int:
-	return int(RECEIVE_TICKET_FRAMES.get(species_id, 2))
+	return GuestAnimationManifest.get_receive_ticket_frame(species_id)
 
 
 func has_baked_bath_ripple() -> bool:
-	return concept_art and BAKED_BATH_RIPPLE_SPECIES.has(species_id)
+	return concept_art and GuestAnimationManifest.has_baked_bath_ripple(species_id)
 
 
 func cancel_one_shot() -> void:
@@ -219,7 +176,7 @@ func play_once_then(anim_name: String, on_done: Callable, on_frame_cb: Callable 
 	if is_inside_tree():
 		var t: SceneTreeTimer = get_tree().create_timer(max_wait)
 		t.timeout.connect(func() -> void:
-			if tok == _one_shot_token and _one_shot_anim == StringName(normalized):
+			if is_instance_valid(self) and is_inside_tree() and tok == _one_shot_token and _one_shot_anim == StringName(normalized):
 				_finish_one_shot()
 		)
 	return true
@@ -269,7 +226,7 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 	if contact_shadow != null and not is_submerged_in_bath and normalized != "bath":
 		var hide_shadow: bool = concept_art and (
 			normalized in ["sleep", "massage"]
-			or (normalized == "happy" and BAKED_HAPPY_SHADOW_SPECIES.has(species_id))
+			or (normalized == "happy" and GuestAnimationManifest.has_baked_happy_shadow(species_id))
 		)
 		contact_shadow.visible = not hide_shadow
 	if is_submerged_in_bath:

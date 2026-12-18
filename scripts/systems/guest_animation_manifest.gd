@@ -1,0 +1,282 @@
+class_name GuestAnimationManifest
+extends RefCounted
+
+## Phase A7.4 — Unified Guest Animation Manifest & Shared Resource Cache.
+## Single authoritative source of truth for all 20 official Yumori guest species x 10 animations:
+##  - Loads metadata once from res://data/guest_animation_manifest.json
+##  - Caches Texture2D and SpriteFrames per species (shared across all concurrent guests!)
+##  - Exposes per-species render_scale, foot_margin_px, tub_offset, ticket_frame, ripple/shadow flags,
+##    and validates missing resources cleanly with warnings.
+
+const MANIFEST_PATH: String = "res://data/guest_animation_manifest.json"
+const REQUIRED_GUEST_ACTIONS: PackedStringArray = [
+	"idle", "walk", "sit", "bath", "eat", "drink", "sleep", "massage", "receive", "happy",
+]
+const OPTIONAL_STAFF_ACTIONS: PackedStringArray = [
+	"prep", "work", "serve", "pour", "soup", "bow",
+]
+
+static var _loaded: bool = false
+static var _data: Dictionary = {}
+static var _species_order: Array[String] = []
+static var _texture_cache: Dictionary = {}        # texture_path -> Texture2D
+static var _sprite_frames_cache: Dictionary = {}  # species_id -> SpriteFrames
+static var _foot_margins_cache: Dictionary = {}   # species_id -> Dictionary(action -> int)
+static var _cache_hits: int = 0
+static var _cache_builds: int = 0
+
+
+static func ensure_loaded(force_reload: bool = false) -> bool:
+	if _loaded and not force_reload:
+		return not _data.is_empty()
+	_loaded = true
+	_data.clear()
+	_species_order.clear()
+	if not FileAccess.file_exists(MANIFEST_PATH):
+		push_warning("GuestAnimationManifest: Missing manifest at " + MANIFEST_PATH)
+		return false
+	var f: FileAccess = FileAccess.open(MANIFEST_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary):
+		push_warning("GuestAnimationManifest: Invalid JSON in " + MANIFEST_PATH)
+		return false
+	_data = parsed as Dictionary
+	var sp_map: Dictionary = _data.get("species", {}) as Dictionary
+	var order_raw: Variant = _data.get("species_order", [])
+	if order_raw is Array and not (order_raw as Array).is_empty():
+		for item: Variant in (order_raw as Array):
+			var sid: String = str(item)
+			if sp_map.has(sid):
+				_species_order.append(sid)
+	else:
+		for k: Variant in sp_map.keys():
+			_species_order.append(str(k))
+	return not _species_order.is_empty()
+
+
+static func clear_cache() -> void:
+	_texture_cache.clear()
+	_sprite_frames_cache.clear()
+	_foot_margins_cache.clear()
+	_cache_hits = 0
+	_cache_builds = 0
+
+
+static func get_all_species_ids() -> Array[String]:
+	ensure_loaded()
+	return _species_order.duplicate()
+
+
+static func has_species(species_id: String) -> bool:
+	ensure_loaded()
+	var sp_map: Dictionary = _data.get("species", {}) as Dictionary
+	return sp_map.has(species_id)
+
+
+static func get_species_entry(species_id: String) -> Dictionary:
+	ensure_loaded()
+	var sp_map: Dictionary = _data.get("species", {}) as Dictionary
+	if sp_map.has(species_id):
+		return sp_map[species_id] as Dictionary
+	return {}
+
+
+static func get_animation_entry(species_id: String, anim_id: String) -> Dictionary:
+	var sp: Dictionary = get_species_entry(species_id)
+	var anims: Dictionary = sp.get("animations", {}) as Dictionary
+	if anims.has(anim_id):
+		return anims[anim_id] as Dictionary
+	return {}
+
+
+static func get_base_pixel_size() -> float:
+	ensure_loaded()
+	var defaults: Dictionary = _data.get("defaults", {}) as Dictionary
+	return float(defaults.get("base_pixel_size", 0.0064))
+
+
+static func get_render_scale(species_id: String, fallback: float = 1.0) -> float:
+	var sp: Dictionary = get_species_entry(species_id)
+	if sp.has("render_scale"):
+		return clampf(float(sp.get("render_scale", fallback)), 0.85, 1.18)
+	return clampf(fallback, 0.85, 1.18)
+
+
+static func get_receive_ticket_frame(species_id: String) -> int:
+	var anim: Dictionary = get_animation_entry(species_id, "receive")
+	var ev: Dictionary = anim.get("events", {}) as Dictionary
+	if ev.has("ticket_handover_frame"):
+		return int(ev.get("ticket_handover_frame", 2))
+	var sp: Dictionary = get_species_entry(species_id)
+	var anc: Dictionary = sp.get("service_anchors", {}) as Dictionary
+	return int(anc.get("reception_ticket_frame", 2))
+
+
+static func get_tub_offset(species_id: String) -> Vector3:
+	var sp: Dictionary = get_species_entry(species_id)
+	var anc: Dictionary = sp.get("service_anchors", {}) as Dictionary
+	var arr: Variant = anc.get("tub_offset", null)
+	if arr is Array and (arr as Array).size() >= 3:
+		var a: Array = arr as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return Vector3(0.0, 0.86, 0.02)
+
+
+static func has_baked_bath_ripple(species_id: String) -> bool:
+	var sp: Dictionary = get_species_entry(species_id)
+	return bool(sp.get("has_baked_bath_ripple", false))
+
+
+static func has_baked_happy_shadow(species_id: String) -> bool:
+	var sp: Dictionary = get_species_entry(species_id)
+	return bool(sp.get("has_baked_happy_shadow", false))
+
+
+static func get_cached_texture(texture_path: String) -> Texture2D:
+	if texture_path.is_empty():
+		return null
+	if _texture_cache.has(texture_path):
+		var cached: Texture2D = _texture_cache[texture_path] as Texture2D
+		if cached != null:
+			return cached
+	if not ResourceLoader.exists(texture_path):
+		return null
+	var tex: Texture2D = load(texture_path) as Texture2D
+	if tex != null:
+		_texture_cache[texture_path] = tex
+	return tex
+
+
+static func validate_species_resources(species_id: String) -> Array[String]:
+	ensure_loaded()
+	var missing: Array[String] = []
+	var sp: Dictionary = get_species_entry(species_id)
+	if sp.is_empty():
+		missing.append("species_not_in_manifest:" + species_id)
+		return missing
+	var anims: Dictionary = sp.get("animations", {}) as Dictionary
+	for req: String in REQUIRED_GUEST_ACTIONS:
+		var entry: Dictionary = anims.get(req, {}) as Dictionary
+		var tpath: String = str(entry.get("texture_path", ""))
+		if tpath.is_empty() or not ResourceLoader.exists(tpath):
+			missing.append("%s:%s (%s)" % [species_id, req, tpath])
+	return missing
+
+
+static func get_foot_margins(species_id: String) -> Dictionary:
+	if _foot_margins_cache.has(species_id):
+		return (_foot_margins_cache[species_id] as Dictionary).duplicate()
+	return {}
+
+
+static func get_or_build_sprite_frames(species_id: String) -> SpriteFrames:
+	## Builds and caches a shared SpriteFrames resource per species (0 duplicate allocations across guests!).
+	ensure_loaded()
+	if _sprite_frames_cache.has(species_id):
+		var existing: SpriteFrames = _sprite_frames_cache[species_id] as SpriteFrames
+		if existing != null:
+			_cache_hits += 1
+			return existing
+
+	var sp: Dictionary = get_species_entry(species_id)
+	var anims: Dictionary = sp.get("animations", {}) as Dictionary
+	var default_margin: int = int(sp.get("foot_margin_px", 15))
+	var frames := SpriteFrames.new()
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
+	var margins: Dictionary = {}
+
+	# 1. Load all 10 manifest guest animations (with strict validation + warning if any required sheet is missing)
+	var missing_required: Array[String] = []
+	for action: String in REQUIRED_GUEST_ACTIONS:
+		var entry: Dictionary = anims.get(action, {}) as Dictionary
+		var tpath: String = str(entry.get("texture_path", "res://assets/concept_a/animals/chr_%s_%s.png" % [species_id, action]))
+		var sheet: Texture2D = get_cached_texture(tpath)
+		if sheet == null:
+			if not sp.is_empty():
+				missing_required.append(tpath)
+			continue
+		var fw: int = int(entry.get("frame_width", 256))
+		var fh: int = int(entry.get("frame_height", 256))
+		var fc: int = int(entry.get("frame_count", 4))
+		var fps: float = float(entry.get("fps", 4.0))
+		var loop_flag: bool = bool(entry.get("loop", action not in ["happy", "receive"]))
+		var margin_px: int = int(entry.get("foot_margin_px", default_margin))
+		frames.add_animation(action)
+		frames.set_animation_speed(action, fps)
+		frames.set_animation_loop(action, loop_flag)
+		margins[action] = margin_px
+		for i: int in range(fc):
+			var cell := AtlasTexture.new()
+			cell.atlas = sheet
+			cell.region = Rect2(i * fw, 0, fw, fh)
+			cell.filter_clip = true
+			frames.add_frame(action, cell)
+
+	if not missing_required.is_empty():
+		push_warning("GuestAnimationManifest: Missing required animations for %s: %s" % [species_id, ", ".join(missing_required)])
+
+	# 2. Load any optional staff animations for this species (prep, work, serve, pour, soup, bow)
+	for staff_act: String in OPTIONAL_STAFF_ACTIONS:
+		if frames.has_animation(staff_act):
+			continue
+		var spath: String = "res://assets/concept_a/animals/chr_%s_%s.png" % [species_id, staff_act]
+		var ssheet: Texture2D = get_cached_texture(spath)
+		if ssheet == null:
+			continue
+		frames.add_animation(staff_act)
+		frames.set_animation_speed(staff_act, 7.0 if staff_act == "serve" else 4.0)
+		frames.set_animation_loop(staff_act, true)
+		margins[staff_act] = default_margin
+		for i: int in range(4):
+			var cell := AtlasTexture.new()
+			cell.atlas = ssheet
+			cell.region = Rect2(i * 256, 0, 256, 256)
+			cell.filter_clip = true
+			frames.add_frame(staff_act, cell)
+
+	if not frames.has_animation(&"walk"):
+		return null
+
+	# 3. Fallback idle ONLY when dedicated idle sheet is missing; otherwise preserve legacy cues & cozy blink hold
+	if not frames.has_animation(&"idle"):
+		frames.add_animation(&"idle")
+		frames.set_animation_speed(&"idle", 1.5)
+		frames.set_animation_loop(&"idle", true)
+		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
+	else:
+		var cues: Dictionary = {
+			"rest":   [0, 1, 1, 1, 2, 2, 1, 1],
+			"relax":  [0, 1, 2, 1, 1, 1],
+			"greet":  [0, 1, 2, 2, 3, 0],
+			"browse": [0, 2, 2, 3, 0, 1, 0],
+		}
+		for cue: String in cues.keys():
+			if frames.has_animation(cue):
+				continue
+			frames.add_animation(cue)
+			frames.set_animation_speed(cue, 1.6 if cue == "rest" else 2.6)
+			frames.set_animation_loop(cue, true)
+			margins[cue] = default_margin
+			for pose: int in (cues[cue] as Array):
+				frames.add_frame(cue, frames.get_frame_texture(&"idle", pose))
+		var stance: Texture2D = frames.get_frame_texture(&"idle", 0)
+		for _hold: int in range(4):
+			frames.add_frame(&"idle", stance)
+	margins["idle"] = default_margin
+
+	_sprite_frames_cache[species_id] = frames
+	_foot_margins_cache[species_id] = margins
+	_cache_builds += 1
+	return frames
+
+
+static func get_cache_stats() -> Dictionary:
+	return {
+		"cached_textures": _texture_cache.size(),
+		"cached_sprite_frames": _sprite_frames_cache.size(),
+		"cache_builds": _cache_builds,
+		"cache_hits": _cache_hits,
+	}
