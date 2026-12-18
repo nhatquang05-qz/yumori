@@ -180,4 +180,5 @@ static func get_tutorial_view_model(root: Node) -> Dictionary:
 		"step_name": str(tm.call("get_step_name")),
 		"completed": bool(tm.call("is_completed")),
 		"skipped": bool(tm.get("skipped")),
+		"step_fallback_ready": bool(tm.call("is_step_fallback_ready")) if tm.has_method("is_step_fallback_ready") else false,
 	}

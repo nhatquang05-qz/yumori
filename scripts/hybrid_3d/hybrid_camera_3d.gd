@@ -118,7 +118,7 @@ func _is_ui_modal_blocking() -> bool:
 	return ui != null and ui.has_method("is_popup_open") and bool(ui.call("is_popup_open"))
 
 
-func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false) -> void:
+func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false, from_user_input: bool = false) -> void:
 	if camera == null:
 		return
 	var vp_size: Vector2 = _get_viewport_size()
@@ -144,7 +144,7 @@ func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false) -> void
 	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos + world_delta, _target_ortho_size)
 	if immediate:
 		position = _clamp_rig_position_for_size(_target_rig_pos, camera.size)
-	if screen_delta.length_squared() > 9.0:
+	if from_user_input and screen_delta.length_squared() > 9.0:
 		camera_interacted.emit("pan")
 
 
@@ -424,20 +424,24 @@ func _handle_drag(event: InputEventScreenDrag) -> void:
 		if prev_dist > 1.0 and curr_dist > 1.0:
 			var ratio: float = prev_dist / curr_dist
 			zoom_to_size(_target_ortho_size * ratio)
+			if absf(curr_dist - prev_dist) >= 2.0:
+				camera_interacted.emit("zoom")
 	elif idx == _primary_touch_index:
 		if not _is_dragging and event.position.distance_to(_primary_touch_start) >= drag_threshold_px:
 			_is_dragging = true
 			_moved_past_threshold = true
 		if _is_dragging:
-			pan_by_screen_delta(event.relative)
+			pan_by_screen_delta(event.relative, false, true)
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
 	if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 		zoom_to_size(_target_ortho_size / (1.0 + zoom_step))
+		camera_interacted.emit("zoom")
 		return
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 		zoom_to_size(_target_ortho_size * (1.0 + zoom_step))
+		camera_interacted.emit("zoom")
 		return
 
 	if _emulate_touch_from_mouse:
@@ -461,7 +465,7 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 	if not _mouse_moved and event.position.distance_to(_mouse_start) >= drag_threshold_px:
 		_mouse_moved = true
 	if _mouse_moved:
-		pan_by_screen_delta(event.relative)
+		pan_by_screen_delta(event.relative, false, true)
 
 
 func _clamp_rig_position(pos: Vector3) -> Vector3:

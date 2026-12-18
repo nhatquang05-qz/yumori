@@ -2357,13 +2357,17 @@ func _setup_production_integrations() -> void:
 		tut.tutorial_focus_requested.connect(_on_tutorial_focus_requested)
 
 
-func _on_camera_interacted(_kind: String) -> void:
+func _on_camera_interacted(kind: String) -> void:
 	var tut: Node = get_tree().get_root().get_node_or_null("TutorialManager")
-	if tut != null and tut.has_method("notify_camera_interacted"):
-		tut.call("notify_camera_interacted")
+	if tut == null or not tut.has_method("notify_event"):
+		return
+	if kind == "zoom":
+		tut.call("notify_event", "camera_zoomed")
+	elif kind == "pan":
+		tut.call("notify_event", "camera_moved")
 
 
-func _on_tutorial_focus_requested(target_key: String, instant: bool) -> void:
+func _on_tutorial_focus_requested(target_key: String, instant: bool = false) -> void:
 	if camera_rig == null:
 		return
 	var node: Node3D = _landmark_nodes.get(target_key, null) as Node3D

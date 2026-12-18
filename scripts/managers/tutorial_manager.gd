@@ -21,7 +21,10 @@ extends Node
 
 signal tutorial_step_changed(step: int, step_name: String)
 signal tutorial_focus_requested(target_key: String)
+signal tutorial_step_fallback_ready(step: int)
 signal tutorial_finished(skipped: bool)
+
+const STEP_FALLBACK_DELAY_SEC: float = 10.0
 
 enum Step {
 	WELCOME = 0,
@@ -74,10 +77,45 @@ var current_step: Step = Step.WELCOME
 var skipped: bool = false
 var _signals_bound: bool = false
 var _completed_events: Dictionary = {} # remembers events completed before reaching their step
+var _step_elapsed_sec: float = 0.0
+var _step_fallback_unlocked: bool = false
 
 
 func _ready() -> void:
 	_bind_gameplay_signals()
+	_sync_fallback_timer()
+
+
+func _process(delta: float) -> void:
+	if is_completed() or _step_fallback_unlocked:
+		set_process(false)
+		return
+	_step_elapsed_sec += maxf(0.0, delta)
+	if _step_elapsed_sec >= STEP_FALLBACK_DELAY_SEC:
+		_step_fallback_unlocked = true
+		set_process(false)
+		tutorial_step_fallback_ready.emit(int(current_step))
+
+
+func _sync_fallback_timer() -> void:
+	_step_elapsed_sec = 0.0
+	_step_fallback_unlocked = false
+	if is_completed():
+		set_process(false)
+		return
+	var meta: Dictionary = get_step_meta(current_step)
+	var needs_action: bool = not bool(meta.get("can_manual_next", false))
+	set_process(needs_action)
+
+
+func is_step_fallback_ready() -> bool:
+	return _step_fallback_unlocked
+
+
+func advance_fallback_timer_for_test(seconds: float) -> void:
+	if is_completed() or _step_fallback_unlocked:
+		return
+	_process(seconds)
 
 
 func _bind_gameplay_signals() -> void:
@@ -89,7 +127,7 @@ func _bind_gameplay_signals() -> void:
 	var econ: Node = root.get_node_or_null("EconomyManager")
 	if econ != null and econ.has_signal("service_revenue_earned"):
 		econ.service_revenue_earned.connect(func(sid: String, _amt: int, _vid: String, _pos: Vector3) -> void:
-			if sid == "service_main_onsen":
+			if sid == "service_main_onsen" or sid.begins_with("main_onsen"):
 				notify_event("onsen_used")
 			notify_event("revenue_earned")
 		)
@@ -109,6 +147,7 @@ func reset_tutorial() -> void:
 	current_step = Step.WELCOME
 	skipped = false
 	_completed_events.clear()
+	_sync_fallback_timer()
 	tutorial_step_changed.emit(int(current_step), get_step_name())
 
 
@@ -127,10 +166,20 @@ func get_step_name(step: Step = current_step) -> String:
 func get_step_meta(step: Step = current_step) -> Dictionary:
 	var idx: int = clampi(int(step), 0, STEP_META.size() - 1)
 	var meta: Dictionary = (STEP_META[idx] as Dictionary).duplicate(true)
+	if step == Step.CAMERA_PAN_ZOOM:
+		if OS.has_feature("android") or OS.has_feature("mobile") or OS.has_feature("ios"):
+			meta["text"] = "Chạm và kéo một ngón tay để di chuyển bản đồ, hoặc chụm hai ngón để phóng to, thu nhỏ."
+		else:
+			meta["text"] = "Kéo màn hình để di chuyển bản đồ, hoặc cuộn chuột / chụm hai ngón để phóng to, thu nhỏ."
 	# Soft-lock guard on UPGRADE_BUILDING: if player cannot afford any upgrade right now, allow manual continue!
 	if step == Step.UPGRADE_BUILDING and not _can_afford_any_upgrade():
 		meta["can_manual_next"] = true
+	meta["can_skip_step"] = (_step_fallback_unlocked and step == current_step and not bool(meta.get("can_manual_next", false)))
 	return meta
+
+
+func notify_camera_interacted(kind: String = "pan") -> bool:
+	return notify_event("camera_zoomed" if kind == "zoom" else "camera_moved")
 
 
 func notify_event(event_name: String) -> bool:
@@ -172,6 +221,8 @@ func advance_step() -> bool:
 	while current_step != Step.COMPLETED and _is_step_already_satisfied(current_step):
 		current_step = (int(current_step) + 1) as Step
 
+	_sync_fallback_timer()
+
 	var meta: Dictionary = get_step_meta(current_step)
 	var focus_key: String = str(meta.get("focus", ""))
 	if not focus_key.is_empty():
@@ -181,6 +232,13 @@ func advance_step() -> bool:
 	if current_step == Step.COMPLETED:
 		tutorial_finished.emit(false)
 	return true
+
+
+func skip_current_step() -> bool:
+	## Anti-soft-lock fallback: skips ONLY the current step (never skips the entire tutorial or fakes gameplay).
+	if current_step == Step.COMPLETED:
+		return false
+	return advance_step()
 
 
 func complete_step_if_current(expected_step: int) -> bool:
@@ -194,6 +252,7 @@ func skip_tutorial() -> void:
 		return
 	skipped = true
 	current_step = Step.COMPLETED
+	_sync_fallback_timer()
 	tutorial_step_changed.emit(int(current_step), get_step_name())
 	tutorial_finished.emit(true)
 
@@ -225,6 +284,7 @@ func load_from_save(save_data: Dictionary) -> void:
 	else:
 		current_step = Step.WELCOME
 		skipped = false
+	_sync_fallback_timer()
 
 
 func _is_step_already_satisfied(st: Step) -> bool:

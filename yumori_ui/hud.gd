@@ -191,6 +191,8 @@ var _last_rendered_quick_folded: bool = false
 var _last_rendered_quick_afford: bool = false
 var _last_rendered_quick_sig: String = ""
 var _last_rendered_tut_vis: bool = false
+var _last_rendered_tut_step: int = -1
+var _last_rendered_tut_fallback: bool = false
 
 ## D5.2.1 Responsive layout & Android safe area state (in-place group positioning without full rebuilds)
 var _ui_scale: float = 1.0
@@ -930,6 +932,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "StaffManager", "staff_leveled_up", _on_any_2)
 	_connect_sig(root, "SettingsManager", "settings_changed", _on_settings_changed)
 	_connect_sig(root, "TutorialManager", "tutorial_step_changed", _on_any_2)
+	_connect_sig(root, "TutorialManager", "tutorial_step_fallback_ready", _on_any_1)
 	_connect_sig(root, "TutorialManager", "tutorial_finished", _on_any_1)
 
 
@@ -1109,7 +1112,9 @@ func _try_patch_base_hud_in_place() -> bool:
 	var q_afford: bool = bool(quick_upgrade_vm.get("can_afford", false))
 	var q_sig: String = str(quick_upgrade_vm.get("quote_signature", ""))
 	var tut_vis: bool = (not demo and not bool(tutorial_vm.get("completed", true)))
-	if show_quick != _last_rendered_quick_valid or quick_folded != _last_rendered_quick_folded or tut_vis != _last_rendered_tut_vis:
+	var tut_step: int = int(tutorial_vm.get("step", -1))
+	var tut_fb: bool = bool(tutorial_vm.get("step_fallback_ready", false))
+	if show_quick != _last_rendered_quick_valid or quick_folded != _last_rendered_quick_folded or tut_vis != _last_rendered_tut_vis or tut_step != _last_rendered_tut_step or tut_fb != _last_rendered_tut_fallback:
 		return false
 	if show_quick and not quick_folded:
 		if q_bid != _last_rendered_quick_bid or q_afford != _last_rendered_quick_afford or q_sig != _last_rendered_quick_sig:
@@ -1401,6 +1406,11 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 						ok = bool(tut.call("advance_step"))
 						if bool(tut.call("is_completed")):
 							msg = "Đã hoàn thành hướng dẫn!"
+			"tutorial_skip_step":
+				if tut != null and tut.has_method("skip_current_step"):
+					ok = bool(tut.call("skip_current_step"))
+					if bool(tut.call("is_completed")):
+						msg = "Đã hoàn thành hướng dẫn!"
 			"tutorial_skip":
 				if tut != null:
 					tut.call("skip_tutorial")
@@ -1717,6 +1727,8 @@ func render(animate_open: bool = false) -> void:
 	_last_rendered_quick_afford = bool(quick_upgrade_vm.get("can_afford", false))
 	_last_rendered_quick_sig = str(quick_upgrade_vm.get("quote_signature", ""))
 	_last_rendered_tut_vis = (page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)))
+	_last_rendered_tut_step = int(tutorial_vm.get("step", -1))
+	_last_rendered_tut_fallback = bool(tutorial_vm.get("step_fallback_ready", false))
 
 	for c: Node in canvas.get_children():
 		canvas.remove_child(c)
@@ -3224,13 +3236,29 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 	if tut == null or not tut.has_method("get_step_meta"):
 		return
 	var meta: Dictionary = tut.call("get_step_meta") as Dictionary
-	var step_idx: int = int(tutorial_vm.get("step", 0))
+	var step_idx: int = clampi(int(tutorial_vm.get("step", 0)), 0, 8)
 	var hl_nav: int = int(meta.get("highlight_nav", -1))
 
 	if hl_nav >= 0 and hl_nav < 5 and nav_parent != null:
 		var hx: float = 15.0 + 139.0 * float(hl_nav)
-		var ring: Control = _skin(nav_parent, "gold", hx - 4, -8, 143, 18)
-		_label(ring, "▼", 0, -4, 143, 22, 15, false)
+		# Non-blocking golden highlight ring around target bottom-nav button (follows responsive BottomNavGroup)
+		var ring_outline := Panel.new()
+		ring_outline.name = "TutorialNavHighlightRing"
+		var rsb := StyleBoxFlat.new()
+		rsb.bg_color = Color(0, 0, 0, 0)
+		rsb.border_color = Color("f4b942")
+		rsb.set_border_width_all(4)
+		rsb.set_corner_radius_all(68)
+		ring_outline.add_theme_stylebox_override("panel", rsb)
+		_put(nav_parent, ring_outline, hx - 3.0, -3.0, 141.0, 143.0)
+
+		var arrow_pill: Control = _skin(nav_parent, "gold", hx + 36.0, -26.0, 62.0, 24.0)
+		arrow_pill.name = "TutorialNavArrow"
+		_label(arrow_pill, "▼", 0, -2, 62, 24, 15, false)
+		if not bool(settings_vm.get("reduced_motion", false)):
+			var tw_a: Tween = arrow_pill.create_tween().set_loops()
+			tw_a.tween_property(arrow_pill, "position:y", -32.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw_a.tween_property(arrow_pill, "position:y", -24.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	var card := PanelContainer.new()
 	card.name = "TutorialBanner"
@@ -3243,8 +3271,8 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 	var mc := MarginContainer.new()
 	mc.add_theme_constant_override("margin_left", 14)
 	mc.add_theme_constant_override("margin_right", 14)
-	mc.add_theme_constant_override("margin_top", 12)
-	mc.add_theme_constant_override("margin_bottom", 12)
+	mc.add_theme_constant_override("margin_top", 10)
+	mc.add_theme_constant_override("margin_bottom", 10)
 	card.add_child(mc)
 
 	var row := HBoxContainer.new()
@@ -3259,9 +3287,30 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 5)
 	row.add_child(col)
-	col.add_child(_make_flow_label("Gấu Lễ Tân  •  Bước %d / 10" % (step_idx + 1), 16, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 10)
+	col.add_child(hdr_row)
+	var step_lbl: Label = _make_flow_label("Gấu Lễ Tân  •  Bước %d / 9" % (step_idx + 1), 15, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
+	step_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.add_child(step_lbl)
+
+	# Compact warm progress bar
+	var prog_track := Panel.new()
+	prog_track.custom_minimum_size = Vector2(110, 10)
+	prog_track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prog_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prog_track.add_theme_stylebox_override("panel", _make_box_style("muted", 5))
+	var prog_fill := Panel.new()
+	prog_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prog_fill.add_theme_stylebox_override("panel", _make_box_style("green", 5))
+	prog_fill.position = Vector2(1, 1)
+	prog_fill.size = Vector2(maxf(12.0, 108.0 * float(step_idx + 1) / 9.0), 8.0)
+	prog_track.add_child(prog_fill)
+	hdr_row.add_child(prog_track)
+
 	var txt_lbl: Label = _make_flow_label(str(meta.get("text", "")), 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true)
 	txt_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(txt_lbl)
@@ -3270,9 +3319,19 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 	brow.alignment = BoxContainer.ALIGNMENT_END
 	brow.add_theme_constant_override("separation", 10)
 	col.add_child(brow)
-	if bool(meta.get("can_manual_next", false)):
-		brow.add_child(_make_styled_button("Tiếp tục", "green", dispatch_action.bind("tutorial_next", "next"), true, 15, Vector2(142, 42)))
-	brow.add_child(_make_styled_button("Bỏ qua", "gold", dispatch_action.bind("tutorial_skip", "skip"), true, 15, Vector2(126, 42)))
+	var can_next: bool = bool(meta.get("can_manual_next", false))
+	var can_skip_step: bool = bool(meta.get("can_skip_step", false))
+	if can_next:
+		var next_btn: Button = _make_styled_button("Tiếp tục", "green", dispatch_action.bind("tutorial_next", "next"), true, 15, Vector2(138, 42))
+		next_btn.name = "TutorialNextButton"
+		brow.add_child(next_btn)
+	elif can_skip_step:
+		var skip_step_btn: Button = _make_styled_button("Qua bước này", "cream", dispatch_action.bind("tutorial_skip_step", "skip_step"), true, 14, Vector2(148, 42))
+		skip_step_btn.name = "TutorialSkipStepButton"
+		brow.add_child(skip_step_btn)
+	var skip_all_btn: Button = _make_styled_button("Bỏ qua", "gold", dispatch_action.bind("tutorial_skip", "skip"), true, 15, Vector2(112, 42))
+	skip_all_btn.name = "TutorialSkipAllButton"
+	brow.add_child(skip_all_btn)
 
 
 func _render_page_8_tutorial(body: VBoxContainer) -> void:

@@ -679,6 +679,22 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **x86_64 APK Export & Packaging (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS** (`201.35 MB`, `EXIT 0`, `25/25` `assets/shop/*.import` packaged, `0` leaks from `Yumori-D5.4.2-Shop/`).
   - **Live Emulator Run:** **NOT TESTED** (no active emulator attached in `adb devices` at verification time).
 
+## Phase D5.4.1 — Tutorial Fix & Onboarding Polish — Completed (2026-12-18)
+
+- **Root Causes Fixed:**
+  1. **Step 2 (`CAMERA_PAN_ZOOM`) soft-lock:** `scripts/a2/concept_slice.gd` (`_on_camera_interacted`) called non-existent `TutorialManager.notify_camera_interacted()` while `TutorialManager.notify_event()` waited for `"camera_moved"` or `"camera_zoomed"`; meanwhile `scripts/hybrid_3d/hybrid_camera_3d.gd` only emitted `camera_interacted("pan")` and never emitted `"zoom"` for pinch or mouse wheel.
+     - Fixed `HybridCamera3D` to emit `camera_interacted("pan")` strictly from real user 1-finger touch drag / mouse drag (`from_user_input=true`, never from programmatic pan/auto-focus) and `camera_interacted("zoom")` strictly from real 2-finger pinch (`|curr_dist - prev_dist| >= 2.0`) or mouse wheel up/down.
+     - Fixed `concept_slice.gd` `_on_camera_interacted(kind)` to route `"pan"` → `notify_event("camera_moved")` and `"zoom"` → `notify_event("camera_zoomed")` (single pan OR single zoom completes Step 2 without double-advancing).
+  2. **Camera focus signal mismatch:** `TutorialManager.tutorial_focus_requested` emitted 1 argument (`target_key`) while `concept_slice.gd` `_on_tutorial_focus_requested(target_key, instant)` required 2 arguments. Fixed default parameter `instant: bool = false` so `"reception"` and `"main_onsen"` focus smoothly without runtime errors.
+  3. **Onsen event match & 10-second anti-soft-lock fallback (`tutorial_manager.gd`, `ui_integration_api.gd`, `hud.gd`):**
+     - Accepted both `"service_main_onsen"` and `"main_onsen*"` service IDs for `onsen_used`.
+     - Added `STEP_FALLBACK_DELAY_SEC = 10.0`, `tutorial_step_fallback_ready` signal, and `skip_current_step()` so after 10s on any uncompleted action step, the banner reveals `"Qua bước này"` (skips ONLY the current step, never the entire tutorial, never fakes gameplay/coins/upgrades), while keeping `"Bỏ qua"` separate.
+     - Polished tutorial banner UX: `"Bước X / 9"` + warm progress bar, Android touch-native copy for Step 2, non-blocking golden highlight ring + gentle bouncing `▼` arrow (`MOUSE_FILTER_IGNORE`, tween bound to `arrow_pill` so freeing on modal switch emits zero warnings), aligned inside `BottomNavGroup` for responsive layouts.
+- **Verification:**
+  - **Godot Headless Isolated Suite (`verify_d541_tutorial.gd`):** **19 / 19 PASS (`fails=0`, `0` runtime/tween errors)** — programmatic focus/zoom/pan emits `0` interaction events; mouse wheel, 2-finger pinch, and 1-finger drag emit exact `"zoom"`/`"pan"`; pan-only and zoom-only each complete Step 2 once; full 10-step flow reaches `COMPLETED` without skip; `reception` & `main_onsen` focus signals succeed; isolated save/load restores mid-tutorial (Step 5) and preserves `completed`/`skipped`; 10s fallback unlocks `"Qua bước này"` and skips only 1 step; opening/closing Tanuki Shop during active tutorial succeeds cleanly.
+  - **x86_64 APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
+  - **Live Emulator Run:** **NOT TESTED** (`adb install -r` hit host ADB `tcp:5037` socket contention `connect error for write: closed`).
+
 ## Next Steps
 
 Install and test updated ARM64/x86_64 builds on emulator or physical Android device, then implement Shop backend logic (`ShopManager`, claims, ticket inventory/use, and voluntary rewarded ads) in D5.4.3–D5.4.5.
