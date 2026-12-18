@@ -2231,7 +2231,14 @@ func _sync_progression_guest_demand() -> void:
 		occ_ratio = float(tot_s_occ) / float(maxi(1, tot_s_cap))
 		q_pressure = float(tot_q_occ) / float(maxi(1, tot_q_cap))
 		staff_ratio = float(staffed_n) / float(maxi(1, open_n))
-	guest_spawner.apply_progression_demand(unlocked_cnt, total_cap, total_lvls, occ_ratio, q_pressure, staff_ratio)
+	var empty_n: int = 0
+	if facility_registry != null:
+		for iid_e: String in facility_registry.get_all_facility_ids():
+			if facility_registry.is_facility_operational(iid_e):
+				var o_e: Dictionary = facility_registry.get_occupancy_info(iid_e)
+				if int(o_e.get("occupied", 0)) + int(o_e.get("reserved", 0)) == 0:
+					empty_n += 1
+	guest_spawner.apply_progression_demand(unlocked_cnt, total_cap, total_lvls, occ_ratio, q_pressure, staff_ratio, empty_n)
 
 
 func _on_building_constructed(building_id: String) -> void:
@@ -2347,11 +2354,17 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 		_guest_visited_types[guest_id] = []
 		_guest_visited_instances[guest_id] = []
 		_guest_failed_instances[guest_id] = []
+		# D1: Plan full multi-stop itinerary immediately at spawn with soft reservations (no hard seat lock!)
+		var animal_s: HybridAnimal3D = ctrl.get_parent() as HybridAnimal3D
+		if facility_registry != null and animal_s != null:
+			facility_registry.plan_guest_itinerary(guest_id, animal_s.global_position, species_id, 1.05)
 		_plan_autonomous_step(guest_id, ctrl)
 
 
 func _on_autonomous_guest_left(guest_id: String) -> void:
 	_cleanup_autonomous_visit(guest_id, false)
+	if facility_registry != null:
+		facility_registry.clear_guest_itinerary(guest_id)
 	_guest_stage.erase(guest_id)
 	_guest_visited_types.erase(guest_id)
 	_guest_visited_instances.erase(guest_id)
@@ -2462,8 +2475,10 @@ func _reserve_and_dispatch_facility(
 	for fi: Variant in _guest_failed_instances.get(guest_id, []):
 		failed_inst.append(str(fi))
 	var nav_map: RID = get_world_3d().navigation_map if is_inside_tree() else RID()
-	var res: Dictionary = facility_registry.select_best_facility(
-		guest_id, animal.global_position, allowed_types, ex_typed, recent_inst, animal.species_id, failed_inst, nav_map
+	var stage_i: int = int(_guest_stage.get(guest_id, 0))
+	var res: Dictionary = facility_registry.dispatch_next_for_guest(
+		guest_id, animal.global_position, allowed_types, ex_typed, recent_inst,
+		animal.species_id, failed_inst, 1.05, [], stage_i, nav_map
 	)
 	if not bool(res.get("ok", false)):
 		return false
@@ -2568,6 +2583,7 @@ func _begin_facility_service(
 			desk.ready_for_next_guest.connect(_resume_check_in.bind(guest_id, vid), CONNECT_ONE_SHOT)
 		return
 	facility_registry.occupy_reserved_slot(bid, guest_id)
+	facility_registry.report_service_started(bid, guest_id, dur)
 	plan["started_service"] = true
 	var counter := _facility_nodes.get(bid,{}).get("built_vis") as Node3D
 
@@ -2965,6 +2981,7 @@ func _on_guest_stuck_recovered(guest_id: String, _reason: String, _pos: Vector3,
 		if not failed_bid.is_empty():
 			if facility_registry != null:
 				facility_registry.record_nav_failure(failed_bid)
+				facility_registry.record_guest_facility_cooldown(guest_id, failed_bid)
 			var fl: Array = _guest_failed_instances.get(guest_id, [])
 			if not fl.has(failed_bid):
 				fl.append(failed_bid)

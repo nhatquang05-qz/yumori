@@ -15,10 +15,26 @@ extends Node
 signal facility_utilization_changed(instance_id: String, occupied: int, capacity: int)
 signal facility_slot_freed(instance_id: String, promoted_guest_id: String)
 
-var _facilities: Dictionary = {}   # instance_id -> Dictionary
-var _guest_booking: Dictionary = {} # guest_id -> { instance_id, mode: "SERVICE"|"QUEUE", slot_idx, reserved_at_sec }
+## D1 Smart Guest Distribution & Predictive Scheduling Tunable Parameters
+var d1_config: Dictionary = {
+	"target_utilization_min": 0.65,
+	"target_utilization_max": 0.85,
+	"max_queue_per_facility": 2,
+	"predictive_lead_margin_sec": 2.5,
+	"clear_buffer_sec": 0.8,
+	"soft_reservation_ttl_sec": 32.0,
+	"failure_cooldown_sec": 12.0,
+	"scheduler_interval_sec": 1.5,
+	"default_walk_speed_mps": 1.05,
+}
+
+var _facilities: Dictionary = {}        # instance_id -> Dictionary
+var _guest_booking: Dictionary = {}     # guest_id -> { instance_id, mode: "SERVICE"|"QUEUE", slot_idx, reserved_at_sec }
+var _guest_itineraries: Dictionary = {} # guest_id -> Array[String] (planned building instance IDs)
+var _guest_cooldowns: Dictionary = {}   # guest_id -> { instance_id: expire_sim_sec }
 var _selection_log: Array[Dictionary] = []
 var _sim_clock_sec: float = 0.0
+var _scheduler_accum: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -29,14 +45,42 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if get_tree() != null and get_tree().paused:
 		return
-	_sim_clock_sec += minf(delta, 0.1)
+	var dt: float = minf(delta, 0.1)
+	_sim_clock_sec += dt
+	tick_scheduler(dt)
+
+
+func tick_scheduler(dt: float) -> void:
+	## Lightweight event-assisted periodic scheduler (1.5s cadence): expires stale soft reservations & cooldowns.
+	_scheduler_accum += dt
+	var interval: float = maxf(0.5, float(d1_config.get("scheduler_interval_sec", 1.5)))
+	if _scheduler_accum < interval:
+		return
+	_scheduler_accum = 0.0
+	for iid: String in _facilities.keys():
+		var f: Dictionary = _facilities[iid] as Dictionary
+		var soft: Dictionary = f.get("soft_reservations", {}) as Dictionary
+		for gid: Variant in soft.keys():
+			var srec: Dictionary = soft[gid] as Dictionary
+			if float(srec.get("expires_at", 0.0)) <= _sim_clock_sec:
+				soft.erase(gid)
+	for gid: Variant in _guest_cooldowns.keys():
+		var cd_map: Dictionary = _guest_cooldowns[gid] as Dictionary
+		for fid: Variant in cd_map.keys():
+			if float(cd_map[fid]) <= _sim_clock_sec:
+				cd_map.erase(fid)
+		if cd_map.is_empty():
+			_guest_cooldowns.erase(gid)
 
 
 func clear_all() -> void:
 	_facilities.clear()
 	_guest_booking.clear()
+	_guest_itineraries.clear()
+	_guest_cooldowns.clear()
 	_selection_log.clear()
 	_sim_clock_sec = 0.0
+	_scheduler_accum = 0.0
 
 
 func register_facility(spec: Dictionary) -> void:
@@ -77,10 +121,13 @@ func register_facility(spec: Dictionary) -> void:
 		"reachable": bool(spec.get("reachable", true)),
 		"reservations": {},       # slot_idx -> guest_id
 		"occupied": {},           # slot_idx -> guest_id
+		"slot_eta_free": {},      # slot_idx -> sim_clock_sec when current occupant finishes + clear buffer
+		"soft_reservations": {},  # guest_id -> { created_at, expires_at, eta_sec } (future itinerary intent)
 		"queue_reservations": {}, # q_idx -> guest_id
 		"completed_visits": 0,
 		"recent_visit_times": [], # timestamps of recent completed visits (rolling 90s window)
 		"last_visit_sec": -1.0,
+		"empty_since_sec": _sim_clock_sec,
 		"total_wait_sec": 0.0,
 		"wait_samples": 0,
 		"failed_reservations": 0,
@@ -165,11 +212,131 @@ func get_available_queue_slot_count(instance_id: String) -> int:
 		return 0
 	var q_pos: Array = f["queue_positions"] as Array
 	var q_res: Dictionary = f["queue_reservations"] as Dictionary
+	var max_q_cfg: int = mini(q_pos.size(), maxi(0, int(d1_config.get("max_queue_per_facility", 2))))
 	var free_n: int = 0
-	for i: int in range(q_pos.size()):
+	for i: int in range(max_q_cfg):
 		if not q_res.has(i):
 			free_n += 1
 	return free_n
+
+
+func get_soonest_free_in_sec(instance_id: String) -> float:
+	## Predicts how many seconds until the next service slot at `instance_id` becomes free (including clear buffer).
+	var f: Dictionary = get_facility(instance_id)
+	if f.is_empty():
+		return 999.0
+	if get_available_service_slot_count(instance_id) > 0:
+		return 0.0
+	var occ: Dictionary = f["occupied"] as Dictionary
+	var eta_map: Dictionary = f.get("slot_eta_free", {}) as Dictionary
+	var soonest: float = 999.0
+	for s_idx: Variant in occ.keys():
+		var free_at: float = float(eta_map.get(s_idx, _sim_clock_sec + float(f.get("service_duration", 4.5))))
+		soonest = minf(soonest, maxf(0.0, free_at - _sim_clock_sec))
+	if soonest >= 998.0:
+		# All slots are currently reserved (guests walking in) -> wait ~service_duration
+		soonest = float(f.get("service_duration", 4.5))
+	var queued_n: int = (f["queue_reservations"] as Dictionary).size()
+	if queued_n > 0:
+		var cap: float = maxf(1.0, float((f["service_slots"] as Array).size()))
+		soonest += (float(queued_n) / cap) * float(f.get("service_duration", 4.5))
+	return soonest
+
+
+func get_empty_duration_sec(instance_id: String) -> float:
+	var f: Dictionary = get_facility(instance_id)
+	if f.is_empty():
+		return 0.0
+	var busy: int = (f["occupied"] as Dictionary).size() + (f["reservations"] as Dictionary).size()
+	if busy > 0:
+		return 0.0
+	return maxf(0.0, _sim_clock_sec - float(f.get("empty_since_sec", 0.0)))
+
+
+func get_soft_reservation_count(instance_id: String, exclude_guest: String = "") -> int:
+	var f: Dictionary = get_facility(instance_id)
+	if f.is_empty():
+		return 0
+	var soft: Dictionary = f.get("soft_reservations", {}) as Dictionary
+	var cnt: int = 0
+	for gid: Variant in soft.keys():
+		if str(gid) == exclude_guest:
+			continue
+		if float((soft[gid] as Dictionary).get("expires_at", 0.0)) > _sim_clock_sec:
+			cnt += 1
+	return cnt
+
+
+func add_soft_reservation(instance_id: String, guest_id: String, eta_sec: float = 10.0) -> void:
+	if guest_id.is_empty() or not _facilities.has(instance_id):
+		return
+	var ttl: float = maxf(10.0, float(d1_config.get("soft_reservation_ttl_sec", 32.0)))
+	var f: Dictionary = _facilities[instance_id] as Dictionary
+	var soft: Dictionary = f.get("soft_reservations", {}) as Dictionary
+	soft[guest_id] = {
+		"created_at": _sim_clock_sec,
+		"expires_at": _sim_clock_sec + ttl + maxf(0.0, eta_sec),
+		"eta_sec": eta_sec,
+	}
+	f["soft_reservations"] = soft
+
+
+func remove_soft_reservations_for_guest(guest_id: String, specific_instance: String = "") -> void:
+	if guest_id.is_empty():
+		return
+	if not specific_instance.is_empty() and _facilities.has(specific_instance):
+		var f: Dictionary = _facilities[specific_instance] as Dictionary
+		(f.get("soft_reservations", {}) as Dictionary).erase(guest_id)
+		return
+	for iid: String in _facilities.keys():
+		var f2: Dictionary = _facilities[iid] as Dictionary
+		(f2.get("soft_reservations", {}) as Dictionary).erase(guest_id)
+
+
+func record_guest_facility_cooldown(guest_id: String, instance_id: String, cooldown_sec: float = -1.0) -> void:
+	if guest_id.is_empty() or instance_id.is_empty():
+		return
+	var dur: float = cooldown_sec if cooldown_sec > 0.0 else float(d1_config.get("failure_cooldown_sec", 12.0))
+	var cd_map: Dictionary = _guest_cooldowns.get(guest_id, {}) as Dictionary
+	cd_map[instance_id] = _sim_clock_sec + dur
+	_guest_cooldowns[guest_id] = cd_map
+
+
+func is_facility_on_cooldown(guest_id: String, instance_id: String) -> bool:
+	if not _guest_cooldowns.has(guest_id):
+		return false
+	var cd_map: Dictionary = _guest_cooldowns[guest_id] as Dictionary
+	return float(cd_map.get(instance_id, -1.0)) > _sim_clock_sec
+
+
+func report_service_started(instance_id: String, guest_id: String, duration_sec: float) -> void:
+	## Records exact expected completion + clear time for predictive scheduling of the next guest!
+	if not _facilities.has(instance_id) or not _guest_booking.has(guest_id):
+		return
+	var f: Dictionary = _facilities[instance_id] as Dictionary
+	var b: Dictionary = _guest_booking[guest_id] as Dictionary
+	if str(b.get("instance_id", "")) != instance_id:
+		return
+	var idx: int = int(b.get("slot_idx", 0))
+	var clr: float = float(d1_config.get("clear_buffer_sec", 0.8))
+	var eta_map: Dictionary = f.get("slot_eta_free", {}) as Dictionary
+	eta_map[idx] = _sim_clock_sec + maxf(0.5, duration_sec) + clr
+	f["slot_eta_free"] = eta_map
+
+
+func get_guest_itinerary(guest_id: String) -> Array[String]:
+	var raw: Variant = _guest_itineraries.get(guest_id, [])
+	var out: Array[String] = []
+	if raw is Array:
+		for x: Variant in (raw as Array):
+			out.append(str(x))
+	return out
+
+
+func clear_guest_itinerary(guest_id: String) -> void:
+	_guest_itineraries.erase(guest_id)
+	_guest_cooldowns.erase(guest_id)
+	remove_soft_reservations_for_guest(guest_id)
 
 
 func get_estimated_wait_sec(instance_id: String) -> float:
@@ -280,15 +447,18 @@ func reserve_facility(instance_id: String, guest_id: String, allow_queue: bool =
 				"reserved_at_sec": _sim_clock_sec,
 			}
 			_guest_booking[guest_id] = booking
+			remove_soft_reservations_for_guest(guest_id, instance_id)
 			facility_utilization_changed.emit(instance_id, occ.size() + res.size(), slots.size())
 			return booking.duplicate(true)
 
 	if allow_queue:
 		var q_pos: Array = f["queue_positions"] as Array
 		var q_res: Dictionary = f["queue_reservations"] as Dictionary
-		for qi: int in range(q_pos.size()):
+		var max_q_cfg: int = mini(q_pos.size(), maxi(0, int(d1_config.get("max_queue_per_facility", 2))))
+		for qi: int in range(max_q_cfg):
 			if not q_res.has(qi):
 				q_res[qi] = guest_id
+				remove_soft_reservations_for_guest(guest_id, instance_id)
 				var q_booking: Dictionary = {
 					"ok": true,
 					"instance_id": instance_id,
@@ -355,15 +525,18 @@ func release_guest(guest_id: String) -> void:
 	var res: Dictionary = f["reservations"] as Dictionary
 	var occ: Dictionary = f["occupied"] as Dictionary
 	var q_res: Dictionary = f["queue_reservations"] as Dictionary
+	var eta_map: Dictionary = f.get("slot_eta_free", {}) as Dictionary
 
 	var freed_service_slot: bool = false
 	for k: Variant in res.keys():
 		if str(res[k]) == guest_id:
 			res.erase(k)
+			eta_map.erase(k)
 			freed_service_slot = true
 	for k: Variant in occ.keys():
 		if str(occ[k]) == guest_id:
 			occ.erase(k)
+			eta_map.erase(k)
 			freed_service_slot = true
 	for k: Variant in q_res.keys():
 		if str(q_res[k]) == guest_id:
@@ -372,6 +545,8 @@ func release_guest(guest_id: String) -> void:
 	var promoted: String = ""
 	if freed_service_slot:
 		promoted = _promote_next_in_queue(iid)
+	if occ.is_empty() and res.is_empty():
+		f["empty_since_sec"] = _sim_clock_sec
 	facility_utilization_changed.emit(iid, occ.size() + res.size(), (f["service_slots"] as Array).size())
 	if not promoted.is_empty():
 		facility_slot_freed.emit(iid, promoted)
@@ -414,6 +589,128 @@ func _promote_next_in_queue(instance_id: String) -> String:
 	return ""
 
 
+func plan_guest_itinerary(
+	guest_id: String,
+	start_pos: Vector3,
+	species_id: String,
+	walk_speed_mps: float = 1.05
+) -> Array[String]:
+	## D1 Spawn-Time Itinerary Planner:
+	## Assigns [reception_id, primary_service_id, secondary_service_id] across all unlocked branches
+	## using deficit + soft reservations (ZERO hard seat locks for future legs!).
+	clear_guest_itinerary(guest_id)
+	var itinerary: Array[String] = []
+	var spd: float = maxf(0.45, walk_speed_mps)
+	var cur_pos: Vector3 = start_pos
+	var accum_eta: float = 0.0
+	var planned_types: Array[String] = []
+	var planned_ids: Array[String] = []
+
+	# Leg 0: Balanced Reception desk selection (splits evenly across reception & reception_2!)
+	var rec_id: String = _pick_itinerary_candidate(guest_id, cur_pos, ["reception"], [], [], species_id, spd)
+	if not rec_id.is_empty():
+		itinerary.append(rec_id)
+		var f0: Dictionary = _facilities[rec_id] as Dictionary
+		var e0: Vector3 = f0["entrance_pos"] as Vector3
+		accum_eta += Vector2(cur_pos.x - e0.x, cur_pos.z - e0.z).length() / spd
+		add_soft_reservation(rec_id, guest_id, accum_eta)
+		accum_eta += float(f0.get("service_duration", 3.0))
+		cur_pos = e0
+
+	# Leg 1 & Leg 2: Primary & Secondary services across ALL active facility branches
+	var svc_types: Array[String] = ["private_bath", "public_onsen", "ramen", "tea", "souvenir", "inn", "massage"]
+	for _leg: int in range(2):
+		var pick_id: String = _pick_itinerary_candidate(guest_id, cur_pos, svc_types, planned_types, planned_ids, species_id, spd)
+		if pick_id.is_empty():
+			pick_id = _pick_itinerary_candidate(guest_id, cur_pos, svc_types, [], planned_ids, species_id, spd)
+		if not pick_id.is_empty():
+			itinerary.append(pick_id)
+			var fk: Dictionary = _facilities[pick_id] as Dictionary
+			var ek: Vector3 = fk["entrance_pos"] as Vector3
+			planned_ids.append(pick_id)
+			planned_types.append(str(fk["facility_type"]))
+			accum_eta += Vector2(cur_pos.x - ek.x, cur_pos.z - ek.z).length() / spd
+			add_soft_reservation(pick_id, guest_id, accum_eta)
+			accum_eta += float(fk.get("service_duration", 5.0))
+			cur_pos = ek
+
+	_guest_itineraries[guest_id] = itinerary
+	return itinerary
+
+
+func _pick_itinerary_candidate(
+	guest_id: String,
+	from_pos: Vector3,
+	allowed_types: Array[String],
+	avoid_types: Array[String],
+	avoid_ids: Array[String],
+	species_id: String,
+	walk_speed_mps: float
+) -> String:
+	var best_id: String = ""
+	var best_score: float = -1e9
+	for iid: String in get_all_facility_ids():
+		var f: Dictionary = _facilities[iid] as Dictionary
+		var ftype: String = str(f["facility_type"])
+		if not allowed_types.is_empty() and not allowed_types.has(ftype):
+			continue
+		if not is_facility_operational(iid) or is_facility_on_cooldown(guest_id, iid):
+			continue
+		var cap: float = maxf(1.0, float((f["service_slots"] as Array).size()))
+		var occ_n: int = (f["occupied"] as Dictionary).size()
+		var res_n: int = (f["reservations"] as Dictionary).size()
+		var q_n: int = (f["queue_reservations"] as Dictionary).size()
+		var soft_n: int = get_soft_reservation_count(iid, guest_id)
+		var eff_load: float = (float(occ_n + res_n + q_n) + float(soft_n) * 0.65) / cap
+		var empty_sec: float = get_empty_duration_sec(iid)
+		var ent_v: Vector3 = f["entrance_pos"] as Vector3
+		var walk_eta: float = Vector2(from_pos.x - ent_v.x, from_pos.z - ent_v.z).length() / maxf(0.45, walk_speed_mps)
+		var score: float = 120.0 - eff_load * 85.0 + minf(50.0, empty_sec * 1.8) - walk_eta * 0.65
+		if occ_n + res_n == 0 and soft_n == 0:
+			score += 60.0
+		if avoid_types.has(ftype):
+			score -= 42.0
+		if avoid_ids.has(iid):
+			score -= 65.0
+		if species_id in ["capybara", "rabbit", "otter"] and ftype in ["private_bath", "public_onsen", "massage"]:
+			score += 6.0
+		elif species_id == "tanuki" and ftype in ["ramen", "tea", "souvenir"]:
+			score += 6.0
+		elif species_id == "shiba" and ftype in ["private_bath", "ramen", "inn", "souvenir"]:
+			score += 6.0
+		score += _rng.randf_range(0.0, 10.0)
+		if score > best_score:
+			best_score = score
+			best_id = iid
+	return best_id
+
+
+func dispatch_next_for_guest(
+	guest_id: String,
+	guest_pos: Vector3,
+	allowed_types: Array[String],
+	recent_types: Array[String],
+	recent_instances: Array[String],
+	species_id: String,
+	failed_instances: Array[String] = [],
+	walk_speed_mps: float = 1.05,
+	itinerary_override: Array = [],
+	stage_idx: int = 0,
+	nav_map: RID = RID()
+) -> Dictionary:
+	## D1 Smart Deficit-Tier + Predictive ETA Dispatcher:
+	## Honors guest's planned itinerary when healthy, adapts seamlessly if full/unreachable,
+	## and pre-dispatches next guests into soon-to-be-free facilities (especially 1-slot tubs/desks)!
+	var preferred_id: String = ""
+	var itin: Array = itinerary_override if not itinerary_override.is_empty() else get_guest_itinerary(guest_id)
+	if stage_idx >= 0 and stage_idx < itin.size():
+		preferred_id = str(itin[stage_idx])
+	return select_best_facility(
+		guest_id, guest_pos, allowed_types, recent_types, recent_instances,
+		species_id, failed_instances, nav_map, preferred_id, walk_speed_mps
+	)
+
+
 func select_best_facility(
 	guest_id: String,
 	guest_pos: Vector3,
@@ -422,14 +719,21 @@ func select_best_facility(
 	recent_instances: Array[String],
 	species_id: String,
 	failed_instances: Array[String] = [],
-	nav_map: RID = RID()
+	nav_map: RID = RID(),
+	preferred_instance_id: String = "",
+	walk_speed_mps: float = 1.05
 ) -> Dictionary:
-	## Dynamic capacity-aware distributor:
-	## Scores ALL eligible operational facilities using normalized occupancy, incoming reservations,
-	## queue congestion, recent utilization, time since last service, mild distance, and controlled
-	## randomness — then atomically reserves the highest-scoring reachable candidate!
+	## D1 5-Tier Deficit-Driven + Predictive Scheduling Distributor:
+	##  Tier 5: Completely empty (occ==0 & res==0) & zero incoming -> highest priority!
+	##  Tier 4: Predictive — about to become empty within walk_eta + lead_margin (pre-dispatch next guest!)
+	##  Tier 3: Has free service slot AND below target utilization (< 65%)
+	##  Tier 2: Has free service slot (>= 65% utilization)
+	##  Tier 1: Queue needed (bounded by max_queue_per_facility <= real queue capacity)
 	var scored: Array[Dictionary] = []
 	var rejected: Dictionary = {}
+	var spd: float = maxf(0.45, walk_speed_mps)
+	var target_min: float = float(d1_config.get("target_utilization_min", 0.65))
+	var lead_margin: float = float(d1_config.get("predictive_lead_margin_sec", 2.5))
 
 	for iid: String in get_all_facility_ids():
 		var f: Dictionary = _facilities[iid] as Dictionary
@@ -448,8 +752,8 @@ func select_best_facility(
 		if not bool(f.get("reachable", true)):
 			rejected[iid] = "unreachable"
 			continue
-		if failed_instances.has(iid):
-			rejected[iid] = "recent_nav_fail"
+		if failed_instances.has(iid) or is_facility_on_cooldown(guest_id, iid):
+			rejected[iid] = "cooldown_or_nav_fail"
 			continue
 
 		var free_service: int = get_available_service_slot_count(iid)
@@ -458,66 +762,95 @@ func select_best_facility(
 			rejected[iid] = "full_and_queue_full"
 			continue
 
-		# Optional NavMesh reachability verification so unreachable targets are excluded cleanly
+		# Optional NavMesh reachability verification & real path length
+		var ent_v: Vector3 = f["entrance_pos"] as Vector3
+		var path_dist: float = Vector2(guest_pos.x - ent_v.x, guest_pos.z - ent_v.z).length()
 		if nav_map.is_valid() and NavigationServer3D.map_get_iteration_id(nav_map) > 0:
-			var ent_p: Vector3 = f["entrance_pos"] as Vector3
 			var c_from: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, guest_pos)
-			var c_to: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, ent_p)
-			if Vector2(c_to.x - ent_p.x, c_to.z - ent_p.z).length() > 2.4:
+			var c_to: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, ent_v)
+			if Vector2(c_to.x - ent_v.x, c_to.z - ent_v.z).length() > 2.4:
 				rejected[iid] = "nav_offmesh"
 				continue
 			var test_path: PackedVector3Array = NavigationServer3D.map_get_path(nav_map, c_from, c_to, true)
 			if test_path.is_empty() or Vector2(test_path[test_path.size() - 1].x - c_to.x, test_path[test_path.size() - 1].z - c_to.z).length() > 1.8:
 				rejected[iid] = "nav_disconnected"
 				continue
+			var acc_d: float = 0.0
+			for pi: int in range(1, test_path.size()):
+				acc_d += Vector2(test_path[pi].x - test_path[pi - 1].x, test_path[pi].z - test_path[pi - 1].z).length()
+			if acc_d > 0.1:
+				path_dist = acc_d
 
+		var walk_eta: float = path_dist / spd
+		var cap: int = maxi(1, (f["service_slots"] as Array).size())
+		var occ_n: int = (f["occupied"] as Dictionary).size()
+		var res_n: int = (f["reservations"] as Dictionary).size()
+		var q_n: int = (f["queue_reservations"] as Dictionary).size()
+		var soonest_free: float = get_soonest_free_in_sec(iid)
+		var empty_sec: float = get_empty_duration_sec(iid)
 		var norm_load: float = get_normalized_occupancy(iid)
 		var recent_util: float = get_recent_utilization(iid)
 		var staleness_sec: float = get_time_since_last_visit(iid)
 		var wait_est: float = get_estimated_wait_sec(iid)
 		var completed_n: int = int(f["completed_visits"])
+		var soft_n: int = get_soft_reservation_count(iid, guest_id)
 
-		var score: float = 100.0
-		# Strongly prefer immediately available facilities over queued ones
-		if free_service > 0:
-			score += 65.0
+		# Strict 5-tier deficit classification
+		var tier: int = 1
+		if occ_n == 0 and res_n == 0 and q_n == 0:
+			tier = 5 # Priority 1: completely empty & zero incoming
+		elif free_service <= 0 and occ_n > 0 and free_queue > 0 and q_n == 0 and soonest_free <= walk_eta + lead_margin:
+			tier = 4 # Priority 2: predictive — current occupant finishing right around guest arrival!
+		elif free_service > 0 and float(occ_n + res_n) / float(cap) < target_min:
+			tier = 3 # Priority 3: operating below target utilization
+		elif free_service > 0:
+			tier = 2 # Priority 4: has open service slot
 		else:
-			score -= 35.0 + wait_est * 4.5
+			tier = 1 # Priority 5: queue needed
 
-		# Normalized occupancy penalty (fair comparison between capacity=4 Mountain Onsen and capacity=1 Bamboo Tub!)
-		score -= norm_load * 80.0
-
-		# Strong anti-monopoly & underutilization boost: never-visited & stale facilities surge to the top!
+		# Within-tier scoring
+		var score: float = 100.0
+		score += minf(60.0, empty_sec * 2.2)
+		score += minf(42.0, staleness_sec * 1.1)
 		if completed_n == 0:
-			score += 52.0
-		score += minf(48.0, staleness_sec * 1.45)
-		score -= recent_util * 28.0
+			score += 40.0
+		score -= norm_load * 55.0
+		score -= recent_util * 22.0
+		score -= float(soft_n) * 7.0
+		# Route congestion & wait penalty
+		score -= float(res_n + q_n) * 8.0
+		if free_service <= 0:
+			score -= maxf(0.0, soonest_free - walk_eta) * 5.0 + wait_est * 1.8
 
-		# Variety bonus: encourage guests to explore unvisited types & secondary instances
+		# Variety & branch independence
 		if recent_types.has(ftype):
-			score -= 38.0
+			score -= 36.0
 		if recent_instances.has(iid):
-			score -= 48.0
+			score -= 52.0
 
-		# Gentle species flavor (subtle preference, never monopolizing)
+		# Mild itinerary stability bonus (prevents thrashing without overriding empty facilities!)
+		if not preferred_instance_id.is_empty() and iid == preferred_instance_id and tier >= 3:
+			score += 18.0
+
+		# Subtle species flavor (capped low so never monopolizes)
 		if species_id in ["capybara", "rabbit", "otter"] and ftype in ["private_bath", "public_onsen", "massage"]:
-			score += 12.0
+			score += 6.0
 		elif species_id == "tanuki" and ftype in ["ramen", "tea", "souvenir"]:
-			score += 12.0
+			score += 6.0
 		elif species_id == "shiba" and ftype in ["private_bath", "ramen", "inn", "souvenir"]:
-			score += 12.0
+			score += 6.0
 
-		# Mild distance weighting (never dominant over occupancy or utilization!)
-		var ent_v: Vector3 = f["entrance_pos"] as Vector3
-		var dist: float = Vector2(guest_pos.x - ent_v.x, guest_pos.z - ent_v.z).length()
-		score -= dist * 0.32
+		# Mild actual path distance (never dominates deficit!)
+		score -= path_dist * 0.42
+		score += _rng.randf_range(0.0, 9.0)
 
-		# Controlled randomness for organic village circulation
-		score += _rng.randf_range(0.0, 14.0)
-
-		scored.append({"iid": iid, "score": score, "free_service": free_service, "norm_load": norm_load})
+		scored.append({"iid": iid, "tier": tier, "score": score, "free_service": free_service, "norm_load": norm_load})
 
 	scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ta: int = int(a["tier"])
+		var tb: int = int(b["tier"])
+		if ta != tb:
+			return ta > tb
 		return float(a["score"]) > float(b["score"])
 	)
 
@@ -527,6 +860,7 @@ func select_best_facility(
 		var allow_q: bool = int(cand["free_service"]) <= 0
 		var booking: Dictionary = reserve_facility(cand_id, guest_id, allow_q)
 		if bool(booking.get("ok", false)):
+			booking["tier"] = int(cand["tier"])
 			_record_selection_diag(guest_id, cand_id, float(cand["score"]), scored.size(), rejected)
 			return booking
 		rejected[cand_id] = "reserve_failed"

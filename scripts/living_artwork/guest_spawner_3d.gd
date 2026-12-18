@@ -154,30 +154,54 @@ func apply_progression_demand(
 	total_facility_levels: int,
 	occupancy_ratio: float = 0.0,
 	queue_pressure: float = 0.0,
-	staff_ratio: float = 1.0
+	staff_ratio: float = 1.0,
+	empty_facilities: int = 0
 ) -> Dictionary:
-	## Progression-aware scalable demand formula:
-	## - Scales smoothly with unlocked facilities, capacity, and log(levels) — NEVER linear with unlimited levels!
-	## - Respects sustainable device/navigation budget (hard cap) and throttles gently under high congestion.
-	var lvl_bonus: float = log(maxf(1.0, float(total_facility_levels))) * 1.15
-	var raw_demand: float = 4.0 + float(unlocked_facilities) * 0.42 + float(total_service_capacity) * 0.14 + lvl_bonus
-	raw_demand *= lerpf(0.82, 1.08, clampf(staff_ratio, 0.0, 1.0))
-	# Ease off spawning slightly when village queues are already heavily congested
-	var congestion_penalty: float = clampf(queue_pressure * 2.5 + maxf(0.0, occupancy_ratio - 0.85) * 3.0, 0.0, 3.0)
-	current_demand_score = maxf(4.0, raw_demand - congestion_penalty)
+	## D1 Dynamic Population Demand Formula:
+	## - Computes guest budget from active facility coverage, target 65-85% utilization,
+	##   transit/check-in/leaving overhead, and empty-facility deficit.
+	## - Throttles spawn cadence under high queue/reception congestion and strictly respects dynamic_guest_hard_cap!
+	var lvl_bonus: float = log(maxf(1.0, float(total_facility_levels))) * 0.95
+	# Coverage baseline: at least ~1.15 guests per active facility + 0.42*capacity to cover walking/check-in/exit transit
+	var coverage_need: float = maxf(
+		float(unlocked_facilities) * 1.15,
+		float(total_service_capacity) * 0.72
+	)
+	var empty_boost: float = clampf(float(empty_facilities) * 0.65, 0.0, 6.0)
+	var raw_demand: float = 2.5 + coverage_need + lvl_bonus + empty_boost
+	raw_demand *= lerpf(0.84, 1.06, clampf(staff_ratio, 0.0, 1.0))
+	# Throttle smoothly when queues or occupancy exceed healthy cozy threshold
+	var congestion_penalty: float = clampf(maxf(0.0, queue_pressure - 0.30) * 6.0 + maxf(0.0, occupancy_ratio - 0.85) * 4.5, 0.0, 5.0)
+	current_demand_score = maxf(5.0, raw_demand - congestion_penalty)
 	target_guest_budget = clampi(int(round(current_demand_score)), 5, dynamic_guest_hard_cap)
 	if dynamic_demand_enabled:
 		max_concurrent_guests = target_guest_budget
-		# Higher progression tightens replacement arrival cadence while keeping natural spacing
-		var speed_scale: float = clampf(1.0 - (current_demand_score - 6.0) * 0.045, 0.38, 1.0)
-		min_spawn_interval_sec = clampf(3.8 * speed_scale, 1.2, 4.5)
-		max_spawn_interval_sec = clampf(6.8 * speed_scale, 2.2, 8.0)
+		var deficit_ratio: float = clampf(float(empty_facilities) / float(maxi(1, unlocked_facilities)), 0.0, 1.0)
+		var speed_scale: float = clampf(1.0 - (current_demand_score - 6.0) * 0.045 - deficit_ratio * 0.25 + queue_pressure * 0.45, 0.28, 1.25)
+		min_spawn_interval_sec = clampf(2.8 * speed_scale, 0.85, 4.5)
+		max_spawn_interval_sec = clampf(5.2 * speed_scale, 1.65, 8.0)
 	return {
 		"demand_score": current_demand_score,
 		"target_budget": target_guest_budget,
 		"min_interval": min_spawn_interval_sec,
 		"max_interval": max_spawn_interval_sec,
 	}
+
+
+func apply_smart_demand(
+	unlocked_facilities: int,
+	total_service_capacity: int,
+	total_facility_levels: int,
+	occupancy_ratio: float,
+	queue_pressure: float,
+	staff_ratio: float,
+	empty_facilities: int,
+	_active_guest_count: int = 0
+) -> Dictionary:
+	return apply_progression_demand(
+		unlocked_facilities, total_service_capacity, total_facility_levels,
+		occupancy_ratio, queue_pressure, staff_ratio, empty_facilities
+	)
 
 
 func get_controller_for_animal(animal: HybridAnimal3D) -> AnimalBehaviorController3D:
