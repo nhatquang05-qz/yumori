@@ -37,7 +37,7 @@ const A2_UI_ICONS: Dictionary = {
 	"watermill": "village/mill_house",
 	"bag": "building/shelves",
 	"water": "building/private_tub",
-	"heart": "village/bathhouse",
+	"heart": "ui/heart",
 	"ui_tea_house": "village/tea_pavilion_posts_roof",
 	"ui_shop": "ramen/ramen_back_wall_shelves",
 	"ui_souvenir_shop": "building/shelves",
@@ -47,7 +47,7 @@ const A2_UI_ICONS: Dictionary = {
 	"ui_watermill": "village/mill_house",
 	"ui_bag": "building/shelves",
 	"ui_water": "building/private_tub",
-	"ui_heart": "village/bathhouse",
+	"ui_heart": "ui/heart",
 }
 
 const A2_ANIMAL_SHEETS: PackedStringArray = [
@@ -271,14 +271,11 @@ func _animal_portrait_atlas(species_id: String) -> AtlasTexture:
 
 
 func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> Control:
-	## Cozy watercolor heart glyph badge (zero non-A2 textures leaked into Concept A2!).
-	var l := Label.new()
-	l.name = "HeartGlyphBadge"
-	l.text = "♥"
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 24)
-	l.add_theme_color_override("font_color", Color("e45b73"))
-	l.add_theme_color_override("font_outline_color", Color("6e2b36"))
-	l.add_theme_constant_override("outline_size", 3)
-	return _put(parent, l, x, y - 1.0, size_px, size_px)
+	## Authentic Concept A2 heart icon (res://assets/concept_a/ui/heart.png) with preserved aspect ratio & zero extra border.
+	var tr := TextureRect.new()
+	tr.name = "HeartIconBadge"
+	tr.texture = ConceptArt.texture("ui/heart")
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return _put(parent, tr, x, y, size_px, size_px)

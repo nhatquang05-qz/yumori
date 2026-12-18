@@ -509,6 +509,20 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Desktop GPU Visual QA (NVIDIA RTX 3050 Ti, OpenGL 3.3.0 Compatibility):** Inspected 10 live renders at `720×1280` & `720×1600` (saved outside repo in `%TEMP%\yumori_c1_c6\`) and refined Ramen bowl placement, Tea canister clearance, Watermill dry-bank spacing, and Ryokan `rabbit_inn` stairs clearance.
 - **Status & Remaining Limitations:** **Phase B7** and **Phase D** are **NOT started** and remain pending. Physical Android device touch/performance QA was NOT run on this desktop workstation.
 
+## Phases B7.1 + B7.2 & HUD Heart/Reward Polish — Completed (2026-12-18)
+
+### 1. Asset Import & B7.1 Staff Walk Animations (`assets/concept_a/staff/`, `assets/concept_a/ui/heart.png`, `staff_animation_registry.gd`, `bath_attendant.gd`, `facility_staff_actor_3d.gd`)
+- Verified SHA-256 of all **8 / 8 PNGs** from `Yumori-B7-HUD/manifest.csv` (`0` conflicts) and imported cleanly into `res://assets/concept_a/`.
+- Registered `"walk"` (`1024×256`, 4×`256×256`, pivot `(128, 241)`, `5 fps`, cozy `78312bf` stride pace) for all 6 previously stationary B2–B6 roles (`rabbit_spa`, `bear_spa`, `rabbit_inn`, `tanuki_shop`, `otter_shrine`, `otter_mill`) in `StaffAnimationRegistry`, and wired `chr_staff_rabbit_walk.png` into B1 `BathAttendant` (strictly separate from guest `chr_rabbit_walk.png` and A7 cache).
+
+### 2. B7.2 Service-Route Synchronization (`concept_slice.gd`, `facility_staff_actor_3d.gd`, `bath_attendant.gd`)
+- Wired genuine physical walk → work → clear/return routes for `bath_attendant` (dry-bank approach), `massage_house` 1–2 (`rabbit_spa` / `bear_spa`), `guest_house` 1–2 (`rabbit_inn`), `souvenir_shop` 1–2 (`tanuki_shop` / `otter_shrine`, preserving strict C5 `give` F3 release), and `watermill` (`otter_mill`, dry-bank maintenance with zero economy impact), with mid-walk cancel callback invalidation and walk-home recovery.
+
+### 3. HUD Top-Bar Hearts & Icon-Only Floating Service Rewards (`yumori_ui/hud.gd`, `scripts/a2/concept_hud.gd`, `scripts/systems/ui_integration_api.gd`, `scripts/a2/concept_slice.gd`)
+- Promoted Hearts to the main top HUD bar as 3 equal top-level pills (**Coins, Gems, Hearts**), always visible including `0`, live-updated via `EconomyManager.get_balance_formatted("hearts")`, using `res://assets/concept_a/ui/heart.png` (fixing `heart`/`ui_heart` mapping and replacing the glyph badge), and removed the duplicate small heart pill.
+- Replaced `Label3D` `"+... xu"` / `"+... tim"` service rewards in `_show_guest_rewards()` with a non-blocking 2-row icon+number floating overlay (`ui/coin.png` + `+coins`, `ui/heart.png` + `+hearts`), zero `"xu"`/`"tim"`/emoji/glyphs, auto-freed on finish.
+- **Targeted Verification (`tests/test_b7_and_hud.gd`):** PASS (`0` fails, `0 B` stderr) covering all 7 walk strips, walk→serve→return & mid-walk cancel, HUD 3-pill rects at `720×1280` & `720×1600` (`0` & long numbers), and floating icon reward validation. Physical Android QA and Phase D remain pending.
+
 ## Next Steps
 
-Proceed to Phase B7 (cross-resort staff + guest synchronization QA) and Phase D upon user approval, deliver missing staff walk sheets & licensed audio assets, and execute physical Android device touch/performance QA.
+Proceed to Phase D upon user approval, deliver licensed audio assets, and execute physical Android device touch/performance QA.

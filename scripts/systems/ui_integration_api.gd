@@ -12,15 +12,19 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 	var off: Node = root.get_node_or_null("OfflineProgressManager")
 	var coins_i: int = int(econ.call("get_balance", "coins")) if econ else 0
 	var gems_i: int = int(econ.call("get_balance", "gems")) if econ else 0
+	var hearts_i: int = int(econ.call("get_balance", "hearts")) if econ else 0
 	var coins_str: String = str(econ.call("get_balance_formatted", "coins")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(coins_i)
 	var gems_str: String = str(econ.call("get_balance_formatted", "gems")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(gems_i)
+	var hearts_str: String = str(econ.call("get_balance_formatted", "hearts")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(hearts_i)
 	var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
 	var sess_rev: int = int(econ.stats.session_revenue_coins) if (econ and econ.stats) else 0
 	return {
 		"coins": coins_i,
 		"gems": gems_i,
+		"hearts": hearts_i,
 		"coins_str": coins_str,
 		"gems_str": gems_str,
+		"hearts_str": hearts_str,
 		"income_per_sec_str": ips_bn.format_rate(),
 		"income_per_sec_zero": ips_bn.is_zero(),
 		"session_revenue": sess_rev,

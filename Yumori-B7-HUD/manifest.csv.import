@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://xjr60xitv4b"
+
+[deps]
+
+files=["res://Yumori-B7-HUD/manifest.path.translation", "res://Yumori-B7-HUD/manifest.label.translation", "res://Yumori-B7-HUD/manifest.action.translation", "res://Yumori-B7-HUD/manifest.width.translation", "res://Yumori-B7-HUD/manifest.height.translation", "res://Yumori-B7-HUD/manifest.hframes.translation", "res://Yumori-B7-HUD/manifest.pivot.translation", "res://Yumori-B7-HUD/manifest.pivot.translation", "res://Yumori-B7-HUD/manifest.fps.translation", "res://Yumori-B7-HUD/manifest.sha256.translation"]
+
+source_file="res://Yumori-B7-HUD/manifest.csv"
+dest_files=["res://Yumori-B7-HUD/manifest.path.translation", "res://Yumori-B7-HUD/manifest.label.translation", "res://Yumori-B7-HUD/manifest.action.translation", "res://Yumori-B7-HUD/manifest.width.translation", "res://Yumori-B7-HUD/manifest.height.translation", "res://Yumori-B7-HUD/manifest.hframes.translation", "res://Yumori-B7-HUD/manifest.pivot.translation", "res://Yumori-B7-HUD/manifest.pivot.translation", "res://Yumori-B7-HUD/manifest.fps.translation", "res://Yumori-B7-HUD/manifest.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0

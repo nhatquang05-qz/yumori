@@ -1170,48 +1170,56 @@ func render(animate_open: bool = false) -> void:
 
 	var p: Control = canvas
 
-	# --- TOP HUD BAR ---
-	_skin(p, "cream", 28, 44, 216, 70)
-	_skin(p, "avatar", 15, 19, 104, 104)
-	_icon(p, "capybara", 29, 29, 77, 79)
-	_hit(p, 15, 19, 228, 108, show_page.bind(0))
-	_label(p, "Cấp %d" % int(data.get("resort_level", 1)), 112, 48, 118, 36, 20)
-	_skin(p, "bar", 119, 85, 96, 16)
+	# --- TOP HUD BAR (Avatar/Lv/EXP | Coins | Gems | Hearts | Settings — 3 equal top-level resource pills!) ---
+	_skin(p, "cream", 26, 44, 178, 66)
+	_skin(p, "avatar", 12, 22, 96, 96)
+	_icon(p, "capybara", 24, 31, 72, 74)
+	_hit(p, 12, 22, 194, 98, show_page.bind(0))
+	_label(p, "Cấp %d" % int(data.get("resort_level", 1)), 104, 47, 94, 32, 18)
+	_skin(p, "bar", 109, 82, 84, 15)
 	var exp_ratio: float = clampf(
 		float(data.get("resort_exp", 0)) / maxf(1.0, float(data.get("resort_exp_required", 1))),
 		0.0,
 		1.0
 	)
 	if exp_ratio > 0.02:
-		_skin(p, "green", 120, 86, maxf(10.0, 94.0 * exp_ratio), 13)
+		_skin(p, "green", 110, 83, maxf(8.0, 82.0 * exp_ratio), 12)
 
-	var currency_keys: Array[String] = ["coins", "gems"]
-	var currency_str_keys: Array[String] = ["coins_str", "gems_str"]
-	var currency_icons: Array[String] = ["coin", "gem"]
-	for i: int in range(2):
-		var cx: float = 255.0 + float(i) * 179.0
-		var pill: Control = _skin(p, "bar", cx, 47, 169, 58)
+	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
+	var currency_keys: Array[String] = ["coins", "gems", "hearts"]
+	var currency_str_keys: Array[String] = ["coins_str", "gems_str", "hearts_str"]
+	var currency_icons: Array[String] = ["coin", "gem", "heart"]
+	var pill_w: float = 136.0
+	var pill_gap: float = 9.0
+	for i: int in range(3):
+		var ckey: String = currency_keys[i]
+		var cx: float = 212.0 + float(i) * (pill_w + pill_gap)
+		var pill: Control = _skin(p, "bar", cx, 47, pill_w, 56)
+		pill.name = "TopCurrencyPill_" + ckey
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		_icon(p, currency_icons[i], cx - 4, 46, 58, 58)
-		var disp_val: String = str(data.get(currency_str_keys[i], ""))
+		var c_icon: TextureRect = _icon(p, currency_icons[i], cx + 4.0, 53.0, 44.0, 44.0)
+		c_icon.name = "TopCurrencyIcon_" + ckey
+		var disp_val: String = ""
+		if wallet != null and wallet.has_method("get_balance_formatted"):
+			disp_val = str(wallet.call("get_balance_formatted", ckey))
 		if disp_val.is_empty():
-			disp_val = fmt_num(int(data.get(currency_keys[i], 0)))
-		_label(p, disp_val, cx + 52, 48, 108, 53, 20, true)
+			disp_val = str(data.get(currency_str_keys[i], ""))
+		if disp_val.is_empty():
+			disp_val = fmt_num(int(data.get(ckey, 0)))
+		var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
+		var val_lbl: Label = _label(p, disp_val, cx + 48.0, 49.0, pill_w - 54.0, 52.0, val_fs, true)
+		val_lbl.name = "TopCurrencyValue_" + ckey
 
-	var wallet := get_node_or_null("/root/EconomyManager")
-	if wallet != null:
-		var heart_pill: Control = _skin(p, "cream", 442, 110, 148, 34)
-		heart_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		_make_heart_badge(p, 450, 112, 30)
-		_label(p, wallet.call("get_balance_formatted", "hearts"), 482, 110, 102, 34, 16, false)
-	# Live Idle Income/sec badge directly beneath Coins pill
+	# Live Idle Income/sec badge directly beneath Coins pill (duplicate small heart pill removed!)
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
-	var ips_pill: Control = _skin(p, "cream", 268, 110, 148, 34)
+	var ips_pill: Control = _skin(p, "cream", 212, 108, pill_w, 30)
+	ips_pill.name = "TopIncomePerSecPill"
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	_label(p, "+%s" % ips_text, 272, 110, 140, 34, 15, false)
+	_label(p, "+%s" % ips_text, 216, 108, pill_w - 8.0, 30, 14, false)
 
-	_icon(p, "settings", 633, 41, 65, 65)
-	_hit(p, 625, 33, 80, 80, show_page.bind(7))
+	var set_ico: TextureRect = _icon(p, "settings", 646, 45, 60, 60)
+	set_ico.name = "TopSettingsIcon"
+	_hit(p, 640, 37, 72, 76, show_page.bind(7))
 
 	# --- RIGHT SIDE SHORTCUTS (Offline, Achievements, Tutorial) ---
 	var side_icons: Array[String] = ["gift", "trophy", "leaf"]

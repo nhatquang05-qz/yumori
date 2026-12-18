@@ -1,0 +1,9 @@
+role,path,label,action,width,height,hframes,pivot_u,pivot_v,fps,sha256
+rabbit_spa,assets/concept_a/staff/chr_staff_rabbit_spa_walk.png,Thỏ spa,walk,1024,256,4,0.5,0.94140625,5,4a02d5eb1854c8fd450a2c51a439ed144b6478d746ee6497b81e2f1fcbb9ba57
+bear_spa,assets/concept_a/staff/chr_staff_bear_spa_walk.png,Gấu spa,walk,1024,256,4,0.5,0.94140625,5,a6094fe08b4ad658c12f7df673a0abc381e96940c39e7207fb29ed0953989109
+rabbit_inn,assets/concept_a/staff/chr_staff_rabbit_inn_walk.png,Thỏ ryokan,walk,1024,256,4,0.5,0.94140625,5,cfa1b31e0fe649011dc30f786096198f34e256a65218a3c0d7aa95f90bb1a2c4
+bath_attendant,assets/concept_a/staff/chr_staff_rabbit_walk.png,Thỏ onsen,walk,1024,256,4,0.5,0.94140625,5,f246dd7a021c3dac986bf6180d6e1ecd72a16b355f24bf3ad688f510260338e5
+tanuki_shop,assets/concept_a/staff/chr_staff_tanuki_shop_walk.png,Tanuki quà,walk,1024,256,4,0.5,0.94140625,5,ec077d181888f31575863db0c9759621d601c11edac6c705695b8e5ff54239c6
+otter_shrine,assets/concept_a/staff/chr_staff_otter_shrine_walk.png,Rái cá đền,walk,1024,256,4,0.5,0.94140625,5,1005ca64b51116e244bad31153d9d7cbb740ae590fa55bf9facd91622caba089
+otter_mill,assets/concept_a/staff/chr_staff_otter_mill_walk.png,Rái cá cối nước,walk,1024,256,4,0.5,0.94140625,5,f6157e6d6a0023803d603f150c7599d4810fc84bd6fcb5dd2ad34682aef11a59
+heart,assets/concept_a/ui/heart.png,Tim,icon,256,256,1,0.5,0.5,0,23a8538ab9bab408223cde50a009c6990b977f1e08fb10ac8062007f27e9593e

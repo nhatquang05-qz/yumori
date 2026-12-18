@@ -63,6 +63,7 @@ const ROLE_SPECS: Dictionary = {
 		"render_scale": 0.96,
 		"actions": {
 			"idle":    {"path": "res://assets/concept_a/staff/chr_staff_rabbit_spa_idle.png",    "fps": 5.0, "playback": "blink_once",   "reuse": false},
+			"walk":    {"path": "res://assets/concept_a/staff/chr_staff_rabbit_spa_walk.png",    "fps": 5.0, "playback": "while_active", "reuse": false},
 			"towel":   {"path": "res://assets/concept_a/staff/chr_staff_rabbit_spa_towel.png",   "fps": 6.0, "playback": "once",         "reuse": false},
 			"massage": {"path": "res://assets/concept_a/staff/chr_staff_rabbit_spa_massage.png", "fps": 6.0, "playback": "while_active", "reuse": false},
 			"clean":   {"path": "res://assets/concept_a/staff/chr_staff_rabbit_spa_clean.png",   "fps": 6.0, "playback": "while_active", "reuse": false},
@@ -75,6 +76,7 @@ const ROLE_SPECS: Dictionary = {
 		"render_scale": 1.10,
 		"actions": {
 			"idle":    {"path": "res://assets/concept_a/staff/chr_staff_bear_spa_idle.png",    "fps": 5.0, "playback": "blink_once",   "reuse": false},
+			"walk":    {"path": "res://assets/concept_a/staff/chr_staff_bear_spa_walk.png",    "fps": 5.0, "playback": "while_active", "reuse": false},
 			"towel":   {"path": "res://assets/concept_a/staff/chr_staff_bear_spa_towel.png",   "fps": 6.0, "playback": "once",         "reuse": false},
 			"massage": {"path": "res://assets/concept_a/staff/chr_staff_bear_spa_massage.png", "fps": 6.0, "playback": "while_active", "reuse": false},
 			"clean":   {"path": "res://assets/concept_a/staff/chr_staff_bear_spa_clean.png",   "fps": 6.0, "playback": "while_active", "reuse": false},
@@ -87,6 +89,7 @@ const ROLE_SPECS: Dictionary = {
 		"render_scale": 0.96,
 		"actions": {
 			"idle":   {"path": "res://assets/concept_a/staff/chr_staff_rabbit_inn_idle.png",   "fps": 5.0, "playback": "blink_once",   "reuse": false},
+			"walk":   {"path": "res://assets/concept_a/staff/chr_staff_rabbit_inn_walk.png",   "fps": 5.0, "playback": "while_active", "reuse": false},
 			"linen":  {"path": "res://assets/concept_a/staff/chr_staff_rabbit_inn_linen.png",  "fps": 6.0, "playback": "while_active", "reuse": false},
 			"bed":    {"path": "res://assets/concept_a/staff/chr_staff_rabbit_inn_bed.png",    "fps": 6.0, "playback": "once",         "reuse": false},
 			"pillow": {"path": "res://assets/concept_a/staff/chr_staff_rabbit_inn_pillow.png", "fps": 6.0, "playback": "once",         "reuse": false},
@@ -99,6 +102,7 @@ const ROLE_SPECS: Dictionary = {
 		"render_scale": 0.98,
 		"actions": {
 			"idle": {"path": "res://assets/concept_a/staff/chr_staff_tanuki_shop_idle.png", "fps": 5.0, "playback": "blink_once",    "reuse": false},
+			"walk": {"path": "res://assets/concept_a/staff/chr_staff_tanuki_shop_walk.png", "fps": 5.0, "playback": "while_active",  "reuse": false},
 			"wrap": {"path": "res://assets/concept_a/staff/chr_staff_tanuki_shop_wrap.png", "fps": 6.0, "playback": "once",          "reuse": false},
 			"give": {"path": "res://assets/concept_a/staff/chr_staff_tanuki_shop_give.png", "fps": 6.0, "playback": "once",          "reuse": false},
 			"bow":  {"path": "res://assets/concept_a/staff/chr_staff_tanuki_shop_bow.png",  "fps": 6.0, "playback": "pingpong_once", "reuse": false},
@@ -110,10 +114,11 @@ const ROLE_SPECS: Dictionary = {
 		"species_id": "otter",
 		"render_scale": 0.98,
 		"actions": {
-			"idle": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_idle.png", "fps": 5.0, "playback": "blink_once", "reuse": false},
-			"wrap": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_wrap.png", "fps": 6.0, "playback": "once",       "reuse": false},
-			"give": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_give.png", "fps": 6.0, "playback": "once",       "reuse": false},
-			"bow":  {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_bow.png",  "fps": 6.0, "playback": "once",       "reuse": false},
+			"idle": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_idle.png", "fps": 5.0, "playback": "blink_once",   "reuse": false},
+			"walk": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_walk.png", "fps": 5.0, "playback": "while_active", "reuse": false},
+			"wrap": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_wrap.png", "fps": 6.0, "playback": "once",         "reuse": false},
+			"give": {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_give.png", "fps": 6.0, "playback": "once",         "reuse": false},
+			"bow":  {"path": "res://assets/concept_a/staff/chr_staff_otter_shrine_bow.png",  "fps": 6.0, "playback": "once",         "reuse": false},
 		},
 	},
 	"otter_mill": {
@@ -123,6 +128,7 @@ const ROLE_SPECS: Dictionary = {
 		"render_scale": 0.98,
 		"actions": {
 			"idle":    {"path": "res://assets/concept_a/staff/chr_staff_otter_mill_idle.png",    "fps": 5.0, "playback": "blink_once",   "reuse": false},
+			"walk":    {"path": "res://assets/concept_a/staff/chr_staff_otter_mill_walk.png",    "fps": 5.0, "playback": "while_active", "reuse": false},
 			"inspect": {"path": "res://assets/concept_a/staff/chr_staff_otter_mill_inspect.png", "fps": 6.0, "playback": "once",         "reuse": false},
 			"repair":  {"path": "res://assets/concept_a/staff/chr_staff_otter_mill_repair.png",  "fps": 6.0, "playback": "while_active", "reuse": false},
 			"oil":     {"path": "res://assets/concept_a/staff/chr_staff_otter_mill_oil.png",     "fps": 6.0, "playback": "once",         "reuse": false},

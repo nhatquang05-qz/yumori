@@ -93,6 +93,7 @@ var _tea2_stream_mesh: MeshInstance3D = null
 var _tea2_pour_target: Vector3 = Vector3.ZERO
 var _tea2_vis: Node3D = null
 var _active_handover_tickets: Dictionary = {} # guest_id -> { "booth": ReceptionBooth3D, "visit_id": String }
+var _reward_overlay_layer: CanvasLayer = null
 
 
 func _setup_bath_staff() -> void:
@@ -1035,8 +1036,10 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 		"massage_house", "massage_house_2":
 			_dispatch_massage_staff(bid, guest_id, visit_id, slot_idx, dur)
 		"guest_house", "guest_house_2":
-			# Stationary role (no walk sheet): stay planted at front terrace center between both futons and face guest slot!
-			var face_left: bool = (slot_idx % 2) == 0
+			# B7.1/B7.2: Walk smoothly on the open terrace to the active futon side (clear of stairs & sleeper), then linen -> bed -> pillow!
+			var is_left_inn: bool = (slot_idx % 2) == 0
+			var face_left: bool = is_left_inn
+			var inn_spot: Vector3 = Vector3(-0.62, 0.08, 1.32) if is_left_inn else Vector3(1.18, 0.08, 1.32)
 			var pil_n: Node3D = vis.get_node_or_null("InnPillow_%d" % (slot_idx % 2)) as Node3D if is_instance_valid(vis) else null
 			var qlt_n: Node3D = vis.get_node_or_null("InnQuilt_%d" % (slot_idx % 2)) as Node3D if is_instance_valid(vis) else null
 			var inn_linen_start := func() -> void:
@@ -1047,9 +1050,9 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 				if pil_n != null and is_instance_valid(pil_n): pil_n.visible = true
 				if qlt_n != null and is_instance_valid(qlt_n) and actor.active_visit_id == visit_id: qlt_n.visible = true
 			actor.start_sequence(visit_id, guest_id, [
-				{"action": "linen",  "duration": 0.56, "flip_h": face_left, "on_start": inn_linen_start},
-				{"action": "bed",    "duration": 0.58, "flip_h": face_left, "on_start": inn_linen_start},
-				{"action": "pillow", "duration": 0.56, "flip_h": face_left, "on_start": inn_pil_start, "on_done": inn_pil_done},
+				{"action": "linen",  "duration": 0.56, "local_pos": inn_spot, "flip_h": face_left, "on_start": inn_linen_start},
+				{"action": "bed",    "duration": 0.58, "local_pos": inn_spot, "flip_h": face_left, "on_start": inn_linen_start},
+				{"action": "pillow", "duration": 0.56, "local_pos": inn_spot, "flip_h": face_left, "on_start": inn_pil_start, "on_done": inn_pil_done},
 			])
 		"souvenir_shop", "souvenir_shop_2":
 			var bow_dur: float = 0.85 if bid == "souvenir_shop" else 0.70
@@ -1067,10 +1070,13 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 					hand_n.visible = true
 			var sh_bow_done := func() -> void:
 				if box_n != null and is_instance_valid(box_n): box_n.visible = true
+			# B7.1/B7.2: Short behind-counter step to wrap station -> counter handover spot -> bow -> walk home
+			var wrap_pos: Vector3 = Vector3(-0.28, 0.08, -0.10)
+			var give_pos: Vector3 = Vector3(0.06, 0.08, -0.04)
 			actor.start_sequence(visit_id, guest_id, [
-				{"action": "wrap", "duration": 0.80, "flip_h": false, "on_start": sh_wrap_start},
-				{"action": "give", "duration": 0.75, "flip_h": false, "on_frame": sh_give_frame},
-				{"action": "bow",  "duration": bow_dur, "flip_h": false, "on_done": sh_bow_done},
+				{"action": "wrap", "duration": 0.80, "local_pos": wrap_pos, "flip_h": false, "on_start": sh_wrap_start},
+				{"action": "give", "duration": 0.75, "local_pos": give_pos, "flip_h": false, "on_frame": sh_give_frame},
+				{"action": "bow",  "duration": bow_dur, "local_pos": give_pos, "flip_h": false, "on_done": sh_bow_done},
 			])
 
 
@@ -1080,9 +1086,10 @@ func _dispatch_massage_staff(bid: String, guest_id: String, visit_id: String, sl
 		return
 	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
 	var towel_prop: Node3D = vis.get_node_or_null("ServiceProp") as Node3D if is_instance_valid(vis) else null
-	# Stationary role (no walk sheet): keep feet planted at arm's reach between both massage mats and face active guest!
+	# B7.1/B7.2: Walk smoothly to the safe side beside the active massage mat, face guest, then towel -> massage!
 	var is_left_slot: bool = (slot_idx % 2) == 0
 	var face_left: bool = is_left_slot
+	var spa_spot: Vector3 = Vector3(-0.34 if is_left_slot else 0.34, 0.05, 1.10)
 	var massage_dur: float = maxf(dur - 0.65, 1.6)
 	var tw_start := func() -> void:
 		if towel_prop != null and is_instance_valid(towel_prop):
@@ -1094,6 +1101,7 @@ func _dispatch_massage_staff(bid: String, guest_id: String, visit_id: String, sl
 		{
 			"action": "towel",
 			"duration": 0.68,
+			"local_pos": spa_spot,
 			"flip_h": face_left,
 			"on_start": tw_start,
 			"on_done": tw_done,
@@ -1101,6 +1109,7 @@ func _dispatch_massage_staff(bid: String, guest_id: String, visit_id: String, sl
 		{
 			"action": "massage",
 			"duration": massage_dur,
+			"local_pos": spa_spot,
 			"flip_h": face_left,
 		},
 	])
@@ -3014,23 +3023,77 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 		st.call("cancel_visit", vid)
 
 
+func _ensure_reward_overlay_layer() -> CanvasLayer:
+	if _reward_overlay_layer != null and is_instance_valid(_reward_overlay_layer):
+		return _reward_overlay_layer
+	_reward_overlay_layer = CanvasLayer.new()
+	_reward_overlay_layer.name = "ServiceRewardOverlayLayer"
+	_reward_overlay_layer.layer = 5
+	add_child(_reward_overlay_layer)
+	return _reward_overlay_layer
+
+
 func _show_guest_rewards(coins: String, hearts: String, at: Vector3) -> void:
-	for i in 2:
-		var tag := Label3D.new()
-		tag.text = ("+"+coins+" xu") if i==0 else ("+"+hearts+" tim")
-		tag.modulate = Color("ffdb62") if i==0 else Color("ff97aa")
-		tag.outline_modulate = Color("512d23")
-		tag.font_size = 48
-		tag.outline_size = 10
-		tag.pixel_size = 0.012
-		tag.no_depth_test = true
-		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		add_child(tag)
-		tag.global_position = at+Vector3.UP*(4.1-i*0.74)
-		var rise := tag.create_tween().set_parallel()
-		rise.tween_property(tag,"position:y",tag.position.y+1.25,1.6)
-		rise.tween_property(tag,"modulate:a",0.0,0.65).set_delay(0.95)
-		rise.chain().tween_callback(tag.queue_free)
+	## Floating service-completion rewards using authentic ui/coin.png & ui/heart.png icons + formatted "+number".
+	## Strictly ZERO "xu"/"tim" suffixes, emojis, or font glyphs; non-blocking and auto-freed with icons & labels!
+	var layer: CanvasLayer = _ensure_reward_overlay_layer()
+	var cam: Camera3D = camera_rig.camera if (camera_rig != null and is_instance_valid(camera_rig)) else get_viewport().get_camera_3d()
+	var world_anchor: Vector3 = at + Vector3.UP * 3.6
+	var screen_pos: Vector2 = Vector2(360.0, 460.0)
+	if cam != null and is_instance_valid(cam):
+		screen_pos = cam.unproject_position(world_anchor)
+
+	var group := VBoxContainer.new()
+	group.name = "ServiceRewardGroup"
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.add_theme_constant_override("separation", 4)
+	layer.add_child(group)
+
+	var rows: Array[Dictionary] = [
+		{"key": "coins",  "tex": ConceptArt.texture("ui/coin"),  "text": "+" + coins,  "color": Color("ffdb62")},
+		{"key": "hearts", "tex": ConceptArt.texture("ui/heart"), "text": "+" + hearts, "color": Color("ff97aa")},
+	]
+	for r: Dictionary in rows:
+		var hb := HBoxContainer.new()
+		hb.name = "RewardRow_" + str(r["key"])
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_theme_constant_override("separation", 6)
+
+		var ico := TextureRect.new()
+		ico.name = "RewardIcon_" + str(r["key"])
+		ico.texture = r["tex"] as Texture2D
+		ico.custom_minimum_size = Vector2(26.0, 26.0)
+		ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(ico)
+
+		var lbl := Label.new()
+		lbl.name = "RewardLabel_" + str(r["key"])
+		lbl.text = str(r["text"])
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 24)
+		lbl.add_theme_color_override("font_color", r["color"] as Color)
+		lbl.add_theme_color_override("font_outline_color", Color("512d23"))
+		lbl.add_theme_constant_override("outline_size", 6)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(lbl)
+
+		group.add_child(hb)
+
+	var min_sz: Vector2 = group.get_combined_minimum_size()
+	group.size = min_sz
+	var vp_rect: Rect2 = get_viewport().get_visible_rect()
+	var clamped_x: float = clampf(screen_pos.x - min_sz.x * 0.5, 16.0, maxf(16.0, vp_rect.size.x - min_sz.x - 16.0))
+	var clamped_y: float = clampf(screen_pos.y - min_sz.y * 0.5, 150.0, maxf(150.0, vp_rect.size.y - min_sz.y - 160.0))
+	group.position = Vector2(clamped_x, clamped_y)
+
+	var rise: Tween = group.create_tween().set_parallel()
+	rise.tween_property(group, "position:y", group.position.y - 76.0, 1.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	rise.tween_property(group, "modulate:a", 0.0, 0.60).set_delay(0.95)
+	rise.chain().tween_callback(group.queue_free)
 
 
 func _award_economy_revenue(service_id: String, visit_id: String, world_pos: Vector3) -> void:

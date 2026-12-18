@@ -119,14 +119,15 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 		return false
 	var target_clean := Vector3(target_local.x, _home_pos.y, target_local.z)
 	var d_xz: float = Vector2(target_clean.x - position.x, target_clean.z - position.z).length()
-	if d_xz <= 0.0005:
+	if d_xz <= 0.05:
 		return false
 	var use_anim: String = anim_name if StaffAnimationRegistry.has_action(role_id, anim_name) else "walk"
+	var already_walking_same: bool = _walk_active and _walk_anim_name == use_anim
 	_walk_active = true
-	_walk_pose_ready = false
+	_walk_pose_ready = already_walking_same
 	_walk_target_local = target_clean
-	_walk_stride_m = clampf(d_xz * 0.62, 0.08, 0.80)
-	_walk_speed_mps = clampf(1.20 * clampf(d_xz / 0.40, 0.45, 1.0), 0.38, 1.20)
+	_walk_stride_m = clampf(d_xz * 0.62, 0.10, 0.80)
+	_walk_speed_mps = clampf(1.15 * clampf(d_xz / 0.40, 0.48, 1.0), 0.38, 1.15)
 	_walk_anim_name = use_anim
 	_walk_pending_step = pending_step
 	_walk_returning_home = returning_home
@@ -134,7 +135,7 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 	var dx: float = target_clean.x - position.x
 	if absf(dx) > 0.02:
 		set_facing_left(dx < 0.0)
-	if sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(use_anim)):
+	if not already_walking_same and sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(use_anim)):
 		sprite_3d.animation = StringName(use_anim)
 		sprite_3d.stop()
 		sprite_3d.speed_scale = 0.0
@@ -303,7 +304,8 @@ func _process(delta: float) -> void:
 		var to_w := Vector3(_walk_target_local.x - position.x, 0.0, _walk_target_local.z - position.z)
 		var dist_w: float = to_w.length()
 		if dist_w > 0.0005:
-			var step_w: float = minf(_walk_speed_mps * dt, dist_w)
+			var approach_f: float = clampf(dist_w / 0.24, 0.45, 1.0)
+			var step_w: float = minf(_walk_speed_mps * approach_f * dt, dist_w)
 			var dir_w: Vector3 = to_w / dist_w
 			position = Vector3(position.x + dir_w.x * step_w, position.y, position.z + dir_w.z * step_w)
 			if absf(dir_w.x) > 0.02:
@@ -367,13 +369,13 @@ func _process(delta: float) -> void:
 			sprite_3d.frame = 0
 			sprite_3d.frame_progress = 0.0
 
-	# Visual-only Watermill maintenance cycle (B6): idle -> inspect -> repair -> oil -> rest
+	# Visual-only Watermill maintenance cycle (B6 + B7.1/B7.2): dry-bank walk -> inspect -> repair -> oil -> walk home
 	if _watermill_mode:
 		_watermill_rest_timer -= dt
 		if _watermill_rest_timer <= 0.0:
 			_watermill_rest_timer = 4.8 + fmod(_blink_timer * 1.13, 2.2)
 			start_sequence("mill_maint", "watermill", [
-				{"action": "inspect", "duration": 0.95},
-				{"action": "repair",  "duration": 1.85},
-				{"action": "oil",     "duration": 0.95},
+				{"action": "inspect", "duration": 0.95, "local_pos": _home_pos + Vector3(-0.24, 0.0, -0.02), "flip_h": true},
+				{"action": "repair",  "duration": 1.85, "local_pos": _home_pos + Vector3(-0.34, 0.0, -0.06), "flip_h": true},
+				{"action": "oil",     "duration": 0.95, "local_pos": _home_pos + Vector3(-0.14, 0.0,  0.04), "flip_h": true},
 			])
