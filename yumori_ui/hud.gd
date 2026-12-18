@@ -17,6 +17,18 @@ const ART: String = "res://yumori_ui/art/"
 const THEME_RES: Theme = preload("res://yumori_ui/yumori.tres")
 const BASE_W: float = 720.0
 const BASE_H: float = 1280.0
+const EDGE_PAD_TOP: float = 12.0
+const EDGE_PAD_BOTTOM: float = 14.0
+const EDGE_PAD_SIDE: float = 16.0
+const BOTTOM_STACK_GAP: float = 12.0
+const TOP_HUD_HEIGHT: float = 120.0
+const RIGHT_ACTIONS_WIDTH: float = 96.0
+const RIGHT_ACTIONS_HEIGHT: float = 304.0
+const BOTTOM_NAV_HEIGHT: float = 137.0
+const QUICK_BAR_HEIGHT: float = 106.0
+const TUTORIAL_BANNER_HEIGHT: float = 174.0
+const MODAL_MIN_HEIGHT: float = 520.0
+const MODAL_MAX_HEIGHT: float = 1120.0
 
 const PETS: PackedStringArray = [
 	"capybara", "rabbit", "cat", "panda", "fox",
@@ -176,6 +188,30 @@ var _last_rendered_quick_afford: bool = false
 var _last_rendered_quick_sig: String = ""
 var _last_rendered_tut_vis: bool = false
 
+## D5.2.1 Responsive layout & Android safe area state (in-place group positioning without full rebuilds)
+var _ui_scale: float = 1.0
+var _usable_rect_vp: Rect2 = Rect2(0.0, 0.0, BASE_W, BASE_H)
+var _last_layout_vp: Vector2 = Vector2.ZERO
+var _last_layout_safe: Rect2i = Rect2i()
+var _last_layout_win: Rect2i = Rect2i()
+var _debug_viewport_override: Vector2 = Vector2.ZERO
+var _debug_safe_area_override: Rect2i = Rect2i()
+var _debug_window_size_override: Vector2i = Vector2i.ZERO
+var _top_group: Control = null
+var _right_group: Control = null
+var _bottom_group: Control = null
+var _quick_group: Control = null
+var _tutorial_group: Control = null
+var _modal_layer: Control = null
+var _modal_root: Control = null
+var _modal_shade: ColorRect = null
+var _modal_panel_bg: Control = null
+var _modal_margin: MarginContainer = null
+var _modal_panel_rect: Rect2 = Rect2(20, 134, 680, 964)
+var _card_backdrop: ColorRect = null
+var _card_dismiss_hit: Button = null
+var _facility_card_root: PanelContainer = null
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -199,6 +235,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		call_deferred("fit")
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
@@ -615,27 +653,205 @@ func set_upgrade_mode(mode: String) -> void:
 		render(false)
 
 
+func set_layout_simulation_override(vp_size: Vector2, win_size: Vector2i = Vector2i.ZERO, safe_area: Rect2i = Rect2i()) -> void:
+	## Deterministic layout verification hook for multi-aspect & safe-area testing without mutating project settings.
+	_debug_viewport_override = vp_size
+	_debug_window_size_override = win_size
+	_debug_safe_area_override = safe_area
+	fit()
+
+
+func clear_layout_simulation_override() -> void:
+	_debug_viewport_override = Vector2.ZERO
+	_debug_window_size_override = Vector2i.ZERO
+	_debug_safe_area_override = Rect2i()
+	fit()
+
+
+func get_layout_metrics() -> Dictionary:
+	return {
+		"viewport_size": _last_layout_vp,
+		"usable_rect_vp": _usable_rect_vp,
+		"ui_scale": _ui_scale,
+		"canvas_pos": canvas.position if canvas != null else Vector2.ZERO,
+		"canvas_size": canvas.size if canvas != null else Vector2.ZERO,
+		"safe_area_px": _last_layout_safe,
+		"window_rect_px": _last_layout_win,
+		"top_rect_vp": _control_vp_rect(_top_group),
+		"right_rect_vp": _control_vp_rect(_right_group),
+		"bottom_rect_vp": _control_vp_rect(_bottom_group),
+		"quick_rect_vp": _control_vp_rect(_quick_group),
+		"tutorial_rect_vp": _control_vp_rect(_tutorial_group),
+		"modal_panel_rect_vp": _control_vp_rect(_modal_panel_bg),
+		"facility_card_rect_vp": _control_vp_rect(_facility_card_root),
+	}
+
+
+func _control_vp_rect(ctrl: Control) -> Rect2:
+	if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_visible_in_tree():
+		return Rect2()
+	var xform: Transform2D = ctrl.get_global_transform()
+	var p0: Vector2 = xform * Vector2.ZERO
+	var p1: Vector2 = xform * ctrl.size
+	return Rect2(
+		Vector2(minf(p0.x, p1.x), minf(p0.y, p1.y)),
+		Vector2(absf(p1.x - p0.x), absf(p1.y - p0.y))
+	)
+
+
+func _compute_usable_safe_rect(vp: Vector2) -> Rect2:
+	var usable_pos: Vector2 = Vector2.ZERO
+	var usable_size: Vector2 = vp
+	var use_sim: bool = (_debug_safe_area_override.size.x > 0 and _debug_safe_area_override.size.y > 0)
+	var is_mobile: bool = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	var safe: Rect2i = Rect2i()
+	var win_pos: Vector2i = Vector2i.ZERO
+	var win_size: Vector2i = Vector2i.ZERO
+
+	if use_sim:
+		safe = _debug_safe_area_override
+		win_size = _debug_window_size_override if (_debug_window_size_override.x > 0 and _debug_window_size_override.y > 0) else Vector2i(int(roundf(vp.x)), int(roundf(vp.y)))
+	elif is_mobile:
+		safe = DisplayServer.get_display_safe_area()
+		win_pos = DisplayServer.window_get_position()
+		win_size = DisplayServer.window_get_size()
+
+	var win_rect := Rect2i(win_pos, win_size)
+	var changed_diag: bool = (vp != _last_layout_vp or safe != _last_layout_safe or win_rect != _last_layout_win)
+	_last_layout_vp = vp
+	_last_layout_safe = safe
+	_last_layout_win = win_rect
+
+	if (use_sim or is_mobile) and safe.size.x > 0 and safe.size.y > 0 and win_size.x > 0 and win_size.y > 0:
+		# Intersect display safe area with the actual window rect so we never double-count insets
+		# if the OS window already excludes status/navigation bars.
+		var clipped: Rect2i = win_rect.intersection(safe)
+		if clipped.size.x >= int(float(win_size.x) * 0.5) and clipped.size.y >= int(float(win_size.y) * 0.5):
+			var rel_pos := Vector2(clipped.position - win_pos)
+			var rel_size := Vector2(clipped.size)
+			var sx: float = vp.x / float(win_size.x)
+			var sy: float = vp.y / float(win_size.y)
+			usable_pos = Vector2(clampf(rel_pos.x * sx, 0.0, vp.x * 0.45), clampf(rel_pos.y * sy, 0.0, vp.y * 0.45))
+			usable_size = Vector2(
+				clampf(rel_size.x * sx, vp.x * 0.5, vp.x - usable_pos.x),
+				clampf(rel_size.y * sy, vp.y * 0.5, vp.y - usable_pos.y)
+			)
+
+	if is_mobile and changed_diag:
+		print("[YumoriHUD] Responsive layout vp=%s win=%s safe=%s usable=%s" % [
+			str(vp), str(win_rect), str(safe), str(Rect2(usable_pos, usable_size))
+		])
+	return Rect2(usable_pos, usable_size)
+
+
 func fit() -> void:
 	if canvas == null or get_viewport() == null:
 		return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var vp: Vector2 = _debug_viewport_override if (_debug_viewport_override.x > 1.0 and _debug_viewport_override.y > 1.0) else get_viewport().get_visible_rect().size
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 
-	var usable_pos: Vector2 = Vector2.ZERO
-	var usable_size: Vector2 = vp
-	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
-		var safe: Rect2i = DisplayServer.get_display_safe_area()
-		var win_size: Vector2i = DisplayServer.window_get_size()
-		if safe.size.x > 0 and safe.size.y > 0 and win_size.x > 0 and win_size.y > 0 and safe.size.x <= win_size.x and safe.size.y <= win_size.y:
-			var sx: float = vp.x / float(win_size.x)
-			var sy: float = vp.y / float(win_size.y)
-			usable_pos = Vector2(safe.position.x * sx, safe.position.y * sy)
-			usable_size = Vector2(safe.size.x * sx, safe.size.y * sy)
+	_usable_rect_vp = _compute_usable_safe_rect(vp)
+	# Scale uniformly by design width, bounded by design height on short/wide displays.
+	var f: float = minf(_usable_rect_vp.size.x / BASE_W, _usable_rect_vp.size.y / BASE_H)
+	_ui_scale = maxf(0.25, f)
+	canvas.scale = Vector2.ONE * _ui_scale
+	canvas.position = _usable_rect_vp.position
+	canvas.size = _usable_rect_vp.size / _ui_scale
+	_apply_responsive_layout()
 
-	var f: float = minf(usable_size.x / BASE_W, usable_size.y / BASE_H)
-	canvas.scale = Vector2.ONE * f
-	canvas.position = usable_pos + (usable_size - canvas.size * f) * 0.5
+
+func _apply_responsive_layout() -> void:
+	if canvas == null:
+		return
+	var cw: float = maxf(BASE_W, canvas.size.x)
+	var ch: float = maxf(BASE_H, canvas.size.y)
+	var center_x: float = (cw - BASE_W) * 0.5
+
+	# 1. Top HUD anchored to top of usable safe area
+	if _top_group != null and is_instance_valid(_top_group):
+		_top_group.position = Vector2(center_x, EDGE_PAD_TOP)
+		_top_group.size = Vector2(BASE_W, TOP_HUD_HEIGHT)
+
+	# 2. Right-side actions pinned to right edge, safely beneath Top HUD
+	var top_bottom_y: float = EDGE_PAD_TOP + TOP_HUD_HEIGHT
+	if _right_group != null and is_instance_valid(_right_group):
+		var right_x: float = maxf(center_x + 610.0, cw - RIGHT_ACTIONS_WIDTH - 14.0)
+		right_x = minf(right_x, cw - RIGHT_ACTIONS_WIDTH - 6.0)
+		_right_group.position = Vector2(right_x, top_bottom_y + 10.0)
+		_right_group.size = Vector2(RIGHT_ACTIONS_WIDTH, RIGHT_ACTIONS_HEIGHT)
+
+	# 3. Bottom navigation anchored to bottom of usable safe area
+	var bottom_nav_y: float = ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT
+	if _bottom_group != null and is_instance_valid(_bottom_group):
+		_bottom_group.position = Vector2(center_x, bottom_nav_y)
+		_bottom_group.size = Vector2(BASE_W, BOTTOM_NAV_HEIGHT)
+
+	# 4. Quick upgrade bar stacked directly above bottom navigation
+	var quick_y: float = bottom_nav_y - BOTTOM_STACK_GAP - QUICK_BAR_HEIGHT
+	var quick_expanded: bool = (_quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible and not quick_folded)
+	if _quick_group != null and is_instance_valid(_quick_group):
+		_quick_group.position = Vector2(center_x, quick_y)
+		_quick_group.size = Vector2(BASE_W, QUICK_BAR_HEIGHT)
+
+	# 5. Tutorial banner stacked above quick upgrade (or above bottom nav when quick bar is hidden/folded)
+	if _tutorial_group != null and is_instance_valid(_tutorial_group):
+		var tut_anchor_bottom: float = quick_y if quick_expanded else bottom_nav_y
+		var tut_y: float = maxf(top_bottom_y + 8.0, tut_anchor_bottom - BOTTOM_STACK_GAP - TUTORIAL_BANNER_HEIGHT)
+		_tutorial_group.position = Vector2(center_x, tut_y)
+		_tutorial_group.size = Vector2(BASE_W, TUTORIAL_BANNER_HEIGHT)
+
+	# 6. Modal layer & full-viewport backdrop (covers outside safe area too)
+	var vp: Vector2 = _last_layout_vp if (_last_layout_vp.x > 1.0 and _last_layout_vp.y > 1.0) else (get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(BASE_W, BASE_H))
+	var full_pos: Vector2 = (-_usable_rect_vp.position / _ui_scale) - Vector2(64.0, 64.0)
+	var full_size: Vector2 = (vp / _ui_scale) + Vector2(128.0, 128.0)
+
+	if _modal_layer != null and is_instance_valid(_modal_layer):
+		_modal_layer.position = Vector2.ZERO
+		_modal_layer.size = Vector2(cw, ch)
+
+	if _modal_shade != null and is_instance_valid(_modal_shade):
+		_modal_shade.position = full_pos
+		_modal_shade.size = full_size
+
+	if _modal_root != null and is_instance_valid(_modal_root):
+		_modal_root.position = Vector2.ZERO
+		_modal_root.size = Vector2(cw, ch)
+		var modal_w: float = minf(680.0, cw - EDGE_PAD_SIDE * 2.0)
+		var modal_top_limit: float = top_bottom_y + 8.0
+		var modal_bottom_limit: float = bottom_nav_y - 12.0
+		var avail_modal_h: float = maxf(MODAL_MIN_HEIGHT, modal_bottom_limit - modal_top_limit)
+		var modal_h: float = clampf(avail_modal_h, MODAL_MIN_HEIGHT, minf(MODAL_MAX_HEIGHT, ch - EDGE_PAD_TOP - EDGE_PAD_BOTTOM))
+		var modal_x: float = (cw - modal_w) * 0.5
+		var modal_y: float = modal_top_limit + maxf(0.0, (avail_modal_h - modal_h) * 0.5)
+		modal_y = clampf(modal_y, EDGE_PAD_TOP, maxf(EDGE_PAD_TOP, ch - EDGE_PAD_BOTTOM - modal_h))
+		_modal_panel_rect = Rect2(modal_x, modal_y, modal_w, modal_h)
+		if _modal_panel_bg != null and is_instance_valid(_modal_panel_bg):
+			_modal_panel_bg.position = _modal_panel_rect.position
+			_modal_panel_bg.size = _modal_panel_rect.size
+		if _modal_margin != null and is_instance_valid(_modal_margin):
+			_modal_margin.position = _modal_panel_rect.position
+			_modal_margin.size = _modal_panel_rect.size
+
+	if _card_backdrop != null and is_instance_valid(_card_backdrop):
+		_card_backdrop.position = full_pos
+		_card_backdrop.size = full_size
+
+	if _card_dismiss_hit != null and is_instance_valid(_card_dismiss_hit):
+		_card_dismiss_hit.position = full_pos
+		_card_dismiss_hit.size = full_size
+
+	if _facility_card_root != null and is_instance_valid(_facility_card_root):
+		var card_w: float = minf(680.0, cw - EDGE_PAD_SIDE * 2.0)
+		var max_card_h: float = maxf(280.0, bottom_nav_y - BOTTOM_STACK_GAP - (top_bottom_y + 10.0))
+		_facility_card_root.custom_minimum_size = Vector2(card_w, 0.0)
+		_facility_card_root.size = Vector2(card_w, 386.0)
+		var min_h: float = _facility_card_root.get_combined_minimum_size().y
+		var card_h: float = clampf(maxf(386.0, min_h), 280.0, max_card_h)
+		var card_x: float = (cw - card_w) * 0.5
+		var card_y: float = maxf(top_bottom_y + 10.0, bottom_nav_y - BOTTOM_STACK_GAP - card_h)
+		_facility_card_root.position = Vector2(card_x, card_y)
+		_facility_card_root.size = Vector2(card_w, card_h)
 
 
 func _auto_bind_and_refresh() -> void:
@@ -1376,16 +1592,24 @@ func _btn(parent: Control, skin_key: String, text_val: String, x: float, y: floa
 func _animate_modal_open() -> void:
 	if bool(settings_vm.get("reduced_motion", false)):
 		return
-	var modal: Control = canvas.get_node_or_null("ModalRoot") as Control
+	var modal: Control = _modal_root if (_modal_root != null and is_instance_valid(_modal_root)) else (canvas.get_node_or_null("ModalRoot") as Control)
 	if modal == null:
 		return
-	modal.pivot_offset = Vector2(BASE_W * 0.5, BASE_H * 0.5)
+	modal.pivot_offset = _modal_panel_rect.get_center()
 	modal.scale = Vector2(0.95, 0.95)
 	modal.modulate.a = 0.0
 	var tw: Tween = create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(modal, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(modal, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _make_hud_group(group_name: String) -> Control:
+	var g := Control.new()
+	g.name = group_name
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(g)
+	return g
 
 
 func render(animate_open: bool = false) -> void:
@@ -1395,6 +1619,19 @@ func render(animate_open: bool = false) -> void:
 	_active_scroll = null
 	_hold_targets.clear()
 	_live_refs.clear()
+	_top_group = null
+	_right_group = null
+	_bottom_group = null
+	_quick_group = null
+	_tutorial_group = null
+	_modal_layer = null
+	_modal_root = null
+	_modal_shade = null
+	_modal_panel_bg = null
+	_modal_margin = null
+	_card_backdrop = null
+	_card_dismiss_hit = null
+	_facility_card_root = null
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
 	_last_rendered_selected_bid = selected_building_id
@@ -1409,21 +1646,21 @@ func render(animate_open: bool = false) -> void:
 		canvas.remove_child(c)
 		c.queue_free()
 
-	var p: Control = canvas
-
-	# --- TOP HUD BAR (Avatar/Lv/EXP | Coins | Gems | Hearts | Settings — 3 equal top-level resource pills!) ---
-	_skin(p, "cream", 26, 44, 178, 66)
-	_skin(p, "avatar", 12, 22, 96, 96)
-	_icon(p, "capybara", 24, 31, 72, 74)
-	_hit(p, 12, 22, 194, 98, show_page.bind(0))
-	_live_refs["top_level_lbl"] = _label(p, "Cấp %d" % int(data.get("resort_level", 1)), 104, 47, 94, 32, 18)
-	_skin(p, "bar", 109, 82, 84, 15)
+	# --- 1. TOP HUD GROUP (anchored to top of usable safe area; internal coordinates shifted by -22 so y=0 is top edge) ---
+	_top_group = _make_hud_group("TopHUDGroup")
+	var tg: Control = _top_group
+	_skin(tg, "cream", 26, 22, 178, 66)
+	_skin(tg, "avatar", 12, 0, 96, 96)
+	_icon(tg, "capybara", 24, 9, 72, 74)
+	_hit(tg, 12, 0, 194, 98, show_page.bind(0))
+	_live_refs["top_level_lbl"] = _label(tg, "Cấp %d" % int(data.get("resort_level", 1)), 104, 25, 94, 32, 18)
+	_skin(tg, "bar", 109, 60, 84, 15)
 	var exp_ratio: float = clampf(
 		float(data.get("resort_exp", 0)) / maxf(1.0, float(data.get("resort_exp_required", 1))),
 		0.0,
 		1.0
 	)
-	var exp_fill: Control = _skin(p, "green", 110, 83, maxf(8.0, 82.0 * exp_ratio), 12)
+	var exp_fill: Control = _skin(tg, "green", 110, 61, maxf(8.0, 82.0 * exp_ratio), 12)
 	exp_fill.visible = exp_ratio > 0.02
 	_live_refs["top_exp_fill"] = exp_fill
 
@@ -1436,10 +1673,10 @@ func render(animate_open: bool = false) -> void:
 	for i: int in range(3):
 		var ckey: String = currency_keys[i]
 		var cx: float = 212.0 + float(i) * (pill_w + pill_gap)
-		var pill: Control = _skin(p, "bar", cx, 47, pill_w, 56)
+		var pill: Control = _skin(tg, "bar", cx, 25, pill_w, 56)
 		pill.name = "TopCurrencyPill_" + ckey
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		var c_icon: TextureRect = _icon(p, currency_icons[i], cx + 4.0, 53.0, 44.0, 44.0)
+		var c_icon: TextureRect = _icon(tg, currency_icons[i], cx + 4.0, 31.0, 44.0, 44.0)
 		c_icon.name = "TopCurrencyIcon_" + ckey
 		var disp_val: String = ""
 		if wallet != null and wallet.has_method("get_balance_formatted"):
@@ -1449,85 +1686,99 @@ func render(animate_open: bool = false) -> void:
 		if disp_val.is_empty():
 			disp_val = fmt_num(int(data.get(ckey, 0)))
 		var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
-		var val_lbl: Label = _label(p, disp_val, cx + 48.0, 49.0, pill_w - 54.0, 52.0, val_fs, true)
+		var val_lbl: Label = _label(tg, disp_val, cx + 48.0, 27.0, pill_w - 54.0, 52.0, val_fs, true)
 		val_lbl.name = "TopCurrencyValue_" + ckey
 		_live_refs["val_" + ckey] = val_lbl
 
 	# Live Idle Income/sec badge directly beneath Coins pill (duplicate small heart pill removed!)
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
-	var ips_pill: Control = _skin(p, "cream", 212, 108, pill_w, 30)
+	var ips_pill: Control = _skin(tg, "cream", 212, 86, pill_w, 30)
 	ips_pill.name = "TopIncomePerSecPill"
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	_live_refs["top_ips_lbl"] = _label(p, "+%s" % ips_text, 216, 108, pill_w - 8.0, 30, 14, false)
+	_live_refs["top_ips_lbl"] = _label(tg, "+%s" % ips_text, 216, 86, pill_w - 8.0, 30, 14, false)
 
-	var set_ico: TextureRect = _icon(p, "settings", 646, 45, 60, 60)
+	var set_ico: TextureRect = _icon(tg, "settings", 646, 23, 60, 60)
 	set_ico.name = "TopSettingsIcon"
-	_hit(p, 640, 37, 72, 76, show_page.bind(7))
+	_hit(tg, 640, 15, 72, 76, show_page.bind(7))
 
-	# --- RIGHT SIDE SHORTCUTS (Offline, Achievements, Tutorial) ---
+	# --- 2. RIGHT SIDE SHORTCUTS GROUP (pinned to right edge below Top HUD) ---
+	_right_group = _make_hud_group("RightActionsGroup")
+	var rg: Control = _right_group
 	var side_icons: Array[String] = ["gift", "trophy", "leaf"]
 	var side_pages: Array[int] = [6, 5, 8]
 	for i: int in range(3):
-		var sy: float = 152.0 + 107.0 * float(i)
-		_skin(p, "avatar", 610, sy, 90, 90)
-		_icon(p, side_icons[i], 625, sy + 15, 60, 60)
+		var sy: float = 107.0 * float(i)
+		_skin(rg, "avatar", 0, sy, 90, 90)
+		_icon(rg, side_icons[i], 15, sy + 15, 60, 60)
 		if i == 0:
-			var dot := _skin(p, "rose", 674, sy + 4, 24, 24)
+			var dot := _skin(rg, "rose", 64, sy + 4, 24, 24)
 			_label(dot, "!", 0, -2, 24, 24, 15, true)
 			dot.visible = bool(data.get("has_offline_rewards", false))
 			_live_refs["offline_dot"] = dot
-		_hit(p, 610, sy, 90, 90, show_page.bind(side_pages[i]))
+		_hit(rg, 0, sy, 90, 90, show_page.bind(side_pages[i]))
 
-	# --- BOTTOM NAVIGATION BAR (y = 1112..1249) ---
+	# --- 3. BOTTOM NAVIGATION GROUP (anchored to bottom of usable safe area; 5 evenly distributed circular buttons) ---
+	_bottom_group = _make_hud_group("BottomNavGroup")
+	var bg: Control = _bottom_group
 	var nav_icons: Array[String] = ["hammer", "friends", "collection", "quest", "map"]
 	var nav_labels: Array[String] = ["Xây dựng", "Đội ngũ", "Sổ khách", "Nhiệm vụ", "Bản đồ"]
 	var nav_pages: Array[int] = [1, 2, 3, 4, 9]
 	for i: int in range(5):
 		var nx: float = 15.0 + 139.0 * float(i)
-		_skin(p, "avatar", nx, 1112, 135, 137)
-		_icon(p, nav_icons[i], nx + 29, 1126, 77, 68)
-		_label(p, nav_labels[i], nx + 3, 1192, 129, 36, 18)
-		_hit(p, nx, 1112, 135, 137, show_page.bind(nav_pages[i]))
+		_skin(bg, "avatar", nx, 0, 135, 137)
+		_icon(bg, nav_icons[i], nx + 29, 14, 77, 68)
+		_label(bg, nav_labels[i], nx + 3, 80, 129, 36, 18)
+		_hit(bg, nx, 0, 135, 137, show_page.bind(nav_pages[i]))
 
-	# --- PERSISTENT SMART QUICK UPGRADE BAR (immediately above bottom navigation, y = 994..1100) ---
+	# --- 4. PERSISTENT SMART QUICK UPGRADE GROUP (stacked above BottomNavGroup) ---
 	var show_quick: bool = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
 	if show_quick:
+		_quick_group = _make_hud_group("QuickUpgradeGroup")
 		if not quick_folded:
-			_render_quick_upgrade_bar(p)
+			_render_quick_upgrade_bar(_quick_group)
 		var toggle_btn: Button = _make_styled_button("›" if quick_folded else "‹", "gold", _toggle_quick, true, 28, Vector2(58, 80), false)
 		toggle_btn.name = "QuickToggleButton"
-		toggle_btn.position = Vector2(6, 1007)
+		toggle_btn.position = Vector2(6, 13)
 		toggle_btn.size = Vector2(58, 80)
-		p.add_child(toggle_btn)
+		_quick_group.add_child(toggle_btn)
 
-	# Non-blocking Bear Receptionist guided tutorial banner positioned safely above Quick Upgrade Bar
+	# --- 5. GUIDED TUTORIAL BANNER GROUP (stacked above QuickUpgradeGroup or BottomNavGroup) ---
 	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
-		_render_guided_tutorial_banner(p, show_quick and not quick_folded)
+		_tutorial_group = _make_hud_group("TutorialBannerGroup")
+		_render_guided_tutorial_banner(_tutorial_group, _bottom_group)
+
+	# --- 6. MODAL / FACILITY CARD LAYER ---
+	_modal_layer = _make_hud_group("ModalLayerGroup")
 
 	# Direct Facility Tap Upgrade / Unlock Card
 	if page < 0 and not selected_building_id.is_empty():
-		_render_facility_card(p)
+		_render_facility_card(_modal_layer)
+		_apply_responsive_layout()
 		return
 
 	if page < 0 or page >= TITLES.size():
+		_apply_responsive_layout()
 		return
 
-	# --- MODAL BACKDROP (blocks camera pan/zoom completely) ---
+	# --- MODAL BACKDROP (blocks camera pan/zoom completely across full viewport) ---
 	var shade := ColorRect.new()
 	shade.name = "ModalShade"
-	_put(p, shade, -2000, -2000, 4720, 5280)
+	_put(_modal_layer, shade, -2000, -2000, 4720, 5280)
 	shade.color = Color("22140e99")
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_shade = shade
 
 	var modal := Control.new()
 	modal.name = "ModalRoot"
-	_put(p, modal, 0, 0, BASE_W, BASE_H)
+	_put(_modal_layer, modal, 0, 0, BASE_W, BASE_H)
 	modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_modal_root = modal
 
 	# Panel backdrop (NinePatchRect in base HUD, warm rounded watercolor Panel in ConceptHUD)
 	var modal_rect := Rect2(20, 134, 680, 964)
 	var panel_bg: Control = _skin(modal, "panel", modal_rect.position.x, modal_rect.position.y, modal_rect.size.x, modal_rect.size.y)
 	panel_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_panel_bg = panel_bg
 
 	# Responsive Container Hierarchy inside ModalRect: MarginContainer -> VBoxContainer
 	var margin := MarginContainer.new()
@@ -1540,6 +1791,7 @@ func render(animate_open: bool = false) -> void:
 	margin.add_theme_constant_override("margin_bottom", 20)
 	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	modal.add_child(margin)
+	_modal_margin = margin
 
 	var body_vbox := VBoxContainer.new()
 	body_vbox.name = "ModalVBox"
@@ -1602,6 +1854,7 @@ func render(animate_open: bool = false) -> void:
 		toast_pc.get_node("Margin").add_child(toast_lbl)
 		body_vbox.add_child(toast_pc)
 
+	_apply_responsive_layout()
 	if animate_open:
 		_animate_modal_open()
 
@@ -1638,8 +1891,8 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 
 	var bar := Panel.new()
 	bar.name = "QuickUpgradeBar"
-	bar.position = Vector2(69, 994)
-	bar.size = Vector2(636, 106)
+	bar.position = Vector2(69, 0)
+	bar.size = Vector2(636, QUICK_BAR_HEIGHT)
 	bar.clip_contents = true
 	bar.add_theme_stylebox_override("panel", _make_box_style("quick", 20))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1962,7 +2215,8 @@ func _render_facility_card(p: Control) -> void:
 	_put(p, shade, -2000, -2000, 4720, 5280)
 	shade.color = Color("180e0a55")
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hit(p, 0, 0, BASE_W, 710, close_facility_card, true)
+	_card_backdrop = shade
+	_card_dismiss_hit = _hit(p, -2000, -2000, 4720, 5280, close_facility_card, true)
 
 	var card := PanelContainer.new()
 	card.name = "FacilityCardRoot"
@@ -1971,6 +2225,7 @@ func _render_facility_card(p: Control) -> void:
 	card.add_theme_stylebox_override("panel", _make_box_style("panel", 22))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.add_child(card)
+	_facility_card_root = card
 
 	var mc := MarginContainer.new()
 	mc.add_theme_constant_override("margin_left", 20)
@@ -2844,8 +3099,8 @@ func _add_toggle_row(list: VBoxContainer, title: String, btn_text: String, actio
 	row.add_child(_make_styled_button(btn_text, "gold", dispatch_action.bind(action, action), true, 16, Vector2(158, 52)))
 
 
-func _render_guided_tutorial_banner(p: Control, above_quick_bar: bool = true) -> void:
-	## Bear Receptionist guided first-time banner using official UI artwork (never overlaps Quick Upgrade or bottom bar!).
+func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> void:
+	## Bear Receptionist guided first-time banner positioned inside TutorialBannerGroup (never overlaps Quick Upgrade or bottom bar!).
 	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
 	if tut == null or not tut.has_method("get_step_meta"):
 		return
@@ -2853,16 +3108,15 @@ func _render_guided_tutorial_banner(p: Control, above_quick_bar: bool = true) ->
 	var step_idx: int = int(tutorial_vm.get("step", 0))
 	var hl_nav: int = int(meta.get("highlight_nav", -1))
 
-	if hl_nav >= 0 and hl_nav < 5:
+	if hl_nav >= 0 and hl_nav < 5 and nav_parent != null:
 		var hx: float = 15.0 + 139.0 * float(hl_nav)
-		var ring: Control = _skin(p, "gold", hx - 4, 1104, 143, 18)
+		var ring: Control = _skin(nav_parent, "gold", hx - 4, -8, 143, 18)
 		_label(ring, "▼", 0, -4, 143, 22, 15, false)
 
-	var banner_y: float = 804.0 if above_quick_bar else 916.0
 	var card := PanelContainer.new()
 	card.name = "TutorialBanner"
-	card.position = Vector2(20, banner_y)
-	card.size = Vector2(680, 174)
+	card.position = Vector2(20, 0)
+	card.size = Vector2(680, TUTORIAL_BANNER_HEIGHT)
 	card.add_theme_stylebox_override("panel", _make_box_style("paper", 18))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.add_child(card)

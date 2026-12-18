@@ -610,6 +610,42 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Verified APK contents (`2,190` entries): `17/17` `data/*.json` (including `d3_balance_override.json`, `audio_catalog.json`, `guest_animation_manifest.json`), `yumori_resort/catalog.json`, `34/34` audio imports, `19` shaders, `default_bus_layout.tres.remap`, `boot.tscn.remap`, `concept_a_slice.tscn.remap`, `0` case mismatches across `788` `res://` paths, and `0` dev/pack leaks.
 - **Status:** Physical Android device installation and on-device testing have NOT been executed yet (pending D5.2).
 
+## Phase D5.2 — Android Emulator Testing (`Medium_Phone_API_37.0`, `x86_64`) — Completed (2026-12-18)
+
+- **Environment & Acceleration:** Verified `emulator -accel-check` → `WHPX(10.0.26300)` usable; booted existing AVD `Medium_Phone_API_37.0` (`emulator-5554`, `1080×2400`, `420 dpi`) with `-gpu host` (OpenGL ES 3.1 on host NVIDIA GPU; note default SwiftShader fell back to `GL_MAX_FRAGMENT_UNIFORM_VECTORS = 261` and failed GLES3 shader linking).
+- **Export / Install / Launch:**
+  - **Export (`Android Emulator Debug` → `builds/android/Yumori-D5.2-emulator.apk`):** **PASS** (`194.29 MB`, `x86_64`, `com.yumori.resort.debug`, `apksigner` v2 PASS; `"Android Debug"` ARM64 preset untouched).
+  - **Install (`adb -s emulator-5554 install -r`):** **PASS** (`Success`).
+  - **Launch (`com.yumori.resort.debug/com.godot.game.GodotApp`):** **PASS** (`OnGodotMainLoopStarted`, GL Compatibility / OpenGL ES 3.1, `AudioSystem` / `libOpenSLES` initialized, `0` crash / missing-resource / shader / GDScript errors).
+- **Smoke Test Checklist (Emulator, no save cheating):**
+  - Portrait display (`1080×2400`): **PASS**
+  - World, Concept A2 artwork, and animals visible: **PASS**
+  - Guests spawning and moving (reception, baths, bridge, entrance): **PASS**
+  - HUD clear of Android status/navigation system bars: **PASS**
+  - Open/close main menus (`Xây dựng`, `Đội ngũ`, `Cài đặt` via modal `×`): **PASS**
+  - Drag volume slider (`Nhạc nền` `100%` → `50%`): **PASS**
+  - Hold Quick Upgrade (`South Reception #1` `Lv. 1 → Lv. 4`, `+89.5/s → +90.3/s`, `Cấp 4 → Cấp 5`): **PASS**
+  - Home → Resume (same PID `4288` retained cleanly): **PASS**
+  - Close (`am force-stop`) → Relaunch (new PID `5252`): **PASS** (`Cấp 5`, `South Reception #1 Lv. 4`, coins/hearts persisted).
+- **Android / Logcat Findings:**
+  - Pressing Android hardware/system `KEYCODE_BACK` while a modal is open exits the app because Godot Android defaults `quit_on_go_back = true` (logs `ERROR: Condition "!is_inside_tree()" is true` during shutdown); closing modals via the UI `×` button works cleanly.
+  - One benign startup notice on cold launch: `WARNING: Failed to load cached shader, recompiling.` (expected on fresh shader cache).
+  - Physical Android device testing (ARM64 `Yumori-D5.1-debug.apk`) has **NOT** been executed yet.
+
+## Phase D5.2.1 — Responsive HUD & Android Safe Area — Completed (2026-12-18)
+
+- **Root Cause Fixed (`yumori_ui/hud.gd`, `scripts/a2/concept_hud.gd`):**
+  - Replaced the 16:9-centered `canvas` scaling in `fit()` with a true responsive virtual canvas (`canvas.size = usable_rect.size / ui_scale`, `canvas.position = usable_rect.position`, uniform width-referenced scale bounded on short/wide screens).
+  - Split the HUD into 6 independent `Control` groups (`TopHUDGroup`, `RightActionsGroup`, `BottomNavGroup`, `QuickUpgradeGroup`, `TutorialBannerGroup`, `ModalLayerGroup`) positioned in-place by `_apply_responsive_layout()` on viewport/safe-area changes and Android resume (`NOTIFICATION_APPLICATION_RESUMED` / `NOTIFICATION_APPLICATION_FOCUS_IN`) without rebuilding HUD nodes or breaking active slider drags / hold-to-upgrade.
+  - Anchored Top HUD (`12` logical px top padding) and Right-side actions to the top/right of the usable safe area; anchored Bottom Nav (`14` logical px bottom padding), Quick Upgrade Bar + Toggle (`12` logical px above Bottom Nav), and Tutorial Banner dynamically to the bottom of the usable safe area.
+  - Centered modals (`ModalRoot`) and bounded `FacilityCardRoot` within the usable safe area with full-viewport backdrop shading covering outside safe insets as well.
+  - Converted `DisplayServer.get_display_safe_area()` via `Rect2i(win_pos, win_size).intersection(safe)` scaled into logical viewport coordinates to avoid double-counting system insets when the OS window already excludes bars.
+- **Verification:**
+  - **Godot Headless Multi-Aspect Suite:** **14 / 14 PASS (`fails=0`)** across `720×1280 (16:9)`, `1080×2160 (18:9)`, `1080×2340 (19.5:9)`, `1080×2400 (20:9)`, `1080×2520 (21:9)`, `1080×2400 Immersive`, 6 modal pages (`1, 2, 3, 4, 6, 7`), `FacilityCardRoot`, and in-place `fit()` preserving active `Slider_music_volume` `instance_id`.
+  - **Android Emulator Live Test (`Medium_Phone_API_37.0`, `1080×2400`):** Re-exported `builds/android/Yumori-D5.2-emulator.apk` (`194.29 MB`, `EXIT 0`), installed via `adb install -r` (`Success`), and visually verified:
+    - Real Android Logcat: `vp=(720.0, 1600.0)`, `win=[0, 0, 1080, 2400]`, `safe=[0, 0, 1080, 2400]` (Godot immersive fullscreen hides status/nav bars on this AVD), `usable=[0, 0, 720, 1600]`.
+    - Top HUD and Bottom Nav sit cleanly at top/bottom edges with no 16:9 center-gap; Quick Upgrade hold (`+120/s → +122/s`), Settings slider drag (`50% → 81%`), and Building modal (`Công trình`) all verified with accurate hitboxes and zero clipping.
+
 ## Next Steps
 
-Install `builds/android/Yumori-D5.1-debug.apk` on a physical Android device for D5.2 on-device touch, audio, thermal, and FPS QA.
+Install and test updated ARM64 build on a physical Android phone (verify real notch/cutout safe area values, 3-button vs gesture nav bars, hardware Back button `set_quit_on_go_back(false)`, real touch/audio, thermals, and battery/performance).

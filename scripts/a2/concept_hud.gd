@@ -242,14 +242,14 @@ func _make_icon_rect(key: String, size_px: float) -> TextureRect:
 
 
 func _icon(parent: Control, key: String, x: float, y: float, w: float, h: float) -> TextureRect:
-	if key == "capybara" and parent == canvas:
+	if key == "capybara" and (parent == canvas or (parent != null and parent.name == "TopHUDGroup")):
 		var portrait := TextureRect.new()
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.texture = ConceptArt.texture("ui/portrait")
 		_put(parent, portrait, x, y, w, h)
 		return portrait
-	if key == "bear" and (parent == canvas or page == 8):
+	if key == "bear" and (parent == canvas or (parent != null and parent.name == "TutorialBannerGroup") or page == 8):
 		var guide := TextureRect.new()
 		guide.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		guide.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
