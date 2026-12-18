@@ -64,6 +64,7 @@ var _ui_players: Array[AudioStreamPlayer] = []
 var _ui_cursor: int = 0
 
 var _is_background_paused: bool = false
+var _tearing_down: bool = false
 var _signals_bound: bool = false
 var _last_sfx_time_ms: Dictionary = {}        # event_id -> ticks_msec (anti-overlap throttle)
 var _last_coins_burst_ms: int = -1000         # REWARD_COALESCE_MS burst coalesce for coins
@@ -242,6 +243,52 @@ func _notification(what: int) -> void:
 			set_background_paused(true)
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			set_background_paused(false)
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_PREDELETE:
+			shutdown_all_audio()
+
+
+func _exit_tree() -> void:
+	shutdown_all_audio()
+
+
+func cleanup_world_sfx() -> void:
+	## Called on world unload/scene switch: clears transient SFX & pending hearts timers while preserving music & settings.
+	_hearts_timer_gen += 1
+	_service_sfx_fired.clear()
+	_step_recent_actors.clear()
+	_stop_pool_players(_sfx_players, true)
+
+
+func shutdown_all_audio() -> void:
+	## Called on full application exit: stops music decks, UI/SFX pools, kills tweens, and releases stream references.
+	if _tearing_down:
+		return
+	_tearing_down = true
+	_hearts_timer_gen += 1
+	_kill_music_tween()
+	for deck: AudioStreamPlayer in [_music_a, _music_b]:
+		if deck != null and is_instance_valid(deck):
+			deck.stop()
+			deck.stream = null
+	_stop_pool_players(_sfx_players, true)
+	_stop_pool_players(_ui_players, true)
+	_player_meta.clear()
+	_stream_cache.clear()
+
+
+func _stop_pool_players(pool: Array[AudioStreamPlayer], clear_stream: bool) -> void:
+	for p: AudioStreamPlayer in pool:
+		if p == null or not is_instance_valid(p):
+			continue
+		var pid: int = p.get_instance_id()
+		var meta: Dictionary = _player_meta.get(pid, {}) as Dictionary
+		var tw: Tween = meta.get("fade_tween", null) as Tween
+		if tw != null and is_instance_valid(tw):
+			tw.kill()
+		_player_meta.erase(pid)
+		p.stop()
+		if clear_stream:
+			p.stream = null
 
 
 func load_catalog(path: String = AUDIO_CATALOG_PATH) -> bool:
@@ -383,7 +430,7 @@ func play_gameplay_sfx(event_id: String, extra_db: float = 0.0, context: String 
 
 func play_world_sfx(event_id: String, world_pos: Vector3, max_dist: float = 18.0, min_throttle_ms: int = 65) -> bool:
 	## Distance-attenuated 2D-pool one-shot for world events (resets player gain cleanly on every reuse).
-	if not is_sound_enabled(event_id):
+	if _tearing_down or not is_sound_enabled(event_id):
 		return false
 	var listener_pos: Vector3 = _get_listener_world_pos()
 	var dist: float = Vector2(world_pos.x - listener_pos.x, world_pos.z - listener_pos.z).length()
@@ -396,7 +443,7 @@ func play_world_sfx(event_id: String, world_pos: Vector3, max_dist: float = 18.0
 
 func play_footstep_sfx(actor_id: String, surface: String, world_pos: Vector3) -> bool:
 	## Surface-aware footstep one-shot: non-repeating 01..03, max 2 closest actors, 260ms/actor & 85ms global cooldown.
-	if surface.is_empty() or _is_background_paused or not is_sound_enabled("step_wood_01"):
+	if _tearing_down or surface.is_empty() or _is_background_paused or not is_sound_enabled("step_wood_01"):
 		return false
 	var now_ms: int = Time.get_ticks_msec()
 	if now_ms - _step_last_global_ms < 85:
@@ -492,7 +539,7 @@ func _play_catalog_sfx(
 	min_throttle_ms: int = 65,
 	context: String = ""
 ) -> bool:
-	if not is_sound_enabled(event_id, context):
+	if _tearing_down or not is_sound_enabled(event_id, context):
 		return false
 	# Throttle identical rapid SFX to prevent harsh overlapping
 	var now_ms: int = Time.get_ticks_msec()

@@ -562,6 +562,23 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Targeted unit/boundary suite (`verify_d3_balance.gd`): **47 / 47 PASS (`fails=0`)** across pricing (`450`, x10 `8701.783`, L100 `193.5m`, L1000 `317.1e57`), MAX boundary, offline (`59s=0`, `60s=1342.5`, `1h=80550`, `8h/12h=644400`), staff `7800` hearts & `2.5` hearts cap, gating boundaries, `787.5 xu/s`, and legacy save preservation.
   - 180 s A2 headless telemetry (`--fixed-fps 10`, D3-v1): `33` visits served, `Lv.4`, `5,310` guest coins, `16,163` passive coins, `21,883.5` total coins, `34.67` hearts, `massage_house` ready at `110.6 s`; logged `5` stuck recoveries including `2` `no_progress` near `(-6.31, 0, 0.50)` / `(-6.19, 0, 0.50)` for future pathing polish. Physical Android QA has not been run yet.
 
+## Phase D4.1–D4.6 — Navigation Corner Fix, HUD Partial Updates & Audio Teardown — Completed (2026-12-18)
+
+- **D4.1–D4.2 Navigation & Bridge Optimization (`animal_behavior_controller_3d.gd`, `guest_spawner_3d.gd`, `concept_slice.gd`):**
+  - Switched `path_desired_distance` dynamically to `0.56` on normal walking (`_active_bridge == null and not _yielding_for_bridge`) and `1.15` when crossing/yielding on a bridge (assigned only on state change; `path_height_offset = 0.0`, `target_desired_distance`, and `arrival_distance` unchanged). Prevented bridge-yield timeout from walking head-on into occupied oncoming traffic.
+  - Replaced hot-path `get_nodes_in_group("master_bridges_3d")` lookups in `_check_bridge_traffic_permission` and `_sample_walkable_elevation` with a per-world cached bridge provider from `GuestSpawner3D` (instance-scoped, zero static retention across reloads).
+- **D4.3 HUD Lazy View-Models & In-Place Patching (`yumori_ui/hud.gd`):**
+  - Fetched modal view-models (`buildings_vm`, `profile_data`, `staff_vm`, `collection_vm`, `quests_vm`, `offline_vm`, `zones_vm`, `settings_vm`, `tutorial_vm`) lazily only for the active page; `_render_facility_card` reads fresh `get_building_details(id)`.
+  - Split numeric signals (`currency_changed`, `currency_bn_changed`, `statistics_changed`, `total_income_changed`, `resort_exp_changed`, `resort_level_up`) from structural signals, patching top-bar pills, EXP fill, income/s, offline dot, and Page 1 button text/reasons in-place without tearing down `canvas`.
+- **D4.4–D4.5 Audio Teardown & `.gdignore` (`world_spatial_audio_3d.gd`, `audio_manager.gd`, `Yumori-D3.2-D3.6/.gdignore`):**
+  - Added guarded `teardown()` / `_exit_tree()` in `WorldSpatialAudio3D` (kills fade tweens, stops & clears `AudioStreamPlayer3D` streams, disconnects `sound_toggle_changed`, calls `AudioManager.cleanup_world_sfx()`).
+  - Separated `cleanup_world_sfx()` (world unload: cancels pending `0.10 s` hearts timer & clears SFX while keeping music/settings) from `shutdown_all_audio()` (app exit: stops music decks, UI/SFX pools, kills tweens, clears stream cache).
+  - Added `Yumori-D3.2-D3.6/.gdignore` (verified zero runtime references; `data/d3_balance_override.json` unaffected) and re-imported via Godot 4.4.1 headless.
+- **D4.6 Before/After Verification (`--fixed-fps 30`, 120 s per seed, isolated temp saves):**
+  - **Seed 41:** `stuck_total 17 → 7` (`no_progress 13 → 4`, `0` riverbank `(-6.25, 0, 0.50)` stalls), `visits 44 → 46`, `departures 5 → 8`, `inv_viol = 0`; HUD refresh closed `p50 26.36 → 1.02 ms` (`p95 30.51 → 1.28 ms`), Page 1 `p50 52.03 → 8.41 ms` (`p95 58.75 → 11.63 ms`).
+  - **Seed 73:** `stuck_total 17 → 3` (`no_progress 14 → 2`, `0` riverbank `(-6.25, 0, 0.50)` stalls), `visits 47 → 48`, `departures 7 → 9`, `inv_viol = 0`; HUD refresh closed `p50 24.28 → 0.50 ms` (`p95 27.03 → 0.69 ms`), Page 1 `p50 52.74 → 4.54 ms` (`p95 55.63 → 4.98 ms`).
+  - **Functional & Teardown (`verify_d4_functional.gd`):** **12 / 12 PASS**, exit retained resources reduced from `14 → 2`. Remaining isolated `no_progress` near East bridge approach `(-0.45, 0, -4.75)` and `(4.81, 0, -9.01)` logged for future polish. GPU rendering & physical Android FPS remain pending D5.
+
 ## Next Steps
 
-Address the logged `no_progress` pathing spot near `(-6.25, 0, 0.50)` in a dedicated navigation pass and execute physical Android device QA.
+Proceed to D5 GPU/Android device profiling & visual QA, and optionally polish the remaining isolated East bridge approach corner `(-0.45, 0, -4.75)`.

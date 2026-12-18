@@ -22,9 +22,11 @@ var _sources: Array[Dictionary] = [] # [{ "id", "player", "filter", "max_distanc
 var _update_accum: float = 0.0
 var _is_night: bool = false
 var _music_synced_once: bool = false
+var _tearing_down: bool = false
 
 
 func setup(world: Node3D) -> void:
+	_tearing_down = false
 	_world = world
 	_setup_listener()
 	_register_world_emitters()
@@ -35,12 +37,46 @@ func setup(world: Node3D) -> void:
 	_refresh_active_voices()
 
 
+func _exit_tree() -> void:
+	teardown()
+
+
+func teardown() -> void:
+	if _tearing_down:
+		return
+	_tearing_down = true
+	set_process(false)
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am != null:
+		if am.has_signal("sound_toggle_changed") and am.is_connected("sound_toggle_changed", _on_sound_toggle_changed):
+			am.disconnect("sound_toggle_changed", _on_sound_toggle_changed)
+		if am.has_method("cleanup_world_sfx"):
+			am.call("cleanup_world_sfx")
+	for s: Dictionary in _sources:
+		var tw: Tween = s.get("fade_tween", null) as Tween
+		if tw != null and is_instance_valid(tw):
+			tw.kill()
+		s["fade_tween"] = null
+		s["fading_out"] = false
+		var p: AudioStreamPlayer3D = s.get("player", null) as AudioStreamPlayer3D
+		if p != null and is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	_sources.clear()
+	if listener != null and is_instance_valid(listener):
+		listener.clear_current()
+	listener = null
+	_world = null
+
+
 func _on_sound_toggle_changed(_toggle_key: String, _enabled: bool) -> void:
+	if _tearing_down:
+		return
 	_refresh_active_voices()
 
 
 func _process(delta: float) -> void:
-	if _world == null:
+	if _tearing_down or _world == null:
 		return
 	var rig: Node3D = _world.get("camera_rig") as Node3D
 	if listener != null and rig != null:
@@ -171,6 +207,8 @@ func _sync_time_phase() -> void:
 
 
 func _fade_in_source(s: Dictionary) -> void:
+	if _tearing_down:
+		return
 	var p: AudioStreamPlayer3D = s["player"] as AudioStreamPlayer3D
 	if p == null or p.stream == null:
 		return
@@ -188,6 +226,8 @@ func _fade_in_source(s: Dictionary) -> void:
 
 
 func _fade_out_source(s: Dictionary) -> void:
+	if _tearing_down:
+		return
 	var p: AudioStreamPlayer3D = s["player"] as AudioStreamPlayer3D
 	if p == null or not p.playing:
 		s["fading_out"] = false
@@ -201,6 +241,8 @@ func _fade_out_source(s: Dictionary) -> void:
 	var tw: Tween = create_tween()
 	tw.tween_property(p, "volume_db", SILENT_DB, VOICE_FADE_SEC)
 	tw.tween_callback(func() -> void:
+		if _tearing_down:
+			return
 		if is_instance_valid(p):
 			p.stop()
 			p.volume_db = float(s.get("base_volume_db", -12.0))
@@ -213,7 +255,7 @@ func _fade_out_source(s: Dictionary) -> void:
 
 
 func _refresh_active_voices() -> void:
-	if listener == null:
+	if _tearing_down or listener == null:
 		return
 	var lpos: Vector3 = listener.global_position
 	var candidates: Array[Dictionary] = []

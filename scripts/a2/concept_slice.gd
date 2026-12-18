@@ -160,6 +160,14 @@ func _ready() -> void:
 
 	_connect_building_manager_signals()
 
+	if guest_spawner != null and guest_spawner.has_method("set_world_bridges"):
+		var world_bridges: Array = []
+		if bridge_wood != null:
+			world_bridges.append(bridge_wood)
+		if bridge_east != null:
+			world_bridges.append(bridge_east)
+		guest_spawner.call("set_world_bridges", world_bridges)
+
 	if guest_spawner != null and guest_spawner.spawning_enabled:
 		_wire_autonomous_guest_journey()
 

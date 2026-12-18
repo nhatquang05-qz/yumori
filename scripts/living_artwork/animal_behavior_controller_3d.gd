@@ -66,6 +66,8 @@ var _active_bridge: MasterBridge3D = null
 var _yielding_for_bridge: bool = false
 var _bridge_yield_elapsed: float = 0.0
 var _last_walk_step_frame: int = -1
+var _current_path_desired_dist: float = 1.15
+var _bridges_provider: Callable = Callable()
 
 var _precision_token: int = 0
 var _precision_step_active: bool = false
@@ -106,10 +108,24 @@ func setup(
 	_ai_tick_accum = fmod(float(stagger_index) * 0.043, ai_tick_interval)
 
 	if _nav_agent != null:
-		_nav_agent.path_desired_distance = 1.15
+		_current_path_desired_dist = 0.56
+		_nav_agent.path_desired_distance = _current_path_desired_dist
 		_nav_agent.target_desired_distance = maxf(arrival_distance, 0.85)
 		_nav_agent.path_height_offset = 0.0
 		_nav_agent.avoidance_enabled = false
+
+
+func set_bridges_provider(provider: Callable) -> void:
+	_bridges_provider = provider
+
+
+func _get_world_bridges() -> Array:
+	if _bridges_provider.is_valid():
+		var res: Variant = _bridges_provider.call()
+		if res is Array:
+			return res as Array
+	var tree: SceneTree = get_tree()
+	return tree.get_nodes_in_group("master_bridges_3d") if tree != null else []
 
 	if not fsm.state_changed.is_connected(_on_fsm_state_changed):
 		fsm.state_changed.connect(_on_fsm_state_changed)
@@ -677,6 +693,10 @@ func _step_movement(dt: float) -> void:
 
 	var next_pos: Vector3 = _target_pos
 	if _nav_agent != null and _is_nav_map_ready(nav_map):
+		var want_path_dist: float = 0.56 if (_active_bridge == null and not _yielding_for_bridge) else 1.15
+		if not is_equal_approx(_current_path_desired_dist, want_path_dist):
+			_current_path_desired_dist = want_path_dist
+			_nav_agent.path_desired_distance = want_path_dist
 		next_pos = _nav_agent.get_next_path_position()
 	var on_bridge_span: bool = false
 	if _active_bridge != null and is_instance_valid(_active_bridge):
@@ -820,13 +840,15 @@ func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
 
 
 func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float) -> bool:
-	var tree: SceneTree = get_tree()
-	if tree == null:
+	var bridges: Array = _get_world_bridges()
+	if bridges.is_empty():
 		return true
 	var found_bridge: MasterBridge3D = null
 	var approaching_bridge: MasterBridge3D = null
 	var approach_dir: int = 0
-	for node: Node in tree.get_nodes_in_group("master_bridges_3d"):
+	for node: Variant in bridges:
+		if not is_instance_valid(node):
+			continue
 		var br: MasterBridge3D = node as MasterBridge3D
 		if br == null:
 			continue
@@ -874,7 +896,7 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 			_bridge_yield_elapsed += dt
 			if _bridge_yield_elapsed < 5.5:
 				_stuck_timer = 0.0
-			if _bridge_yield_elapsed >= 6.5:
+			if _bridge_yield_elapsed >= 6.5 and found_bridge.get_active_direction() == 0:
 				_yielding_for_bridge = false
 				_bridge_yield_elapsed = 0.0
 				_play_animal_anim("walk")
@@ -900,8 +922,8 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 			_bridge_yield_elapsed += dt
 			if _bridge_yield_elapsed < 8.5:
 				_stuck_timer = 0.0
-			# Safety timeout prevents permanent deadlock even in concept_art mode!
-			if _bridge_yield_elapsed >= 9.5:
+			# Never walk head-on into oncoming traffic while opposite direction still occupies the bridge!
+			if _bridge_yield_elapsed >= 9.5 and approaching_bridge.get_active_direction() == 0:
 				_yielding_for_bridge = false
 				_bridge_yield_elapsed = 0.0
 				_play_animal_anim("walk")
@@ -964,13 +986,12 @@ func _release_bridge_lease() -> void:
 
 
 func _sample_walkable_elevation(world_pos: Vector3) -> float:
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return 0.0
 	var best_y: float = 0.0
-	for node: Node in tree.get_nodes_in_group("master_bridges_3d"):
-		if node.has_method("get_deck_elevation_at"):
-			var elev: float = float(node.call("get_deck_elevation_at", world_pos))
+	for node: Variant in _get_world_bridges():
+		if not is_instance_valid(node):
+			continue
+		if (node as Node).has_method("get_deck_elevation_at"):
+			var elev: float = float((node as Node).call("get_deck_elevation_at", world_pos))
 			if elev > best_y:
 				best_y = elev
 	return best_y

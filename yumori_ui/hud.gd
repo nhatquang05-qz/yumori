@@ -162,6 +162,19 @@ var _slider_grabber_tex: Texture2D = null
 var _slider_grabber_hl_tex: Texture2D = null
 var _slider_grabber_dis_tex: Texture2D = null
 
+## D4.3 Partial HUD update state (avoids full canvas teardown on numeric/idle ticks)
+var _hud_structure_dirty: bool = true
+var _selected_building_vm: Dictionary = {}
+var _live_refs: Dictionary = {}
+var _last_rendered_page: int = -99
+var _last_rendered_selected_bid: String = ""
+var _last_rendered_quick_bid: String = ""
+var _last_rendered_quick_valid: bool = false
+var _last_rendered_quick_folded: bool = false
+var _last_rendered_quick_afford: bool = false
+var _last_rendered_quick_sig: String = ""
+var _last_rendered_tut_vis: bool = false
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -565,6 +578,7 @@ func open_facility_card(building_id: String) -> void:
 	if changed and am != null and am.has_method("play_ui_sfx"):
 		am.call("play_ui_sfx", "ui_click" if was_open else "ui_modal_open")
 	if not demo and _bound_root != null:
+		_hud_structure_dirty = true
 		refresh(_bound_root)
 	else:
 		render(false)
@@ -575,11 +589,16 @@ func close_facility_card() -> void:
 		return
 	cancel_hold_upgrade(true)
 	selected_building_id = ""
+	_selected_building_vm.clear()
 	_toast_text = ""
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	if am != null and am.has_method("play_ui_sfx"):
 		am.call("play_ui_sfx", "ui_modal_close")
-	render(false)
+	if not demo and _bound_root != null:
+		_hud_structure_dirty = true
+		refresh(_bound_root)
+	else:
+		render(false)
 
 
 func set_upgrade_mode(mode: String) -> void:
@@ -589,6 +608,7 @@ func set_upgrade_mode(mode: String) -> void:
 	cancel_hold_upgrade(true)
 	upgrade_mode = clean
 	if not demo and _bound_root != null:
+		_hud_structure_dirty = true
 		refresh(_bound_root)
 	else:
 		render(false)
@@ -633,15 +653,15 @@ func bind_managers(root: Node) -> void:
 		return
 	_signals_bound = true
 
-	_connect_sig(root, "EconomyManager", "currency_changed", _on_any_4)
-	_connect_sig(root, "EconomyManager", "currency_bn_changed", _on_any_4)
-	_connect_sig(root, "EconomyManager", "statistics_changed", _on_any_0)
+	_connect_sig(root, "EconomyManager", "currency_changed", _on_numeric_4)
+	_connect_sig(root, "EconomyManager", "currency_bn_changed", _on_numeric_4)
+	_connect_sig(root, "EconomyManager", "statistics_changed", _on_numeric_0)
 	_connect_sig(root, "BuildingManager", "building_state_changed", _on_any_2)
 	_connect_sig(root, "BuildingManager", "building_constructed", _on_any_1)
 	_connect_sig(root, "BuildingManager", "building_upgraded", _on_any_3)
-	_connect_sig(root, "BuildingManager", "total_income_changed", _on_any_1)
-	_connect_sig(root, "ResortProgressionManager", "resort_exp_changed", _on_any_3)
-	_connect_sig(root, "ResortProgressionManager", "resort_level_up", _on_any_1)
+	_connect_sig(root, "BuildingManager", "total_income_changed", _on_numeric_1)
+	_connect_sig(root, "ResortProgressionManager", "resort_exp_changed", _on_numeric_3)
+	_connect_sig(root, "ResortProgressionManager", "resort_level_up", _on_numeric_1)
 	_connect_sig(root, "ResortProgressionManager", "zone_unlocked", _on_any_1)
 	_connect_sig(root, "OfflineProgressManager", "offline_summary_ready", _on_any_1)
 	_connect_sig(root, "OfflineProgressManager", "offline_rewards_claimed", _on_any_3)
@@ -664,14 +684,27 @@ func _connect_sig(root: Node, mgr_name: String, sig_name: String, cb: Callable) 
 		mgr.connect(sig_name, cb)
 
 
+func _on_numeric_0() -> void:
+	schedule_refresh(false)
+
+func _on_numeric_1(_a: Variant) -> void:
+	schedule_refresh(false)
+
+func _on_numeric_3(_a: Variant, _b: Variant, _c: Variant) -> void:
+	schedule_refresh(false)
+
+func _on_numeric_4(_a: Variant, _b: Variant, _c: Variant, _d: Variant) -> void:
+	schedule_refresh(false)
+
+
 func _on_any_0() -> void:
-	schedule_refresh()
+	schedule_refresh(true)
 
 func _on_any_1(_a: Variant) -> void:
-	schedule_refresh()
+	schedule_refresh(true)
 
 func _on_any_2(_a: Variant, _b: Variant) -> void:
-	schedule_refresh()
+	schedule_refresh(true)
 
 
 func _on_settings_changed(key: Variant, val: Variant) -> void:
@@ -679,16 +712,18 @@ func _on_settings_changed(key: Variant, val: Variant) -> void:
 	if page == 7 and k in ["master_volume", "music_volume", "ambience_volume", "sfx_volume", "ui_volume"]:
 		settings_vm[k] = float(val)
 		return
-	schedule_refresh()
+	schedule_refresh(true)
 
 func _on_any_3(_a: Variant, _b: Variant, _c: Variant) -> void:
-	schedule_refresh()
+	schedule_refresh(true)
 
 func _on_any_4(_a: Variant, _b: Variant, _c: Variant, _d: Variant) -> void:
-	schedule_refresh()
+	schedule_refresh(true)
 
 
-func schedule_refresh() -> void:
+func schedule_refresh(structural: bool = true) -> void:
+	if structural:
+		_hud_structure_dirty = true
 	if demo or _refresh_queued:
 		return
 	_refresh_queued = true
@@ -709,18 +744,143 @@ func refresh(root: Node) -> void:
 	bind_managers(root)
 
 	data = UIIntegrationAPI.get_hud_view_model(root)
-	profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
-	buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
-	quick_upgrade_vm = UIIntegrationAPI.get_quick_upgrade_view_model(root)
-	staff_vm = UIIntegrationAPI.get_staff_view_model(root)
-	collection_vm = UIIntegrationAPI.get_collection_view_model(root)
-	quests_vm = UIIntegrationAPI.get_quests_view_model(root)
-	offline_vm = UIIntegrationAPI.get_offline_summary_view_model(root)
-	zones_vm = UIIntegrationAPI.get_zones_view_model(root)
-	settings_vm = UIIntegrationAPI.get_settings_view_model(root)
-	tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
+	if settings_vm.is_empty() or page == 7:
+		settings_vm = UIIntegrationAPI.get_settings_view_model(root)
 
+	var base_only: bool = (page < 0 and selected_building_id.is_empty())
+	if base_only:
+		quick_upgrade_vm = UIIntegrationAPI.get_quick_upgrade_view_model(root)
+		tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
+	elif not selected_building_id.is_empty():
+		_selected_building_vm = UIIntegrationAPI.get_building_details(root, selected_building_id, upgrade_mode)
+	else:
+		match page:
+			0:
+				profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
+			1:
+				buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
+			2:
+				staff_vm = UIIntegrationAPI.get_staff_view_model(root)
+			3:
+				collection_vm = UIIntegrationAPI.get_collection_view_model(root)
+			4, 5:
+				quests_vm = UIIntegrationAPI.get_quests_view_model(root)
+			6:
+				offline_vm = UIIntegrationAPI.get_offline_summary_view_model(root)
+			8:
+				tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
+			9:
+				zones_vm = UIIntegrationAPI.get_zones_view_model(root)
+
+	if not _hud_structure_dirty and _last_rendered_page == page and _last_rendered_selected_bid == selected_building_id:
+		if base_only and _try_patch_base_hud_in_place():
+			return
+		if page == 1 and build_subtab == 0 and _try_patch_page1_in_place():
+			return
+
+	_hud_structure_dirty = false
 	render(false)
+
+
+func _patch_top_bar_in_place() -> bool:
+	var lvl_lbl: Label = _live_refs.get("top_level_lbl", null) as Label
+	var ips_lbl: Label = _live_refs.get("top_ips_lbl", null) as Label
+	var c_lbl: Label = _live_refs.get("val_coins", null) as Label
+	var g_lbl: Label = _live_refs.get("val_gems", null) as Label
+	var h_lbl: Label = _live_refs.get("val_hearts", null) as Label
+	if not (is_instance_valid(lvl_lbl) and is_instance_valid(ips_lbl) and is_instance_valid(c_lbl) and is_instance_valid(g_lbl) and is_instance_valid(h_lbl)):
+		return false
+
+	lvl_lbl.text = "Cấp %d" % int(data.get("resort_level", 1))
+	var exp_fill: Control = _live_refs.get("top_exp_fill", null) as Control
+	if is_instance_valid(exp_fill):
+		var exp_ratio: float = clampf(float(data.get("resort_exp", 0)) / maxf(1.0, float(data.get("resort_exp_required", 1))), 0.0, 1.0)
+		exp_fill.visible = exp_ratio > 0.02
+		if exp_fill.visible:
+			exp_fill.size.x = maxf(8.0, 82.0 * exp_ratio)
+
+	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
+	var pairs: Array[Array] = [
+		["coins", "coins_str", c_lbl],
+		["gems", "gems_str", g_lbl],
+		["hearts", "hearts_str", h_lbl],
+	]
+	for pair: Array in pairs:
+		var ckey: String = str(pair[0])
+		var lbl: Label = pair[2] as Label
+		var disp_val: String = ""
+		if wallet != null and wallet.has_method("get_balance_formatted"):
+			disp_val = str(wallet.call("get_balance_formatted", ckey))
+		if disp_val.is_empty():
+			disp_val = str(data.get(str(pair[1]), ""))
+		if disp_val.is_empty():
+			disp_val = fmt_num(int(data.get(ckey, 0)))
+		if lbl.text != disp_val:
+			lbl.text = disp_val
+			var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
+			lbl.add_theme_font_size_override("font_size", val_fs)
+
+	var ips_str: String = "+%s" % str(data.get("income_per_sec_str", "0/s"))
+	if ips_lbl.text != ips_str:
+		ips_lbl.text = ips_str
+
+	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
+	if is_instance_valid(off_dot):
+		off_dot.visible = bool(data.get("has_offline_rewards", false))
+	return true
+
+
+func _try_patch_base_hud_in_place() -> bool:
+	if not _patch_top_bar_in_place():
+		return false
+	var show_quick: bool = bool(quick_upgrade_vm.get("valid", false))
+	var q_bid: String = str(quick_upgrade_vm.get("building_id", ""))
+	var q_afford: bool = bool(quick_upgrade_vm.get("can_afford", false))
+	var q_sig: String = str(quick_upgrade_vm.get("quote_signature", ""))
+	var tut_vis: bool = (not demo and not bool(tutorial_vm.get("completed", true)))
+	if show_quick != _last_rendered_quick_valid or quick_folded != _last_rendered_quick_folded or tut_vis != _last_rendered_tut_vis:
+		return false
+	if show_quick and not quick_folded:
+		if q_bid != _last_rendered_quick_bid or q_afford != _last_rendered_quick_afford or q_sig != _last_rendered_quick_sig:
+			return false
+	return true
+
+
+func _try_patch_page1_in_place() -> bool:
+	if not _patch_top_bar_in_place():
+		return false
+	var b_refs: Dictionary = _live_refs.get("page1_btns", {}) as Dictionary
+	if b_refs.size() != buildings_vm.size():
+		return false
+	for b: Dictionary in buildings_vm:
+		var bid: String = str(b.get("building_id", ""))
+		var rec: Dictionary = b_refs.get(bid, {}) as Dictionary
+		var btn: Button = rec.get("btn", null) as Button
+		if not is_instance_valid(btn):
+			return false
+		var st_str: String = str(b.get("state", "ACTIVE"))
+		if st_str != str(rec.get("state", "")):
+			return false
+		if st_str == "AVAILABLE":
+			var can_c: bool = bool(b.get("can_construct", false))
+			if can_c != (not btn.disabled):
+				return false
+			var r_lbl: Label = rec.get("sub_lbl", null) as Label
+			var c_reason: String = str(b.get("construct_reason", ""))
+			if is_instance_valid(r_lbl) and not c_reason.is_empty():
+				r_lbl.text = c_reason
+		elif st_str == "ACTIVE":
+			var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
+			var cnt: int = int(prev.get("count", 1))
+			var can_up: bool = bool(prev.get("can_afford", false)) and cnt > 0
+			if can_up != (not btn.disabled):
+				return false
+			var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
+			var tag_cnt: String = "+%d" % cnt if cnt > 0 else upgrade_mode
+			var want_txt: String = "Nâng %s\n%s" % [tag_cnt, cost_s]
+			if btn.text != want_txt:
+				btn.text = want_txt
+	return true
 
 
 func show_page(n: int) -> void:
@@ -751,6 +911,7 @@ func show_page(n: int) -> void:
 			tut.call("notify_event", "quests_opened")
 
 	if not demo and _bound_root != null:
+		_hud_structure_dirty = true
 		refresh(_bound_root)
 		if opening_new:
 			_animate_modal_open()
@@ -1222,7 +1383,16 @@ func render(animate_open: bool = false) -> void:
 	_save_current_scroll()
 	_active_scroll = null
 	_hold_targets.clear()
+	_live_refs.clear()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
+	_last_rendered_page = page
+	_last_rendered_selected_bid = selected_building_id
+	_last_rendered_quick_valid = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
+	_last_rendered_quick_folded = quick_folded
+	_last_rendered_quick_bid = str(quick_upgrade_vm.get("building_id", ""))
+	_last_rendered_quick_afford = bool(quick_upgrade_vm.get("can_afford", false))
+	_last_rendered_quick_sig = str(quick_upgrade_vm.get("quote_signature", ""))
+	_last_rendered_tut_vis = (page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)))
 
 	for c: Node in canvas.get_children():
 		canvas.remove_child(c)
@@ -1235,15 +1405,16 @@ func render(animate_open: bool = false) -> void:
 	_skin(p, "avatar", 12, 22, 96, 96)
 	_icon(p, "capybara", 24, 31, 72, 74)
 	_hit(p, 12, 22, 194, 98, show_page.bind(0))
-	_label(p, "Cấp %d" % int(data.get("resort_level", 1)), 104, 47, 94, 32, 18)
+	_live_refs["top_level_lbl"] = _label(p, "Cấp %d" % int(data.get("resort_level", 1)), 104, 47, 94, 32, 18)
 	_skin(p, "bar", 109, 82, 84, 15)
 	var exp_ratio: float = clampf(
 		float(data.get("resort_exp", 0)) / maxf(1.0, float(data.get("resort_exp_required", 1))),
 		0.0,
 		1.0
 	)
-	if exp_ratio > 0.02:
-		_skin(p, "green", 110, 83, maxf(8.0, 82.0 * exp_ratio), 12)
+	var exp_fill: Control = _skin(p, "green", 110, 83, maxf(8.0, 82.0 * exp_ratio), 12)
+	exp_fill.visible = exp_ratio > 0.02
+	_live_refs["top_exp_fill"] = exp_fill
 
 	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
 	var currency_keys: Array[String] = ["coins", "gems", "hearts"]
@@ -1269,13 +1440,14 @@ func render(animate_open: bool = false) -> void:
 		var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
 		var val_lbl: Label = _label(p, disp_val, cx + 48.0, 49.0, pill_w - 54.0, 52.0, val_fs, true)
 		val_lbl.name = "TopCurrencyValue_" + ckey
+		_live_refs["val_" + ckey] = val_lbl
 
 	# Live Idle Income/sec badge directly beneath Coins pill (duplicate small heart pill removed!)
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
 	var ips_pill: Control = _skin(p, "cream", 212, 108, pill_w, 30)
 	ips_pill.name = "TopIncomePerSecPill"
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	_label(p, "+%s" % ips_text, 216, 108, pill_w - 8.0, 30, 14, false)
+	_live_refs["top_ips_lbl"] = _label(p, "+%s" % ips_text, 216, 108, pill_w - 8.0, 30, 14, false)
 
 	var set_ico: TextureRect = _icon(p, "settings", 646, 45, 60, 60)
 	set_ico.name = "TopSettingsIcon"
@@ -1288,9 +1460,11 @@ func render(animate_open: bool = false) -> void:
 		var sy: float = 152.0 + 107.0 * float(i)
 		_skin(p, "avatar", 610, sy, 90, 90)
 		_icon(p, side_icons[i], 625, sy + 15, 60, 60)
-		if i == 0 and bool(data.get("has_offline_rewards", false)):
+		if i == 0:
 			var dot := _skin(p, "rose", 674, sy + 4, 24, 24)
 			_label(dot, "!", 0, -2, 24, 24, 15, true)
+			dot.visible = bool(data.get("has_offline_rewards", false))
+			_live_refs["offline_dot"] = dot
 		_hit(p, 610, sy, 90, 90, show_page.bind(side_pages[i]))
 
 	# --- BOTTOM NAVIGATION BAR (y = 1112..1249) ---
@@ -1662,6 +1836,8 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		list.add_child(_make_flow_label("Chưa có dữ liệu công trình", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
+	var page1_btns: Dictionary = {}
+	_live_refs["page1_btns"] = page1_btns
 	for b: Dictionary in buildings_vm:
 		var bid: String = str(b.get("building_id", ""))
 		var lvl: int = int(b.get("level", 1))
@@ -1711,7 +1887,8 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		elif st_str == "ACTIVE" and bid != "watermill" and not prev.is_empty():
 			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
 			sub_col = "386c2a"
-		info.add_child(_make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, true))
+		var sub_lbl: Label = _make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, true)
+		info.add_child(sub_lbl)
 		if st_str == "AVAILABLE" and missing_zone:
 			var z_link: Button = _make_styled_button("Tới trang Mở khu", "cream", show_page.bind(9), true, 13, Vector2(0, 34))
 			z_link.name = "GotoZoneBtn_" + bid
@@ -1748,6 +1925,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		act_btn.name = "BuildingActionBtn_" + bid
 		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(act_btn)
+		page1_btns[bid] = {"btn": act_btn, "state": st_str, "sub_lbl": sub_lbl}
 		if btn_action in REPEATABLE_UPGRADE_ACTIONS:
 			_register_hold_upgrade_button(act_btn, btn_action, bid, str(btn_extra), btn_extra, true)
 
@@ -1757,12 +1935,13 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 func _render_facility_card(p: Control) -> void:
 	## Direct Facility Selection Card rebuilt cleanly with container layout (zero overlap, instant build/upgrade).
 	var b: Dictionary = {}
-	for row: Dictionary in buildings_vm:
-		if str(row.get("building_id", "")) == selected_building_id:
-			b = row
-			break
-	if b.is_empty() and _bound_root != null:
-		b = UIIntegrationAPI.get_building_details(_bound_root, selected_building_id, upgrade_mode)
+	if not demo and _bound_root != null:
+		b = _selected_building_vm if (not _selected_building_vm.is_empty() and str(_selected_building_vm.get("building_id", "")) == selected_building_id) else UIIntegrationAPI.get_building_details(_bound_root, selected_building_id, upgrade_mode)
+	else:
+		for row: Dictionary in buildings_vm:
+			if str(row.get("building_id", "")) == selected_building_id:
+				b = row
+				break
 	if b.is_empty():
 		selected_building_id = ""
 		return

@@ -42,6 +42,25 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _spawn_timer: float = 0.0
 var _next_guest_seq: int = 1
 var _is_setup: bool = false
+var _cached_bridges: Array[MasterBridge3D] = []
+
+
+func set_world_bridges(bridges: Array) -> void:
+	_cached_bridges.clear()
+	for b: Variant in bridges:
+		if b is MasterBridge3D and is_instance_valid(b):
+			_cached_bridges.append(b as MasterBridge3D)
+	for ctrl: Variant in active_controllers.values():
+		if ctrl is AnimalBehaviorController3D and is_instance_valid(ctrl):
+			(ctrl as AnimalBehaviorController3D).set_bridges_provider(_get_cached_bridges)
+
+
+func _get_cached_bridges() -> Array:
+	if _cached_bridges.is_empty() and get_tree() != null:
+		for n: Node in get_tree().get_nodes_in_group("master_bridges_3d"):
+			if n is MasterBridge3D and is_instance_valid(n):
+				_cached_bridges.append(n as MasterBridge3D)
+	return _cached_bridges
 
 
 func setup(
@@ -136,6 +155,7 @@ func spawn_guest_at(
 	var controller := AnimalBehaviorController3D.new()
 	controller.name = "BehaviorController3D"
 	animal.add_child(controller)
+	controller.set_bridges_provider(_get_cached_bridges)
 	controller.setup(animal, _registry, _get_active_animals_array, guest_id, stagger_idx)
 	controller.guest_departed.connect(_on_guest_departed)
 
