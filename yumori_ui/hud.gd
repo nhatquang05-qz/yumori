@@ -220,6 +220,7 @@ var _facility_card_root: PanelContainer = null
 var _right_action_slots: Array[Control] = []
 var _shop_scroll_positions: Dictionary = {} # shop_tab -> int
 var _shop_value_labels: Dictionary = {} # item_id -> Label (in-place BigNumber refresh)
+var _shop_afford_cache: Dictionary = {} # item_id -> bool (detect affordability transition without scroll loss)
 var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward"
 var _shop_popup_ticket_id: String = ""
 var _shop_popup_qty: int = 1
@@ -1242,6 +1243,8 @@ func _try_patch_page10_shop_in_place() -> bool:
 				continue
 			var item: Dictionary = raw_item as Dictionary
 			var iid: String = str(item.get("id", ""))
+			if _shop_afford_cache.has(iid) and bool(_shop_afford_cache[iid]) != bool(item.get("can_afford", false)):
+				return false
 			var lbl: Label = _shop_value_labels.get(iid, null) as Label
 			if lbl != null and is_instance_valid(lbl):
 				var vtxt: String = str(item.get("value_text", ""))
@@ -1794,6 +1797,7 @@ func render(animate_open: bool = false) -> void:
 	_shop_popup_overlay = null
 	_right_action_slots.clear()
 	_shop_value_labels.clear()
+	_shop_afford_cache.clear()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
 	_last_rendered_selected_bid = selected_building_id
@@ -3651,41 +3655,121 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 	_restore_scroll(sc)
 
 
+func _shop_resource_color_hex(res_type: String) -> String:
+	match res_type:
+		"coins":
+			return "a3620d"
+		"hearts":
+			return "c44558"
+		"gems":
+			return "7a44a8"
+		_:
+			return "2f6e57"
+
+
+func _attach_shop_press_feedback(btn: BaseButton) -> void:
+	if btn == null or btn.disabled:
+		return
+	btn.button_down.connect(func() -> void:
+		if not is_instance_valid(btn) or btn.disabled:
+			return
+		var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+		if am != null and am.has_method("play_ui_sfx"):
+			am.call("play_ui_sfx", "ui_click")
+		if bool(settings_vm.get("reduced_motion", false)):
+			return
+		btn.pivot_offset = btn.size * 0.5
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_up.connect(func() -> void:
+		if not is_instance_valid(btn):
+			return
+		if bool(settings_vm.get("reduced_motion", false)):
+			btn.scale = Vector2.ONE
+			return
+		btn.pivot_offset = btn.size * 0.5
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
+
+
+func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_hex: String = "bfa07a", text_hex: String = "6e4c2e", fs: int = 12) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(bg_hex)
+	sb.border_color = Color(border_hex)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	pc.add_theme_stylebox_override("panel", sb)
+	var lbl: Label = _make_flow_label(text_val, fs, HORIZONTAL_ALIGNMENT_CENTER, text_hex, false)
+	pc.add_child(lbl)
+	return pc
+
+
 func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: bool) -> void:
 	var iid: String = str(item.get("id", ""))
 	var icon_id: String = str(item.get("icon_id", ""))
 	var title: String = str(item.get("title", iid))
 	var subtitle: String = str(item.get("subtitle", ""))
 	var value_text: String = str(item.get("value_text", ""))
-	var action_label: String = str(item.get("action_label", "Sắp có"))
+	var res_type: String = str(item.get("resource_type", "buff"))
+	var tx_kind: String = str(item.get("tx_kind", "coming_soon"))
+	var coming_soon: bool = bool(item.get("coming_soon", false))
 	var action_type: String = str(item.get("action_type", "shop_action"))
-	var enabled: bool = bool(item.get("enabled", false))
-	var uses_video: bool = bool(item.get("uses_video", false))
 	var cooldown_sec: int = int(item.get("cooldown_seconds", 0))
 	var qty: int = int(item.get("quantity", 0))
 
-	var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+	if tx_kind == "gem_buy":
+		_shop_afford_cache[iid] = bool(item.get("can_afford", false))
+
+	# Clean warm Japanese paper card (no nested redundant borders)
+	var card: PanelContainer = _make_panel_container("paper", 18, 14, 12)
 	card.name = "ShopCard_" + iid
 	list.add_child(card)
 
 	var outer_vb := VBoxContainer.new()
-	outer_vb.add_theme_constant_override("separation", 8)
+	outer_vb.add_theme_constant_override("separation", 10)
 	outer_vb.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.get_node("Margin").add_child(outer_vb)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 14)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	outer_vb.add_child(row)
 
-	# Left artwork (104x104, linear filtered, aspect preserved, never text over ticket)
-	var art_frame: PanelContainer = _make_panel_container("cream", 14, 6, 6)
-	art_frame.custom_minimum_size = Vector2(112, 112)
-	art_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	art_frame.get_node("Margin").add_child(_make_shop_art_rect(icon_id, 100.0))
-	row.add_child(art_frame)
+	# Left: Large item artwork (110x110, linear filtered, aspect preserved) + corner xN badge for Inventory
+	var art_wrap := Control.new()
+	art_wrap.name = "ShopArtWrap_" + iid
+	art_wrap.custom_minimum_size = Vector2(110, 110)
+	art_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(art_wrap)
 
-	# Center Vietnamese text info
+	var art_tr: TextureRect = _make_shop_art_rect(icon_id, 110.0)
+	art_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art_wrap.add_child(art_tr)
+
+	if qty > 0:
+		var qty_badge: PanelContainer = _make_shop_soft_badge("×%d" % qty, "4a2e1d", "fff3d6", "fffdf6", 14)
+		qty_badge.name = "ShopQtyBadge_" + iid
+		qty_badge.anchor_left = 1.0
+		qty_badge.anchor_top = 1.0
+		qty_badge.anchor_right = 1.0
+		qty_badge.anchor_bottom = 1.0
+		qty_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		qty_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		qty_badge.offset_right = 2.0
+		qty_badge.offset_bottom = 2.0
+		art_wrap.add_child(qty_badge)
+
+	# Center: Title (clear), prominent color-coded Value, concise Description, and optional "Sắp có" content tag for ad items
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3693,74 +3777,190 @@ func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: b
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(info)
 
-	var display_title: String = "%s (×%d)" % [title, qty] if qty > 0 else title
-	info.add_child(_make_flow_label(display_title, 18, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
-	if not subtitle.is_empty():
-		info.add_child(_make_flow_label(subtitle, 13, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
+	info.add_child(_make_flow_label(title, 19, HORIZONTAL_ALIGNMENT_LEFT, "462615", true))
 	if not value_text.is_empty():
-		var val_lbl: Label = _make_flow_label(value_text, 15, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", true)
+		var val_lbl: Label = _make_flow_label(value_text, 17, HORIZONTAL_ALIGNMENT_LEFT, _shop_resource_color_hex(res_type), true)
 		val_lbl.name = "ShopVal_" + iid
 		info.add_child(val_lbl)
 		_shop_value_labels[iid] = val_lbl
+	if not subtitle.is_empty():
+		info.add_child(_make_flow_label(subtitle, 13, HORIZONTAL_ALIGNMENT_LEFT, "755035", true))
+	if coming_soon and tx_kind == "ad" and cooldown_sec <= 0:
+		var cs_tag: PanelContainer = _make_shop_soft_badge("Sắp có", "efe0c4", "c2a37c", "7a5634", 12)
+		cs_tag.name = "ShopComingSoonTag_" + iid
+		info.add_child(cs_tag)
+
+	# Right: Transaction-specific action control (Play circle, Gem pill, Use pill, Cooldown clock, or Coming Soon badge)
+	var act_ctrl: Control = _make_shop_action_button(item, dispatch_action.bind(action_type, iid), narrow_layout)
+	act_ctrl.name = "ShopActionBtn_" + iid
+	var is_circular_ad: bool = (tx_kind == "ad" and cooldown_sec <= 0)
+	if narrow_layout and not is_circular_ad and cooldown_sec <= 0 and tx_kind != "coming_soon":
+		act_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		outer_vb.add_child(act_ctrl)
+	else:
+		act_ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		act_ctrl.size_flags_horizontal = Control.SIZE_SHRINK_END
+		row.add_child(act_ctrl)
+
+
+func _make_shop_action_button(item: Dictionary, cb: Callable, _narrow_layout: bool = false) -> Control:
+	var tx_kind: String = str(item.get("tx_kind", "coming_soon"))
+	var enabled: bool = bool(item.get("enabled", false))
+	var cooldown_sec: int = int(item.get("cooldown_seconds", 0))
+	var price_gems: int = int(item.get("price_gems", 0))
+	var can_afford: bool = bool(item.get("can_afford", false))
+	var action_label: String = str(item.get("action_label", "Sắp có"))
+
+	# 1. COOLDOWN STATE: cooldown_clock.png + remaining time (no rectangular button frame)
 	if cooldown_sec > 0:
-		var cd_row := HBoxContainer.new()
-		cd_row.add_theme_constant_override("separation", 6)
-		cd_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cd_row.add_child(_make_shop_art_rect("cooldown_clock", 22.0))
-		cd_row.add_child(_make_flow_label("Còn %s" % fmt_duration_vn(cooldown_sec), 13, HORIZONTAL_ALIGNMENT_LEFT, "8a5233", false))
-		info.add_child(cd_row)
+		var cd_box := VBoxContainer.new()
+		cd_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		cd_box.custom_minimum_size = Vector2(96, 84)
+		cd_box.add_theme_constant_override("separation", 2)
+		cd_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var clk: TextureRect = _make_shop_art_rect("cooldown_clock", 50.0)
+		clk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cd_box.add_child(clk)
+		cd_box.add_child(_make_flow_label(fmt_duration_vn(cooldown_sec), 13, HORIZONTAL_ALIGNMENT_CENTER, "7a4e2e", false))
+		return cd_box
 
-	# Action button (right side on 720 width, wraps to next row on narrow screens)
-	var act_btn: Button = _make_shop_action_button(action_label, enabled, uses_video, dispatch_action.bind(action_type, iid))
-	act_btn.name = "ShopActionBtn_" + iid
-	if narrow_layout:
-		act_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		outer_vb.add_child(act_btn)
-	else:
-		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(act_btn)
+	# 2. ADVERTISEMENT CIRCULAR PLAY BUTTON: pure action_video.png (88x88), ZERO rectangular bg/border/text!
+	if tx_kind == "ad":
+		var play_btn := TextureButton.new()
+		play_btn.disabled = not enabled
+		play_btn.ignore_texture_size = true
+		play_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		play_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		play_btn.texture_normal = ShopAssetRegistry.get_texture("action_video")
+		play_btn.texture_pressed = ShopAssetRegistry.get_texture("action_video")
+		play_btn.texture_hover = ShopAssetRegistry.get_texture("action_video")
+		play_btn.texture_disabled = ShopAssetRegistry.get_texture("action_video")
+		play_btn.custom_minimum_size = Vector2(88, 88)
+		play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		play_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		play_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		play_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+		if not enabled:
+			play_btn.modulate = Color(0.84, 0.82, 0.80, 0.72)
+		else:
+			if cb.is_valid():
+				play_btn.pressed.connect(cb)
+			_attach_shop_press_feedback(play_btn)
+		return play_btn
 
+	# 3. GEM PURCHASE BUTTON: Cozy A2 rounded pill ("Mua" + price_gems + real top-HUD gem icon, zero emoji/text "đá quý")
+	if tx_kind == "gem_buy" and price_gems > 0:
+		var buy_btn := Button.new()
+		buy_btn.disabled = not enabled
+		buy_btn.custom_minimum_size = Vector2(164, 82)
+		buy_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
 
-func _make_shop_action_button(label_text: String, enabled: bool, uses_video: bool, cb: Callable) -> Button:
-	var btn := Button.new()
-	btn.disabled = not enabled
-	btn.custom_minimum_size = Vector2(142, 56)
-	btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+		var sb_norm := StyleBoxFlat.new()
+		if not enabled:
+			sb_norm.bg_color = Color("dfd3bd")
+			sb_norm.border_color = Color("9e8a71")
+		elif can_afford:
+			sb_norm.bg_color = Color("52a67d")
+			sb_norm.border_color = Color("5a341e")
+		else:
+			sb_norm.bg_color = Color("efe1cc")
+			sb_norm.border_color = Color("9b6c52")
+		sb_norm.set_border_width_all(3)
+		sb_norm.set_corner_radius_all(22)
+		sb_norm.shadow_color = Color(0.24, 0.14, 0.08, 0.20)
+		sb_norm.shadow_size = 3
+		sb_norm.shadow_offset = Vector2(0, 3)
+		sb_norm.content_margin_left = 10
+		sb_norm.content_margin_right = 10
+		sb_norm.content_margin_top = 6
+		sb_norm.content_margin_bottom = 6
 
-	var sb := StyleBoxFlat.new()
-	if enabled:
-		sb.bg_color = Color("4ea688")
-		sb.border_color = Color("3c826a")
-	else:
-		sb.bg_color = Color("dfd3bd")
-		sb.border_color = Color("9e8a71")
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	for st_name: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		btn.add_theme_stylebox_override(st_name, sb)
-	if enabled and cb.is_valid():
-		btn.pressed.connect(cb)
+		var sb_press := sb_norm.duplicate() as StyleBoxFlat
+		sb_press.bg_color = sb_norm.bg_color.darkened(0.08)
+		sb_press.shadow_offset = Vector2(0, 1)
 
-	var hb := HBoxContainer.new()
-	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 6)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(hb)
+		buy_btn.add_theme_stylebox_override("normal", sb_norm)
+		buy_btn.add_theme_stylebox_override("hover", sb_norm)
+		buy_btn.add_theme_stylebox_override("focus", sb_norm)
+		buy_btn.add_theme_stylebox_override("pressed", sb_press)
+		buy_btn.add_theme_stylebox_override("disabled", sb_norm)
 
-	if uses_video:
-		var v_ico: TextureRect = _make_shop_art_rect("action_video", 26.0)
-		v_ico.modulate = Color(1, 1, 1, 1.0 if enabled else 0.65)
-		hb.add_child(v_ico)
+		if not can_afford and enabled:
+			buy_btn.modulate = Color(0.95, 0.93, 0.91, 0.92)
+		if enabled and cb.is_valid():
+			buy_btn.pressed.connect(cb)
+		_attach_shop_press_feedback(buy_btn)
 
-	var txt_lbl: Label = _make_flow_label(label_text, 15, HORIZONTAL_ALIGNMENT_CENTER, "fffdf8" if enabled else "6b5d4e", false)
-	hb.add_child(txt_lbl)
-	return btn
+		var content_vb := VBoxContainer.new()
+		content_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		content_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		content_vb.add_theme_constant_override("separation", 2)
+		content_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		buy_btn.add_child(content_vb)
+
+		var mua_col: String = "fffdf6" if can_afford else "6e472b"
+		content_vb.add_child(_make_flow_label("Mua", 16, HORIZONTAL_ALIGNMENT_CENTER, mua_col, false))
+
+		var price_row := HBoxContainer.new()
+		price_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		price_row.add_theme_constant_override("separation", 6)
+		price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content_vb.add_child(price_row)
+
+		var price_col: String = "fffdf6" if can_afford else "c93b3b"
+		var price_lbl: Label = _make_flow_label(str(price_gems), 22, HORIZONTAL_ALIGNMENT_CENTER, price_col, false)
+		price_lbl.name = "GemPriceLabel"
+		price_row.add_child(price_lbl)
+
+		var gem_ico: TextureRect = _make_icon_rect("gem", 32.0)
+		gem_ico.name = "GemPriceIcon"
+		gem_ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		price_row.add_child(gem_ico)
+		return buy_btn
+
+	# 4. INVENTORY USE BUTTON / FREE CLAIM BUTTON (Jade/teal or warm green pill, NO gem icon)
+	if tx_kind == "use" or tx_kind == "free":
+		var act_btn := Button.new()
+		act_btn.disabled = not enabled
+		act_btn.custom_minimum_size = Vector2(156, 74)
+		act_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		act_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+
+		var sb_u := StyleBoxFlat.new()
+		if enabled:
+			sb_u.bg_color = Color("4ea688") if tx_kind == "use" else Color("8bbf64")
+			sb_u.border_color = Color("3a6e5b") if tx_kind == "use" else Color("567d39")
+		else:
+			sb_u.bg_color = Color("dfd3bd")
+			sb_u.border_color = Color("9e8a71")
+		sb_u.set_border_width_all(3)
+		sb_u.set_corner_radius_all(20)
+		sb_u.shadow_color = Color(0.22, 0.14, 0.08, 0.18)
+		sb_u.shadow_size = 3
+		sb_u.shadow_offset = Vector2(0, 2)
+		var sb_up := sb_u.duplicate() as StyleBoxFlat
+		sb_up.bg_color = sb_u.bg_color.darkened(0.08)
+		sb_up.shadow_offset = Vector2(0, 1)
+
+		act_btn.add_theme_stylebox_override("normal", sb_u)
+		act_btn.add_theme_stylebox_override("hover", sb_u)
+		act_btn.add_theme_stylebox_override("focus", sb_u)
+		act_btn.add_theme_stylebox_override("pressed", sb_up)
+		act_btn.add_theme_stylebox_override("disabled", sb_u)
+		if enabled and cb.is_valid():
+			act_btn.pressed.connect(cb)
+		_attach_shop_press_feedback(act_btn)
+
+		var u_lbl: Label = _make_flow_label(action_label, 18, HORIZONTAL_ALIGNMENT_CENTER, "fffdf6" if enabled else "6b5d4e", false)
+		u_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		act_btn.add_child(u_lbl)
+		return act_btn
+
+	# 5. COMING SOON BADGE (subtle non-interactive badge for unimplemented gifts/offers)
+	var badge: PanelContainer = _make_shop_soft_badge(action_label, "efe0c4", "bfa07a", "755233", 14)
+	badge.custom_minimum_size = Vector2(114, 44)
+	return badge
 
 
 func _render_shop_empty_inventory(list: VBoxContainer) -> void:

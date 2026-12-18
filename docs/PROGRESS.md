@@ -712,6 +712,20 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **Godot Headless Isolated Suite (`verify_d543_shop_backend.gd`):** **17 / 17 PASS (`fails=0`, `0` script/runtime errors)** — all 7 tickets purchased (`-223` gems), `ticket_heart_6h` rejected, insufficient gems guarded, bulk buy `x15` no auto-use, use `x1/x5/x10/all` + over-use rejected, live post-upgrade gold ticket recalculation (`322.2k → 327.6k`), huge BigNumber (`21.6sp`), heart rolling average unaffected by ticket use & paused in background, duplicate `tx_id` blocked, save/load & legacy save compatibility, responsive Buy/Use/Reward popups at `720×1280` & `720×1600`, and Tutorial D5.4.1 intact.
   - **Android Emulator / Physical Device Live Run:** **NOT TESTED** in this pass.
 
+## Phase D5.4.3.1 — Shop UI Polish — Completed (2026-12-18)
+
+- **ShopViewModel Metadata (`scripts/systems/shop_view_model.gd`):**
+  - Added typed `tx_kind` (`"ad"`, `"gem_buy"`, `"free"`, `"use"`, `"coming_soon"`), `resource_type` (`"coins"`, `"hearts"`, `"gems"`, `"buff"`), direct catalog `price_gems`, live `can_afford`, `coming_soon`, and `quantity` so HUD never parses prices or colors from display strings.
+- **Shop Item Card & Transaction Button Polish (`yumori_ui/hud.gd`):**
+  - **Advertisement Play Button:** Replaced rectangular ad button with a pure circular `TextureButton` (`88×88`) using `res://assets/shop/action_video.png` directly (zero rectangular background/border/text, never stretched on narrow screens; dimmed & disabled when unhooked with `"Sắp có"` badge inside the content column).
+  - **Gem Purchase Button:** Cozy A2 rounded pill (`164×82`, warm brown border, subtle shadow) showing `"Mua"` + `price_gems` (`22px`) + real top-HUD `gem` icon (`32×32`, zero emoji, zero `"đá quý"` text). Insufficient gems keeps full price & icon with coral-red price (`#c93b3b`) on softly dimmed pill while still allowing Buy Popup inspection (where confirm is disabled & shortfall is shown).
+  - **Cooldown, Offers & Inventory:** Cooldown renders `cooldown_clock.png` + remaining time without extra rectangular frames; Offers auto-select transaction button type or show compact `"Sắp có"` badge; Inventory displays `×N` badge at the bottom-right corner of the `110×110` artwork + jade/teal `"Sử dụng"` pill without gem icon.
+  - **Card Polish & Interactions:** Removed nested redundant borders, color-coded values by resource (gold-brown coins, rose-red hearts, purple gems), added unified `0.09s` press scale tween bound to each button (zero layout shift, respects `reduced_motion`, UI click SFX), and preserved scroll position across balance refreshes via `_shop_afford_cache`.
+- **Verification:**
+  - **Godot Headless Suite (`verify_d5431_shop_ui.gd`):** **15 / 15 PASS (`fails=0`)** across `720×1280`, `720×1600`, and `Narrow 420×900` covering all 4 tabs, square `88×88` circular Play button, sufficient/insufficient gem buttons + Buy popup confirm guard, Offers `"Sắp có"` badge, and Inventory corner `×N` badge + jade `"Sử dụng"` button.
+  - **x86_64 Emulator APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
+  - **Live Emulator Run:** **NOT TESTED** (no emulator attached in `adb devices`).
+
 ## Next Steps
 
 Proceed to D5.4.4 / D5.4.5 (Daily gifts, voluntary rewarded ads, offers/buffs) and physical Android device testing when ready.
