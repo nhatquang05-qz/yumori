@@ -95,6 +95,7 @@ var canvas: Control = null
 var data: Dictionary = {}
 var profile_data: Dictionary = {}
 var buildings_vm: Array[Dictionary] = []
+var quick_folded := false
 var quick_upgrade_vm: Dictionary = {}
 var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
@@ -406,7 +407,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				msg = ("Đã nâng +%d cấp (Lv.%d)!" % [added, new_lvl]) if ok else "Không đủ xu để nâng cấp"
 			"staff_upgrade":
 				ok = sm != null and bool(sm.call("upgrade_staff", id))
-				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ xu hoặc đã tối đa"
+				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ tim hoặc đã tối đa"
 			"collection_claim":
 				ok = cm != null and bool(cm.call("claim_discovery_reward", id))
 				msg = "Đã nhận thưởng khám phá!" if ok else "Đã nhận hoặc chưa khám phá"
@@ -817,11 +818,17 @@ func render(animate_open: bool = false) -> void:
 			disp_val = fmt_num(int(data.get(currency_keys[i], 0)))
 		_label(p, disp_val, cx + 52, 48, 108, 53, 20, true)
 
+	var wallet := get_node_or_null("/root/EconomyManager")
+	if wallet != null:
+		var heart_pill: Control = _skin(p, "cream", 442, 110, 148, 34)
+		heart_pill.mouse_filter = Control.MOUSE_FILTER_STOP
+		_make_heart_badge(p, 450, 112, 30)
+		_label(p, wallet.call("get_balance_formatted", "hearts"), 482, 110, 102, 34, 16, false)
 	# Live Idle Income/sec badge directly beneath Coins pill
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
-	var ips_pill: Control = _skin(p, "cream", 268, 110, 148, 32)
+	var ips_pill: Control = _skin(p, "cream", 268, 110, 148, 34)
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	_label(p, "+%s" % ips_text, 272, 110, 140, 32, 15, false)
+	_label(p, "+%s" % ips_text, 272, 110, 140, 34, 15, false)
 
 	_icon(p, "settings", 633, 41, 65, 65)
 	_hit(p, 625, 33, 80, 80, show_page.bind(7))
@@ -849,14 +856,20 @@ func render(animate_open: bool = false) -> void:
 		_label(p, nav_labels[i], nx + 3, 1192, 129, 36, 18)
 		_hit(p, nx, 1112, 135, 137, show_page.bind(nav_pages[i]))
 
-	# --- PERSISTENT SMART QUICK UPGRADE BAR (immediately above bottom navigation, y = 992..1100) ---
+	# --- PERSISTENT SMART QUICK UPGRADE BAR (immediately above bottom navigation, y = 994..1100) ---
 	var show_quick: bool = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
 	if show_quick:
-		_render_quick_upgrade_bar(p)
+		if not quick_folded:
+			_render_quick_upgrade_bar(p)
+		var toggle_btn: Button = _make_styled_button("›" if quick_folded else "‹", "gold", _toggle_quick, true, 28, Vector2(58, 80), false)
+		toggle_btn.name = "QuickToggleButton"
+		toggle_btn.position = Vector2(6, 1007)
+		toggle_btn.size = Vector2(58, 80)
+		p.add_child(toggle_btn)
 
 	# Non-blocking Bear Receptionist guided tutorial banner positioned safely above Quick Upgrade Bar
 	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
-		_render_guided_tutorial_banner(p, show_quick)
+		_render_guided_tutorial_banner(p, show_quick and not quick_folded)
 
 	# Direct Facility Tap Upgrade / Unlock Card
 	if page < 0 and not selected_building_id.is_empty():
@@ -960,6 +973,19 @@ func render(animate_open: bool = false) -> void:
 		_animate_modal_open()
 
 
+func _toggle_quick() -> void:
+	quick_folded = not quick_folded
+	render()
+
+func _cycle_quick() -> void:
+	var manager := get_node_or_null("/root/BuildingManager")
+	if manager == null:
+		return
+	var batches := [1,10,100,1000]
+	var current := int(manager.get("quick_batch"))
+	manager.set("quick_batch",batches[(batches.find(current)+1)%batches.size()])
+	schedule_refresh()
+
 func _render_quick_upgrade_bar(p: Control) -> void:
 	## Persistent Smart Quick Upgrade Bar positioned cleanly above the bottom navigation bar (y = 992..1100).
 	var bid: String = str(quick_upgrade_vm.get("building_id", ""))
@@ -977,8 +1003,8 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 
 	var bar := Panel.new()
 	bar.name = "QuickUpgradeBar"
-	bar.position = Vector2(16, 994)
-	bar.size = Vector2(688, 106)
+	bar.position = Vector2(69, 994)
+	bar.size = Vector2(636, 106)
 	bar.clip_contents = true
 	bar.add_theme_stylebox_override("panel", _make_box_style("quick", 20))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -986,23 +1012,23 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 
 	var mc := MarginContainer.new()
 	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	mc.add_theme_constant_override("margin_left", 14)
-	mc.add_theme_constant_override("margin_right", 14)
-	mc.add_theme_constant_override("margin_top", 10)
-	mc.add_theme_constant_override("margin_bottom", 10)
+	mc.add_theme_constant_override("margin_left", 10)
+	mc.add_theme_constant_override("margin_right", 10)
+	mc.add_theme_constant_override("margin_top", 8)
+	mc.add_theme_constant_override("margin_bottom", 8)
 	mc.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.add_child(mc)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	mc.add_child(row)
 
 	# Thumbnail frame
 	var thumb_pc: PanelContainer = _make_panel_container("cream", 14, 4, 4)
-	thumb_pc.custom_minimum_size = Vector2(78, 78)
+	thumb_pc.custom_minimum_size = Vector2(76, 76)
 	thumb_pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	thumb_pc.get_node("Margin").add_child(_make_facility_thumb(bid, 66.0))
+	thumb_pc.get_node("Margin").add_child(_make_facility_thumb(bid, 64.0))
 	row.add_child(thumb_pc)
 
 	# Info column (Name, Lv X -> Lv Y, Income +delta/s)
@@ -1013,28 +1039,41 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(info)
 
-	var name_lbl: Label = _make_flow_label(disp, 18, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	var name_lbl: Label = _make_flow_label(disp, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
 	info.add_child(name_lbl)
-	var lvl_lbl: Label = _make_flow_label("Lv. %d → Lv. %d" % [lvl_before, lvl_after], 15, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
+	var lvl_lbl: Label = _make_flow_label("Lv. %d → Lv. %d" % [lvl_before, lvl_after], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
 	info.add_child(lvl_lbl)
-	var inc_lbl: Label = _make_flow_label("Thu nhập: +%s" % delta_str, 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+	var inc_lbl: Label = _make_flow_label("+%s" % delta_str, 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
 	info.add_child(inc_lbl)
 
-	# Smart Quick Upgrade Button
+	var batch_btn: Button = _make_styled_button(tier_lbl, "gold", _cycle_quick, true, 15, Vector2(74, 72))
+	batch_btn.name = "QuickBatchButton"
+	batch_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(batch_btn)
+	# Smart Quick Upgrade Button (scales font smoothly for very long cost labels!)
 	var payload: Dictionary = {"count": cnt, "quote_signature": quote_sig}
 	var btn_text: String = "Nâng %s\n%s xu" % [tier_lbl, cost_str]
+	var cost_fs: int = 13 if cost_str.length() >= 8 else 15
 	var upg_btn: Button = _make_styled_button(
 		btn_text,
 		"green",
 		dispatch_action.bind("quick_upgrade", bid, payload),
 		can_afford,
-		16,
-		Vector2(182, 72),
+		cost_fs,
+		Vector2(162, 72),
 		false
 	)
 	upg_btn.name = "QuickUpgradeButton"
 	upg_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(upg_btn)
+
+
+func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> Control:
+	var heart := TextureRect.new()
+	heart.texture = _load_tex(ART + "ui_heart.png")
+	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return _put(parent, heart, x, y, size_px, size_px)
 
 
 func _make_scroll_in(parent: Control) -> ScrollContainer:
@@ -1431,11 +1470,11 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		info.add_child(_make_flow_label("Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 		var spd_pct: int = int(round(float(s.get("speed_bonus", 0.0)) * 100.0))
 		var rev_pct: int = int(round(float(s.get("revenue_bonus", 0.0)) * 100.0))
-		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%%" % [spd_pct, rev_pct], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%% • Phục vụ %d/100" % [spd_pct, rev_pct, roundi(float(s.get("service_score",0))*100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
 
 		var upg_cost: int = int(s.get("upgrade_cost", 0))
 		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
-		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s xu" % fmt_num(upg_cost))
+		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
 		var sb: Button = _make_styled_button(b_txt, "green", dispatch_action.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
 		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sb)

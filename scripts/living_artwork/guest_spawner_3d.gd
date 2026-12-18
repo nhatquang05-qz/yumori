@@ -11,7 +11,11 @@ signal guest_left(guest_id: String)
 const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tscn"
 
 @export var concept_art := false
-const CONCEPT_GUESTS: Array[String] = ["shiba", "capybara", "rabbit", "otter", "tanuki"]
+const CONCEPT_GUESTS: Array[String] = [
+	"shiba", "capybara", "rabbit", "otter", "tanuki", "cat", "bear",
+	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
+	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
+]
 
 @export var spawning_enabled: bool = true
 @export_range(1, 30, 1) var max_concurrent_guests: int = 8
@@ -74,7 +78,7 @@ func _process(delta: float) -> void:
 func spawn_initial_guests() -> void:
 	var preferred_species: Array[String] = ["capybara", "shiba", "rabbit", "red_panda", "cat", "duck", "fox", "otter"]
 	if concept_art:
-		preferred_species = CONCEPT_GUESTS
+		preferred_species = _get_unlocked_concept_guests()
 	var count: int = mini(initial_guest_count, max_concurrent_guests)
 	for i: int in range(count):
 		var sp_id: String = preferred_species[i] if i < preferred_species.size() else _pick_random_species()
@@ -238,9 +242,47 @@ func _clamp_to_navmesh(pos: Vector3) -> Vector3:
 	return out
 
 
+func _is_concept_species_unlocked(species_id: String) -> bool:
+	if _animal_database == null:
+		return true
+	var sp: AnimalSpeciesData = _animal_database.get_species(species_id)
+	if sp == null:
+		return false
+	var cond: Dictionary = sp.unlock_condition
+	var ctype: String = str(cond.get("type", "default"))
+	if ctype == "default" or ctype.is_empty():
+		return true
+	if get_tree() == null:
+		return true
+	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
+	if bm == null or not bm.has_method("get_building"):
+		return true
+	var raw_bid: String = str(cond.get("building_id", ""))
+	var bid: String = "main_onsen" if raw_bid == "hot_spring" else raw_bid
+	var bd: BuildingData = bm.call("get_building", bid) as BuildingData
+	if bd == null:
+		return true
+	if ctype == "building_unlocked":
+		return bd.is_unlocked_and_active()
+	if ctype == "building_level":
+		return bd.is_unlocked_and_active() and bd.current_level >= int(cond.get("level", 1))
+	return true
+
+
+func _get_unlocked_concept_guests() -> Array[String]:
+	var pool: Array[String] = []
+	for sp_id: String in CONCEPT_GUESTS:
+		if _is_concept_species_unlocked(sp_id):
+			pool.append(sp_id)
+	if pool.is_empty():
+		return ["shiba", "rabbit", "cat", "hamster", "duck", "squirrel"]
+	return pool
+
+
 func _pick_random_species() -> String:
 	if concept_art:
-		return CONCEPT_GUESTS[_rng.randi_range(0, CONCEPT_GUESTS.size() - 1)]
+		var pool: Array[String] = _get_unlocked_concept_guests()
+		return pool[_rng.randi_range(0, pool.size() - 1)]
 	if get_tree() != null:
 		var cm: Node = get_tree().get_root().get_node_or_null("AnimalCollectionManager")
 		if cm != null and cm.has_method("pick_weighted_species"):

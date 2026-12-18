@@ -73,6 +73,8 @@ func get_staff(staff_id: String) -> Dictionary:
 	var lvl: int = int(d.get("level", 1))
 	d["exp_required"] = balance.compute_staff_exp_required(lvl) if lvl < get_max_staff_level() else 0
 	d["upgrade_cost"] = balance.compute_staff_upgrade_cost(lvl) if lvl < get_max_staff_level() else 0
+	var progress := float(d.get("exp",0))/maxf(1.0,float(d["exp_required"]))
+	d["service_score"] = clampf((lvl-1.0+0.95*progress)/maxf(1.0,get_max_staff_level()-1.0),0,1)
 	d["revenue_bonus"] = get_revenue_bonus(staff_id)
 	d["speed_bonus"] = get_speed_bonus(staff_id)
 	return d
@@ -110,9 +112,15 @@ func get_speed_bonus(staff_id: String) -> float:
 
 
 func record_service_completed(service_point_id: String) -> void:
-	if not _by_service_point.has(service_point_id):
-		return
-	var sid: String = str(_by_service_point[service_point_id])
+	var sid := str(_by_service_point.get(service_point_id,""))
+	if sid.is_empty():
+		var bm := _get_autoload("BuildingManager")
+		if bm == null:
+			return
+		var building := bm.call("get_building_by_service_id",service_point_id) as BuildingData
+		if building == null or building.staff_id.is_empty():
+			return
+		sid = building.staff_id
 	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
 	var gain: int = maxi(1, int(cfg.get("exp_per_service", 10)))
 	add_staff_exp(sid, gain)
@@ -130,14 +138,8 @@ func add_staff_exp(staff_id: String, amount: int) -> void:
 		return
 	var exp_val: int = int(d.get("exp", 0)) + amount
 	var req: int = balance.compute_staff_exp_required(lvl)
-	while lvl < max_lvl and exp_val >= req:
-		exp_val -= req
-		lvl += 1
-		d["level"] = lvl
-		staff_leveled_up.emit(staff_id, lvl)
-		req = balance.compute_staff_exp_required(lvl)
-	if lvl >= max_lvl:
-		exp_val = 0
+	# Experience now contributes to satisfaction. Promotions spend hearts.
+	exp_val = mini(exp_val, req)
 	d["exp"] = exp_val
 	staff_exp_changed.emit(staff_id, exp_val, req if lvl < max_lvl else 0)
 
@@ -151,7 +153,7 @@ func can_upgrade_staff(staff_id: String) -> bool:
 		return false
 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
 	var econ: Node = _get_autoload("EconomyManager")
-	return econ != null and bool(econ.call("can_afford", "coins", cost))
+	return econ != null and bool(econ.call("can_afford", "hearts", cost))
 
 
 func upgrade_staff(staff_id: String) -> bool:
@@ -162,7 +164,7 @@ func upgrade_staff(staff_id: String) -> bool:
 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
 	var econ: Node = _get_autoload("EconomyManager")
 	var tx_id: String = "staff_upgrade:%s:L%d->L%d" % [staff_id, lvl, lvl + 1]
-	if not bool(econ.call("spend_currency", "coins", cost, "upgrade_%s" % staff_id, tx_id)):
+	if not bool(econ.call("spend_currency", "hearts", cost, "upgrade_%s" % staff_id, tx_id)):
 		return false
 	d["level"] = lvl + 1
 	d["exp"] = 0

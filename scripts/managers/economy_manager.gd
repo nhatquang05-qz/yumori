@@ -16,7 +16,7 @@ signal statistics_changed()
 
 const CURRENCY_COINS: String = "coins"
 const CURRENCY_GEMS: String = "gems"
-const VALID_CURRENCIES: Array[String] = [CURRENCY_COINS, CURRENCY_GEMS]
+const VALID_CURRENCIES: Array[String] = [CURRENCY_COINS, CURRENCY_GEMS, "hearts"]
 const DEFAULT_CONFIG_PATH: String = "res://data/economy_config.json"
 
 var config_path: String = DEFAULT_CONFIG_PATH
@@ -128,6 +128,7 @@ func reset_to_new_game_defaults() -> void:
 	_balances_bn = {
 		CURRENCY_COINS: BigNumber.from_int(initial_coins),
 		CURRENCY_GEMS: BigNumber.from_int(initial_gems),
+		"hearts": BigNumber.zero(),
 	}
 	_total_earned_bn = BigNumber.zero()
 	_session_earned_bn = BigNumber.zero()
@@ -282,6 +283,22 @@ func get_service_duration(service_id: String, fallback_sec: float = 5.5) -> floa
 	return base_dur
 
 
+signal service_paid_at(coins: String, hearts: String, at: Vector3)
+
+func satisfaction_for(service_id: String, coins: BigNumber) -> BigNumber:
+	var score := 0.0
+	var bm := get_node_or_null("/root/BuildingManager")
+	var sm := get_node_or_null("/root/StaffManager")
+	if bm != null and sm != null:
+		var bd := bm.call("get_building_by_service_id", service_id) as BuildingData
+		if bd != null and not bd.staff_id.is_empty():
+			var staff: Dictionary = sm.call("get_staff",bd.staff_id)
+			if staff.get("unlocked",false):
+				score = float(staff.get("service_score",0.0))
+	# Soft start for small services. The linear component dominates late game.
+	return coins.mul_float(0.0002 + 0.0001*score).add(BigNumber.from_float(1.0+score))
+
+
 func record_service_completed(service_id: String, visit_id: String, world_pos: Vector3 = Vector3.ZERO) -> int:
 	if service_id.is_empty() or visit_id.is_empty():
 		return 0
@@ -297,6 +314,13 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 	else:
 		_register_tx_id(tx_id)
 
+	if revenue_bn.is_positive():
+		var reward := satisfaction_for(service_id,revenue_bn)
+		# Same visit guard as coins, no extra transaction history slot.
+		_balances_bn["hearts"] = get_balance_bn("hearts").add(reward)
+		currency_changed.emit("hearts",get_balance("hearts"),reward.to_int_clamped(),"service")
+		currency_bn_changed.emit("hearts",get_balance_formatted("hearts"),get_income_per_second_bn().format_rate(),"service")
+		service_paid_at.emit(revenue_bn.format(),reward.format(),world_pos)
 	stats.record_service_completion(service_id, revenue_int)
 	_mark_dirty()
 	statistics_changed.emit()
@@ -357,10 +381,12 @@ func export_save_data() -> Dictionary:
 		"balances": {
 			CURRENCY_COINS: get_balance(CURRENCY_COINS),
 			CURRENCY_GEMS: get_balance(CURRENCY_GEMS),
+			"hearts": get_balance("hearts"),
 		},
 		"balances_bn": {
 			CURRENCY_COINS: get_balance_bn(CURRENCY_COINS).to_dict(),
 			CURRENCY_GEMS: get_balance_bn(CURRENCY_GEMS).to_dict(),
+			"hearts": get_balance_bn("hearts").to_dict(),
 		},
 		"total_earned_bn": _total_earned_bn.to_dict(),
 		"statistics": stats.export_dict(),
@@ -391,6 +417,11 @@ func load_from_save(save_data: Dictionary) -> void:
 		_balances_bn[CURRENCY_COINS] = BigNumber.from_int(initial_coins)
 		_balances_bn[CURRENCY_GEMS] = BigNumber.from_int(initial_gems)
 
+	var hearts_raw: Variant = (b_bn as Dictionary).get("hearts", null) if (b_bn is Dictionary) else null
+	if hearts_raw == null and b_legacy is Dictionary:
+		hearts_raw = (b_legacy as Dictionary).get("hearts", 0)
+	var hearts := BigNumber.from_variant(hearts_raw if hearts_raw != null else 0)
+	_balances_bn["hearts"] = BigNumber.zero() if hearts.is_negative() else hearts
 	var st_raw: Variant = econ.get("statistics", {})
 	stats.reset_all()
 	if st_raw is Dictionary:

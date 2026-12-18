@@ -52,6 +52,8 @@ const A2_UI_ICONS: Dictionary = {
 
 const A2_ANIMAL_SHEETS: PackedStringArray = [
 	"capybara", "rabbit", "cat", "bear", "shiba", "otter", "tanuki",
+	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
+	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
 ]
 
 const A2_DECOR_MAP: Dictionary = {
@@ -266,3 +268,17 @@ func _animal_portrait_atlas(species_id: String) -> AtlasTexture:
 	pose.region = Rect2(256, 0, 256, 256)
 	pose.filter_clip = true
 	return pose
+
+
+func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> Control:
+	## Cozy watercolor heart glyph badge (zero non-A2 textures leaked into Concept A2!).
+	var l := Label.new()
+	l.name = "HeartGlyphBadge"
+	l.text = "♥"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", Color("e45b73"))
+	l.add_theme_color_override("font_outline_color", Color("6e2b36"))
+	l.add_theme_constant_override("outline_size", 3)
+	return _put(parent, l, x, y - 1.0, size_px, size_px)

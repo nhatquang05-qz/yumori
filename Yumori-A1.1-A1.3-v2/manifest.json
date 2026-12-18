@@ -1,0 +1,710 @@
+{
+  "cell": [
+    256,
+    256
+  ],
+  "columns": 4,
+  "rows": 1,
+  "clips": [
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_capybara_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "ee6c7cb6285b1fc7ca4cced8440251a3d38c4de480e10ad504f05d80e3c5efba"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_capybara_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "25b841a43fc8a250a254d1ea14808b9ab53ea9ecb45d86bd28e425cd61a71bf5"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_capybara_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "8693f67d2f3812749fe96b1dd225f5ee6d4a5e09d8ccf98f06cef98085a5d795"
+    },
+    {
+      "ticket_frame": 2,
+      "species": "capybara",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_capybara_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "1aaec656a785740fbe1df7d7f71c0290f74240f2e427956b121f9e31d3c9dfd9"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_capybara_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "7a8da57017b1b1d228589ebea3b5da36ee527b9a25e34697e92fece2beef6a36"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_capybara_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "362e7c9687027dbafa4e50d933c28458dd8987fdb1958c7628ab0bb266403e34"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_capybara_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "64dc802198ec69a8dae3c3843bf5747fbab9dced1de33003f19df2ea0eb2e04c"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_capybara_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "2288cc43f9aba7438fb7a985ed33885a95a198aaf655a2707abba8b64b53b4ce"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_capybara_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "837756b0e78fae5f26cd2142e0fefcf80a118ca379e64a8766ee2d1122c93a61"
+    },
+    {
+      "ticket_frame": null,
+      "species": "capybara",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_capybara_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "dev",
+      "sha256": "9c6a04b564b8a2d3cbc7da7f4da142905c66924a5c50e607b10b5455afa3cd77"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_rabbit_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "e5c315b17ba08d8501c7de6fbc39efe04b98b20b3ef32fb7a64ca1159ca67a91"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_rabbit_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "a57373298204e8100443070b61690dc5c14e31cc7bffe3a0ef43c314b6595b26"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_rabbit_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "f17a091744ac4e8dbe777ce00635381057c6d891fa612034f8692c671cf1c718"
+    },
+    {
+      "ticket_frame": 2,
+      "species": "rabbit",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_rabbit_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "d116825cb031269c1c7a24553aad3ee50e0ae7ece0b719514ff4b779827487a1"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_rabbit_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "d145047e87888361e2fd58eec4bae7687c06f02cd8c375b889d36dffae58559e"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_rabbit_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "54aa425c0bdf63e7599a5e24349fd7242179a99c90bf8b72dc7820d86d3cc9f4"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_rabbit_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "df877fdfd6302bb3ca5efe94ba24c8a027ba05e06f1a66d9b19be8e7dc44fa89"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_rabbit_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "6615242f581e88fb0e5c09bf86eae8cde7cf6fb30b661488f33ea7041a9de8a5"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_rabbit_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "58b31d73726df36763b06ed2eccd424ae04b6a38af394bbc9fadfa4a5f1211e9"
+    },
+    {
+      "ticket_frame": null,
+      "species": "rabbit",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_rabbit_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "dev",
+      "sha256": "5e344137d3faf74b9cd5350787c301171653700322e15b68549eda135a5808f9"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_otter_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "aa04a5a182a8ccb317507dd245998adfb9151f4a707199fed860b465d07408dd"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_otter_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "37407c3a2473a01735981670d77bc64f63a755f1c9a2495262e92242444634e1"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_otter_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "d018403a6e01ce09d8165e1c8566fc45949ca8125c12d4a8f0fcc79f4f6e3cf6"
+    },
+    {
+      "ticket_frame": 2,
+      "species": "otter",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_otter_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "fc3213f751be2acf5077eb02ab06fbba1adf02b89b11b4416d3c6346d92bdd58"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_otter_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "ea4f716973e7627af201b7bad39248f78cbdc8f9321530010e125f80d5bcaff1"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_otter_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "12baa47ef7bdb1672061fa709b233fa88d10db4a08dcb176390246b6b6b6768d"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_otter_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "480ff214b6d7ece97d4b2e9c6ef6ba453314ce65190f4b4cef42fcae32a3b9be"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_otter_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "74d0ead63528c5a5170bd3916a74e3fd1d87c49ae39cd92e295351cafda96e53"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_otter_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "d34ac22cfd5e2d62f071085556cf93db7cdcd6aa8ee3467d4e675f0295586481"
+    },
+    {
+      "ticket_frame": null,
+      "species": "otter",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_otter_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "dev",
+      "sha256": "44258f9c0899d15adc604f7911bf19dc8c36ba883da6d2a7f7600211de9c8076"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_shiba_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "6e003afbdb2f3b47bdc9aa42a1836ea8425a6e8eaa1e411a64d10822337e5ee7"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_shiba_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "cf2188d61462ff5399fe3a6e69e2946944bb94c992584d34cfbdedf8bad8fd44"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_shiba_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "b203e1c3f39c61836124f322e87be0eee43a10c612f8f1e06253b70c5f73aaaa"
+    },
+    {
+      "ticket_frame": 1,
+      "species": "shiba",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_shiba_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "eb7dec9bea40c745951d94c8864175f0526ef3d1d048c0acabc917b1992e3da1"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_shiba_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "d3d4834eb96635026385a4ebe907b15dedd09b542cf5b925d77e10afe1e5220c"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_shiba_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "a10431d934c57e04b92b8be36b9d05e6c5a6e32dd8e51174a17029a5537b62b0"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_shiba_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "38b511a21f502867b9ee55824750b2ce7c820edb371f35149a37bcfae793eec0"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_shiba_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "1173ac40648ff9ce145eceedd9638e6199c1ccf2fdf9458d064ff2fa564ba8c5"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_shiba_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "110409a213e60082212d65d7162e117dae31fab6bb145af88709b9d3ec772fd9"
+    },
+    {
+      "ticket_frame": null,
+      "species": "shiba",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_shiba_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "6694596d2734b0915a8b26d9a6659250c54a15450e0f800282d35e28a0348d33"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_cat_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "62177a22f7cc1b5c4cb525b23a0bf7bf185f82766a236133e7f519a3df85981c"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_cat_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "3b60252ee5beb58c249df93c9c75f5b86a96f9ca22fa40eb09a2bf54accac9b2"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_cat_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "e9647309d34ec29ba4488313c6619921f930c8e9dbc1f6bcd1dba55b80aa2d38"
+    },
+    {
+      "ticket_frame": 2,
+      "species": "cat",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_cat_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "81bfd728bdda3fd1e9a4bb141d4dfd05f82998bad7da1f35fda3871960f62e21"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_cat_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "e49ec717fd45fb49ca8f802745c36967fadc6f957e6e0fd1a38e5322f9af3631"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_cat_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "a8ad7b09f295863464856190d0ba30e326e8571379221f0950aa0efcd611e396"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_cat_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "88fc55f3e083af2d74974c575fbd7ac95a041d629f7c00ce17b8bf99553aa7be"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_cat_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "18acc30a9c96e17f6aa316bdcffd29c74d0e38f568eedbb1d198cae264f8dcbe"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_cat_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "3a58eb7bf77245ae0127bfc6ff6c1261d133265f116e8920f5cbe542200ad145"
+    },
+    {
+      "ticket_frame": null,
+      "species": "cat",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_cat_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "41279ecfa9d70abeb291fbebfc02a48fee9e800cec4d0844021b67366a8e9db0"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_bear_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "467b74048078d925031d6821207df3023cba4211e53822f644636f109bc66dd4"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_bear_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "9db7bf2532bdfff8c2fd12e9c89fb429cda2dba82ed720dfcca6ab235c8df3a8"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_bear_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "2b8b090bc2c9e1ed0dd48f548b7f9d992a66b26f3968187c9a648bbca87c2739"
+    },
+    {
+      "ticket_frame": 1,
+      "species": "bear",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_bear_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "72e1139a76a4dba5bae50e9b70c61cec599d5f7344040e971d3f44598016a9e6"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_bear_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "8f642c1447d11ac99000ff73cf37ae3ad1ff181182a46668f9470c05865e1a36"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_bear_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "5c371ddb4ec8dd4924f51c5e517ec5071a739934ed0073ee4dfa8d2ab6f3eb51"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_bear_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "72e335c8976d2b904fc6486ba806c07cdbade0576a77301571651884416c213d"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_bear_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "522fcc1f78ea8ccd89d33c19ab96a570500e1a16ff1d764d6ebced9d936365f6"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_bear_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "de6d6ae401bb7fa8f1b83d9cb071eed51d35122be1a6bfbf80044d18ca5efc84"
+    },
+    {
+      "ticket_frame": null,
+      "species": "bear",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_bear_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "a27b84b388e3d7a091818784f8334632ccdfadd8f5a6ef6e40cec192ffc80a2f"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_tanuki_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "7f19c1560aad156a34427c24ce5b2a609f19b84612dc7735c64222e1d61344b4"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_tanuki_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A1",
+      "sha256": "52eac0044e3dd4398f88cb7a352216d328357f58263a89be0333356729afe12f"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_tanuki_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "A1",
+      "sha256": "a3347f25b1b188b262512737a72e6822caed6bc382b165165587881c17d2330a"
+    },
+    {
+      "ticket_frame": 2,
+      "species": "tanuki",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_tanuki_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "A1",
+      "sha256": "93daad533657bc82c46d4008c5022eca7f29bec0d5f8e96a8a06b2af32ede8b5"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_tanuki_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "A1",
+      "sha256": "b07d995c15dddadf4a985458ff123658fe404dc4108548415bc36a4337f18fc9"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_tanuki_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "dev",
+      "sha256": "f8b5cff521267a5b8ba3ea6b96c27889975fa30867e1745c2c93d62a2fec3091"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_tanuki_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "A2",
+      "sha256": "654566ecad86680670b5761df3bdc5b4575f52ddd90bf80b8c3e08463ffea03b"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_tanuki_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "dev",
+      "sha256": "75a99f54e626bde604b48521bda5342a7a3a906b0262b847e8967ca15761e1bf"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_tanuki_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "dev",
+      "sha256": "c78a122e62e28555456d36ac1b0a7571c5185506fe8f14f24c7ab10b859a6b0b"
+    },
+    {
+      "ticket_frame": null,
+      "species": "tanuki",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_tanuki_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "A2",
+      "sha256": "279a9940abeb36c47a8a8c7ebdc3d7b099f6399c17aa1225cac545504ec46f15"
+    }
+  ]
+}

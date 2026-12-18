@@ -139,18 +139,19 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 		animal.set_waterline_submersion(true, 0.29)
 		animal.show_status_badge("water", 1.8)
 
-		var ripple: MeshInstance3D = _create_ripple_ring()
-		add_child(ripple)
-		if concept_art:
-			ripple.rotation.y = deg_to_rad(isometric_yaw_deg)
-		ripple.global_position = Vector3(seat_pos.x, global_position.y + 0.095, seat_pos.z)
+		if not animal.has_baked_bath_ripple():
+			var ripple: MeshInstance3D = _create_ripple_ring()
+			add_child(ripple)
+			if concept_art:
+				ripple.rotation.y = deg_to_rad(isometric_yaw_deg)
+			ripple.global_position = Vector3(seat_pos.x, global_position.y + 0.095, seat_pos.z)
 
-		var collar: MeshInstance3D = _create_water_collar_ring()
-		add_child(collar)
-		collar.global_position = Vector3(seat_pos.x, global_position.y + 0.092, seat_pos.z)
+			var collar: MeshInstance3D = _create_water_collar_ring()
+			add_child(collar)
+			collar.global_position = Vector3(seat_pos.x, global_position.y + 0.092, seat_pos.z)
 
-		entry_dict["ripple"] = ripple
-		entry_dict["collar"] = collar
+			entry_dict["ripple"] = ripple
+			entry_dict["collar"] = collar
 		entry_dict["settled"] = true
 
 	if animal.global_position.distance_to(seat_pos) > 0.35 and is_inside_tree():

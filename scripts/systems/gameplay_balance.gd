@@ -59,13 +59,10 @@ func get_global_income_multiplier() -> float:
 
 
 func compute_milestone_bonus_bn(level: int) -> BigNumber:
-	## Every `milestone_interval` levels (25, 50, 75, 100...) multiplies facility income by 2x!
+	# Smooth milestone gains over each block to avoid income cliffs.
 	var interval: int = get_milestone_interval()
 	var step_mult: float = get_milestone_multiplier_step()
-	var milestones_reached: int = int(maxi(0, level) / interval)
-	if milestones_reached <= 0 or step_mult <= 1.0:
-		return BigNumber.one()
-	return BigNumber.pow10_mul(1.0, step_mult, milestones_reached)
+	return BigNumber.from_float(pow(step_mult, float(maxi(0,level-1) % interval)/interval)).mul(BigNumber.pow10_mul(1.0,step_mult,int(maxi(0,level-1)/interval)))
 
 
 func compute_upgrade_cost_bn(base_cost: float, current_level: int, custom_growth: float = -1.0) -> BigNumber:
@@ -101,7 +98,10 @@ func compute_idle_income_per_sec_bn(
 		return BigNumber.zero()
 	var lvl: int = maxi(1, level)
 	var growth: float = custom_income_growth if custom_income_growth > 1.0 else clampf(float(get_formulas().get("revenue_growth", 1.062)), 1.01, 1.5)
-	var base_scaled: BigNumber = BigNumber.pow10_mul(base_income_per_sec, growth, lvl - 1)
+	# Soft brake, normalized to 1 at L1. Bounded log growth avoids exponential lockout.
+	var steps := lvl - 1
+	var brake := pow(1.0 + float(steps)/100.0, 1.35)
+	var base_scaled := BigNumber.pow10_mul(base_income_per_sec, growth, steps).div_float(brake)
 	var milestone_bn: BigNumber = compute_milestone_bonus_bn(lvl)
 	var bonus_mult: float = (1.0 + maxf(0.0, staff_revenue_bonus)) * get_facility_type_multiplier(facility_type) * get_global_income_multiplier()
 	return base_scaled.mul(milestone_bn).mul_float(bonus_mult)
@@ -127,7 +127,7 @@ func compute_upgrade_cost(base_cost: int, current_level: int) -> int:
 func compute_revenue_multiplier(level: int) -> float:
 	var lvl: int = maxi(1, level)
 	var growth: float = clampf(float(get_formulas().get("revenue_growth", 1.062)), 1.01, 1.5)
-	var bn: BigNumber = BigNumber.pow10_mul(1.0, growth, lvl - 1).mul(compute_milestone_bonus_bn(lvl))
+	var bn := compute_idle_income_per_sec_bn(1.0,lvl,"service",0.0,growth)
 	return bn.to_float_clamped()
 
 

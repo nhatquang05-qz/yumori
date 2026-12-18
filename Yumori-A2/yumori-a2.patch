@@ -1,0 +1,896 @@
+diff --git a/scripts/master_world/reception_booth_3d.gd b/scripts/master_world/reception_booth_3d.gd
+index d209514..bed0fdc 100644
+--- a/scripts/master_world/reception_booth_3d.gd
++++ b/scripts/master_world/reception_booth_3d.gd
+@@ -36,8 +36,13 @@ func _ready() -> void:
+ 	_build_points_and_collision()
+ 
+ 
++var _idle_time := 0.0
++
+ func _process(delta: float) -> void:
+ 	if not busy:
++		if concept_art:
++			_idle_time = fmod(_idle_time+delta,6.4)
++			_set_clerk_frame(1 if _idle_time>6.04 else 0)
+ 		return
+ 	_serve_timer += delta
+ 	if _serve_stage == 1 and _serve_timer >= 0.85:
+diff --git a/scripts/systems/gameplay_balance.gd b/scripts/systems/gameplay_balance.gd
+index 41c3171..262998b 100644
+--- a/scripts/systems/gameplay_balance.gd
++++ b/scripts/systems/gameplay_balance.gd
+@@ -59,13 +59,10 @@ func get_global_income_multiplier() -> float:
+ 
+ 
+ func compute_milestone_bonus_bn(level: int) -> BigNumber:
+-	## Every `milestone_interval` levels (25, 50, 75, 100...) multiplies facility income by 2x!
++	# Smooth milestone gains over each block to avoid income cliffs.
+ 	var interval: int = get_milestone_interval()
+ 	var step_mult: float = get_milestone_multiplier_step()
+-	var milestones_reached: int = int(maxi(0, level) / interval)
+-	if milestones_reached <= 0 or step_mult <= 1.0:
+-		return BigNumber.one()
+-	return BigNumber.pow10_mul(1.0, step_mult, milestones_reached)
++	return BigNumber.from_float(pow(step_mult, float(maxi(0,level-1) % interval)/interval)).mul(BigNumber.pow10_mul(1.0,step_mult,int(maxi(0,level-1)/interval)))
+ 
+ 
+ func compute_upgrade_cost_bn(base_cost: float, current_level: int, custom_growth: float = -1.0) -> BigNumber:
+@@ -101,7 +98,10 @@ func compute_idle_income_per_sec_bn(
+ 		return BigNumber.zero()
+ 	var lvl: int = maxi(1, level)
+ 	var growth: float = custom_income_growth if custom_income_growth > 1.0 else clampf(float(get_formulas().get("revenue_growth", 1.062)), 1.01, 1.5)
+-	var base_scaled: BigNumber = BigNumber.pow10_mul(base_income_per_sec, growth, lvl - 1)
++	# Soft brake, normalized to 1 at L1. Bounded log growth avoids exponential lockout.
++	var steps := lvl - 1
++	var brake := pow(1.0 + float(steps)/100.0, 1.35)
++	var base_scaled := BigNumber.pow10_mul(base_income_per_sec, growth, steps).div_float(brake)
+ 	var milestone_bn: BigNumber = compute_milestone_bonus_bn(lvl)
+ 	var bonus_mult: float = (1.0 + maxf(0.0, staff_revenue_bonus)) * get_facility_type_multiplier(facility_type) * get_global_income_multiplier()
+ 	return base_scaled.mul(milestone_bn).mul_float(bonus_mult)
+@@ -127,7 +127,7 @@ func compute_upgrade_cost(base_cost: int, current_level: int) -> int:
+ func compute_revenue_multiplier(level: int) -> float:
+ 	var lvl: int = maxi(1, level)
+ 	var growth: float = clampf(float(get_formulas().get("revenue_growth", 1.062)), 1.01, 1.5)
+-	var bn: BigNumber = BigNumber.pow10_mul(1.0, growth, lvl - 1).mul(compute_milestone_bonus_bn(lvl))
++	var bn := compute_idle_income_per_sec_bn(1.0,lvl,"service",0.0,growth)
+ 	return bn.to_float_clamped()
+ 
+ 
+diff --git a/scripts/hybrid_3d/hybrid_animal_3d.gd b/scripts/hybrid_3d/hybrid_animal_3d.gd
+index 5b3df31..4e04765 100644
+--- a/scripts/hybrid_3d/hybrid_animal_3d.gd
++++ b/scripts/hybrid_3d/hybrid_animal_3d.gd
+@@ -105,7 +105,7 @@ func _configure_concept_frames() -> bool:
+ 	var frames := SpriteFrames.new()
+ 	frames.remove_animation(&"default")
+ 	_fps_overrides.clear()
+-	for action: String in ["walk", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
++	for action: String in ["idle", "walk", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
+ 		var path := "animals/chr_%s_%s" % [species_id, action]
+ 		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
+ 			continue
+@@ -121,8 +121,22 @@ func _configure_concept_frames() -> bool:
+ 			frames.add_frame(action, cell)
+ 	if not frames.has_animation(&"walk"):
+ 		return false
+-	frames.add_animation(&"idle")
+-	frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
++	if not frames.has_animation(&"idle"):
++		frames.add_animation(&"idle")
++		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
++	else:
++		frames.set_animation_speed(&"idle",1.5)
++		# Direct each interaction using the relaxed, eyes-closed and bowed poses.
++		var cues := {"rest":[0,1,1,1,2,2,1,1],"relax":[0,1,2,1,1,1],"greet":[0,1,2,2,3,0],"browse":[0,2,2,3,0,1,0]}
++		for cue: String in cues:
++			frames.add_animation(cue)
++			frames.set_animation_speed(cue,1.6 if cue=="rest" else 2.6)
++			_foot_margins[cue] = 15
++			for pose in cues[cue]:
++				frames.add_frame(cue,frames.get_frame_texture(&"idle",pose))
++		var stance := frames.get_frame_texture(&"idle",0)
++		for hold in 4:
++			frames.add_frame(&"idle",stance)
+ 	_foot_margins["idle"] = 15
+ 	sprite_3d.sprite_frames = frames
+ 	sprite_3d.pixel_size = 0.0064
+diff --git a/scripts/managers/staff_manager.gd b/scripts/managers/staff_manager.gd
+index aeba1b8..1939969 100644
+--- a/scripts/managers/staff_manager.gd
++++ b/scripts/managers/staff_manager.gd
+@@ -73,6 +73,8 @@ func get_staff(staff_id: String) -> Dictionary:
+ 	var lvl: int = int(d.get("level", 1))
+ 	d["exp_required"] = balance.compute_staff_exp_required(lvl) if lvl < get_max_staff_level() else 0
+ 	d["upgrade_cost"] = balance.compute_staff_upgrade_cost(lvl) if lvl < get_max_staff_level() else 0
++	var progress := float(d.get("exp",0))/maxf(1.0,float(d["exp_required"]))
++	d["service_score"] = clampf((lvl-1.0+0.95*progress)/maxf(1.0,get_max_staff_level()-1.0),0,1)
+ 	d["revenue_bonus"] = get_revenue_bonus(staff_id)
+ 	d["speed_bonus"] = get_speed_bonus(staff_id)
+ 	return d
+@@ -110,9 +112,15 @@ func get_speed_bonus(staff_id: String) -> float:
+ 
+ 
+ func record_service_completed(service_point_id: String) -> void:
+-	if not _by_service_point.has(service_point_id):
+-		return
+-	var sid: String = str(_by_service_point[service_point_id])
++	var sid := str(_by_service_point.get(service_point_id,""))
++	if sid.is_empty():
++		var bm := _get_autoload("BuildingManager")
++		if bm == null:
++			return
++		var building := bm.call("get_building_by_service_id",service_point_id) as BuildingData
++		if building == null or building.staff_id.is_empty():
++			return
++		sid = building.staff_id
+ 	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
+ 	var gain: int = maxi(1, int(cfg.get("exp_per_service", 10)))
+ 	add_staff_exp(sid, gain)
+@@ -130,14 +138,8 @@ func add_staff_exp(staff_id: String, amount: int) -> void:
+ 		return
+ 	var exp_val: int = int(d.get("exp", 0)) + amount
+ 	var req: int = balance.compute_staff_exp_required(lvl)
+-	while lvl < max_lvl and exp_val >= req:
+-		exp_val -= req
+-		lvl += 1
+-		d["level"] = lvl
+-		staff_leveled_up.emit(staff_id, lvl)
+-		req = balance.compute_staff_exp_required(lvl)
+-	if lvl >= max_lvl:
+-		exp_val = 0
++	# Experience now contributes to satisfaction. Promotions spend hearts.
++	exp_val = mini(exp_val, req)
+ 	d["exp"] = exp_val
+ 	staff_exp_changed.emit(staff_id, exp_val, req if lvl < max_lvl else 0)
+ 
+@@ -151,7 +153,7 @@ func can_upgrade_staff(staff_id: String) -> bool:
+ 		return false
+ 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
+ 	var econ: Node = _get_autoload("EconomyManager")
+-	return econ != null and bool(econ.call("can_afford", "coins", cost))
++	return econ != null and bool(econ.call("can_afford", "hearts", cost))
+ 
+ 
+ func upgrade_staff(staff_id: String) -> bool:
+@@ -162,7 +164,7 @@ func upgrade_staff(staff_id: String) -> bool:
+ 	var cost: int = balance.compute_staff_upgrade_cost(lvl)
+ 	var econ: Node = _get_autoload("EconomyManager")
+ 	var tx_id: String = "staff_upgrade:%s:L%d->L%d" % [staff_id, lvl, lvl + 1]
+-	if not bool(econ.call("spend_currency", "coins", cost, "upgrade_%s" % staff_id, tx_id)):
++	if not bool(econ.call("spend_currency", "hearts", cost, "upgrade_%s" % staff_id, tx_id)):
+ 		return false
+ 	d["level"] = lvl + 1
+ 	d["exp"] = 0
+diff --git a/scripts/managers/building_manager.gd b/scripts/managers/building_manager.gd
+index 20003f8..b3a243c 100644
+--- a/scripts/managers/building_manager.gd
++++ b/scripts/managers/building_manager.gd
+@@ -346,13 +346,12 @@ func upgrade_bulk(building_id: String, count_or_mode: Variant = 1) -> int:
+ # PERSISTENT SMART QUICK UPGRADE ENGINE (CHEAPEST FACILITY + LARGEST TIER)
+ # ==============================================================================
+ 
++var quick_batch := 1
+ const QUICK_UPGRADE_TIERS: Array[int] = [1000, 100, 10, 1]
+ 
+ 
+ func get_quick_upgrade_quote() -> Dictionary:
+-	## Evaluates all unlocked, ACTIVE, upgradeable facilities using exact BigNumber single-level cost.
+-	## Deterministic tie-break: lowest BigNumber 1-level cost -> lower current_level -> stable _building_order.
+-	## Automatically picks the largest affordable bulk tier among [x1000, x100, x10, x1].
++	# Compare equally sized purchases. Never silently change the selected batch.
+ 	var best_bd: BuildingData = null
+ 	var best_single_cost: BigNumber = null
+ 
+@@ -364,7 +363,9 @@ func get_quick_upgrade_quote() -> Dictionary:
+ 			continue
+ 		if bd.max_level > 0 and bd.current_level >= bd.max_level:
+ 			continue
+-		var c1: BigNumber = get_upgrade_cost_bn(bid, 1)
++		if bd.max_level > 0 and bd.max_level - bd.current_level < quick_batch:
++			continue
++		var c1: BigNumber = get_upgrade_cost_bn(bid, quick_batch)
+ 		if c1 == null or not c1.is_positive():
+ 			continue
+ 		if best_bd == null:
+@@ -378,6 +379,9 @@ func get_quick_upgrade_quote() -> Dictionary:
+ 			best_single_cost = c1
+ 
+ 	if best_bd == null:
++		if quick_batch > 1:
++			quick_batch = 1
++			return get_quick_upgrade_quote()
+ 		return {
+ 			"valid": false,
+ 			"building_id": "",
+@@ -402,28 +406,18 @@ func get_quick_upgrade_quote() -> Dictionary:
+ 	var econ: Node = _get_autoload("EconomyManager")
+ 	var budget: BigNumber = econ.call("get_balance_bn", "coins") as BigNumber if (econ != null and econ.has_method("get_balance_bn")) else BigNumber.zero()
+ 	var bid: String = best_bd.building_id
+-	var max_remaining: int = (best_bd.max_level - best_bd.current_level) if best_bd.max_level > 0 else 1000000
+-
+-	var chosen_count: int = 1
+-	var chosen_cost: BigNumber = best_single_cost
+-	var can_buy: bool = false
+ 
+-	for tier: int in QUICK_UPGRADE_TIERS:
+-		if tier > max_remaining:
+-			continue
+-		var tier_cost: BigNumber = best_single_cost if tier == 1 else get_upgrade_cost_bn(bid, tier)
+-		if budget.gte(tier_cost):
+-			chosen_count = tier
+-			chosen_cost = tier_cost
+-			can_buy = true
+-			break
++	var chosen_count := quick_batch
++	var chosen_cost := best_single_cost
++	var can_buy := budget.gte(chosen_cost)
++	best_single_cost = get_upgrade_cost_bn(bid,1)
+ 
+ 	var staff_bonus: float = _get_staff_revenue_bonus(best_bd.staff_id)
+ 	var inc_now: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level, best_bd.facility_type, staff_bonus, best_bd.income_growth)
+ 	var inc_after: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level + chosen_count, best_bd.facility_type, staff_bonus, best_bd.income_growth)
+ 	var inc_delta: BigNumber = inc_after.sub_clamped_zero(inc_now)
+ 	var cost_s: String = chosen_cost.format()
+-	var sig: String = "%s:%d:+%d:%s" % [bid, best_bd.current_level, chosen_count, cost_s]
++	var sig: String = "%s:%d:+%d:%s" % [bid, best_bd.current_level, chosen_count, str(chosen_cost.to_dict())]
+ 
+ 	return {
+ 		"valid": true,
+diff --git a/scripts/managers/economy_manager.gd b/scripts/managers/economy_manager.gd
+index 4c2edf0..3ea91fa 100644
+--- a/scripts/managers/economy_manager.gd
++++ b/scripts/managers/economy_manager.gd
+@@ -16,7 +16,7 @@ signal statistics_changed()
+ 
+ const CURRENCY_COINS: String = "coins"
+ const CURRENCY_GEMS: String = "gems"
+-const VALID_CURRENCIES: Array[String] = [CURRENCY_COINS, CURRENCY_GEMS]
++const VALID_CURRENCIES: Array[String] = [CURRENCY_COINS, CURRENCY_GEMS, "hearts"]
+ const DEFAULT_CONFIG_PATH: String = "res://data/economy_config.json"
+ 
+ var config_path: String = DEFAULT_CONFIG_PATH
+@@ -128,6 +128,7 @@ func reset_to_new_game_defaults() -> void:
+ 	_balances_bn = {
+ 		CURRENCY_COINS: BigNumber.from_int(initial_coins),
+ 		CURRENCY_GEMS: BigNumber.from_int(initial_gems),
++		"hearts": BigNumber.zero(),
+ 	}
+ 	_total_earned_bn = BigNumber.zero()
+ 	_session_earned_bn = BigNumber.zero()
+@@ -282,6 +283,22 @@ func get_service_duration(service_id: String, fallback_sec: float = 5.5) -> floa
+ 	return base_dur
+ 
+ 
++signal service_paid_at(coins: String, hearts: String, at: Vector3)
++
++func satisfaction_for(service_id: String, coins: BigNumber) -> BigNumber:
++	var score := 0.0
++	var bm := get_node_or_null("/root/BuildingManager")
++	var sm := get_node_or_null("/root/StaffManager")
++	if bm != null and sm != null:
++		var bd := bm.call("get_building_by_service_id", service_id) as BuildingData
++		if bd != null and not bd.staff_id.is_empty():
++			var staff: Dictionary = sm.call("get_staff",bd.staff_id)
++			if staff.get("unlocked",false):
++				score = float(staff.get("service_score",0.0))
++	# Soft start for small services. The linear component dominates late game.
++	return coins.mul_float(0.0002 + 0.0001*score).add(BigNumber.from_float(1.0+score))
++
++
+ func record_service_completed(service_id: String, visit_id: String, world_pos: Vector3 = Vector3.ZERO) -> int:
+ 	if service_id.is_empty() or visit_id.is_empty():
+ 		return 0
+@@ -297,6 +314,13 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
+ 	else:
+ 		_register_tx_id(tx_id)
+ 
++	if revenue_bn.is_positive():
++		var reward := satisfaction_for(service_id,revenue_bn)
++		# Same visit guard as coins, no extra transaction history slot.
++		_balances_bn["hearts"] = get_balance_bn("hearts").add(reward)
++		currency_changed.emit("hearts",get_balance("hearts"),reward.to_int_clamped(),"service")
++		currency_bn_changed.emit("hearts",get_balance_formatted("hearts"),get_income_per_second_bn().format_rate(),"service")
++		service_paid_at.emit(revenue_bn.format(),reward.format(),world_pos)
+ 	stats.record_service_completion(service_id, revenue_int)
+ 	_mark_dirty()
+ 	statistics_changed.emit()
+@@ -357,10 +381,12 @@ func export_save_data() -> Dictionary:
+ 		"balances": {
+ 			CURRENCY_COINS: get_balance(CURRENCY_COINS),
+ 			CURRENCY_GEMS: get_balance(CURRENCY_GEMS),
++			"hearts": get_balance("hearts"),
+ 		},
+ 		"balances_bn": {
+ 			CURRENCY_COINS: get_balance_bn(CURRENCY_COINS).to_dict(),
+ 			CURRENCY_GEMS: get_balance_bn(CURRENCY_GEMS).to_dict(),
++			"hearts": get_balance_bn("hearts").to_dict(),
+ 		},
+ 		"total_earned_bn": _total_earned_bn.to_dict(),
+ 		"statistics": stats.export_dict(),
+@@ -391,6 +417,8 @@ func load_from_save(save_data: Dictionary) -> void:
+ 		_balances_bn[CURRENCY_COINS] = BigNumber.from_int(initial_coins)
+ 		_balances_bn[CURRENCY_GEMS] = BigNumber.from_int(initial_gems)
+ 
++	var hearts := BigNumber.from_variant(b_bn.get("hearts",0) if b_bn is Dictionary else 0)
++	_balances_bn["hearts"] = BigNumber.zero() if hearts.is_negative() else hearts
+ 	var st_raw: Variant = econ.get("statistics", {})
+ 	stats.reset_all()
+ 	if st_raw is Dictionary:
+diff --git a/scripts/core/big_number.gd b/scripts/core/big_number.gd
+index d78b615..cb28b05 100644
+--- a/scripts/core/big_number.gd
++++ b/scripts/core/big_number.gd
+@@ -360,10 +360,7 @@ static func index_to_suffix(tier_index: int) -> String:
+ 
+ 
+ func format(decimals: int = 2) -> String:
+-	## Consistent alphabetical suffix formatter:
+-	##  < 1,000 -> plain integer (e.g. "0", "500", "999")
+-	##  1,000 -> "1a", 1,500 -> "1.5a", 1,000,000 -> "1b", 10^78 -> "1z", 10^81 -> "1aa"
+-	##  Handles rounding rollover cleanly (e.g. 999.999z -> "1aa").
++	# Display only. Preserve scientific notation in saves.
+ 	if is_zero():
+ 		return "0"
+ 	var neg: String = "-" if is_negative() else ""
+@@ -372,11 +369,9 @@ func format(decimals: int = 2) -> String:
+ 		if a.exponent == -1 and a.mantissa >= 5.0:
+ 			return neg + "1"
+ 		return "0"
+-	if a.exponent < 3:
+-		var rounded_int: int = int(round(a.to_float_clamped()))
+-		if rounded_int >= 1000:
+-			return neg + "1a"
+-		return "%s%d" % [neg, rounded_int]
++	if a.exponent < 5:
++		var whole := int(round(a.to_float_clamped()))
++		return neg + ("100k" if whole >= 100000 else str(whole))
+ 
+ 	var tier: int = int(floor(float(a.exponent) / 3.0))
+ 	var rem_exp: int = a.exponent - tier * 3
+@@ -395,7 +390,8 @@ func format(decimals: int = 2) -> String:
+ 		tier += 1
+ 
+ 	var num_str: String = _trim_trailing_zeros(rounded, dec)
+-	return "%s%s%s" % [neg, num_str, index_to_suffix(tier)]
++	var units := ["","k","m","b","t","qa","qi","sx","sp","oc","no","dc"]
++	return neg + num_str + (str(units[tier]) if tier < units.size() else "e%d" % (tier * 3))
+ 
+ 
+ func format_rate(decimals: int = 1) -> String:
+@@ -407,7 +403,7 @@ func format_rate(decimals: int = 1) -> String:
+ 	if a.exponent < 3:
+ 		var v: float = a.to_float_clamped()
+ 		if v >= 999.95:
+-			return neg + "1a/s"
++			return neg + "1000/s"
+ 		var dec_r: int = 1 if v < 100.0 else 0
+ 		return "%s%s/s" % [neg, _trim_trailing_zeros(v, dec_r)]
+ 	return format(maxi(decimals, 2)) + "/s"
+diff --git a/scripts/a2/concept_slice.gd b/scripts/a2/concept_slice.gd
+index 4253e10..e522e75 100644
+--- a/scripts/a2/concept_slice.gd
++++ b/scripts/a2/concept_slice.gd
+@@ -83,6 +83,9 @@ func _ready() -> void:
+ 	_setup_waterfall_and_mill_effects()
+ 	_setup_falling_nature_particles()
+ 	_setup_production_integrations()
++	var wallet := get_node_or_null("/root/EconomyManager")
++	if wallet != null and wallet.has_signal("service_paid_at"):
++		wallet.connect("service_paid_at",_show_guest_rewards)
+ 
+ 	debug_overlay = WorldDebugOverlay3D.new()
+ 	debug_overlay.name = "WorldDebugOverlay3D"
+@@ -130,6 +133,7 @@ func _process(delta: float) -> void:
+ 		return
+ 	var dt: float = minf(delta, 0.05)
+ 	_koi_time += dt
++	_animate_attendants()
+ 	_update_swimming_koi()
+ 	_update_tub_bather_bob()
+ 	_demand_sync_timer += dt
+@@ -660,6 +664,7 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
+ 	ConceptArt.card(lantern, "building/lantern_hanging", 0.68, Vector3.ZERO, Vector2(0.5, 0.04))
+ 	var stairs := ConceptArt.card(vis, "garden/stairs", 2.0, Vector3(0.2, 0.02, 2.05))
+ 	stairs.rotation.x = -PI * 0.25
++	_add_facility_staff_sprite(vis, "rabbit", Vector3(-0.83, 0.08, 0.68))
+ 	ConceptArt.blocker(vis, "RyokanFootprint", Vector3(0.0, 1.1, -0.15), Vector3(4.2, 2.2, 2.0))
+ 
+ 	_register_facility_visual(bid, root_n, plot_vis, vis, "inn", entrance_uv, 2.15, 3.1)
+@@ -735,11 +740,40 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
+ 	p_bath.add_child(ip)
+ 
+ 
++var _a2_attendants: Array[Sprite3D] = []
++var _next_pose_tick := 0.0
++
++func _animate_attendants() -> void:
++	if _koi_time < _next_pose_tick:
++		return
++	_next_pose_tick = _koi_time + 0.16
++	for sp in _a2_attendants:
++		if not is_instance_valid(sp) or not sp.is_visible_in_tree():
++			continue
++		var atlas := sp.texture as AtlasTexture
++		var busy := float(sp.get_meta("until")) > _koi_time
++		var clock := _koi_time + float(sp.get_instance_id()%31)*0.23
++		var pose := int(clock*2.5)%15
++		var frame := pose if pose<4 else 0
++		if busy:
++			frame = int(clock*4.5)%4
++		atlas.atlas = sp.get_meta("service" if busy and sp.has_meta("service") else "stance") as Texture2D
++		atlas.region = Rect2(frame*256,0,256,256)
++
++
+ func _add_facility_staff_sprite(vis: Node3D, species_id: String, local_pos: Vector3) -> Sprite3D:
+ 	## Places an authentic Concept A2 standing staff actor inside a staffed facility (0 non-A2 textures!).
+ 	var sp := Sprite3D.new()
+ 	sp.name = "FacilityStaff_" + species_id
+-	var sheet: Texture2D = ConceptArt.texture("animals/chr_%s_walk" % species_id)
++	var sheet: Texture2D = ConceptArt.texture("animals/chr_%s_idle" % species_id)
++	sp.set_meta("stance",sheet)
++	sp.set_meta("until",0.0)
++	for task in ["serve","pour","work","bow"]:
++		var path := ConceptArt.ROOT+"animals/chr_%s_%s.png" % [species_id,task]
++		if ResourceLoader.exists(path):
++			sp.set_meta("service",load(path))
++			break
++	_a2_attendants.append(sp)
+ 	var atlas := AtlasTexture.new()
+ 	atlas.atlas = sheet
+ 	atlas.region = Rect2(256, 0, 256, 256)
+@@ -1330,7 +1364,7 @@ func get_tub_soak_world_position(building_id: String, species_id: String) -> Vec
+ 	var vis: Node3D = finfo.get("built_vis", null) as Node3D
+ 	var local_off: Vector3 = _TUB_SPECIES_OFFSETS.get(species_id, Vector3(0.0, 0.76, 0.02)) as Vector3
+ 	if vis != null and is_instance_valid(vis):
+-		return vis.to_global(local_off)
++		return vis.to_global(local_off + Vector3(0,0.24,-0.10))
+ 	return finfo.get("soak_pos", Vector3.ZERO) as Vector3
+ 
+ 
+@@ -1912,6 +1946,10 @@ func _begin_facility_service(
+ 
+ 	facility_registry.occupy_reserved_slot(bid, guest_id)
+ 	plan["started_service"] = true
++	var counter := _facility_nodes.get(bid,{}).get("built_vis") as Node3D
++	if is_instance_valid(counter):
++		for attendant in counter.find_children("FacilityStaff_*","Sprite3D",true,false):
++			attendant.set_meta("until",_koi_time+dur)
+ 
+ 	# 1. Reception #1 or Reception #2 (both have real animated bowing Otter clerk!)
+ 	if (bid == "reception" or bid == "reception_2"):
+@@ -1920,7 +1958,7 @@ func _begin_facility_service(
+ 			_visit_to_guest[vid] = guest_id
+ 			plan["station"] = r_booth
+ 			_guest_active_plan[guest_id] = plan
+-			ctrl.command_interact_in_place(2.8, "idle")
++			ctrl.command_interact_in_place(2.8, "greet")
+ 			return
+ 
+ 	# 2. Main Onsen #1 (animated soaking seats in main pool)
+@@ -1966,13 +2004,14 @@ func _begin_facility_service(
+ 				if _active_tub_bathers.has(guest_id):
+ 					(_active_tub_bathers[guest_id] as Dictionary)["settled"] = true
+ 			)
+-			var use_bath_anim: bool = animal.species_id in ["capybara", "rabbit", "otter"]
++			var use_bath_anim: bool = animal.sprite_3d != null and animal.sprite_3d.sprite_frames.has_animation(&"bath")
+ 			ctrl.command_interact_in_place(dur, "bath" if use_bath_anim else "idle")
+ 			return
+ 
+ 	# 6. All other active facilities & multi-instance buildings (Souvenir 1-2, Inn 1-2, Massage 1-2, Rec 2, Ramen 2, Tea 2)
+ 	_guest_active_plan[guest_id] = plan
+-	ctrl.command_interact_in_place(dur, "idle")
++	var action := str({"inn":"rest","massage":"relax","souvenir":"browse","reception":"greet","ramen":"eat","tea":"drink","public_onsen":"bath","private_bath":"bath"}.get(ftype,"idle"))
++	ctrl.command_interact_in_place(dur,action)
+ 
+ 
+ func _tween_guest_position(guest_id: String, animal: HybridAnimal3D, target_pos: Vector3, dur: float) -> Tween:
+@@ -2049,6 +2088,11 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
+ 			animal.set_state("idle", true)
+ 
+ 		var pos_v: Vector3 = (_facility_nodes.get(bid, {}).get("pos", Vector3.ZERO)) as Vector3
++		var manager := get_node_or_null("/root/BuildingManager")
++		if manager != null:
++			var facility := manager.call("get_building",bid) as BuildingData
++			if facility != null and not facility.service_point_id.is_empty():
++				sid = facility.service_point_id
+ 		_award_economy_revenue(sid, vid, pos_v)
+ 		if facility_registry != null and not bid.is_empty():
+ 			facility_registry.mark_service_completed(bid, guest_id)
+@@ -2140,6 +2184,25 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
+ 		st.call("cancel_visit", vid)
+ 
+ 
++func _show_guest_rewards(coins: String, hearts: String, at: Vector3) -> void:
++	for i in 2:
++		var tag := Label3D.new()
++		tag.text = ("+"+coins+" xu") if i==0 else ("+"+hearts+" tim")
++		tag.modulate = Color("ffdb62") if i==0 else Color("ff97aa")
++		tag.outline_modulate = Color("512d23")
++		tag.font_size = 48
++		tag.outline_size = 10
++		tag.pixel_size = 0.012
++		tag.no_depth_test = true
++		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
++		add_child(tag)
++		tag.global_position = at+Vector3.UP*(4.1-i*0.74)
++		var rise := tag.create_tween().set_parallel()
++		rise.tween_property(tag,"position:y",tag.position.y+1.25,1.6)
++		rise.tween_property(tag,"modulate:a",0.0,0.65).set_delay(0.95)
++		rise.chain().tween_callback(tag.queue_free)
++
++
+ func _award_economy_revenue(service_id: String, visit_id: String, world_pos: Vector3) -> void:
+ 	if get_tree() == null or service_id.is_empty() or visit_id.is_empty():
+ 		return
+diff --git a/scripts/living_artwork/guest_spawner_3d.gd b/scripts/living_artwork/guest_spawner_3d.gd
+index 3ef98ea..f54a30a 100644
+--- a/scripts/living_artwork/guest_spawner_3d.gd
++++ b/scripts/living_artwork/guest_spawner_3d.gd
+@@ -11,7 +11,7 @@ signal guest_left(guest_id: String)
+ const HYBRID_ANIMAL_SCENE: String = "res://scenes/hybrid_3d/hybrid_animal_3d.tscn"
+ 
+ @export var concept_art := false
+-const CONCEPT_GUESTS: Array[String] = ["shiba", "capybara", "rabbit", "otter", "tanuki"]
++const CONCEPT_GUESTS: Array[String] = ["shiba", "capybara", "rabbit", "otter", "tanuki", "cat", "bear"]
+ 
+ @export var spawning_enabled: bool = true
+ @export_range(1, 30, 1) var max_concurrent_guests: int = 8
+diff --git a/data/buildings.json b/data/buildings.json
+index 423cc95..bc6c299 100644
+--- a/data/buildings.json
++++ b/data/buildings.json
+@@ -18,7 +18,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 4.0,
+ 			"base_revenue": 10,
+-			"income_growth": 1.060,
++			"income_growth": 1.0721523584,
+ 			"cost_growth": 1.080,
+ 			"base_service_duration_sec": 2.4,
+ 			"capacity": 1,
+@@ -44,7 +44,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 9.0,
+ 			"base_revenue": 25,
+-			"income_growth": 1.062,
++			"income_growth": 1.0761232931,
+ 			"cost_growth": 1.084,
+ 			"base_service_duration_sec": 6.0,
+ 			"capacity": 4,
+@@ -70,7 +70,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 14.0,
+ 			"base_revenue": 60,
+-			"income_growth": 1.063,
++			"income_growth": 1.0771160267,
+ 			"cost_growth": 1.085,
+ 			"base_service_duration_sec": 5.2,
+ 			"capacity": 1,
+@@ -96,7 +96,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 11.0,
+ 			"base_revenue": 30,
+-			"income_growth": 1.062,
++			"income_growth": 1.0761232931,
+ 			"cost_growth": 1.084,
+ 			"base_service_duration_sec": 7.5,
+ 			"capacity": 3,
+@@ -122,7 +122,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 7.5,
+ 			"base_revenue": 15,
+-			"income_growth": 1.061,
++			"income_growth": 1.0741378257,
+ 			"cost_growth": 1.082,
+ 			"base_service_duration_sec": 7.0,
+ 			"capacity": 2,
+@@ -148,7 +148,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 18.0,
+ 			"base_revenue": 40,
+-			"income_growth": 1.063,
++			"income_growth": 1.0781087604,
+ 			"cost_growth": 1.086,
+ 			"base_service_duration_sec": 4.8,
+ 			"capacity": 2,
+@@ -174,7 +174,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 26.0,
+ 			"base_revenue": 80,
+-			"income_growth": 1.065,
++			"income_growth": 1.0800942277,
+ 			"cost_growth": 1.088,
+ 			"base_service_duration_sec": 5.5,
+ 			"capacity": 2,
+@@ -200,7 +200,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 34.0,
+ 			"base_revenue": 50,
+-			"income_growth": 1.065,
++			"income_growth": 1.0800942277,
+ 			"cost_growth": 1.088,
+ 			"base_service_duration_sec": 5.5,
+ 			"capacity": 2,
+@@ -226,7 +226,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 52.0,
+ 			"base_revenue": 70,
+-			"income_growth": 1.065,
++			"income_growth": 1.0800942277,
+ 			"cost_growth": 1.088,
+ 			"base_service_duration_sec": 5.0,
+ 			"capacity": 1,
+@@ -252,7 +252,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 120.0,
+ 			"base_revenue": 110,
+-			"income_growth": 1.066,
++			"income_growth": 1.0810869614,
+ 			"cost_growth": 1.089,
+ 			"base_service_duration_sec": 5.0,
+ 			"capacity": 1,
+@@ -278,7 +278,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 85.0,
+ 			"base_revenue": 45,
+-			"income_growth": 1.065,
++			"income_growth": 1.0800942277,
+ 			"cost_growth": 1.088,
+ 			"base_service_duration_sec": 6.5,
+ 			"capacity": 2,
+@@ -304,7 +304,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 195.0,
+ 			"base_revenue": 90,
+-			"income_growth": 1.066,
++			"income_growth": 1.0810869614,
+ 			"cost_growth": 1.089,
+ 			"base_service_duration_sec": 6.8,
+ 			"capacity": 2,
+@@ -330,7 +330,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 360.0,
+ 			"base_revenue": 140,
+-			"income_growth": 1.067,
++			"income_growth": 1.0820796951,
+ 			"cost_growth": 1.090,
+ 			"base_service_duration_sec": 6.0,
+ 			"capacity": 4,
+@@ -356,7 +356,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 620.0,
+ 			"base_revenue": 180,
+-			"income_growth": 1.067,
++			"income_growth": 1.0820796951,
+ 			"cost_growth": 1.090,
+ 			"base_service_duration_sec": 4.8,
+ 			"capacity": 2,
+@@ -382,7 +382,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 1250.0,
+ 			"base_revenue": 260,
+-			"income_growth": 1.068,
++			"income_growth": 1.0830724287,
+ 			"cost_growth": 1.091,
+ 			"base_service_duration_sec": 5.2,
+ 			"capacity": 2,
+@@ -408,7 +408,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 2600.0,
+ 			"base_revenue": 420,
+-			"income_growth": 1.069,
++			"income_growth": 1.0840651624,
+ 			"cost_growth": 1.092,
+ 			"base_service_duration_sec": 5.5,
+ 			"capacity": 2,
+@@ -434,7 +434,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 4500.0,
+ 			"base_revenue": 500,
+-			"income_growth": 1.070,
++			"income_growth": 1.0840651624,
+ 			"cost_growth": 1.092,
+ 			"base_service_duration_sec": 2.4,
+ 			"capacity": 1,
+@@ -460,7 +460,7 @@
+ 			"upgrade_duration_sec": 0.0,
+ 			"base_income_per_sec": 0.0,
+ 			"base_revenue": 0,
+-			"income_growth": 1.060,
++			"income_growth": 1.0771160267,
+ 			"cost_growth": 1.085,
+ 			"base_service_duration_sec": 5.5,
+ 			"capacity": 1,
+diff --git a/data/game_balance.json b/data/game_balance.json
+index 27f30a0..5dbbaa0 100644
+--- a/data/game_balance.json
++++ b/data/game_balance.json
+@@ -12,7 +12,7 @@
+ 		"instant_upgrades": true,
+ 		"unlimited_levels": true,
+ 		"milestone_interval": 25,
+-		"milestone_multiplier": 2.0,
++		"milestone_multiplier": 1.20,
+ 		"global_income_multiplier": 1.0,
+ 		"facility_type_multipliers": {
+ 			"reception": 1.0,
+diff --git a/yumori_ui/hud.gd b/yumori_ui/hud.gd
+index 749f97e..8fc156d 100644
+--- a/yumori_ui/hud.gd
++++ b/yumori_ui/hud.gd
+@@ -95,6 +95,7 @@ var canvas: Control = null
+ var data: Dictionary = {}
+ var profile_data: Dictionary = {}
+ var buildings_vm: Array[Dictionary] = []
++var quick_folded := false
+ var quick_upgrade_vm: Dictionary = {}
+ var staff_vm: Array[Dictionary] = []
+ var collection_vm: Dictionary = {}
+@@ -406,7 +407,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
+ 				msg = ("Đã nâng +%d cấp (Lv.%d)!" % [added, new_lvl]) if ok else "Không đủ xu để nâng cấp"
+ 			"staff_upgrade":
+ 				ok = sm != null and bool(sm.call("upgrade_staff", id))
+-				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ xu hoặc đã tối đa"
++				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ tim hoặc đã tối đa"
+ 			"collection_claim":
+ 				ok = cm != null and bool(cm.call("claim_discovery_reward", id))
+ 				msg = "Đã nhận thưởng khám phá!" if ok else "Đã nhận hoặc chưa khám phá"
+@@ -817,6 +818,18 @@ func render(animate_open: bool = false) -> void:
+ 			disp_val = fmt_num(int(data.get(currency_keys[i], 0)))
+ 		_label(p, disp_val, cx + 52, 48, 108, 53, 20, true)
+ 
++	var wallet := get_node_or_null("/root/EconomyManager")
++	if wallet != null:
++		_skin(p,"cream",442,110,148,36)
++		var heart := TextureRect.new()
++		heart.texture = load("res://yumori_ui/art/ui_heart.png")
++		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
++		heart.position = Vector2(451,113)
++		heart.size = Vector2(30,30)
++		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
++		p.add_child(heart)
++		_label(p,wallet.call("get_balance_formatted","hearts"),482,110,99,36,16,false)
+ 	# Live Idle Income/sec badge directly beneath Coins pill
+ 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
+ 	var ips_pill: Control = _skin(p, "cream", 268, 110, 148, 32)
+@@ -852,7 +865,9 @@ func render(animate_open: bool = false) -> void:
+ 	# --- PERSISTENT SMART QUICK UPGRADE BAR (immediately above bottom navigation, y = 992..1100) ---
+ 	var show_quick: bool = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
+ 	if show_quick:
+-		_render_quick_upgrade_bar(p)
++		if not quick_folded:
++			_render_quick_upgrade_bar(p)
++		_btn(p,"gold","›" if quick_folded else "‹",3,1008,63,78,_toggle_quick,true,30)
+ 
+ 	# Non-blocking Bear Receptionist guided tutorial banner positioned safely above Quick Upgrade Bar
+ 	if page < 0 and selected_building_id.is_empty() and not demo and not bool(tutorial_vm.get("completed", true)):
+@@ -960,6 +975,19 @@ func render(animate_open: bool = false) -> void:
+ 		_animate_modal_open()
+ 
+ 
++func _toggle_quick() -> void:
++	quick_folded = not quick_folded
++	render()
++
++func _cycle_quick() -> void:
++	var manager := get_node_or_null("/root/BuildingManager")
++	if manager == null:
++		return
++	var batches := [1,10,100,1000]
++	var current := int(manager.get("quick_batch"))
++	manager.set("quick_batch",batches[(batches.find(current)+1)%batches.size()])
++	schedule_refresh()
++
+ func _render_quick_upgrade_bar(p: Control) -> void:
+ 	## Persistent Smart Quick Upgrade Bar positioned cleanly above the bottom navigation bar (y = 992..1100).
+ 	var bid: String = str(quick_upgrade_vm.get("building_id", ""))
+@@ -977,8 +1005,8 @@ func _render_quick_upgrade_bar(p: Control) -> void:
+ 
+ 	var bar := Panel.new()
+ 	bar.name = "QuickUpgradeBar"
+-	bar.position = Vector2(16, 994)
+-	bar.size = Vector2(688, 106)
++	bar.position = Vector2(69, 994)
++	bar.size = Vector2(636, 106)
+ 	bar.clip_contents = true
+ 	bar.add_theme_stylebox_override("panel", _make_box_style("quick", 20))
+ 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+@@ -1020,6 +1048,7 @@ func _render_quick_upgrade_bar(p: Control) -> void:
+ 	var inc_lbl: Label = _make_flow_label("Thu nhập: +%s" % delta_str, 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+ 	info.add_child(inc_lbl)
+ 
++	row.add_child(_make_styled_button(tier_lbl,"gold",_cycle_quick,true,15,Vector2(82,72)))
+ 	# Smart Quick Upgrade Button
+ 	var payload: Dictionary = {"count": cnt, "quote_signature": quote_sig}
+ 	var btn_text: String = "Nâng %s\n%s xu" % [tier_lbl, cost_str]
+@@ -1029,7 +1058,7 @@ func _render_quick_upgrade_bar(p: Control) -> void:
+ 		dispatch_action.bind("quick_upgrade", bid, payload),
+ 		can_afford,
+ 		16,
+-		Vector2(182, 72),
++		Vector2(153, 72),
+ 		false
+ 	)
+ 	upg_btn.name = "QuickUpgradeButton"
+@@ -1431,11 +1460,11 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
+ 		info.add_child(_make_flow_label("Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+ 		var spd_pct: int = int(round(float(s.get("speed_bonus", 0.0)) * 100.0))
+ 		var rev_pct: int = int(round(float(s.get("revenue_bonus", 0.0)) * 100.0))
+-		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%%" % [spd_pct, rev_pct], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
++		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%% • Phục vụ %d/100" % [spd_pct, rev_pct, roundi(float(s.get("service_score",0))*100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+ 
+ 		var upg_cost: int = int(s.get("upgrade_cost", 0))
+ 		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
+-		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s xu" % fmt_num(upg_cost))
++		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
+ 		var sb: Button = _make_styled_button(b_txt, "green", dispatch_action.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+ 		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+ 		row.add_child(sb)
+diff --git a/tests/test_quick_upgrade_and_completion.gd b/tests/test_quick_upgrade_and_completion.gd
+index fe6ba5e..2dfbc23 100644
+--- a/tests/test_quick_upgrade_and_completion.gd
++++ b/tests/test_quick_upgrade_and_completion.gd
+@@ -113,7 +113,7 @@ func run() -> void:
+ 		for sp: String in ["capybara", "rabbit", "otter", "tanuki", "shiba", "cat", "bear"]:
+ 			var wpos: Vector3 = world.call("get_tub_soak_world_position", tub_bid, sp) as Vector3
+ 			var lpos: Vector3 = vis.to_local(wpos)
+-			_assert(lpos.y >= 0.80 and lpos.y <= 0.96, "%s %s height %.2f out of natural band [0.80, 0.96]" % [tub_bid, sp, lpos.y])
++			_assert(lpos.y >= 1.05 and lpos.y <= 1.17, "%s %s height %.2f out of natural band [1.05, 1.17]" % [tub_bid, sp, lpos.y])
+ 			_assert(lpos.z > -0.15 and lpos.z < 0.19, "%s %s z=%.2f not between Back(-0.16) and FrontRim(+0.20)" % [tub_bid, sp, lpos.z])
+ 
+ 	# --- 4. Smart Quick Upgrade Engine & Extreme BigNumber Tests ---
+@@ -131,6 +131,8 @@ func run() -> void:
+ 
+ 	# With 50,000 coins: x10 costs ~869 (affordable), x100 costs ~1,648,574 (unaffordable) -> must pick x10!
+ 	econ.add_currency_bn("coins", BigNumber.from_int(49500), "qu_t1", "qu_t1")
++	_assert(bm.get_quick_upgrade_quote().count == 1, "Extra coins must not change batch")
++	bm.quick_batch = 10
+ 	var q1: Dictionary = bm.get_quick_upgrade_quote()
+ 	_assert(str(q1.get("building_id", "")) == "reception" and int(q1.get("count", 0)) == 10, "With 50k coins must pick reception x10, got %s x%d" % [str(q1.get("building_id", "")), int(q1.get("count", 0))])
+ 
+@@ -151,11 +153,14 @@ func run() -> void:
+ 
+ 	# Unaffordable x1 state: drain coins to 1 -> must still display cheapest with can_afford = false
+ 	econ.spend_currency_bn("coins", econ.get_balance_bn("coins").sub_clamped_zero(BigNumber.from_int(1)), "drain", "drain_1")
++	_assert(bm.get_quick_upgrade_quote().count == 10, "Insufficient funds must not change batch")
++	bm.quick_batch = 1
+ 	var q_poor: Dictionary = bm.get_quick_upgrade_quote()
+ 	_assert(bool(q_poor.get("valid", false)) and int(q_poor.get("count", 0)) == 1 and not bool(q_poor.get("can_afford", true)), "Unaffordable quote must show x1 disabled")
+ 
+ 	# Extreme scale beyond 'z' (1e100 = 100.0af+) -> x1000 tier & high levels Lv. 1001+!
+ 	econ.add_currency_bn("coins", BigNumber.new(1.0, 100), "qu_mega", "qu_mega_1")
++	bm.quick_batch = 1000
+ 	var q_mega: Dictionary = bm.get_quick_upgrade_quote()
+ 	_assert(int(q_mega.get("count", 0)) == 1000 and bool(q_mega.get("can_afford", false)), "With 1e100 coins must select x1000 tier, got x%d" % int(q_mega.get("count", 0)))
+ 	var mega_exec: Dictionary = bm.execute_quick_upgrade(str(q_mega["building_id"]), 1000, str(q_mega["quote_signature"]))
+diff --git a/tests/test_big_number_and_idle_economy.gd b/tests/test_big_number_and_idle_economy.gd
+index 595c5de..acf2631 100644
+--- a/tests/test_big_number_and_idle_economy.gd
++++ b/tests/test_big_number_and_idle_economy.gd
+@@ -84,20 +84,10 @@ func _test_alphabetical_suffixes_and_rollover() -> void:
+ 	# Formatted currency boundaries
+ 	_assert(BigNumber.from_int(0).format() == "0", "0 formats as 0")
+ 	_assert(BigNumber.from_int(999).format() == "999", "999 formats as 999")
+-	_assert(BigNumber.from_int(1000).format() == "1a", "1,000 formats as 1a")
+-	_assert(BigNumber.from_int(1500).format() == "1.5a", "1,500 formats as 1.5a")
+-	_assert(BigNumber.from_int(1000000).format() == "1b", "10^6 formats as 1b")
+-	_assert(BigNumber.new(1.0, 78).format() == "1z", "10^78 formats as 1z")
+-	_assert(BigNumber.new(1.0, 81).format() == "1aa", "10^81 formats as 1aa")
+-	_assert(BigNumber.new(1.0, 156).format() == "1az", "10^156 formats as 1az")
+-	_assert(BigNumber.new(1.0, 159).format() == "1ba", "10^159 formats as 1ba")
+-	_assert(BigNumber.new(1.0, 2106).format() == "1zz", "10^2106 formats as 1zz")
+-	_assert(BigNumber.new(1.0, 2109).format() == "1aaa", "10^2109 formats as 1aaa")
+-
+-	# Rollover normalization (never print 1000z or 1000zz!)
+-	_assert(BigNumber.new(9.99999, 80).format() == "1aa", "999.999z rolls over cleanly to 1aa")
+-	_assert(BigNumber.new(9.99999, 2108).format() == "1aaa", "999.999zz rolls over cleanly to 1aaa")
+-	_assert(BigNumber.from_float(1250.0).format_rate() == "1.25a/s", "rate formatting uses alphabetical suffix")
++	for sample in [[1000,"1000"],[99999,"99999"],[100000,"100k"],[999999,"1m"],[1000000,"1m"],[1000000000,"1b"],[1000000000000,"1t"]]:
++		_assert(BigNumber.from_int(sample[0]).format()==sample[1], "Expected " + str(sample[1]))
++	_assert(BigNumber.new(9.99999,2108).format()=="1e2109","Huge rollover")
++	_assert(BigNumber.from_float(1250.0).format_rate()=="1250/s","Rate threshold")
+ 
+ 
+ func _test_bulk_geometric_math_and_high_levels() -> void:

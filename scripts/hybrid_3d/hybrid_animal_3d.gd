@@ -10,6 +10,16 @@ signal state_changed(species_id: String, new_state: String)
 const DEFAULT_PIXEL_SIZE: float = 0.011
 const WATERLINE_SHADER_PATH: String = "res://shaders/master_world/animal_waterline.gdshader"
 const UI_ICON_DIR: String = "res://yumori_ui/art/"
+const RECEIVE_TICKET_FRAMES: Dictionary = {"shiba": 1, "bear": 1}
+const BAKED_BATH_RIPPLE_SPECIES: PackedStringArray = [
+	"shiba", "cat", "bear", "tanuki",
+	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
+	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
+]
+const BAKED_HAPPY_SHADOW_SPECIES: PackedStringArray = [
+	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
+	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
+]
 
 @export var move_speed_3d: float = 2.4
 @export var arrival_distance: float = 0.45
@@ -37,6 +47,10 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _waterline_mat: ShaderMaterial = null
 var _badge_sprite: Sprite3D = null
 var _badge_tween: Tween = null
+var _one_shot_token: int = 0
+var _one_shot_done_cb: Callable = Callable()
+var _one_shot_frame_cb: Callable = Callable()
+var _one_shot_anim: StringName = &""
 
 static var _shared_shadow_material: StandardMaterial3D = null
 
@@ -100,18 +114,22 @@ func configure(
 
 
 ## Staff and supported visitors share the normal HybridAnimal3D state and foot-anchor API.
-## A standing hold uses the stationary second exposure of the supplied walk sheet.
+## Loads all 10 guest animations (walk, idle, sit, sleep, massage, receive, happy, eat, drink, bath)
+## plus staff actions and preserves fallback cues (rest, relax, greet, browse).
 func _configure_concept_frames() -> bool:
 	var frames := SpriteFrames.new()
 	frames.remove_animation(&"default")
 	_fps_overrides.clear()
-	for action: String in ["walk", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
+	_foot_margins.clear()
+	var speeds := {"walk": 7.0, "serve": 7.0, "idle": 1.5, "sit": 2.0, "sleep": 1.5, "massage": 2.0, "receive": 4.0, "happy": 5.0}
+	for action: String in ["walk", "idle", "sit", "sleep", "massage", "receive", "happy", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
 		var path := "animals/chr_%s_%s" % [species_id, action]
 		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
 			continue
 		var sheet := ConceptArt.texture(path)
 		frames.add_animation(action)
-		frames.set_animation_speed(action, 7 if action == "walk" or action == "serve" else 4)
+		frames.set_animation_speed(action, float(speeds.get(action, 4.0)))
+		frames.set_animation_loop(action, action not in ["happy", "receive"])
 		_foot_margins[action] = 15
 		for index in range(4):
 			var cell := AtlasTexture.new()
@@ -121,16 +139,107 @@ func _configure_concept_frames() -> bool:
 			frames.add_frame(action, cell)
 	if not frames.has_animation(&"walk"):
 		return false
-	frames.add_animation(&"idle")
-	frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
+	if not frames.has_animation(&"idle"):
+		frames.add_animation(&"idle")
+		frames.set_animation_speed(&"idle", 1.5)
+		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
+	else:
+		frames.set_animation_speed(&"idle", 1.5)
+		# Preserve fallback cues built from idle poses for any state/species lacking dedicated sheets.
+		var cues := {"rest": [0, 1, 1, 1, 2, 2, 1, 1], "relax": [0, 1, 2, 1, 1, 1], "greet": [0, 1, 2, 2, 3, 0], "browse": [0, 2, 2, 3, 0, 1, 0]}
+		for cue: String in cues:
+			if frames.has_animation(cue):
+				continue
+			frames.add_animation(cue)
+			frames.set_animation_speed(cue, 1.6 if cue == "rest" else 2.6)
+			_foot_margins[cue] = 15
+			for pose in cues[cue]:
+				frames.add_frame(cue, frames.get_frame_texture(&"idle", pose))
+		var stance := frames.get_frame_texture(&"idle", 0)
+		for hold in 4:
+			frames.add_frame(&"idle", stance)
 	_foot_margins["idle"] = 15
+	var sc: float = clampf(species_data.size_scale, 0.85, 1.18) if species_data != null else 1.0
 	sprite_3d.sprite_frames = frames
-	sprite_3d.pixel_size = 0.0064
+	sprite_3d.pixel_size = 0.0064 * sc
 	sprite_3d.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite_3d.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite_3d.alpha_scissor_threshold = 0.35
 	sprite_3d.shaded = false
+	if contact_shadow != null:
+		var sh_s: float = 0.85 * sc
+		contact_shadow.scale = Vector3(sh_s, 1.0, sh_s)
 	return set_state("idle", true)
+
+
+func get_receive_ticket_frame() -> int:
+	return int(RECEIVE_TICKET_FRAMES.get(species_id, 2))
+
+
+func has_baked_bath_ripple() -> bool:
+	return concept_art and BAKED_BATH_RIPPLE_SPECIES.has(species_id)
+
+
+func cancel_one_shot() -> void:
+	_one_shot_token += 1
+	_one_shot_done_cb = Callable()
+	_one_shot_frame_cb = Callable()
+	_one_shot_anim = &""
+	if sprite_3d != null:
+		if sprite_3d.animation_finished.is_connected(_on_one_shot_finished):
+			sprite_3d.animation_finished.disconnect(_on_one_shot_finished)
+		if sprite_3d.frame_changed.is_connected(_on_one_shot_frame_changed):
+			sprite_3d.frame_changed.disconnect(_on_one_shot_frame_changed)
+
+
+func play_once_then(anim_name: String, on_done: Callable, on_frame_cb: Callable = Callable()) -> bool:
+	## Plays a non-looping animation ('receive' or 'happy') exactly ONCE and invokes on_done upon completion.
+	## Guaranteed safe escape via fallback timeout and full cancellation on cancel_one_shot().
+	cancel_one_shot()
+	var normalized: String = anim_name.to_lower()
+	if sprite_3d == null or sprite_3d.sprite_frames == null or not sprite_3d.sprite_frames.has_animation(StringName(normalized)):
+		if on_done.is_valid():
+			on_done.call()
+		return false
+	var tok: int = _one_shot_token
+	_one_shot_anim = StringName(normalized)
+	_one_shot_done_cb = on_done
+	_one_shot_frame_cb = on_frame_cb
+	if not sprite_3d.animation_finished.is_connected(_on_one_shot_finished):
+		sprite_3d.animation_finished.connect(_on_one_shot_finished)
+	if on_frame_cb.is_valid() and not sprite_3d.frame_changed.is_connected(_on_one_shot_frame_changed):
+		sprite_3d.frame_changed.connect(_on_one_shot_frame_changed)
+	set_state(normalized, true)
+	if on_frame_cb.is_valid():
+		on_frame_cb.call(sprite_3d.frame)
+	# Safety timer ensures no guest can ever stall even if paused/interrupted at low FPS
+	var fps: float = maxf(sprite_3d.sprite_frames.get_animation_speed(_one_shot_anim), 1.0)
+	var fc: int = maxi(1, sprite_3d.sprite_frames.get_frame_count(_one_shot_anim))
+	var max_wait: float = float(fc) / fps + 0.35
+	if is_inside_tree():
+		var t: SceneTreeTimer = get_tree().create_timer(max_wait)
+		t.timeout.connect(func() -> void:
+			if tok == _one_shot_token and _one_shot_anim == StringName(normalized):
+				_finish_one_shot()
+		)
+	return true
+
+
+func _on_one_shot_frame_changed() -> void:
+	if _one_shot_frame_cb.is_valid() and sprite_3d != null and sprite_3d.animation == _one_shot_anim:
+		_one_shot_frame_cb.call(sprite_3d.frame)
+
+
+func _on_one_shot_finished() -> void:
+	if sprite_3d != null and sprite_3d.animation == _one_shot_anim:
+		_finish_one_shot()
+
+
+func _finish_one_shot() -> void:
+	var cb: Callable = _one_shot_done_cb
+	cancel_one_shot()
+	if cb.is_valid():
+		cb.call()
 
 
 func set_state(state: String, force_restart: bool = false) -> bool:
@@ -153,7 +262,16 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 	var base_fps: float = maxf(sprite_3d.sprite_frames.get_animation_speed(anim_name), 0.1)
 	var desired_fps: float = float(_fps_overrides.get(normalized, base_fps))
 	sprite_3d.speed_scale = clampf(desired_fps / base_fps, 0.1, 4.0)
+	if force_restart or normalized in ["receive", "happy"]:
+		sprite_3d.frame = 0
+		sprite_3d.frame_progress = 0.0
 	sprite_3d.play(anim_name)
+	if contact_shadow != null and not is_submerged_in_bath and normalized != "bath":
+		var hide_shadow: bool = concept_art and (
+			normalized in ["sleep", "massage"]
+			or (normalized == "happy" and BAKED_HAPPY_SHADOW_SPECIES.has(species_id))
+		)
+		contact_shadow.visible = not hide_shadow
 	if is_submerged_in_bath:
 		_sync_waterline_frame_texture()
 	state_changed.emit(species_id, current_state)

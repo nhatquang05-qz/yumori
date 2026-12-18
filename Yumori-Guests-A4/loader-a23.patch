@@ -1,0 +1,33 @@
+--- a/scripts/hybrid_3d/hybrid_animal_3d.gd
++++ b/scripts/hybrid_3d/hybrid_animal_3d.gd
+@@ -105,13 +105,16 @@
+ 	var frames := SpriteFrames.new()
+ 	frames.remove_animation(&"default")
+ 	_fps_overrides.clear()
+-	for action: String in ["walk", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
++	_foot_margins.clear()
++	var speeds := {"walk": 7.0, "serve": 7.0, "idle": 1.5, "sit": 2.0, "sleep": 1.5, "massage": 2.0, "happy": 5.0}
++	for action: String in ["walk", "idle", "sit", "sleep", "massage", "receive", "happy", "prep", "work", "serve", "pour", "drink", "eat", "bath", "soup", "bow"]:
+ 		var path := "animals/chr_%s_%s" % [species_id, action]
+ 		if not ResourceLoader.exists(ConceptArt.ROOT + path + ".png"):
+ 			continue
+ 		var sheet := ConceptArt.texture(path)
+ 		frames.add_animation(action)
+-		frames.set_animation_speed(action, 7 if action == "walk" or action == "serve" else 4)
++		frames.set_animation_speed(action, float(speeds.get(action, 4.0)))
++		frames.set_animation_loop(action, action not in ["happy", "receive"])
+ 		_foot_margins[action] = 15
+ 		for index in range(4):
+ 			var cell := AtlasTexture.new()
+@@ -121,8 +124,9 @@
+ 			frames.add_frame(action, cell)
+ 	if not frames.has_animation(&"walk"):
+ 		return false
+-	frames.add_animation(&"idle")
+-	frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
++	if not frames.has_animation(&"idle"):
++		frames.add_animation(&"idle")
++		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
+ 	_foot_margins["idle"] = 15
+ 	sprite_3d.sprite_frames = frames
+ 	sprite_3d.pixel_size = 0.0064

@@ -132,7 +132,8 @@ func place_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
 		animal.global_position = Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
-		animal.set_state("idle" if concept_art else "sit", true) # Wait seated calmly; NEVER start 'eat' until bowl arrives!
+		if not animal.set_state("sit", true):
+			animal.set_state("idle", true) # Wait seated calmly; NEVER start 'eat' until bowl arrives!
 	_order_queue.append({"kind": "COOK", "visit_id": visit_id, "seat_idx": idx})
 	_log("ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	order_started.emit(visit_id, idx)

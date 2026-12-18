@@ -1,0 +1,341 @@
+{
+  "cell": [
+    256,
+    256
+  ],
+  "columns": 4,
+  "rows": 1,
+  "foot_margin_px": 15,
+  "clips": [
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_panda_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "new",
+      "sha256": "6f2fec9fbcdbf647c51ad62076566aec8684a0452e0c6e7a73c54e137d0f6a35"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_panda_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "new",
+      "sha256": "d4ff892c84670f80e55e854cb1b562a208eb139b46a04bae8714cbe6078dd2b6"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": 2,
+      "species": "panda",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_panda_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "new",
+      "sha256": "8517d2708ee443b5f9ed97d1263d2b41aa9384dc7fb5eba1c065299cd99d37ab"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_panda_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "47ffd47e96d9108a0c0967dd4ce67dab18a3a75bfd3d43f0c168f2e9065a8035"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_panda_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "f600efcd377e886d9140ef7b988dae179b8f870b575151c0eb58afc3a2b64ec9"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_panda_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "d2f9b34158036773ccf2ec5efde91556d5245e022568dab3e05914f46a2fc36b"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_panda_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "4c71cd31ffef62d21b5cece630675f493c952bcc8fe1eb7d5f079b5d07a3d85f"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_panda_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "cda133f29066218ad7ffdb4631c0aa11a28b98812d3c849178b6d7e85da5cb6c"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_panda_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "0ac8e46ed2b0e602a73f6fc00639344711e496142ce49c85f84cf42e3eb3335c"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "panda",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_panda_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "Yumori 2.1",
+      "sha256": "247e382b1605868b5c6e0e12baac5ed29c931ee3b9c0aaeeb40e5146ad06ac89"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_koala_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "new",
+      "sha256": "0d18fe274d284b23d51c5a91e8721cd5e47822b1b59ecda28dea5b1944fcd6d2"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_koala_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "new",
+      "sha256": "3bbcccd452cfc6e2fbb70b5b0882ce3b659e312a52b7b6f9267fefca0fc9ccf3"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": 2,
+      "species": "koala",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_koala_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "new",
+      "sha256": "eb987db3c00e3613605d146b2c7ece0449994874c207ad6b427f481d0746605a"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_koala_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "71b9b3cf11efb9d7980fc212083a59e37badd33a21a9985479071ea818209fab"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_koala_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "ee6636d1e7be0a756227078a25a6d7991f4c774980bea5557a1ba00d14a6f309"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_koala_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "fc36301b7b74f8d21453a0a58eebf96711340cbc337a044c6c0ecf619e513dd6"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_koala_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "17a81d7aa7874ee36d19f7722139d1b48ba4337fcc5b8b4a5753d48ee2a57020"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_koala_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "d853c8495c43c2fb30ea21c281edf3809a4c5885fc4c828f05d8a14d9b8087e5"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_koala_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "64d02a0ce3e0d53d3f1a1d7dead90b980350e31257bcaadc829d3531d58e3448"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "koala",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_koala_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "Yumori 2.1",
+      "sha256": "7a50f2ec879efe0f32553b2068a7dc9fef312ace82426c2cce02aa6fa6a9722e"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "drink",
+      "file": "assets/concept_a/animals/chr_deer_drink.png",
+      "fps": 4,
+      "loop": true,
+      "source": "new",
+      "sha256": "b012beb48c76cb2b5a71aab3d62d932a9f493da62758ca43fd471045aed3cf5c"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "massage",
+      "file": "assets/concept_a/animals/chr_deer_massage.png",
+      "fps": 2,
+      "loop": true,
+      "source": "new",
+      "sha256": "69bfc7740446d93f3a026f5db255b2c6d86449031a9780a8ab1d30de99a7e02f"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": 2,
+      "species": "deer",
+      "action": "receive",
+      "file": "assets/concept_a/animals/chr_deer_receive.png",
+      "fps": 4,
+      "loop": false,
+      "source": "new",
+      "sha256": "639879546caa98cf9c2db546cce5fd86ae19eac4d38e8c865330f914c1d54aa6"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "eat",
+      "file": "assets/concept_a/animals/chr_deer_eat.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "017c792d4d370640865364cf1eeda8bdf42ff01642f8b69cea14dc8bc726f2b6"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "bath",
+      "file": "assets/concept_a/animals/chr_deer_bath.png",
+      "fps": 4,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "f1a96a2cf193b398828f7b712ea0a54d5e2b68cd595fd7bf52830a6100b3580d"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "walk",
+      "file": "assets/concept_a/animals/chr_deer_walk.png",
+      "fps": 7,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "1617ef2cafa57ee810540c6d7d14baa308a958bc507d3faa80c24467cc5fd70c"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "idle",
+      "file": "assets/concept_a/animals/chr_deer_idle.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "b7673a5fad621c5ad561004a310dc37eddf1e5a0632b1db354c5b0c397147c15"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "sit",
+      "file": "assets/concept_a/animals/chr_deer_sit.png",
+      "fps": 2,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "2e0780e417175702cecded5163a13c7e010ba119582ccf9d65f2d3544901d390"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "sleep",
+      "file": "assets/concept_a/animals/chr_deer_sleep.png",
+      "fps": 1.5,
+      "loop": true,
+      "source": "Yumori 2.1",
+      "sha256": "f9a09d208e1a0b1efad0a383c787ecdba4ff414bed5981ef7241fdb6a5cbbad8"
+    },
+    {
+      "phase": "A4",
+      "ticket_frame": null,
+      "species": "deer",
+      "action": "happy",
+      "file": "assets/concept_a/animals/chr_deer_happy.png",
+      "fps": 5,
+      "loop": false,
+      "source": "Yumori 2.1",
+      "sha256": "f27ac952dced3736eaa44dbdfd0950f8b744ac405cc26fdefdaddaa11ed35534"
+    }
+  ]
+}

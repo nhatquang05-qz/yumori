@@ -101,7 +101,9 @@ func _run() -> void:
 	_assert(bool(ui.call("dispatch_action", "building_upgrade_bulk", "reception", "x10")), "Bulk x10 upgrade via UI failed.")
 	_assert(bm.get_building("reception").current_level == 12, "Reception did not reach Lv.12 after x10 bulk upgrade.")
 
-	# 4. Staff upgrade via UI
+	# 4. Staff upgrade via UI (requires hearts, not coins!)
+	_assert(not bool(ui.call("dispatch_action", "staff_upgrade", "staff_cat_tea")), "Staff upgrade must fail when lacking hearts!")
+	econ.add_currency("hearts", 5000, "fund_hearts", "ui_fund_h1")
 	_assert(bool(ui.call("dispatch_action", "staff_upgrade", "staff_cat_tea")), "Staff upgrade via UI failed.")
 	_assert(int(sm.get_staff("staff_cat_tea")["level"]) == 2, "Cat staff did not level up to 2.")
 
@@ -131,8 +133,8 @@ func _run() -> void:
 	_assert(int(tut.current_step) == 1, "Tutorial step did not advance to 1.")
 	_assert(not bool(ui.call("dispatch_action", "zone_unlock", "zone_northwest")), "Locked zone with unmet requirements unlocked!")
 
-	# Alphabetical idle currency formatting check (a, b, ..., z, aa, ...)
-	_assert(ui.fmt_num(12840) == "12.84a" and ui.fmt_num(1500000) == "1.5b", "fmt_num alphabetical abbreviation mismatch.")
+	# Standardized unit formatting check (99999, 100k, 1m, 1b, 1t)
+	_assert(ui.fmt_num(99999) == "99999" and ui.fmt_num(100000) == "100k" and ui.fmt_num(1500000) == "1.5m", "fmt_num unit abbreviation mismatch.")
 
 	# 9. Save & reload roundtrip
 	_assert(gm.save_current_state(), "Save after UI actions failed.")

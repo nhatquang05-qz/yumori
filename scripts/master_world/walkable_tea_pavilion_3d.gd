@@ -120,7 +120,8 @@ func place_tea_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 		animal.global_position = Vector3(seat_points[idx].global_position.x, seat_y, seat_points[idx].global_position.z)
 		if animal.contact_shadow != null:
 			animal.contact_shadow.visible = false
-		animal.set_state("idle" if concept_art else "sit", true)
+		if not animal.set_state("sit", true):
+			animal.set_state("idle", true)
 	_job_queue.append({"kind": "SERVE", "visit_id": visit_id, "seat_idx": idx})
 	_log("TEA_ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	_try_dispatch_next()

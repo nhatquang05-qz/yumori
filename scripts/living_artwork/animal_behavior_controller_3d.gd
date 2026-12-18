@@ -671,8 +671,10 @@ func _is_bridge_entry_crowded(br: MasterBridge3D, curr_pos: Vector3, approach_di
 	var my_loc: Vector3 = br.to_local(curr_pos)
 	var half_span: float = br.span_length * 0.5
 	for peer_var: Variant in _peers_provider.call():
+		if not is_instance_valid(peer_var):
+			continue
 		var peer: HybridAnimal3D = peer_var as HybridAnimal3D
-		if peer == null or peer == _animal or not is_instance_valid(peer):
+		if peer == null or peer == _animal:
 			continue
 		var p_loc: Vector3 = br.to_local(peer.global_position)
 		# Only yield to a peer that is ACTUALLY ON THE BRIDGE DECK strictly ahead of us
@@ -786,8 +788,10 @@ func _update_separation_vector() -> void:
 	var push := Vector3.ZERO
 	var count: int = 0
 	for peer_var: Variant in peers:
+		if not is_instance_valid(peer_var):
+			continue
 		var peer: HybridAnimal3D = peer_var as HybridAnimal3D
-		if peer == null or peer == _animal or not is_instance_valid(peer):
+		if peer == null or peer == _animal:
 			continue
 		var diff: Vector3 = _animal.position - peer.position
 		diff.y = 0.0

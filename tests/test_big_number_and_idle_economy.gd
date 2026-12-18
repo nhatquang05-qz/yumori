@@ -84,20 +84,10 @@ func _test_alphabetical_suffixes_and_rollover() -> void:
 	# Formatted currency boundaries
 	_assert(BigNumber.from_int(0).format() == "0", "0 formats as 0")
 	_assert(BigNumber.from_int(999).format() == "999", "999 formats as 999")
-	_assert(BigNumber.from_int(1000).format() == "1a", "1,000 formats as 1a")
-	_assert(BigNumber.from_int(1500).format() == "1.5a", "1,500 formats as 1.5a")
-	_assert(BigNumber.from_int(1000000).format() == "1b", "10^6 formats as 1b")
-	_assert(BigNumber.new(1.0, 78).format() == "1z", "10^78 formats as 1z")
-	_assert(BigNumber.new(1.0, 81).format() == "1aa", "10^81 formats as 1aa")
-	_assert(BigNumber.new(1.0, 156).format() == "1az", "10^156 formats as 1az")
-	_assert(BigNumber.new(1.0, 159).format() == "1ba", "10^159 formats as 1ba")
-	_assert(BigNumber.new(1.0, 2106).format() == "1zz", "10^2106 formats as 1zz")
-	_assert(BigNumber.new(1.0, 2109).format() == "1aaa", "10^2109 formats as 1aaa")
-
-	# Rollover normalization (never print 1000z or 1000zz!)
-	_assert(BigNumber.new(9.99999, 80).format() == "1aa", "999.999z rolls over cleanly to 1aa")
-	_assert(BigNumber.new(9.99999, 2108).format() == "1aaa", "999.999zz rolls over cleanly to 1aaa")
-	_assert(BigNumber.from_float(1250.0).format_rate() == "1.25a/s", "rate formatting uses alphabetical suffix")
+	for sample in [[1000,"1000"],[99999,"99999"],[100000,"100k"],[999999,"1m"],[1000000,"1m"],[1000000000,"1b"],[1000000000000,"1t"]]:
+		_assert(BigNumber.from_int(sample[0]).format()==sample[1], "Expected " + str(sample[1]))
+	_assert(BigNumber.new(9.99999,2108).format()=="1e2109","Huge rollover")
+	_assert(BigNumber.from_float(1250.0).format_rate()=="1250/s","Rate threshold")
 
 
 func _test_bulk_geometric_math_and_high_levels() -> void:

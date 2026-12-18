@@ -360,10 +360,7 @@ static func index_to_suffix(tier_index: int) -> String:
 
 
 func format(decimals: int = 2) -> String:
-	## Consistent alphabetical suffix formatter:
-	##  < 1,000 -> plain integer (e.g. "0", "500", "999")
-	##  1,000 -> "1a", 1,500 -> "1.5a", 1,000,000 -> "1b", 10^78 -> "1z", 10^81 -> "1aa"
-	##  Handles rounding rollover cleanly (e.g. 999.999z -> "1aa").
+	# Display only. Preserve scientific notation in saves.
 	if is_zero():
 		return "0"
 	var neg: String = "-" if is_negative() else ""
@@ -372,11 +369,9 @@ func format(decimals: int = 2) -> String:
 		if a.exponent == -1 and a.mantissa >= 5.0:
 			return neg + "1"
 		return "0"
-	if a.exponent < 3:
-		var rounded_int: int = int(round(a.to_float_clamped()))
-		if rounded_int >= 1000:
-			return neg + "1a"
-		return "%s%d" % [neg, rounded_int]
+	if a.exponent < 5:
+		var whole := int(round(a.to_float_clamped()))
+		return neg + ("100k" if whole >= 100000 else str(whole))
 
 	var tier: int = int(floor(float(a.exponent) / 3.0))
 	var rem_exp: int = a.exponent - tier * 3
@@ -395,7 +390,8 @@ func format(decimals: int = 2) -> String:
 		tier += 1
 
 	var num_str: String = _trim_trailing_zeros(rounded, dec)
-	return "%s%s%s" % [neg, num_str, index_to_suffix(tier)]
+	var units := ["","k","m","b","t","qa","qi","sx","sp","oc","no","dc"]
+	return neg + num_str + (str(units[tier]) if tier < units.size() else "e%d" % (tier * 3))
 
 
 func format_rate(decimals: int = 1) -> String:
@@ -407,7 +403,7 @@ func format_rate(decimals: int = 1) -> String:
 	if a.exponent < 3:
 		var v: float = a.to_float_clamped()
 		if v >= 999.95:
-			return neg + "1a/s"
+			return neg + "1000/s"
 		var dec_r: int = 1 if v < 100.0 else 0
 		return "%s%s/s" % [neg, _trim_trailing_zeros(v, dec_r)]
 	return format(maxi(decimals, 2)) + "/s"

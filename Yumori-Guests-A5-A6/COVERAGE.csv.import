@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bmm7jqaybg4ch"
+
+[deps]
+
+files=["res://Yumori-Guests-A5-A6/COVERAGE.drink.translation", "res://Yumori-Guests-A5-A6/COVERAGE.massage.translation", "res://Yumori-Guests-A5-A6/COVERAGE.receive.translation", "res://Yumori-Guests-A5-A6/COVERAGE.eat.translation", "res://Yumori-Guests-A5-A6/COVERAGE.bath.translation", "res://Yumori-Guests-A5-A6/COVERAGE.walk.translation", "res://Yumori-Guests-A5-A6/COVERAGE.idle.translation", "res://Yumori-Guests-A5-A6/COVERAGE.sit.translation", "res://Yumori-Guests-A5-A6/COVERAGE.sleep.translation", "res://Yumori-Guests-A5-A6/COVERAGE.happy.translation"]
+
+source_file="res://Yumori-Guests-A5-A6/COVERAGE.csv"
+dest_files=["res://Yumori-Guests-A5-A6/COVERAGE.drink.translation", "res://Yumori-Guests-A5-A6/COVERAGE.massage.translation", "res://Yumori-Guests-A5-A6/COVERAGE.receive.translation", "res://Yumori-Guests-A5-A6/COVERAGE.eat.translation", "res://Yumori-Guests-A5-A6/COVERAGE.bath.translation", "res://Yumori-Guests-A5-A6/COVERAGE.walk.translation", "res://Yumori-Guests-A5-A6/COVERAGE.idle.translation", "res://Yumori-Guests-A5-A6/COVERAGE.sit.translation", "res://Yumori-Guests-A5-A6/COVERAGE.sleep.translation", "res://Yumori-Guests-A5-A6/COVERAGE.happy.translation"]
+
+[params]
+
+compress=true
+delimiter=0

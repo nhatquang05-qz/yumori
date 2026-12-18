@@ -346,13 +346,12 @@ func upgrade_bulk(building_id: String, count_or_mode: Variant = 1) -> int:
 # PERSISTENT SMART QUICK UPGRADE ENGINE (CHEAPEST FACILITY + LARGEST TIER)
 # ==============================================================================
 
+var quick_batch := 1
 const QUICK_UPGRADE_TIERS: Array[int] = [1000, 100, 10, 1]
 
 
 func get_quick_upgrade_quote() -> Dictionary:
-	## Evaluates all unlocked, ACTIVE, upgradeable facilities using exact BigNumber single-level cost.
-	## Deterministic tie-break: lowest BigNumber 1-level cost -> lower current_level -> stable _building_order.
-	## Automatically picks the largest affordable bulk tier among [x1000, x100, x10, x1].
+	# Compare equally sized purchases. Never silently change the selected batch.
 	var best_bd: BuildingData = null
 	var best_single_cost: BigNumber = null
 
@@ -364,7 +363,9 @@ func get_quick_upgrade_quote() -> Dictionary:
 			continue
 		if bd.max_level > 0 and bd.current_level >= bd.max_level:
 			continue
-		var c1: BigNumber = get_upgrade_cost_bn(bid, 1)
+		if bd.max_level > 0 and bd.max_level - bd.current_level < quick_batch:
+			continue
+		var c1: BigNumber = get_upgrade_cost_bn(bid, quick_batch)
 		if c1 == null or not c1.is_positive():
 			continue
 		if best_bd == null:
@@ -378,6 +379,9 @@ func get_quick_upgrade_quote() -> Dictionary:
 			best_single_cost = c1
 
 	if best_bd == null:
+		if quick_batch > 1:
+			quick_batch = 1
+			return get_quick_upgrade_quote()
 		return {
 			"valid": false,
 			"building_id": "",
@@ -402,28 +406,18 @@ func get_quick_upgrade_quote() -> Dictionary:
 	var econ: Node = _get_autoload("EconomyManager")
 	var budget: BigNumber = econ.call("get_balance_bn", "coins") as BigNumber if (econ != null and econ.has_method("get_balance_bn")) else BigNumber.zero()
 	var bid: String = best_bd.building_id
-	var max_remaining: int = (best_bd.max_level - best_bd.current_level) if best_bd.max_level > 0 else 1000000
 
-	var chosen_count: int = 1
-	var chosen_cost: BigNumber = best_single_cost
-	var can_buy: bool = false
-
-	for tier: int in QUICK_UPGRADE_TIERS:
-		if tier > max_remaining:
-			continue
-		var tier_cost: BigNumber = best_single_cost if tier == 1 else get_upgrade_cost_bn(bid, tier)
-		if budget.gte(tier_cost):
-			chosen_count = tier
-			chosen_cost = tier_cost
-			can_buy = true
-			break
+	var chosen_count := quick_batch
+	var chosen_cost := best_single_cost
+	var can_buy := budget.gte(chosen_cost)
+	best_single_cost = get_upgrade_cost_bn(bid,1)
 
 	var staff_bonus: float = _get_staff_revenue_bonus(best_bd.staff_id)
 	var inc_now: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level, best_bd.facility_type, staff_bonus, best_bd.income_growth)
 	var inc_after: BigNumber = balance.compute_idle_income_per_sec_bn(best_bd.base_income_per_sec, best_bd.current_level + chosen_count, best_bd.facility_type, staff_bonus, best_bd.income_growth)
 	var inc_delta: BigNumber = inc_after.sub_clamped_zero(inc_now)
 	var cost_s: String = chosen_cost.format()
-	var sig: String = "%s:%d:+%d:%s" % [bid, best_bd.current_level, chosen_count, cost_s]
+	var sig: String = "%s:%d:+%d:%s" % [bid, best_bd.current_level, chosen_count, str(chosen_cost.to_dict())]
 
 	return {
 		"valid": true,

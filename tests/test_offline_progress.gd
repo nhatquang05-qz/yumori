@@ -54,9 +54,11 @@ func _run() -> void:
 	var summary_24h: Dictionary = off.evaluate_offline_progress(base_ts + 10000 + 86400)
 	_assert(bool(summary_24h.get("capped", false)) and int(summary_24h.get("clamped_elapsed_sec", 0)) == 28800, "8h offline cap failed!")
 	var coins_pre_2x: int = econ.get_balance("coins")
-	var base_24h: int = int(summary_24h["estimated_coins"])
+	var hearts_pre_2x: int = econ.get_balance("hearts")
+	var expected_2x: int = int(summary_24h.get("doubled_coins", int(summary_24h["estimated_coins"]) * 2))
 	var paid_2x: int = off.claim_offline_rewards(true)
-	_assert(paid_2x == base_24h * 2 and econ.get_balance("coins") == coins_pre_2x + base_24h * 2, "2x Rewarded Ad hook payout mismatch.")
+	_assert(paid_2x == expected_2x and econ.get_balance("coins") == coins_pre_2x + expected_2x, "2x Rewarded Ad hook payout mismatch.")
+	_assert(econ.get_balance("hearts") == hearts_pre_2x, "Offline claim must NOT award hearts!")
 
 	_finish()
 

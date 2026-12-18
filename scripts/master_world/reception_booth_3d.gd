@@ -28,6 +28,7 @@ var _staff_mat: ShaderMaterial = null
 var _serve_timer: float = 0.0
 var _serve_stage: int = 0
 var _night_light: OmniLight3D = null
+var _counter_ticket: Sprite3D = null
 
 
 func _ready() -> void:
@@ -36,19 +37,28 @@ func _ready() -> void:
 	_build_points_and_collision()
 
 
+var _idle_time := 0.0
+
 func _process(delta: float) -> void:
 	if not busy:
+		if concept_art:
+			_idle_time = fmod(_idle_time+delta,6.4)
+			_set_clerk_frame(1 if _idle_time>6.04 else 0)
 		return
 	_serve_timer += delta
 	if _serve_stage == 1 and _serve_timer >= 0.85:
 		_serve_stage = 2
 		_set_clerk_frame(2) # Prepare ticket
+		if _counter_ticket != null:
+			_counter_ticket.visible = true
 	elif _serve_stage == 2 and _serve_timer >= 1.60:
 		_serve_stage = 3
 		_set_clerk_frame(3) # Hand ticket over counter
 		ticket_issued.emit(current_visit_id)
 	elif _serve_stage == 3 and _serve_timer >= 2.50:
 		_set_clerk_frame(0) # Return to idle
+		if _counter_ticket != null:
+			_counter_ticket.visible = false
 		busy = false
 		_serve_stage = 0
 		current_visit_id = ""
@@ -72,6 +82,17 @@ func cancel_serving(visit_id: String) -> void:
 		_serve_stage = 0
 		current_visit_id = ""
 		_set_clerk_frame(0)
+		if _counter_ticket != null:
+			_counter_ticket.visible = false
+
+
+func hide_counter_ticket() -> void:
+	if _counter_ticket != null:
+		_counter_ticket.visible = false
+
+
+func is_counter_ticket_visible() -> bool:
+	return _counter_ticket != null and _counter_ticket.visible
 
 
 func get_clerk_frame() -> int:
@@ -107,6 +128,8 @@ func _build_layered_booth() -> void:
 		clerk.name = "Clerk"
 		var desk := ConceptArt.card(root, "building/reception_desk", booth_width * 0.64, Vector3(0, 0, 0.6))
 		desk.scale.y = 0.72
+		_counter_ticket = _make_counter_ticket_sprite()
+		root.add_child(_counter_ticket)
 		return
 	var booth_tex: Texture2D = load(BOOTH_TEX) as Texture2D
 	var clerk_tex: Texture2D = load(CLERK_TEX) as Texture2D
@@ -154,6 +177,30 @@ func _build_layered_booth() -> void:
 	_night_light.omni_range = 7.0
 	_night_light.light_energy = 0.0
 	root.add_child(_night_light)
+
+
+func _make_counter_ticket_sprite() -> Sprite3D:
+	## Cozy hand-painted warm gold ticket prop on the reception counter (empty resource_path -> pure A2!).
+	var img := Image.create(20, 13, false, Image.FORMAT_RGBA8)
+	var border_col := Color("6a4326")
+	var fill_col := Color("f8d166")
+	var inner_col := Color("fae394")
+	for y in range(13):
+		for x in range(20):
+			var on_edge: bool = (x == 0 or x == 19 or y == 0 or y == 12)
+			var on_inner: bool = (x >= 3 and x <= 16 and y >= 3 and y <= 9)
+			img.set_pixel(x, y, border_col if on_edge else (inner_col if on_inner else fill_col))
+	var sp := Sprite3D.new()
+	sp.name = "CounterTicket"
+	sp.texture = ImageTexture.create_from_image(img)
+	sp.pixel_size = 0.014
+	sp.position = Vector3(0.18, 0.88, 0.64)
+	sp.rotation_degrees = Vector3(0.0, 0.0, -8.0)
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.alpha_scissor_threshold = 0.35
+	sp.shaded = false
+	sp.visible = false
+	return sp
 
 
 func _make_uv_region_quad(node_name: String, tex: Texture2D, w: float, h: float, v_top: float, v_bot: float, pos: Vector3, shadow: bool) -> MeshInstance3D:

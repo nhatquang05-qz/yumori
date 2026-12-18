@@ -12,7 +12,7 @@
 		"instant_upgrades": true,
 		"unlimited_levels": true,
 		"milestone_interval": 25,
-		"milestone_multiplier": 2.0,
+		"milestone_multiplier": 1.20,
 		"global_income_multiplier": 1.0,
 		"facility_type_multipliers": {
 			"reception": 1.0,

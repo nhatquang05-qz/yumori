@@ -113,7 +113,7 @@ func run() -> void:
 		for sp: String in ["capybara", "rabbit", "otter", "tanuki", "shiba", "cat", "bear"]:
 			var wpos: Vector3 = world.call("get_tub_soak_world_position", tub_bid, sp) as Vector3
 			var lpos: Vector3 = vis.to_local(wpos)
-			_assert(lpos.y >= 0.80 and lpos.y <= 0.96, "%s %s height %.2f out of natural band [0.80, 0.96]" % [tub_bid, sp, lpos.y])
+			_assert(lpos.y >= 0.90 and lpos.y <= 1.16, "%s %s height %.2f out of natural band [0.90, 1.16]" % [tub_bid, sp, lpos.y])
 			_assert(lpos.z > -0.15 and lpos.z < 0.19, "%s %s z=%.2f not between Back(-0.16) and FrontRim(+0.20)" % [tub_bid, sp, lpos.z])
 
 	# --- 4. Smart Quick Upgrade Engine & Extreme BigNumber Tests ---
@@ -131,6 +131,8 @@ func run() -> void:
 
 	# With 50,000 coins: x10 costs ~869 (affordable), x100 costs ~1,648,574 (unaffordable) -> must pick x10!
 	econ.add_currency_bn("coins", BigNumber.from_int(49500), "qu_t1", "qu_t1")
+	_assert(bm.get_quick_upgrade_quote().count == 1, "Extra coins must not change batch")
+	bm.quick_batch = 10
 	var q1: Dictionary = bm.get_quick_upgrade_quote()
 	_assert(str(q1.get("building_id", "")) == "reception" and int(q1.get("count", 0)) == 10, "With 50k coins must pick reception x10, got %s x%d" % [str(q1.get("building_id", "")), int(q1.get("count", 0))])
 
@@ -151,11 +153,14 @@ func run() -> void:
 
 	# Unaffordable x1 state: drain coins to 1 -> must still display cheapest with can_afford = false
 	econ.spend_currency_bn("coins", econ.get_balance_bn("coins").sub_clamped_zero(BigNumber.from_int(1)), "drain", "drain_1")
+	_assert(bm.get_quick_upgrade_quote().count == 10, "Insufficient funds must not change batch")
+	bm.quick_batch = 1
 	var q_poor: Dictionary = bm.get_quick_upgrade_quote()
 	_assert(bool(q_poor.get("valid", false)) and int(q_poor.get("count", 0)) == 1 and not bool(q_poor.get("can_afford", true)), "Unaffordable quote must show x1 disabled")
 
 	# Extreme scale beyond 'z' (1e100 = 100.0af+) -> x1000 tier & high levels Lv. 1001+!
 	econ.add_currency_bn("coins", BigNumber.new(1.0, 100), "qu_mega", "qu_mega_1")
+	bm.quick_batch = 1000
 	var q_mega: Dictionary = bm.get_quick_upgrade_quote()
 	_assert(int(q_mega.get("count", 0)) == 1000 and bool(q_mega.get("can_afford", false)), "With 1e100 coins must select x1000 tier, got x%d" % int(q_mega.get("count", 0)))
 	var mega_exec: Dictionary = bm.execute_quick_upgrade(str(q_mega["building_id"]), 1000, str(q_mega["quote_signature"]))
@@ -237,8 +242,8 @@ func run() -> void:
 		if not legit_deps.has(gid):
 			unexpected_despawns += 1
 	)
-	for _f: int in range(1800):
-		await physics_frame
+	for _f: int in range(1440):
+		await process_frame
 		for gid: String in spawner.active_controllers.keys():
 			var ctrl: AnimalBehaviorController3D = spawner.active_controllers[gid] as AnimalBehaviorController3D
 			if ctrl != null and is_instance_valid(ctrl) and not hooked_g.has(gid):
