@@ -304,12 +304,17 @@ func _test_b2_ramen_secondary() -> void:
 	_assert(paid.count("b2_r2_ok") == 1, "food_stall_2 must pay once")
 	_remove_guest(c1)
 
-	# Cancel mid-prep -> 0 payment & clean reset
+	# Cancel mid-prep -> 0 payment, immediate visit clear, and genuine step-walk back to idle (no teleport!)
 	var c_can: AnimalBehaviorController3D = _spawn_at_facility("food_stall_2", "rabbit", "b2_r2_cancel")
 	for _t3 in range(12):
 		await physics_frame
 	_remove_guest(c_can)
-	_assert(not paid.has("b2_r2_cancel") and actor.current_action == "idle", "food_stall_2 cancel failed")
+	_assert(not paid.has("b2_r2_cancel") and not actor.is_busy(), "food_stall_2 cancel failed to clear active visit")
+	for _t4 in range(50):
+		await physics_frame
+		if actor.current_action == "idle":
+			break
+	_assert(actor.current_action == "idle", "food_stall_2 cancel failed to walk home to idle")
 
 
 func _test_b3_tea_primary(tp: WalkableTeaPavilion3D) -> void:

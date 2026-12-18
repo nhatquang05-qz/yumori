@@ -39,6 +39,9 @@ var marker_around_table: Marker3D = null
 var serve_markers: Array[Marker3D] = []
 var table_prop_anchors: Array[Marker3D] = []
 var cup_sprites: Array[Sprite3D] = []
+var sweets_sprites: Array[Sprite3D] = []
+var _brew_whisk_prop: Sprite3D = null
+var _brew_matcha_prop: Sprite3D = null
 var seat_points: Array[InterestPoint3D] = []
 
 var seat_records: Array[Dictionary] = []
@@ -115,13 +118,29 @@ func place_tea_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["state"] = "ORDERED"
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
-		# Place seated guest deterministically above flat cushion (y=0.065) & wooden deck (y=0.03) -> zero Z-fighting!
+		# Walk physically to the cushion XZ first, then step cleanly onto cushion elevation (y=0.095) -> zero snap!
 		var seat_y: float = 0.095 if concept_art else 0.0
-		animal.global_position = Vector3(seat_points[idx].global_position.x, seat_y, seat_points[idx].global_position.z)
-		if animal.contact_shadow != null:
-			animal.contact_shadow.visible = false
-		if not animal.set_state("sit", true):
-			animal.set_state("idle", true)
+		var seat_xz := Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
+		var sit_cb := func() -> void:
+			if idx < seat_records.size() and str(seat_records[idx]["visit_id"]) == visit_id and is_instance_valid(animal):
+				if animal.contact_shadow != null:
+					animal.contact_shadow.visible = false
+				if not animal.set_state("sit", true):
+					animal.set_state("idle", true)
+		var ctrl: AnimalBehaviorController3D = null
+		for ch: Node in animal.get_children():
+			if ch is AnimalBehaviorController3D:
+				ctrl = ch as AnimalBehaviorController3D
+				break
+		if ctrl != null and is_inside_tree():
+			var on_at_cushion := func() -> void:
+				if idx < seat_records.size() and str(seat_records[idx]["visit_id"]) == visit_id and is_instance_valid(ctrl):
+					ctrl.command_vertical_transition(seat_y, 1.2, sit_cb)
+			ctrl.command_step_to_world_position(seat_xz, on_at_cushion, 0.85)
+		else:
+			if animal.global_position.length_squared() < 0.001:
+				animal.global_position = Vector3(seat_xz.x, seat_y, seat_xz.z)
+			sit_cb.call()
 	_job_queue.append({"kind": "SERVE", "visit_id": visit_id, "seat_idx": idx})
 	_log("TEA_ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	_try_dispatch_next()
@@ -139,17 +158,27 @@ func cancel_visit(visit_id: String) -> bool:
 		route_fsm.cancel(route_fsm.get_active_ticket())
 		_active_job.clear()
 		_set_kettle_pouring(false, Vector3.ZERO)
+		_set_brew_props_in_use(false)
 		if server_actor != null:
 			server_actor.cancel_all()
 			_return_to_shelf()
 	if idx < cup_sprites.size() and cup_sprites[idx] != null:
 		cup_sprites[idx].visible = false
+	set_seat_sweets_stage(idx, "none")
 	var raw_prev: Variant = seat_records[idx].get("animal")
 	var prev_anim: HybridAnimal3D = raw_prev as HybridAnimal3D if (raw_prev != null and is_instance_valid(raw_prev)) else null
 	if prev_anim != null:
 		if prev_anim.contact_shadow != null:
 			prev_anim.contact_shadow.visible = true
-		prev_anim.global_position.y = 0.0
+		var ctrl_p: AnimalBehaviorController3D = null
+		for ch_p: Node in prev_anim.get_children():
+			if ch_p is AnimalBehaviorController3D:
+				ctrl_p = ch_p as AnimalBehaviorController3D
+				break
+		if ctrl_p != null and is_inside_tree() and absf(prev_anim.global_position.y) > 0.001:
+			ctrl_p.command_vertical_transition(0.0, 1.4)
+		else:
+			prev_anim.global_position.y = 0.0
 	seat_records[idx]["state"] = "FREE"
 	seat_records[idx]["visit_id"] = ""
 	seat_records[idx]["animal"] = null
@@ -193,11 +222,20 @@ func _process(delta: float) -> void:
 				if concept_art:
 					cup_sprites[i].texture = _cup_tex
 					cup_sprites[i].show()
+					set_seat_sweets_stage(i, "empty_plate")
 				_pay_completed_visit(vid)
 				if anim != null and is_instance_valid(anim):
 					if anim.contact_shadow != null:
 						anim.contact_shadow.visible = true
-					anim.global_position.y = 0.0
+					var ctrl_d: AnimalBehaviorController3D = null
+					for ch_d: Node in anim.get_children():
+						if ch_d is AnimalBehaviorController3D:
+							ctrl_d = ch_d as AnimalBehaviorController3D
+							break
+					if ctrl_d != null and is_inside_tree() and absf(anim.global_position.y) > 0.001:
+						ctrl_d.command_vertical_transition(0.0, 1.4)
+					else:
+						anim.global_position.y = 0.0
 					anim.show_status_badge("heart", 1.5)
 				_log("TEA_DRINK_DONE ticket=%s seat=%d -> QUEUE_CLEAR" % [vid, i + 1])
 				_job_queue.append({"kind": "CLEAR", "visit_id": vid, "seat_idx": i})
@@ -269,7 +307,9 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 			)
 		&"brew":
 			_log("TEA_ACTION ticket=%s step=brew_tea" % ticket)
+			_set_brew_props_in_use(true)
 			server_actor.perform_action("brew" if concept_art else "happy", brew_duration_sec, marker_brew.global_position + Vector3(0, 0, -0.6), func() -> void:
+				_set_brew_props_in_use(false)
 				if route_fsm.get_active_ticket() == ticket:
 					if not concept_art:
 						server_actor.set_carried_prop(_pot_tex, 0.0022)
@@ -301,11 +341,13 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 						return
 					if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 						cup_sprites[seat_idx].visible = true
+					set_seat_sweets_stage(seat_idx, "wagashi")
 					server_actor.perform_action("bow", 0.85, table_prop_anchors[seat_idx].global_position, bow_done)
 				var give_frame := func(f_idx: int) -> void:
 					if f_idx >= 3 and route_fsm.get_active_ticket() == ticket:
 						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 							cup_sprites[seat_idx].visible = true
+						set_seat_sweets_stage(seat_idx, "wagashi")
 				var pour_done := func() -> void:
 					_set_kettle_pouring(false, Vector3.ZERO)
 					if route_fsm.get_active_ticket() != ticket:
@@ -330,11 +372,13 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 					if route_fsm.get_active_ticket() == ticket:
 						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 							cup_sprites[seat_idx].visible = false
+						set_seat_sweets_stage(seat_idx, "none")
 						route_fsm.finish(ticket, &"clear")
 				var clear_frame_t := func(f_idx: int) -> void:
 					if f_idx >= 0 and route_fsm.get_active_ticket() == ticket:
 						if seat_idx < cup_sprites.size() and cup_sprites[seat_idx] != null:
 							cup_sprites[seat_idx].visible = false
+						set_seat_sweets_stage(seat_idx, "none")
 				server_actor.perform_action("clear", clear_duration_sec, table_prop_anchors[seat_idx].global_position, clear_done_t, clear_frame_t)
 			else:
 				server_actor.perform_action("happy", clear_duration_sec, table_prop_anchors[seat_idx].global_position, func() -> void:
@@ -406,6 +450,34 @@ func _set_kettle_pouring(pouring: bool, local_pos: Vector3) -> void:
 		pour_kettle_hinge.visible = false
 		if tea_stream_mesh != null:
 			tea_stream_mesh.visible = false
+
+
+func _set_brew_props_in_use(in_use: bool) -> void:
+	## Hides loose counter whisk & matcha bowl while Bear's brew animation holds them (zero duplication!).
+	if _brew_whisk_prop != null and is_instance_valid(_brew_whisk_prop):
+		_brew_whisk_prop.visible = not in_use
+	if _brew_matcha_prop != null and is_instance_valid(_brew_matcha_prop):
+		_brew_matcha_prop.visible = not in_use
+
+
+func set_seat_sweets_stage(seat_idx: int, stage: String) -> void:
+	## Paired wagashi & empty sweets plate on the EXACT same plate node (matched width & rim!).
+	if seat_idx < 0 or seat_idx >= sweets_sprites.size():
+		return
+	var sp: Sprite3D = sweets_sprites[seat_idx]
+	if sp == null or not is_instance_valid(sp):
+		return
+	if stage == "none":
+		sp.visible = false
+		return
+	var tex_id: String = "prop_tea_wagashi" if stage == "wagashi" else "prop_tea_sweets_plate"
+	var tex: Texture2D = ConceptPropsCatalog.get_texture(tex_id)
+	if tex != null:
+		sp.texture = tex
+		sp.hframes = 1
+		sp.vframes = 1
+		sp.pixel_size = 0.34 / maxf(float(tex.get_width()), 1.0)
+	sp.visible = true
 
 
 func _pay_completed_visit(visit_id: String) -> void:
@@ -538,6 +610,7 @@ func _build_pavilion_layout() -> void:
 	seat_points.clear()
 	table_prop_anchors.clear()
 	cup_sprites.clear()
+	sweets_sprites.clear()
 	serve_markers.clear()
 	seat_records.clear()
 
@@ -565,6 +638,11 @@ func _build_pavilion_layout() -> void:
 			cup_sp.visible = false
 			pavilion_root.add_child(cup_sp)
 		cup_sprites.append(cup_sp)
+		var sw_sp: Sprite3D = null
+		if concept_art:
+			sw_sp = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_wagashi", 0.34, pr_pos + Vector3(0.32, -0.02, 0.04), "TeaSweetsPlate_%d" % (i + 1))
+			sw_sp.visible = false
+		sweets_sprites.append(sw_sp)
 
 		var ip := InterestPoint3D.new()
 		ip.name = "TeaSeat_%d" % (i + 1)
@@ -612,6 +690,11 @@ func _build_concept_pavilion() -> void:
 	ConceptArt.card(pavilion_root, "village/tea_pavilion_posts_roof", 5.45, Vector3(0, 0, 0.65), Vector2(0.5, 0.88))
 	ConceptArt.card(pavilion_root, "building/shelves", 1.35, Vector3(-1.63, 0, -1.33))
 	ConceptArt.card(pavilion_root, "food/tea_tray", 0.48, Vector3(-1.32, 0.64, -0.75), Vector2(0.5, 0.65))
+	# C3 Tea brew-station props (whisk & matcha hide during Bear's brew animation so zero duplication!)
+	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_canister", 0.34, Vector3(-1.18, 0.66, -0.96), "TeaProp_Canister")
+	ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_scoop", 0.28, Vector3(-0.98, 0.66, -0.96), "TeaProp_Scoop")
+	_brew_whisk_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_whisk", 0.28, Vector3(-0.60, 0.66, -0.96), "TeaProp_Whisk")
+	_brew_matcha_prop = ConceptPropsCatalog.make_prop(pavilion_root, "prop_tea_matcha", 0.34, Vector3(-0.82, 0.66, -0.94), "TeaProp_Matcha")
 	# The supplied service table has a ramen bowl painted on top. Use only its wooden base.
 	for at in [Vector3(-0.8, 0, -1.0), Vector3(0.96, 0, 0.58)]:
 		var table := ConceptArt.card(pavilion_root, "ramen/service_table", 1.65, at)

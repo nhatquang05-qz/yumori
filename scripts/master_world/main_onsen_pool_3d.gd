@@ -36,7 +36,8 @@ var seat_markers: Array[Marker3D] = []
 var entry_point: InterestPoint3D = null
 var changing_point: InterestPoint3D = null
 var _reserved_seats: Dictionary = {}   # guest_id -> seat_idx
-var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple, collar, base_pos }
+var _occupied_seats: Dictionary = {}   # seat_idx -> { guest_id, animal, ripple, collar, base_pos, settled, step_mode, step_target, step_stride, step_pose_ready }
+var _exiting_bathers: Array[Dictionary] = [] # Fallback vertical+walk exit for controller-less demo bathers
 var _steam_particles: CPUParticles3D = null
 var _spout_ripples: Array[MeshInstance3D] = [] # Independent bamboo spout contact ripples (clipped inside shore!)
 var _elapsed: float = 0.0
@@ -85,9 +86,12 @@ func _process(delta: float) -> void:
 		if anim_animal != null and bool(info.get("settled", false)):
 			var bp: Vector3 = info.get("base_pos", anim_animal.global_position)
 			anim_animal.global_position.y = bp.y + sin(_elapsed * 1.65 + float(seat_idx) * 1.1) * 0.022
+		elif anim_animal != null and str(info.get("step_mode", "")) != "":
+			_tick_bather_entry_step(seat_idx, info, anim_animal, minf(delta, 0.05))
 	for stale_idx: int in stale_seats:
 		var stale_gid: String = str(_occupied_seats[stale_idx].get("guest_id", ""))
 		leave_bath(stale_gid, null)
+	_tick_exiting_bathers(minf(delta, 0.05))
 
 
 func get_active_seat_limit() -> int:
@@ -129,7 +133,7 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 	if seat_idx == -1 or seat_idx >= seat_markers.size():
 		return false
 
-	# Smoothly walk from pool steps into the warm soaking seat; switch to 'bath' + ripples once inside water!
+	# Step physically from pool edge to seat XZ (stride-coupled walk), then lower vertically into water!
 	var seat_pos: Vector3 = seat_markers[seat_idx].global_position
 	var entry_dict: Dictionary = {
 		"guest_id": guest_id,
@@ -138,6 +142,7 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 		"collar": null,
 		"base_pos": seat_pos,
 		"settled": false,
+		"step_mode": "",
 	}
 	_occupied_seats[seat_idx] = entry_dict
 	bath_entered.emit(guest_id, animal)
@@ -153,7 +158,6 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 		var settled_animal: HybridAnimal3D = obj as HybridAnimal3D
 		if settled_animal == null:
 			return
-		settled_animal.global_position = seat_pos
 		settled_animal.set_state("bath", true)
 		settled_animal.set_waterline_submersion(true, 0.29)
 		settled_animal.show_status_badge("water", 1.8)
@@ -171,27 +175,38 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 
 			entry_dict["ripple"] = ripple
 			entry_dict["collar"] = collar
+		entry_dict["base_pos"] = settled_animal.global_position
 		entry_dict["settled"] = true
 
-	if animal.global_position.distance_to(seat_pos) > 0.35 and is_inside_tree():
-		animal.set_state("walk")
-		var tw: Tween = create_tween()
-		entry_dict["tween"] = tw
-		tw.tween_property(animal, "global_position", seat_pos, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_callback(on_settled)
+	var ctrl: AnimalBehaviorController3D = _find_animal_controller(animal)
+	var seat_xz := Vector3(seat_pos.x, animal.global_position.y, seat_pos.z)
+	if ctrl != null and is_inside_tree():
+		var on_at_seat_xz := func() -> void:
+			if not _occupied_seats.has(seat_idx) or _occupied_seats[seat_idx].get("guest_id", "") != guest_id:
+				return
+			if not is_instance_valid(ctrl):
+				return
+			ctrl.command_vertical_transition(seat_pos.y, 2.4, on_settled)
+		ctrl.command_step_to_world_position(seat_xz, on_at_seat_xz, 1.15)
+	elif is_inside_tree():
+		var d_xz: float = Vector2(seat_pos.x - animal.global_position.x, seat_pos.z - animal.global_position.z).length()
+		entry_dict["step_mode"] = "walk_xz" if d_xz > 0.0005 else "lower_y"
+		entry_dict["step_target"] = seat_pos
+		entry_dict["step_stride"] = clampf(d_xz * 0.44, 0.06, 0.50)
+		entry_dict["step_pose_ready"] = false
+		entry_dict["on_settled"] = on_settled
+		if d_xz > 0.0005:
+			animal.begin_walk_step("walk", float(entry_dict["step_stride"]))
 	else:
 		on_settled.call()
 	return true
 
 
-func leave_bath(guest_id: String, animal: HybridAnimal3D) -> Vector3:
+func leave_bath(guest_id: String, animal: HybridAnimal3D, on_exited: Callable = Callable()) -> Vector3:
 	var seat_idx: int = int(_reserved_seats.get(guest_id, -1))
 	_reserved_seats.erase(guest_id)
 	if seat_idx != -1 and _occupied_seats.has(seat_idx):
 		var info: Dictionary = _occupied_seats[seat_idx]
-		var raw_tw: Variant = info.get("tween")
-		if raw_tw != null and is_instance_valid(raw_tw):
-			(raw_tw as Tween).kill()
 		var raw_ripple: Variant = info.get("ripple")
 		if raw_ripple != null and is_instance_valid(raw_ripple):
 			(raw_ripple as MeshInstance3D).queue_free()
@@ -205,9 +220,104 @@ func leave_bath(guest_id: String, animal: HybridAnimal3D) -> Vector3:
 	exit_pos.y = 0.0
 	if animal != null and is_instance_valid(animal):
 		animal.set_waterline_submersion(false)
-		animal.global_position = exit_pos
 		animal.show_status_badge("heart", 1.5)
+		var ctrl: AnimalBehaviorController3D = _find_animal_controller(animal)
+		if ctrl != null and is_inside_tree() and not animal.is_queued_for_deletion():
+			var on_risen := func() -> void:
+				if not is_instance_valid(ctrl) or not is_instance_valid(animal):
+					return
+				ctrl.command_step_to_world_position(exit_pos, on_exited, 0.90)
+			ctrl.command_vertical_transition(0.0, 1.55, on_risen)
+		elif is_inside_tree() and not animal.is_queued_for_deletion():
+			_exiting_bathers.append({
+				"animal": animal,
+				"mode": "raise_y",
+				"exit_pos": exit_pos,
+				"pose_ready": false,
+				"stride": 0.45,
+				"on_exited": on_exited,
+			})
+		elif on_exited.is_valid():
+			on_exited.call()
+	elif on_exited.is_valid():
+		on_exited.call()
 	return exit_pos
+
+
+func _find_animal_controller(animal: HybridAnimal3D) -> AnimalBehaviorController3D:
+	if animal == null:
+		return null
+	for ch: Node in animal.get_children():
+		if ch is AnimalBehaviorController3D:
+			return ch as AnimalBehaviorController3D
+	return null
+
+
+func _tick_bather_entry_step(seat_idx: int, info: Dictionary, animal: HybridAnimal3D, dt: float) -> void:
+	var mode: String = str(info.get("step_mode", ""))
+	var tgt: Vector3 = info.get("step_target", animal.global_position) as Vector3
+	if mode == "walk_xz":
+		if not bool(info.get("step_pose_ready", false)):
+			info["step_pose_ready"] = true
+			animal.begin_walk_step("walk", float(info.get("step_stride", 0.44)))
+			return
+		var curr: Vector3 = animal.global_position
+		var to_t := Vector3(tgt.x - curr.x, 0.0, tgt.z - curr.z)
+		var dist: float = to_t.length()
+		if dist > 0.0005:
+			var step_d: float = minf(1.85 * dt, dist)
+			var dir: Vector3 = to_t / dist
+			animal.global_position = Vector3(curr.x + dir.x * step_d, curr.y, curr.z + dir.z * step_d)
+			animal.advance_walk_stride(step_d, float(info.get("step_stride", 0.44)), "walk")
+		var rem: float = Vector2(tgt.x - animal.global_position.x, tgt.z - animal.global_position.z).length()
+		if rem <= 0.0005:
+			animal.plant_feet_idle("idle")
+			info["step_mode"] = "lower_y"
+	elif mode == "lower_y":
+		animal.global_position.y = move_toward(animal.global_position.y, tgt.y, 1.45 * dt)
+		if absf(animal.global_position.y - tgt.y) <= 0.0005:
+			info["step_mode"] = ""
+			var cb: Variant = info.get("on_settled", Callable())
+			if cb is Callable and (cb as Callable).is_valid():
+				(cb as Callable).call()
+
+
+func _tick_exiting_bathers(dt: float) -> void:
+	for i: int in range(_exiting_bathers.size() - 1, -1, -1):
+		var rec: Dictionary = _exiting_bathers[i]
+		var anim: HybridAnimal3D = rec.get("animal", null) as HybridAnimal3D
+		if anim == null or not is_instance_valid(anim):
+			_exiting_bathers.remove_at(i)
+			continue
+		var mode: String = str(rec.get("mode", ""))
+		var ex: Vector3 = rec.get("exit_pos", Vector3.ZERO) as Vector3
+		if mode == "raise_y":
+			anim.global_position.y = move_toward(anim.global_position.y, 0.0, 1.55 * dt)
+			if absf(anim.global_position.y) <= 0.0005:
+				var d_xz: float = Vector2(ex.x - anim.global_position.x, ex.z - anim.global_position.z).length()
+				rec["stride"] = clampf(d_xz * 0.44, 0.06, 0.50)
+				rec["mode"] = "walk_xz"
+				rec["pose_ready"] = false
+				if d_xz > 0.0005:
+					anim.begin_walk_step("walk", float(rec["stride"]))
+		elif mode == "walk_xz":
+			if not bool(rec.get("pose_ready", false)):
+				rec["pose_ready"] = true
+				return
+			var curr: Vector3 = anim.global_position
+			var to_e := Vector3(ex.x - curr.x, 0.0, ex.z - curr.z)
+			var dist: float = to_e.length()
+			if dist > 0.0005:
+				var step_d: float = minf(1.95 * dt, dist)
+				var dir: Vector3 = to_e / dist
+				anim.global_position = Vector3(curr.x + dir.x * step_d, 0.0, curr.z + dir.z * step_d)
+				anim.advance_walk_stride(step_d, float(rec["stride"]), "walk")
+			if Vector2(ex.x - anim.global_position.x, ex.z - anim.global_position.z).length() <= 0.0005:
+				anim.plant_feet_idle("idle")
+				var cb: Variant = rec.get("on_exited", Callable())
+				_exiting_bathers.remove_at(i)
+				if cb is Callable and (cb as Callable).is_valid():
+					(cb as Callable).call()
 
 
 func get_settled_bather_count() -> int:

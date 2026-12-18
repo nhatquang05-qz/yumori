@@ -176,6 +176,9 @@ func _build_layered_booth() -> void:
 		clerk.name = "Clerk"
 		var desk := ConceptArt.card(root, "building/reception_desk", booth_width * 0.64, Vector3(0, 0, 0.6))
 		desk.scale.y = 0.72
+		# C1 Reception desk static props (zero collision, cached ConceptArt textures)
+		ConceptPropsCatalog.make_prop(root, "prop_onsen_seal", 0.34, Vector3(-0.62, 0.86, 0.64))
+		ConceptPropsCatalog.make_prop(root, "prop_onsen_locker_key", 0.38, Vector3(0.66, 0.85, 0.64))
 		_counter_ticket = _make_counter_ticket_sprite()
 		root.add_child(_counter_ticket)
 		return
@@ -228,25 +231,20 @@ func _build_layered_booth() -> void:
 
 
 func _make_counter_ticket_sprite() -> Sprite3D:
-	## Cozy hand-painted warm gold ticket prop on the reception counter (empty resource_path -> pure A2!).
-	var img := Image.create(20, 13, false, Image.FORMAT_RGBA8)
-	var border_col := Color("6a4326")
-	var fill_col := Color("f8d166")
-	var inner_col := Color("fae394")
-	for y in range(13):
-		for x in range(20):
-			var on_edge: bool = (x == 0 or x == 19 or y == 0 or y == 12)
-			var on_inner: bool = (x >= 3 and x <= 16 and y >= 3 and y <= 9)
-			img.set_pixel(x, y, border_col if on_edge else (inner_col if on_inner else fill_col))
+	## Official C1 hand-painted onsen ticket prop (512x512 RGBA8, hframes=1, centered at grip for B1 handover).
 	var sp := Sprite3D.new()
 	sp.name = "CounterTicket"
-	sp.texture = ImageTexture.create_from_image(img)
-	sp.pixel_size = 0.014
+	sp.texture = ConceptPropsCatalog.get_texture("prop_onsen_ticket")
+	sp.hframes = 1
+	sp.vframes = 1
+	sp.centered = true
+	sp.pixel_size = 0.00072
 	sp.position = Vector3(0.18, 0.88, 0.64)
 	sp.rotation_degrees = Vector3(0.0, 0.0, -8.0)
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sp.alpha_scissor_threshold = 0.35
 	sp.shaded = false
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sp.visible = false
 	return sp
 

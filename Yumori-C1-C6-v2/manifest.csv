@@ -1,0 +1,37 @@
+phase,id,name,path,width,height,hframes,pivot_u,pivot_v,usage,sha256
+C1,prop_onsen_ticket,Vé tắm,assets/concept_a/props/prop_onsen_ticket.png,512,512,1,0.5,0.9375,Chỉ hiện giữa hai tay khi vé B1 và vé khách đều ẩn,038743babda3a19a41c333285fd829c34a79a0de9a36c8fd1f8f423e27bf979c
+C1,prop_onsen_seal,Dấu gỗ,assets/concept_a/props/prop_onsen_seal.png,512,512,1,0.5,0.9375,Đặt trên quầy lễ tân,3c2724485c8410b5a7196a1e26e70291e81d7d02cdec649c531612a06924fa67
+C1,prop_onsen_towel_basket,Giỏ khăn sạch,assets/concept_a/props/prop_onsen_towel_basket.png,512,512,1,0.5,0.9375,Đầu sạch cạnh khu tắm,740e3cf5b80a04c4f1c196e7fa6f85637d22bf68da5f346bc9758d9d0e8c0f2d
+C1,prop_onsen_soap,Xà phòng,assets/concept_a/props/prop_onsen_soap.png,512,512,1,0.5,0.9375,Trên kệ khô cạnh bồn,8a713efc80184de37a2bfcd80a8323a5cf1ad6bec54001f9491eda31388e8b10
+C1,prop_onsen_linen_bin,Giỏ khăn đã dùng,assets/concept_a/props/prop_onsen_linen_bin.png,512,512,1,0.5,0.9375,Cuối tuyến thu khăn,9cef5a40d86fc0f141531b4fb52a268836be2a844923c62cd7754256c331e80a
+C1,prop_onsen_locker_key,Chìa khóa tủ,assets/concept_a/props/prop_onsen_locker_key.png,512,512,1,0.5,0.9375,Trên quầy hoặc cạnh tủ,e0bedb893706ad3f607d2937c99ec7a2f213d6f8f3b545ddfd383294c778fc25
+C2,prop_ramen_half,Tô ăn dở,assets/concept_a/props/prop_ramen_half.png,512,512,1,0.5,0.9375,Sau khi khách bắt đầu ăn,b61a512417d3a37513eaf2ae7aef91f8b38e4d4d64428a55e02383c7a0d4e507
+C2,prop_ramen_empty,Tô rỗng,assets/concept_a/props/prop_ramen_empty.png,512,512,1,0.5,0.9375,Khi ăn xong trước clear F1,fafe92cd947196595046211a728838dce5ca6e01cb4a2675238e116c43ee434b
+C2,prop_ramen_chopsticks,Đũa trên gác,assets/concept_a/props/prop_ramen_chopsticks.png,512,512,1,0.5,0.9375,Trên bàn khi khách chưa cầm đũa,1e1bb1fe908f521c61a8419d3d572ca69266c343fbca938e680ec17614e8e58c
+C2,prop_ramen_clear_tray,Khay thu dọn,assets/concept_a/props/prop_ramen_clear_tray.png,512,512,1,0.5,0.9375,Khu trả bát sau khi thu đủ hai tô,d16d0b121940bfa7e881e04f75d4489872d3056b305002b32c43c71392ae0030
+C2,prop_ramen_spoon,Muỗng sứ,assets/concept_a/props/prop_ramen_spoon.png,512,512,1,0.5,0.9375,Bên tô khi chưa cầm muỗng,b24fa4fcf5990f624f4120802cfc149a08137c220e48e72a8099cfcf06025081
+C2,prop_ramen_condiments,Bộ gia vị,assets/concept_a/props/prop_ramen_condiments.png,512,512,1,0.5,0.9375,Góc bàn tránh tầm tay,54578ea92a53f3e385874bfe8d9f124f6cb157a071039d780ace51d84e297a4a
+C3,prop_tea_canister,Hộp trà,assets/concept_a/props/prop_tea_canister.png,512,512,1,0.5,0.9375,Kệ trà,ef68639be82738645fecae0e740fda0cd54ae6922e622f4e48fe8778b8ee0406
+C3,prop_tea_wagashi,Bánh wagashi,assets/concept_a/props/prop_tea_wagashi.png,512,512,1,0.5,0.9375,Khi có phục vụ bánh,d0bad308d9789150519c458c734e4b74c943066d22265bafe44ba9d7f340c792
+C3,prop_tea_whisk,Chổi chasen,assets/concept_a/props/prop_tea_whisk.png,512,512,1,0.5,0.9375,Kệ pha trà ngoài pha brew,ccd982cafcaac803d4722fbe15d6c27727d142ea9675a356c65b65493aa44505
+C3,prop_tea_matcha,Bát matcha,assets/concept_a/props/prop_tea_matcha.png,512,512,1,0.5,0.9375,Bàn pha sau brew,d50c5e93bbef46fd9cf156ece7d300327658cf90399e4298bc64e55673b2b067
+C3,prop_tea_scoop,Muỗng trà,assets/concept_a/props/prop_tea_scoop.png,512,512,1,0.5,0.9375,Kệ nguyên liệu,96db82c2da294618474b5338be7a41cc87bbd33f297335d8a11b0fdc14c8ec6a
+C3,prop_tea_sweets_plate,Đĩa bánh trống,assets/concept_a/props/prop_tea_sweets_plate.png,512,512,1,0.5,0.9375,Thay đĩa bánh khi dùng xong,4936f3d2938684e3369a9eeaf5566a937b02379f3801955fb2d8149aad3bc223
+C4,prop_spa_mat,Đệm massage,assets/concept_a/props/prop_spa_mat.png,512,512,1,0.5,0.9375,Dưới khách massage,3eb8e566ed4968ab5db5f061df89d3baacac8434f3c00848d0e9eb993ef86b04
+C4,prop_spa_oil,Dầu massage,assets/concept_a/props/prop_spa_oil.png,512,512,1,0.5,0.9375,Kệ spa,5231fc5e9a63f9ca43418d6bf42b73332744d58500a763f1d82f716303275fbb
+C4,prop_spa_bolster,Gối kê,assets/concept_a/props/prop_spa_bolster.png,512,512,1,0.5,0.9375,Kê đầu khi nằm,8f97fce758a11b39fe7e2f4d83362b38e5291e3cecd584c4e57c2a893ab63a91
+C4,prop_spa_futon,Nệm futon,assets/concept_a/props/prop_spa_futon.png,512,512,1,0.5,0.9375,Lớp dưới giường,90bccf77b4a81392392fc2fec87f667fcf2c5ddcf890890edde4048c9a6c8fab
+C4,prop_spa_quilt,Chăn đã trải,assets/concept_a/props/prop_spa_quilt.png,512,512,1,0.5,0.9375,Sau khi trải xong và không che mặt,c10d4612ded67481ca941425c13e619a7afd983997b6664743af53a2ce8e315d
+C4,prop_spa_pillow,Gối ngủ,assets/concept_a/props/prop_spa_pillow.png,512,512,1,0.5,0.9375,Sau khi đặt gối,cc2d304c9a3716c081a8282dc50ba146efbe8ea7ac32a91b83da514a59450ae7
+C5,prop_shop_box,Hộp quà,assets/concept_a/props/prop_shop_box.png,512,512,1,0.5,0.9375,Quầy gói trước wrap,175d7ab7ee808e246255a674a04bb56ccff64c1f7b6fa95b7addf6d736802e30
+C5,prop_shop_furoshiki,Quà gói vải,assets/concept_a/props/prop_shop_furoshiki.png,512,512,1,0.5,0.9375,Sau khi tanuki nhả quà,ee778a20018f3b49825a4fa229069d416e8e3369752cf5041de1567ec7dac460
+C5,prop_shop_bag,Túi quà,assets/concept_a/props/prop_shop_bag.png,512,512,1,0.5,0.9375,Trưng bày tại cửa hàng,dad279fa5020b264fa56e85f77cd5102c09c0d143df667ee303950ba65c83388
+C5,prop_shop_omamori,Bùa may mắn,assets/concept_a/props/prop_shop_omamori.png,512,512,1,0.5,0.9375,Sau khi rái cá nhả bùa,47c7eee2f6e0e8e3456e4e950c560d056cf752be2a52c5e5931e0a7c9d1ce0ce
+C5,prop_shop_ema,Thẻ ước nguyện,assets/concept_a/props/prop_shop_ema.png,512,512,1,0.5,0.9375,Treo cạnh đền,ac16bb11a7d4a64473b63a0a2cd454eb849a9274355f4973abcfcb2a4b143d3b
+C5,prop_shop_display,Kệ bùa,assets/concept_a/props/prop_shop_display.png,512,512,1,0.5,0.9375,Quầy bùa thay khay trà trang trí,ba3beb71120227654168d5e8963b91fb3d1ba4849f95e8f0847650dea892b67a
+C6,prop_mill_toolbox,Hộp đồ nghề,assets/concept_a/props/prop_mill_toolbox.png,512,512,1,0.5,0.9375,Bờ gần vị trí bảo trì,3685e6f93715604953b933c5daf8cda76ed7c0df3eaaf0ce96abc99b1bba50f8
+C6,prop_mill_paddle,Ván cánh guồng,assets/concept_a/props/prop_mill_paddle.png,512,512,1,0.5,0.9375,Vật tư dự phòng trên bờ,34060560d717b0cfaaa9b9065d6307067d374b39d87fef904e1b9ac27fe08d12
+C6,prop_mill_oiler,Bình dầu,assets/concept_a/props/prop_mill_oiler.png,512,512,1,0.5,0.9375,Ẩn khi thợ cầm bình,f3ea0e91bc0f5f440fc360f741862d50f209ef0bb0f2862789e12af9cb719ac6
+C6,prop_mill_grain,Bao ngũ cốc,assets/concept_a/props/prop_mill_grain.png,512,512,1,0.5,0.9375,Kho khô cạnh cối,118cf72ea537f86b3688dd39d0176e263817c97ea3d09c2c46a6346d5c917683
+C6,prop_mill_mallet,Búa gỗ,assets/concept_a/props/prop_mill_mallet.png,512,512,1,0.5,0.9375,Ẩn khi thợ cầm búa,5fa455e1f9447a7d3fa26a515c340705c42ac97c98d61a161950bbf9ced33dbe
+C6,prop_mill_pegs,Chốt gỗ,assets/concept_a/props/prop_mill_pegs.png,512,512,1,0.5,0.9375,Cạnh hộp dụng cụ,47bdce95932ecdb6af07698e6dd57b6893baa9d1c46f9d8ac427c2894541aee8

@@ -41,6 +41,11 @@ var _one_shot_token: int = 0
 var _one_shot_done_cb: Callable = Callable()
 var _one_shot_frame_cb: Callable = Callable()
 var _one_shot_anim: StringName = &""
+var _walk_stride_driven: bool = false
+var _walk_stride_accum: float = 0.0
+var _walk_stride_length: float = 0.52
+var _walk_stride_anim: String = "walk"
+var _walk_frame_advances: int = 0
 
 static var _shared_shadow_material: StandardMaterial3D = null
 
@@ -210,6 +215,7 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 		return true
 
 	current_state = normalized
+	_walk_stride_driven = false
 	var tex: Texture2D = sprite_3d.sprite_frames.get_frame_texture(anim_name, 0)
 	sprite_3d.centered = false
 	if tex != null:
@@ -233,6 +239,87 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 		_sync_waterline_frame_texture()
 	state_changed.emit(species_id, current_state)
 	return true
+
+
+func begin_walk_step(anim_name: String = "walk", stride_length_m: float = 0.52) -> bool:
+	## Enters genuine stride-coupled walking pose BEFORE any horizontal displacement.
+	## Leg phase advances strictly from real distance moved via advance_walk_stride().
+	if sprite_3d == null or sprite_3d.sprite_frames == null:
+		return false
+	var target_anim: String = anim_name.to_lower()
+	if not sprite_3d.sprite_frames.has_animation(StringName(target_anim)):
+		target_anim = "walk"
+	if not sprite_3d.sprite_frames.has_animation(StringName(target_anim)):
+		return false
+	var already_active: bool = _walk_stride_driven and current_state == target_anim and sprite_3d.animation == StringName(target_anim)
+	_walk_stride_length = clampf(stride_length_m, 0.04, 1.2)
+	_walk_stride_anim = target_anim
+	if not already_active:
+		var prev_state: String = current_state
+		current_state = target_anim
+		var anim_sn := StringName(target_anim)
+		var tex: Texture2D = sprite_3d.sprite_frames.get_frame_texture(anim_sn, 0)
+		sprite_3d.centered = false
+		if tex != null:
+			var margin: float = float(_foot_margins.get(target_anim, 0.0))
+			sprite_3d.offset = Vector2(-tex.get_width() * 0.5, -margin)
+		sprite_3d.animation = anim_sn
+		sprite_3d.stop()
+		sprite_3d.speed_scale = 0.0
+		# Start on clear foot-lift frame (F1) when stepping off from planted stance so even short steps visibly lift->step->plant.
+		var fc: int = maxi(1, sprite_3d.sprite_frames.get_frame_count(anim_sn))
+		var start_f: int = 1 if fc >= 2 else 0
+		sprite_3d.frame = start_f
+		sprite_3d.frame_progress = 0.0
+		_walk_stride_accum = float(start_f) * (_walk_stride_length / float(fc))
+		_walk_stride_driven = true
+		if prev_state != current_state:
+			state_changed.emit(species_id, current_state)
+	return true
+
+
+func advance_walk_stride(distance_moved: float, stride_length_m: float = -1.0, anim_name: String = "") -> void:
+	## Synchronizes leg animation frames directly to actual horizontal world distance traveled.
+	if sprite_3d == null or sprite_3d.sprite_frames == null:
+		return
+	var target_anim: String = _walk_stride_anim if anim_name.is_empty() else anim_name.to_lower()
+	if not _walk_stride_driven or current_state != target_anim:
+		if not begin_walk_step(target_anim, stride_length_m if stride_length_m > 0.0 else _walk_stride_length):
+			return
+	if stride_length_m > 0.0:
+		_walk_stride_length = clampf(stride_length_m, 0.04, 1.2)
+	if distance_moved <= 0.0:
+		return
+	var anim_sn := StringName(_walk_stride_anim)
+	var fc: int = maxi(1, sprite_3d.sprite_frames.get_frame_count(anim_sn))
+	var step_per_frame: float = maxf(_walk_stride_length / float(fc), 0.01)
+	var prev_f: int = sprite_3d.frame
+	_walk_stride_accum += distance_moved
+	var next_f: int = int(floor(_walk_stride_accum / step_per_frame)) % fc
+	sprite_3d.stop()
+	sprite_3d.speed_scale = 0.0
+	sprite_3d.frame = next_f
+	sprite_3d.frame_progress = 0.0
+	if next_f != prev_f:
+		_walk_frame_advances += 1
+
+
+func plant_feet_idle(anim_name: String = "idle") -> void:
+	## Plants feet cleanly at rest (stops stride walk with zero sliding in place).
+	_walk_stride_driven = false
+	_walk_stride_accum = 0.0
+	if sprite_3d != null:
+		sprite_3d.speed_scale = 1.0
+	if not set_state(anim_name, false):
+		set_state("idle", false)
+
+
+func is_walk_stride_active() -> bool:
+	return _walk_stride_driven
+
+
+func get_walk_frame_advances() -> int:
+	return _walk_frame_advances
 
 
 func set_waterline_submersion(enabled: bool, _clip_bottom_ratio: float = 0.28) -> void:

@@ -86,6 +86,19 @@ const NINE_PATCH_MARGINS: Dictionary = {
 	"plank": [70, 42, 70, 42],
 }
 
+## Centralized press-and-hold continuous upgrade timing (configurable constants)
+const HOLD_INITIAL_DELAY_SEC: float = 0.35
+const HOLD_REPEAT_START_SEC: float = 0.14
+const HOLD_REPEAT_MIN_SEC: float = 0.08
+const HOLD_RAMP_STEPS: int = 8
+const HOLD_DRAG_CANCEL_PX: float = 14.0
+const REPEATABLE_UPGRADE_ACTIONS: PackedStringArray = [
+	"quick_upgrade",
+	"building_upgrade",
+	"building_upgrade_bulk",
+	"staff_upgrade",
+]
+
 var page: int = -1
 var build_subtab: int = 0 # 0 = Công trình (4.2), 1 = Trang trí (4.3)
 var upgrade_mode: String = "x1" # "x1", "x10", "x100", "MAX"
@@ -117,6 +130,27 @@ var _toast_timer: SceneTreeTimer = null
 var _tex_cache: Dictionary = {}
 var _base_style_cache: Dictionary = {}
 
+## Persistent HUD-level Press-and-Hold Continuous Upgrade Controller (survives render() redraws!)
+var _hold_targets: Array[Dictionary] = []
+var _hold_active: bool = false
+var _hold_pointer_kind: String = "" # "mouse" | "touch"
+var _hold_pointer_id: int = -1
+var _hold_touch_ids: Dictionary = {}
+var _hold_action: String = ""
+var _hold_id: String = ""
+var _hold_mode: String = ""
+var _hold_in_scroll: bool = false
+var _hold_press_pos: Vector2 = Vector2.ZERO
+var _hold_curr_pos: Vector2 = Vector2.ZERO
+var _hold_last_valid_rect: Rect2 = Rect2()
+var _hold_layout_pending_frame: int = -1
+var _hold_scroll_start_v: int = 0
+var _hold_elapsed: float = 0.0
+var _hold_next_fire_at: float = 0.0
+var _hold_repeat_count: int = 0
+var _hold_suppress_until_frame: int = -1
+var _hold_silent_dispatch: bool = false
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -128,6 +162,7 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(fit)
 	fit()
+	set_process(false)
 
 	if not demo:
 		call_deferred("_auto_bind_and_refresh")
@@ -136,11 +171,282 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		cancel_hold_upgrade(true)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		cancel_hold_upgrade(true)
 		if not selected_building_id.is_empty():
 			close_facility_card()
 		elif page >= 0:
 			show_page(-1)
+
+
+func get_hold_timing_config() -> Dictionary:
+	return {
+		"initial_delay_sec": HOLD_INITIAL_DELAY_SEC,
+		"repeat_start_sec": HOLD_REPEAT_START_SEC,
+		"repeat_min_sec": HOLD_REPEAT_MIN_SEC,
+		"ramp_steps": HOLD_RAMP_STEPS,
+		"drag_cancel_px": HOLD_DRAG_CANCEL_PX,
+	}
+
+
+func is_hold_upgrade_active() -> bool:
+	return _hold_active
+
+
+func get_hold_repeat_count() -> int:
+	return _hold_repeat_count
+
+
+func cancel_hold_upgrade(suppress_click: bool = false) -> void:
+	var was_repeated: bool = _hold_repeat_count > 0
+	_hold_active = false
+	_hold_pointer_kind = ""
+	_hold_pointer_id = -1
+	_hold_action = ""
+	_hold_id = ""
+	_hold_mode = ""
+	_hold_in_scroll = false
+	_hold_elapsed = 0.0
+	_hold_next_fire_at = 0.0
+	if suppress_click or was_repeated:
+		_hold_suppress_until_frame = Engine.get_process_frames() + 1
+	set_process(false)
+
+
+func _register_hold_upgrade_button(
+	btn: Button,
+	action: String,
+	id: String,
+	mode_key: String,
+	extra: Variant,
+	in_scroll: bool
+) -> void:
+	if btn == null or not (action in REPEATABLE_UPGRADE_ACTIONS):
+		return
+	_hold_targets.append({
+		"btn": btn,
+		"action": action,
+		"id": id,
+		"mode": mode_key,
+		"extra": extra,
+		"in_scroll": in_scroll,
+	})
+
+
+func _on_upgrade_button_pressed(action: String, id: String, extra: Variant = null) -> void:
+	if Engine.get_process_frames() <= _hold_suppress_until_frame:
+		_hold_suppress_until_frame = -1
+		return
+	if _hold_active and _hold_repeat_count > 0:
+		return
+	cancel_hold_upgrade(false)
+	dispatch_action(action, id, extra)
+
+
+func _is_pos_inside_button(btn: Button, screen_pos: Vector2) -> bool:
+	if btn == null or not is_instance_valid(btn) or not btn.is_visible_in_tree():
+		return false
+	# Right after render() destroys & recreates container children, Container._sort_children() is deferred
+	# until the next frame (new buttons momentarily sit at local (0,0) with min_size!). Use last laid-out rect until sorted!
+	if Engine.get_process_frames() <= _hold_layout_pending_frame:
+		if _hold_last_valid_rect.size.x > 1.0 and _hold_last_valid_rect.size.y > 1.0:
+			return _hold_last_valid_rect.has_point(screen_pos)
+	var r: Rect2 = btn.get_global_rect()
+	if r.size.x > 1.0 and r.size.y > 1.0:
+		_hold_last_valid_rect = r
+		return r.has_point(screen_pos)
+	if _hold_last_valid_rect.size.x > 1.0 and _hold_last_valid_rect.size.y > 1.0:
+		return _hold_last_valid_rect.has_point(screen_pos)
+	return false
+
+
+func _find_hold_target_at(screen_pos: Vector2) -> Dictionary:
+	for i: int in range(_hold_targets.size() - 1, -1, -1):
+		var t: Dictionary = _hold_targets[i]
+		var b: Button = t.get("btn", null) as Button
+		if b != null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
+			if b.get_global_rect().has_point(screen_pos):
+				return t
+	return {}
+
+
+func _find_live_hold_target(action: String, id: String, mode_key: String) -> Dictionary:
+	for t: Dictionary in _hold_targets:
+		if str(t.get("action", "")) == action and str(t.get("id", "")) == id and str(t.get("mode", "")) == mode_key:
+			var b: Button = t.get("btn", null) as Button
+			if b != null and is_instance_valid(b) and b.is_visible_in_tree():
+				return t
+	return {}
+
+
+func _begin_hold_from_target(t: Dictionary, pointer_kind: String, pointer_id: int, pos: Vector2) -> void:
+	_hold_active = true
+	_hold_pointer_kind = pointer_kind
+	_hold_pointer_id = pointer_id
+	_hold_action = str(t.get("action", ""))
+	_hold_id = str(t.get("id", ""))
+	_hold_mode = str(t.get("mode", ""))
+	_hold_in_scroll = bool(t.get("in_scroll", false))
+	_hold_press_pos = pos
+	_hold_curr_pos = pos
+	var init_btn: Button = t.get("btn", null) as Button
+	_hold_last_valid_rect = init_btn.get_global_rect() if (init_btn != null and is_instance_valid(init_btn)) else Rect2()
+	_hold_scroll_start_v = _active_scroll.scroll_vertical if (_active_scroll != null and is_instance_valid(_active_scroll)) else 0
+	_hold_elapsed = 0.0
+	_hold_next_fire_at = HOLD_INITIAL_DELAY_SEC
+	_hold_repeat_count = 0
+	_hold_suppress_until_frame = -1
+	set_process(true)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or canvas == null or not canvas.is_visible_in_tree():
+		if _hold_active:
+			cancel_hold_upgrade(true)
+		return
+	if event is InputEventScreenTouch:
+		var te := event as InputEventScreenTouch
+		if te.canceled:
+			_hold_touch_ids.erase(te.index)
+			if _hold_active:
+				cancel_hold_upgrade(true)
+			return
+		if te.pressed:
+			_hold_touch_ids[te.index] = te.position
+			if _hold_touch_ids.size() > 1:
+				# Multi-finger touch immediately cancels hold (no accidental repeat during pinch/gesture!)
+				cancel_hold_upgrade(true)
+				return
+			var hit_t: Dictionary = _find_hold_target_at(te.position)
+			if not hit_t.is_empty():
+				_begin_hold_from_target(hit_t, "touch", te.index, te.position)
+		else:
+			_hold_touch_ids.erase(te.index)
+			if _hold_active and _hold_pointer_kind == "touch" and _hold_pointer_id == te.index:
+				cancel_hold_upgrade(_hold_repeat_count > 0)
+	elif event is InputEventScreenDrag:
+		var de := event as InputEventScreenDrag
+		if _hold_touch_ids.has(de.index):
+			_hold_touch_ids[de.index] = de.position
+		if _hold_active and _hold_pointer_kind == "touch" and _hold_pointer_id == de.index:
+			_handle_hold_pointer_move(de.position)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		# Ignore emulated mouse events when real touch is active so tap/hold never double-fires!
+		if not _hold_touch_ids.is_empty() or mb.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var hit_m: Dictionary = _find_hold_target_at(mb.position)
+				if not hit_m.is_empty():
+					_begin_hold_from_target(hit_m, "mouse", -1, mb.position)
+			else:
+				if _hold_active and _hold_pointer_kind == "mouse":
+					cancel_hold_upgrade(_hold_repeat_count > 0)
+		elif _hold_active and mb.pressed:
+			# Any secondary mouse button / wheel scroll cancels active hold immediately
+			cancel_hold_upgrade(true)
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if not _hold_touch_ids.is_empty() or mm.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if _hold_active and _hold_pointer_kind == "mouse":
+			_handle_hold_pointer_move(mm.position)
+
+
+func _handle_hold_pointer_move(pos: Vector2) -> void:
+	_hold_curr_pos = pos
+	if _hold_in_scroll:
+		var moved_px: float = _hold_curr_pos.distance_to(_hold_press_pos)
+		var cur_scroll: int = _active_scroll.scroll_vertical if (_active_scroll != null and is_instance_valid(_active_scroll)) else _hold_scroll_start_v
+		if moved_px > HOLD_DRAG_CANCEL_PX or absi(cur_scroll - _hold_scroll_start_v) >= 2:
+			cancel_hold_upgrade(true)
+			return
+	var live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
+	if live.is_empty() or not _is_pos_inside_button(live.get("btn", null) as Button, _hold_curr_pos):
+		cancel_hold_upgrade(true)
+
+
+func _process(delta: float) -> void:
+	if not _hold_active:
+		set_process(false)
+		return
+	if get_tree() == null or get_tree().paused or not visible or canvas == null or not canvas.is_visible_in_tree():
+		cancel_hold_upgrade(true)
+		return
+	if _hold_in_scroll and _active_scroll != null and is_instance_valid(_active_scroll):
+		if absi(_active_scroll.scroll_vertical - _hold_scroll_start_v) >= 2:
+			cancel_hold_upgrade(true)
+			return
+
+	var live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
+	if live.is_empty():
+		cancel_hold_upgrade(true)
+		return
+	var btn: Button = live.get("btn", null) as Button
+	if btn == null or btn.disabled or not _is_pos_inside_button(btn, _hold_curr_pos):
+		cancel_hold_upgrade(true)
+		return
+
+	# Clamped delta guarantees NO catch-up burst after FPS drops (strictly at most 1 transaction per frame!)
+	var dt: float = minf(delta, 0.05)
+	_hold_elapsed += dt
+	if _hold_elapsed < _hold_next_fire_at:
+		return
+
+	var ramp_t: float = clampf(float(_hold_repeat_count) / float(HOLD_RAMP_STEPS), 0.0, 1.0)
+	var next_interval: float = lerpf(HOLD_REPEAT_START_SEC, HOLD_REPEAT_MIN_SEC, ramp_t)
+	_hold_next_fire_at = _hold_elapsed + next_interval
+
+	var root: Node = _bound_root if _bound_root != null else get_tree().root
+	var ok: bool = false
+	_hold_silent_dispatch = true
+	match _hold_action:
+		"quick_upgrade":
+			var bm: Node = root.get_node_or_null("BuildingManager") if root != null else null
+			if bm == null or not bm.has_method("get_quick_upgrade_quote"):
+				_hold_silent_dispatch = false
+				cancel_hold_upgrade(true)
+				return
+			var fresh_q: Dictionary = bm.call("get_quick_upgrade_quote") as Dictionary
+			var q_bid: String = str(fresh_q.get("building_id", ""))
+			var q_cnt: int = int(fresh_q.get("count", 0))
+			var q_tier: String = str(fresh_q.get("tier_label", "x%d" % q_cnt))
+			if q_bid != _hold_id or q_tier != _hold_mode or q_cnt <= 0 or not bool(fresh_q.get("can_afford", false)):
+				# Target building or tier changed or no longer affordable -> STOP immediately!
+				_hold_silent_dispatch = false
+				cancel_hold_upgrade(true)
+				return
+			ok = dispatch_action("quick_upgrade", _hold_id, {
+				"count": q_cnt,
+				"quote_signature": str(fresh_q.get("quote_signature", "")),
+			})
+		"building_upgrade_bulk":
+			ok = dispatch_action("building_upgrade_bulk", _hold_id, _hold_mode)
+		"building_upgrade":
+			ok = dispatch_action("building_upgrade", _hold_id)
+		"staff_upgrade":
+			ok = dispatch_action("staff_upgrade", _hold_id)
+	_hold_silent_dispatch = false
+
+	if not ok:
+		cancel_hold_upgrade(true)
+		return
+
+	_hold_repeat_count += 1
+	_hold_suppress_until_frame = Engine.get_process_frames() + 1
+	if root != null and not demo and _hold_action != "quick_upgrade":
+		refresh(root)
+	# Verify after redraw that the EXACT same logical target is still active & affordable (stops instantly on Quick Upgrade target switch!)
+	var after_live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
+	if after_live.is_empty():
+		cancel_hold_upgrade(true)
+		return
+	var after_btn: Button = after_live.get("btn", null) as Button
+	if after_btn == null or after_btn.disabled or not _is_pos_inside_button(after_btn, _hold_curr_pos):
+		cancel_hold_upgrade(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -164,6 +470,7 @@ func is_popup_open() -> bool:
 func open_facility_card(building_id: String) -> void:
 	if building_id.is_empty():
 		return
+	cancel_hold_upgrade(true)
 	page = -1
 	selected_building_id = building_id
 	_toast_text = ""
@@ -176,6 +483,7 @@ func open_facility_card(building_id: String) -> void:
 func close_facility_card() -> void:
 	if selected_building_id.is_empty():
 		return
+	cancel_hold_upgrade(true)
 	selected_building_id = ""
 	_toast_text = ""
 	render(false)
@@ -185,6 +493,7 @@ func set_upgrade_mode(mode: String) -> void:
 	var clean: String = mode if mode in ["x1", "x10", "x100", "MAX"] else "x1"
 	if upgrade_mode == clean:
 		return
+	cancel_hold_upgrade(true)
 	upgrade_mode = clean
 	if not demo and _bound_root != null:
 		refresh(_bound_root)
@@ -314,6 +623,7 @@ func refresh(root: Node) -> void:
 
 
 func show_page(n: int) -> void:
+	cancel_hold_upgrade(true)
 	var p_prev: int = page
 	_save_current_scroll()
 	var opening_new: bool = (n >= 0 and page != n)
@@ -357,7 +667,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 	_action_in_flight = true
 	requested.emit(action, id)
 	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
-	if am_act != null and am_act.has_method("play_ui_sfx"):
+	if not _hold_silent_dispatch and am_act != null and am_act.has_method("play_ui_sfx"):
 		am_act.call("play_ui_sfx", "ui_click")
 
 	var ok: bool = false
@@ -507,7 +817,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 					ok = true
 					show_page(-1)
 
-	if not msg.is_empty():
+	if not msg.is_empty() and not _hold_silent_dispatch:
 		_show_toast(msg, ok)
 
 	action_feedback.emit(action, id, ok, msg)
@@ -783,6 +1093,8 @@ func render(animate_open: bool = false) -> void:
 		return
 	_save_current_scroll()
 	_active_scroll = null
+	_hold_targets.clear()
+	_hold_layout_pending_frame = Engine.get_process_frames()
 
 	for c: Node in canvas.get_children():
 		canvas.remove_child(c)
@@ -974,10 +1286,12 @@ func render(animate_open: bool = false) -> void:
 
 
 func _toggle_quick() -> void:
+	cancel_hold_upgrade(true)
 	quick_folded = not quick_folded
 	render()
 
 func _cycle_quick() -> void:
+	cancel_hold_upgrade(true)
 	var manager := get_node_or_null("/root/BuildingManager")
 	if manager == null:
 		return
@@ -1057,7 +1371,7 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 	var upg_btn: Button = _make_styled_button(
 		btn_text,
 		"green",
-		dispatch_action.bind("quick_upgrade", bid, payload),
+		_on_upgrade_button_pressed.bind("quick_upgrade", bid, payload),
 		can_afford,
 		cost_fs,
 		Vector2(162, 72),
@@ -1066,6 +1380,7 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 	upg_btn.name = "QuickUpgradeButton"
 	upg_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(upg_btn)
+	_register_hold_upgrade_button(upg_btn, "quick_upgrade", bid, tier_lbl, payload, false)
 
 
 func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> Control:
@@ -1268,9 +1583,13 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			btn_extra = upgrade_mode
 			btn_enabled = bool(prev.get("can_afford", false)) and cnt > 0
 
-		var act_btn: Button = _make_styled_button(btn_label, btn_skin, dispatch_action.bind(btn_action, bid, btn_extra), btn_enabled, 15, Vector2(154, 76), false)
+		var btn_cb: Callable = _on_upgrade_button_pressed.bind(btn_action, bid, btn_extra) if (btn_action in REPEATABLE_UPGRADE_ACTIONS) else dispatch_action.bind(btn_action, bid, btn_extra)
+		var act_btn: Button = _make_styled_button(btn_label, btn_skin, btn_cb, btn_enabled, 15, Vector2(154, 76), false)
+		act_btn.name = "BuildingActionBtn_" + bid
 		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(act_btn)
+		if btn_action in REPEATABLE_UPGRADE_ACTIONS:
+			_register_hold_upgrade_button(act_btn, btn_action, bid, str(btn_extra), btn_extra, true)
 
 	_restore_scroll(sc)
 
@@ -1366,13 +1685,17 @@ func _render_facility_card(p: Control) -> void:
 		var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
 		var next_ips: String = str(prev.get("next_ips_str", ips_s))
 		var btn_txt: String = "Nâng +%d cấp (%s xu)  →  +%s" % [cnt, cost_s, next_ips] if cnt > 0 else "Chưa đủ xu (%s)" % cost_s
-		vb.add_child(_make_styled_button(btn_txt, "green", dispatch_action.bind("building_upgrade_bulk", bid, upgrade_mode), bool(prev.get("can_afford", false)) and cnt > 0, 18, Vector2(0, 68)))
+		var card_up_btn: Button = _make_styled_button(btn_txt, "green", _on_upgrade_button_pressed.bind("building_upgrade_bulk", bid, upgrade_mode), bool(prev.get("can_afford", false)) and cnt > 0, 18, Vector2(0, 68))
+		card_up_btn.name = "FacilityCardUpgradeButton"
+		vb.add_child(card_up_btn)
+		_register_hold_upgrade_button(card_up_btn, "building_upgrade_bulk", bid, upgrade_mode, upgrade_mode, false)
 
 	if not _toast_text.is_empty():
 		vb.add_child(_make_flow_label(_toast_text, 15, HORIZONTAL_ALIGNMENT_CENTER, "386c2a" if _toast_ok else "a03a28", false))
 
 
 func _set_build_subtab(idx: int) -> void:
+	cancel_hold_upgrade(true)
 	build_subtab = clampi(idx, 0, 1)
 	if build_subtab == 1 and _bound_root != null:
 		var tut: Node = _bound_root.get_node_or_null("TutorialManager")
@@ -1475,9 +1798,11 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		var upg_cost: int = int(s.get("upgrade_cost", 0))
 		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
 		var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
-		var sb: Button = _make_styled_button(b_txt, "green", dispatch_action.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+		var sb: Button = _make_styled_button(b_txt, "green", _on_upgrade_button_pressed.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+		sb.name = "StaffUpgradeBtn_" + sid
 		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sb)
+		_register_hold_upgrade_button(sb, "staff_upgrade", sid, "x1", null, true)
 
 	_restore_scroll(sc)
 

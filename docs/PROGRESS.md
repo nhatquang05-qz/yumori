@@ -477,6 +477,38 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Desktop GPU Visual QA (OpenGL 3.3.0 Compatibility, `720×1280` & `720×1600`):** Real F5 boot (`180` frames) and `test_b2_b6_staff.gd` GPU captures (`38` PNGs each at `%TEMP%\yumori_b2_b6\gpu1280` and `gpu1600`) passed with `EXIT = 0, 0 B stderr`; visually inspected and refined Ryokan stairs clearance, `massage_house_2` roof clearance, and Watermill dry-bank placement.
 - **Remaining Limitations:** Physical Android device QA not yet executed; Phase B7, C1–C6, and D remain unstarted.
 
+## Phases C1–C6 Props Integration & Core Fixes (Locomotion, Hold-to-Upgrade, Private Tub Centering) — Completed (2026-12-18)
+
+### 1. Fix 1 — Genuine Step-Based Locomotion (`hybrid_animal_3d.gd`, `animal_behavior_controller_3d.gd`, `staff_actor_3d.gd`, `facility_staff_actor_3d.gd`, `main_onsen_pool_3d.gd`, `walkable_ramen_kitchen_3d.gd`, `walkable_tea_pavilion_3d.gd`, `concept_slice.gd`)
+- Removed all CSS-like position tweens (`_tween_guest_position`, `_guest_bath_tweens`, `FacilityStaffActor3D._pos_tween`, `MainOnsenPool3D` `0.38s` tween), arrival snaps, and `exit_pos` teleports across both primary and secondary facilities.
+- Enforced a single locomotion owner per actor with delta-speed-limited steps and stride-coupled walk frame advancement (`begin_walk_step` / `advance_walk_stride` / `plant_feet_idle`), entering walk pose before horizontal displacement and never snapping the final residual distance.
+- Replaced horizontal bath entry/exit gliding with step-to-entry + vertical-only lower/raise + step-out; kept stationary staff roles without walk sheets (`rabbit_spa`, `bear_spa`, `rabbit_inn`, `tanuki_shop`, `otter_shrine`, `otter_mill`, `bath_attendant`) strictly planted on their feet with no guest-sprite substitution (missing walk sheet specs documented in `docs/c/C1_C6_AND_FIXES_QA_REPORT.md`).
+
+### 2. Fix 2 — Press-and-Hold Continuous Upgrade Controller (`yumori_ui/hud.gd`, `tests/test_hold_upgrade_ui.gd`)
+- Added a centralized HUD-level press-and-hold controller (`350 ms` initial delay, `140 ms → 80 ms` smooth ramp over 8 steps) wired strictly to `QuickUpgradeButton`, `BuildingActionBtn_*` (`building_upgrade_bulk` only), `FacilityCardUpgradeButton`, and `StaffUpgradeBtn_*`.
+- Preserved exact `+1` single tap, zero post-release extra click, drag-to-scroll cancel (`> 14 px`), multi-touch / emulated mouse / focus-loss / pause / page-switch / target-switch / lag-spike burst guards, suppressed repeat SFX/toast spam, and survived `render()` container redraws without breaking hold continuity.
+- Never repeats on batch toggles (`x1/x10/x100/x1000/MAX`), unlock/build actions, reward claims, tabs, close, or fold controls; zero economy/price/save changes (`diff_ratio = 0.000000`).
+
+### 3. Fix 3 — Private Bamboo Tub Visible-Water Centering (`private_tub_water_geometry.gd`, `private_tub_water_debug_overlay.gd`, `concept_slice.gd`)
+- Replaced the legacy hardcoded `+ Vector3(0, 0.24, -0.10)` offset with a shared ellipse/rim geometry helper matching `shaders/master_world/concept_tub_water.gdshader` bit-for-bit.
+- Computes the exact empty-tub visible water centroid (`opening ∩ water − projected front cedar rim`) under live `Camera3D` projection (cached, zero GPU readback) and aligns each species' measured 4-frame bath waterline anchor to that centroid with per-frame pose drift compensation (`main_onsen` untouched).
+- Verified **960 / 960** combinations (`20` species × `3` tubs × `4` frames × `720×1280` & `720×1600` × gameplay & overview zoom): `max_dx = 0.000%`, `max_dy = 0.003%` (requirement `≤ 5%`). Added toggleable `F8` debug overlay (`PrivateTubWaterDebugOverlay`).
+
+### 4. Integration C1–C6 — 36 Static Hand-Painted Props (`assets/concept_a/props/`, `scripts/a2/concept_props_catalog.gd`, `docs/c/COVERAGE.csv`, `docs/c/C1_C6_AND_FIXES_QA_REPORT.md`)
+- Verified SHA-256 of all **36 / 36** PNGs (`512×512` RGBA8, `hframes = 1`, pivot `(256, 480)`) from `Yumori-C1-C6-v2/manifest.csv` (`0` conflicts) and imported cleanly into `res://assets/concept_a/props/`.
+- Integrated all 6 sets with visual-only nodes (no collision from sprite bounds), zero prop duplication, and strict handover/clear/cancel/load cleanup:
+  - **C1 (Onsen & Reception):** `prop_onsen_ticket` replacing procedural ticket rect (preserving B1 single-ticket timing), counter `prop_onsen_seal` + `prop_onsen_locker_key`, and bathhouse/onsen/private-tub props (`bucket`, `ladle`, `towel_fold`, `soap`, `yuzu_basket`, `milk_bottle`, `mirror_comb`, `slippers`).
+  - **C2 (Ramen):** `prop_ramen_half` / `prop_ramen_empty` (uniform `0.44m` width, no double bowl), `prop_ramen_clear_tray`, `prop_ramen_condiments`, `prop_ramen_chopsticks`, `prop_ramen_spoon` across `food_stall` & `food_stall_2`.
+  - **C3 (Tea House):** `prop_tea_canister`, `prop_tea_scoop`, `prop_tea_whisk` & `prop_tea_matcha` (hidden during `brew`), and paired `prop_tea_wagashi` / `prop_tea_sweets_plate` across `tea_house` & `tea_house_2`.
+  - **C4 (Massage & Ryokan):** `prop_spa_mat`, `prop_spa_bolster`, `prop_spa_oil` on `massage_house` 1–2; `prop_spa_futon`, `prop_spa_pillow`, `prop_spa_quilt` coordinated with `rabbit_inn` on `guest_house` 1–2 (preserving `ServiceProp` tea tray).
+  - **C5 (Souvenir & Shrine):** `prop_shop_box`, release-only `prop_shop_furoshiki` (visible strictly at `give` F3), `prop_shop_bag` on `souvenir_shop`; `prop_shop_display` (replacing old tea tray), `prop_shop_ema`, release-only `prop_shop_omamori` (strictly at `give` F3) on `souvenir_shop_2`.
+  - **C6 (Watermill):** All 6 dry-bank decorative props (`prop_mill_mallet` hides during `repair`, `prop_mill_oiler` hides during `oil`; zero economy/service impact).
+
+### 5. Verification & GPU Visual QA (`tests/test_locomotion_and_tub_centering.gd`, `tests/test_hold_upgrade_ui.gd`, `tests/test_c1_c6_props.gd`, `docs/c/C1_C6_AND_FIXES_QA_REPORT.md`)
+- **Automated Test Suites (`--headless --fixed-fps 24`, isolated `APPDATA`):** **15 / 15 PASS (`FAIL = 0`)**, including `test_locomotion_and_tub_centering.gd` (`960/960` tub checks), `test_hold_upgrade_ui.gd` (`26/26` checks), `test_c1_c6_props.gd` (`27/27` checks, `36/36` active props), `test_b1_staff.gd` (`225`), `test_b2_b6_staff.gd` (`289`), `test_a7_guest_animation_qa.gd` (`740/740`), `test_a1_slice_and_service.gd`, `test_a2_concept.gd`, `test_a2_production_world.gd`, `test_guest_distribution_and_polish.gd`, `test_quick_upgrade_and_completion.gd`, `test_big_number_and_idle_economy.gd`, `verify_a2_balance.gd`, `test_ui_integration.gd`, and `test_save_migration.gd`.
+- **Desktop GPU Visual QA (NVIDIA RTX 3050 Ti, OpenGL 3.3.0 Compatibility):** Inspected 10 live renders at `720×1280` & `720×1600` (saved outside repo in `%TEMP%\yumori_c1_c6\`) and refined Ramen bowl placement, Tea canister clearance, Watermill dry-bank spacing, and Ryokan `rabbit_inn` stairs clearance.
+- **Status & Remaining Limitations:** **Phase B7** and **Phase D** are **NOT started** and remain pending. Physical Android device touch/performance QA was NOT run on this desktop workstation.
+
 ## Next Steps
 
-Proceed to Phase B7 (cross-resort staff + guest synchronization QA) upon user approval, deliver licensed audio assets, and execute physical Android device touch/performance QA.
+Proceed to Phase B7 (cross-resort staff + guest synchronization QA) and Phase D upon user approval, deliver missing staff walk sheets & licensed audio assets, and execute physical Android device touch/performance QA.

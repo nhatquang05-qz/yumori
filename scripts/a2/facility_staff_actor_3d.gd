@@ -34,7 +34,16 @@ var _blink_period: float = 4.6
 var _blink_timer: float = 0.0
 var _blinking: bool = false
 
-var _pos_tween: Tween = null
+var _walk_active: bool = false
+var _walk_pose_ready: bool = false
+var _walk_target_local: Vector3 = Vector3.ZERO
+var _walk_stride_m: float = 0.44
+var _walk_stride_accum: float = 0.0
+var _walk_speed_mps: float = 2.15
+var _walk_anim_name: String = "walk"
+var _walk_pending_step: Dictionary = {}
+var _walk_returning_home: bool = false
+var _walk_frame_advances: int = 0
 var _watermill_mode: bool = false
 var _watermill_rest_timer: float = 0.0
 
@@ -83,7 +92,15 @@ func enable_watermill_schedule(initial_delay: float = 1.6) -> void:
 
 
 func is_busy() -> bool:
-	return _seq_idx >= 0 and _seq_idx < _seq_steps.size()
+	return (_seq_idx >= 0 and _seq_idx < _seq_steps.size()) or (_walk_active and not _walk_returning_home)
+
+
+func can_walk() -> bool:
+	return StaffAnimationRegistry.has_action(role_id, "walk")
+
+
+func get_walk_frame_advances() -> int:
+	return _walk_frame_advances
 
 
 func get_current_frame() -> int:
@@ -95,14 +112,39 @@ func set_facing_left(face_left: bool) -> void:
 		sprite_3d.flip_h = face_left
 
 
-func move_to_local(target_local: Vector3, dur: float = 0.28) -> void:
-	if _pos_tween != null and is_instance_valid(_pos_tween):
-		_pos_tween.kill()
-	if not is_inside_tree() or dur <= 0.01 or position.distance_to(target_local) < 0.02:
-		position = target_local
-		return
-	_pos_tween = create_tween()
-	_pos_tween.tween_property(self, "position", target_local, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step: Dictionary, returning_home: bool) -> bool:
+	## Genuine stride-coupled local-space walk (only for roles with real walk/serve strips).
+	## Stationary roles NEVER glide or translate horizontally!
+	if not can_walk():
+		return false
+	var target_clean := Vector3(target_local.x, _home_pos.y, target_local.z)
+	var d_xz: float = Vector2(target_clean.x - position.x, target_clean.z - position.z).length()
+	if d_xz <= 0.0005:
+		return false
+	var use_anim: String = anim_name if StaffAnimationRegistry.has_action(role_id, anim_name) else "walk"
+	_walk_active = true
+	_walk_pose_ready = false
+	_walk_target_local = target_clean
+	_walk_stride_m = clampf(d_xz * 0.44, 0.04, 0.50)
+	_walk_speed_mps = clampf(2.95 * clampf(d_xz / 0.28, 0.48, 1.0), 0.55, 2.95)
+	_walk_anim_name = use_anim
+	_walk_pending_step = pending_step
+	_walk_returning_home = returning_home
+	current_action = use_anim
+	var dx: float = target_clean.x - position.x
+	if absf(dx) > 0.02:
+		set_facing_left(dx < 0.0)
+	if sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(use_anim)):
+		sprite_3d.animation = StringName(use_anim)
+		sprite_3d.stop()
+		sprite_3d.speed_scale = 0.0
+		var fc: int = maxi(1, sprite_3d.sprite_frames.get_frame_count(StringName(use_anim)))
+		var start_f: int = 1 if fc >= 2 else 0
+		sprite_3d.frame = start_f
+		sprite_3d.frame_progress = 0.0
+		_walk_stride_accum = float(start_f) * (_walk_stride_m / float(fc))
+	action_changed.emit(role_id, use_anim)
+	return true
 
 
 func start_sequence(visit_id: String, guest_id: String, steps: Array[Dictionary]) -> int:
@@ -120,7 +162,7 @@ func start_sequence(visit_id: String, guest_id: String, steps: Array[Dictionary]
 
 
 func cancel_sequence(return_home: bool = true) -> void:
-	## Immediately invalidates stale callbacks and returns cleanly to idle.
+	## Immediately invalidates stale callbacks and returns cleanly to idle (walking home if mobile, never teleporting!).
 	_seq_token += 1
 	active_visit_id = ""
 	active_guest_id = ""
@@ -131,10 +173,14 @@ func cancel_sequence(return_home: bool = true) -> void:
 	_step_on_frame = Callable()
 	_step_on_done = Callable()
 	_last_reported_frame = -1
-	if _pos_tween != null and is_instance_valid(_pos_tween):
-		_pos_tween.kill()
+	_walk_active = false
+	_walk_pose_ready = false
+	_walk_pending_step = {}
+	_walk_returning_home = false
 	if return_home:
-		position = _home_pos
+		if is_inside_tree() and can_walk() and Vector2(_home_pos.x - position.x, _home_pos.z - position.z).length() > 0.0005:
+			_start_physical_walk(_home_pos, "walk", {}, true)
+			return
 		set_facing_left(_home_flip_h)
 	_enter_idle()
 
@@ -179,9 +225,11 @@ func _advance_step() -> void:
 		_step_on_frame = Callable()
 		_step_on_done = Callable()
 		_last_reported_frame = -1
-		move_to_local(_home_pos, 0.25)
-		set_facing_left(_home_flip_h)
-		_enter_idle()
+		if can_walk() and Vector2(_home_pos.x - position.x, _home_pos.z - position.z).length() > 0.0005:
+			_start_physical_walk(_home_pos, "walk", {}, true)
+		else:
+			set_facing_left(_home_flip_h)
+			_enter_idle()
 		return
 
 	var st: Dictionary = _seq_steps[_seq_idx]
@@ -191,10 +239,19 @@ func _advance_step() -> void:
 		_advance_step()
 		return
 
-	if st.has("local_pos"):
+	if st.has("local_pos") and can_walk():
 		var tpos: Vector3 = st["local_pos"] as Vector3
-		var mdur: float = float(st.get("move_dur", 0.22))
-		move_to_local(tpos, mdur)
+		var carry_anim: String = str(st.get("walk_anim", "walk"))
+		if _start_physical_walk(tpos, carry_anim, st, false):
+			return
+
+	_begin_work_step(st, token)
+
+
+func _begin_work_step(st: Dictionary, token: int) -> void:
+	if token != _seq_token:
+		return
+	var act: String = str(st.get("action", "idle"))
 	if st.has("flip_h"):
 		set_facing_left(bool(st["flip_h"]))
 
@@ -211,7 +268,6 @@ func _advance_step() -> void:
 		sprite_3d.frame = 0
 		sprite_3d.frame_progress = 0.0
 		var pb: String = StaffAnimationRegistry.get_playback_mode(role_id, act)
-		var base_fps: float = StaffAnimationRegistry.get_action_fps(role_id, act)
 		if pb in ["once", "pingpong_once"] and _step_duration > 0.05 and natural_dur > 0.05:
 			sprite_3d.speed_scale = clampf(natural_dur / _step_duration, 0.45, 2.0)
 		else:
@@ -241,7 +297,43 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = minf(delta, 0.05)
 
-	if is_busy():
+	if _walk_active:
+		var tok_w: int = _seq_token
+		_walk_pose_ready = true
+		var to_w := Vector3(_walk_target_local.x - position.x, 0.0, _walk_target_local.z - position.z)
+		var dist_w: float = to_w.length()
+		if dist_w > 0.0005:
+			var step_w: float = minf(_walk_speed_mps * dt, dist_w)
+			var dir_w: Vector3 = to_w / dist_w
+			position = Vector3(position.x + dir_w.x * step_w, position.y, position.z + dir_w.z * step_w)
+			if absf(dir_w.x) > 0.02:
+				set_facing_left(dir_w.x < 0.0)
+			if sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(_walk_anim_name)):
+				var fc_w: int = maxi(1, sprite_3d.sprite_frames.get_frame_count(StringName(_walk_anim_name)))
+				var spf: float = maxf(_walk_stride_m / float(fc_w), 0.01)
+				var prev_fw: int = sprite_3d.frame
+				_walk_stride_accum += step_w
+				var next_fw: int = int(floor(_walk_stride_accum / spf)) % fc_w
+				sprite_3d.frame = next_fw
+				sprite_3d.frame_progress = 0.0
+				if next_fw != prev_fw:
+					_walk_frame_advances += 1
+		var rem_w: float = Vector2(_walk_target_local.x - position.x, _walk_target_local.z - position.z).length()
+		if rem_w <= 0.0005:
+			_walk_active = false
+			_walk_pose_ready = false
+			if _walk_returning_home:
+				_walk_returning_home = false
+				set_facing_left(_home_flip_h)
+				_enter_idle()
+			else:
+				var pend: Dictionary = _walk_pending_step
+				_walk_pending_step = {}
+				if not pend.is_empty() and tok_w == _seq_token:
+					_begin_work_step(pend, tok_w)
+		return
+
+	if _seq_idx >= 0 and _seq_idx < _seq_steps.size():
 		var token: int = _seq_token
 		_step_elapsed += dt
 		_report_frame_if_changed(token)

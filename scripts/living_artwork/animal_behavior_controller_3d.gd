@@ -66,6 +66,18 @@ var _active_bridge: MasterBridge3D = null
 var _yielding_for_bridge: bool = false
 var _bridge_yield_elapsed: float = 0.0
 
+var _precision_token: int = 0
+var _precision_step_active: bool = false
+var _precision_pose_ready: bool = false
+var _precision_target: Vector3 = Vector3.ZERO
+var _precision_stride_m: float = 0.42
+var _precision_speed_mps: float = 1.8
+var _precision_on_arrived: Callable = Callable()
+var _vertical_step_active: bool = false
+var _vertical_target_y: float = 0.0
+var _vertical_speed_mps: float = 1.6
+var _vertical_on_done: Callable = Callable()
+
 
 func setup(
 	animal: HybridAnimal3D,
@@ -126,9 +138,109 @@ func stop_lifecycle() -> void:
 	_is_walking_anim = false
 	_separation_vec = Vector3.ZERO
 	custom_destination_tag = ""
+	cancel_precision_motion()
 	_release_bridge_lease()
 	_release_current_point()
 	set_process(false)
+
+
+func cancel_precision_motion() -> void:
+	_precision_token += 1
+	_precision_step_active = false
+	_precision_pose_ready = false
+	_precision_on_arrived = Callable()
+	_vertical_step_active = false
+	_vertical_on_done = Callable()
+	if not active:
+		set_process(false)
+
+
+func is_precision_moving() -> bool:
+	return _precision_step_active or _vertical_step_active
+
+
+func command_step_to_world_position(
+	world_pos: Vector3,
+	on_arrived: Callable = Callable(),
+	speed_scale: float = 0.85
+) -> int:
+	## Single-owner physical step-based locomotion for short/precision movements (e.g. approach seat/counter/rim).
+	## Enters walk pose BEFORE moving horizontally, scales stride & speed for ultra-short steps,
+	## advances leg phase strictly from real distance traveled, and NEVER snaps on arrival.
+	cancel_precision_motion()
+	_precision_token += 1
+	var tok: int = _precision_token
+	if _animal == null or not is_instance_valid(_animal):
+		if on_arrived.is_valid():
+			on_arrived.call()
+		return tok
+	_velocity = Vector3.ZERO
+	_target_pos = Vector3(world_pos.x, _animal.global_position.y, world_pos.z)
+	var curr_xz := Vector2(_animal.global_position.x, _animal.global_position.z)
+	var tgt_xz := Vector2(world_pos.x, world_pos.z)
+	var d_xz: float = curr_xz.distance_to(tgt_xz)
+	if d_xz <= 0.0005:
+		# Negligible numerical error: keep exact coordinates without snapping!
+		_animal.plant_feet_idle("idle")
+		if on_arrived.is_valid():
+			on_arrived.call()
+		return tok
+	_precision_target = Vector3(world_pos.x, _animal.global_position.y, world_pos.z)
+	_precision_stride_m = clampf(d_xz * 0.44, 0.04, 0.52)
+	var base_spd: float = maxf(_move_speed * speed_scale, 0.65)
+	_precision_speed_mps = clampf(base_spd * clampf(d_xz / 0.28, 0.45, 1.0), 0.45, base_spd)
+	_precision_on_arrived = on_arrived
+	_precision_step_active = true
+	_precision_pose_ready = false
+	_face_toward_world(_precision_target)
+	_animal.begin_walk_step("walk", _precision_stride_m)
+	_is_walking_anim = true
+	set_process(true)
+	return tok
+
+
+func command_vertical_transition(
+	target_y: float,
+	speed_mps: float = 1.6,
+	on_done: Callable = Callable()
+) -> int:
+	## Smooth vertical-only elevation transition in place (e.g. lowering into or rising out of a bath tub/pool).
+	## Zero horizontal displacement!
+	cancel_precision_motion()
+	_precision_token += 1
+	var tok: int = _precision_token
+	if _animal == null or not is_instance_valid(_animal):
+		if on_done.is_valid():
+			on_done.call()
+		return tok
+	if absf(_animal.global_position.y - target_y) <= 0.0005:
+		if on_done.is_valid():
+			on_done.call()
+		return tok
+	_vertical_target_y = target_y
+	_vertical_speed_mps = maxf(speed_mps, 0.4)
+	_vertical_on_done = on_done
+	_vertical_step_active = true
+	set_process(true)
+	return tok
+
+
+func _face_toward_world(world_pos: Vector3) -> void:
+	if _animal == null or _animal.sprite_3d == null:
+		return
+	var diff: Vector3 = world_pos - _animal.global_position
+	diff.y = 0.0
+	if diff.length_squared() < 0.0001:
+		return
+	var vp: Viewport = _animal.get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		var dot_r: float = diff.dot(cam.global_transform.basis.x)
+		if absf(dot_r) > 0.02:
+			_animal.sprite_3d.flip_h = dot_r < 0.0
+	else:
+		if absf(diff.x) > 0.02:
+			_animal.sprite_3d.flip_h = diff.x < 0.0
 
 
 func command_leave() -> void:
@@ -147,6 +259,7 @@ func command_go_to_world_position(
 	## Sends this guest reliably to any navigable world destination with a completion tag.
 	if not active or _animal == null:
 		return false
+	cancel_precision_motion()
 	destination_commanded.emit(guest_id, tag)
 	_release_current_point()
 	custom_destination_tag = tag
@@ -232,10 +345,28 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if not active or _animal == null or not is_instance_valid(_animal):
+	if _animal == null or not is_instance_valid(_animal):
+		return
+	if not active and not _precision_step_active and not _vertical_step_active:
 		return
 
 	var dt: float = minf(delta, 0.05)
+
+	# Precision short-range step or vertical bath transition takes sole ownership while running
+	if _precision_step_active:
+		_tick_precision_step(dt)
+		if active and (fsm.current_state == AnimalStateMachine3D.State.INTERACTING or fsm.current_state == AnimalStateMachine3D.State.RELAXING):
+			fsm.tick(dt)
+		return
+	if _vertical_step_active:
+		_tick_vertical_step(dt)
+		if active and (fsm.current_state == AnimalStateMachine3D.State.INTERACTING or fsm.current_state == AnimalStateMachine3D.State.RELAXING):
+			fsm.tick(dt)
+		return
+
+	if not active:
+		return
+
 	stay_elapsed_sec += dt
 	if _facing_cooldown > 0.0:
 		_facing_cooldown = maxf(0.0, _facing_cooldown - dt)
@@ -253,8 +384,67 @@ func _process(delta: float) -> void:
 		actual_speed_mps = 0.0
 		_is_walking_anim = false
 		if _animal.current_state == "walk":
-			_play_animal_anim("idle")
+			_animal.plant_feet_idle("idle")
 		_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
+
+
+func _tick_precision_step(dt: float) -> void:
+	var tok: int = _precision_token
+	var curr: Vector3 = _animal.global_position
+	var to_t := Vector3(_precision_target.x - curr.x, 0.0, _precision_target.z - curr.z)
+	var dist: float = to_t.length()
+	if dist <= 0.0005:
+		_precision_step_active = false
+		_is_walking_anim = false
+		actual_speed_mps = 0.0
+		_animal.plant_feet_idle("idle")
+		var cb: Callable = _precision_on_arrived
+		_precision_on_arrived = Callable()
+		if not active:
+			set_process(false)
+		if cb.is_valid() and tok == _precision_token:
+			cb.call()
+		return
+	# Enter walk pose BEFORE applying horizontal displacement, then step immediately so 0 walk-in-place frames occur!
+	if not _precision_pose_ready:
+		_precision_pose_ready = true
+		_face_toward_world(_precision_target)
+		_animal.begin_walk_step("walk", _precision_stride_m)
+	var step_d: float = minf(_precision_speed_mps * dt, dist)
+	var dir: Vector3 = to_t / dist
+	var next_g := Vector3(curr.x + dir.x * step_d, curr.y, curr.z + dir.z * step_d)
+	_animal.global_position = next_g
+	_face_toward_world(_precision_target)
+	_animal.advance_walk_stride(step_d, _precision_stride_m, "walk")
+	actual_speed_mps = step_d / maxf(dt, 0.001)
+	_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
+	var rem: float = Vector2(_precision_target.x - next_g.x, _precision_target.z - next_g.z).length()
+	if rem <= 0.0005:
+		_precision_step_active = false
+		_is_walking_anim = false
+		actual_speed_mps = 0.0
+		_animal.plant_feet_idle("idle")
+		var cb2: Callable = _precision_on_arrived
+		_precision_on_arrived = Callable()
+		if not active:
+			set_process(false)
+		if cb2.is_valid() and tok == _precision_token:
+			cb2.call()
+
+
+func _tick_vertical_step(dt: float) -> void:
+	var tok: int = _precision_token
+	var cur_y: float = _animal.global_position.y
+	var next_y: float = move_toward(cur_y, _vertical_target_y, _vertical_speed_mps * dt)
+	_animal.global_position.y = next_y
+	if absf(next_y - _vertical_target_y) <= 0.0005:
+		_vertical_step_active = false
+		var cb: Callable = _vertical_on_done
+		_vertical_on_done = Callable()
+		if not active:
+			set_process(false)
+		if cb.is_valid() and tok == _precision_token:
+			cb.call()
 
 
 func _run_staggered_tick(tick_dt: float) -> void:
@@ -416,7 +606,10 @@ func _on_arrived_at_target() -> void:
 	_velocity = Vector3.ZERO
 	actual_speed_mps = 0.0
 	_is_walking_anim = false
-	_play_animal_anim("idle")
+	if _animal != null:
+		_animal.plant_feet_idle("idle")
+	else:
+		_play_animal_anim("idle")
 	if not custom_destination_tag.is_empty():
 		var arrived_tag: String = custom_destination_tag
 		custom_destination_tag = ""
@@ -512,10 +705,20 @@ func _step_movement(dt: float) -> void:
 	if not _check_bridge_traffic_permission(_animal.position, desired_vel, dt):
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * dt))
 		var curr_xz_y := Vector2(_animal.position.x, _animal.position.z)
-		var yield_spd: float = curr_xz_y.distance_to(_last_frame_xz) / maxf(dt, 0.001)
+		var moved_y: float = curr_xz_y.distance_to(_last_frame_xz)
 		_last_frame_xz = curr_xz_y
-		_sync_locomotion_animation(yield_spd, false)
+		if moved_y <= 0.0005:
+			_sync_locomotion_animation(0.0, false)
 		return
+
+	# Enter walk pose BEFORE applying horizontal displacement, then immediately take the first physical step (zero walk-in-place frames!).
+	if not _animal.is_walk_stride_active():
+		var stride_m: float = clampf(dist_xz * 0.44, 0.08, 0.56)
+		_animal.begin_walk_step("walk", stride_m)
+		_is_walking_anim = true
+		if _velocity.length_squared() < 0.04:
+			_velocity = desired_vel * 0.65
+		_face_toward_world(next_pos)
 
 	_velocity = _velocity.lerp(desired_vel, 1.0 - exp(-7.5 * dt))
 	var next_world: Vector3 = _animal.position + _velocity * dt
@@ -546,28 +749,36 @@ func _step_movement(dt: float) -> void:
 		next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
 
 	var prev_xz := Vector2(_animal.position.x, _animal.position.z)
-	_animal.position = next_world
-	var inst_speed: float = Vector2(next_world.x, next_world.z).distance_to(prev_xz) / maxf(dt, 0.001)
-	_last_frame_xz = Vector2(next_world.x, next_world.z)
-	_sync_locomotion_animation(inst_speed, true)
-	_update_facing_from_velocity()
+	var moved_xz: float = Vector2(next_world.x, next_world.z).distance_to(prev_xz)
+	if moved_xz > 0.0001:
+		_animal.position = next_world
+		var inst_speed: float = moved_xz / maxf(dt, 0.001)
+		_last_frame_xz = Vector2(next_world.x, next_world.z)
+		_animal.advance_walk_stride(moved_xz, clampf(dist_xz * 0.44, 0.18, 0.56), "walk")
+		actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
+		_is_walking_anim = true
+		_update_facing_from_velocity()
+	else:
+		# Zero horizontal displacement -> plant feet cleanly (never walk in place!)
+		_last_frame_xz = prev_xz
+		_sync_locomotion_animation(0.0, false)
 
 
 func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
-	## True velocity-driven locomotion animation with hysteresis:
-	## Waiting or stationary animals NEVER walk in place!
+	## True stride-driven locomotion animation:
+	## Waiting, blocked, or stationary animals NEVER walk in place and NEVER slide while idle!
 	actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
-	if not allow_walk:
+	if not allow_walk or inst_speed < 0.01:
 		_is_walking_anim = false
-		if _animal != null and _animal.current_state == "walk":
-			_play_animal_anim("idle")
+		if _animal != null and (_animal.current_state == "walk" or _animal.is_walk_stride_active()):
+			_animal.plant_feet_idle("idle")
 		return
 	if not _is_walking_anim and actual_speed_mps >= WALK_ENTER_SPEED_MPS and inst_speed >= WALK_EXIT_SPEED_MPS:
 		_is_walking_anim = true
-		_play_animal_anim("walk")
+		_animal.begin_walk_step("walk", 0.52)
 	elif _is_walking_anim and (actual_speed_mps < WALK_EXIT_SPEED_MPS or inst_speed < 0.04):
 		_is_walking_anim = false
-		_play_animal_anim("idle")
+		_animal.plant_feet_idle("idle")
 
 
 func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float) -> bool:
@@ -659,7 +870,24 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 				return true
 			if approaching_bridge.concept_art:
 				var shoulder := approaching_bridge.get_wait_world_position(approach_dir)
-				_animal.position = curr_pos.move_toward(shoulder, _move_speed * dt)
+				var d_sh: float = Vector2(shoulder.x - curr_pos.x, shoulder.z - curr_pos.z).length()
+				if d_sh > 0.005:
+					if not _animal.is_walk_stride_active():
+						_animal.begin_walk_step("walk", clampf(d_sh * 0.44, 0.06, 0.48))
+						_face_toward_world(shoulder)
+					else:
+						var next_sh: Vector3 = curr_pos.move_toward(shoulder, minf(_move_speed * 0.72 * dt, d_sh))
+						var moved_sh: float = Vector2(next_sh.x - curr_pos.x, next_sh.z - curr_pos.z).length()
+						_animal.position = next_sh
+						_animal.advance_walk_stride(moved_sh, clampf(d_sh * 0.44, 0.06, 0.48), "walk")
+						_face_toward_world(shoulder)
+						_is_walking_anim = true
+						actual_speed_mps = moved_sh / maxf(dt, 0.001)
+					return false
+				else:
+					_animal.plant_feet_idle("idle")
+					_is_walking_anim = false
+					actual_speed_mps = 0.0
 			return false
 
 	_release_bridge_lease()

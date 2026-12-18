@@ -131,9 +131,23 @@ func place_order(visit_id: String, animal: HybridAnimal3D) -> bool:
 	rec["state"] = "ORDERED"
 	rec["animal"] = animal
 	if animal != null and is_instance_valid(animal):
-		animal.global_position = Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
-		if not animal.set_state("sit", true):
-			animal.set_state("idle", true) # Wait seated calmly; NEVER start 'eat' until bowl arrives!
+		var seat_xz := Vector3(seat_points[idx].global_position.x, 0.0, seat_points[idx].global_position.z)
+		var sit_cb := func() -> void:
+			if idx < seat_records.size() and str(seat_records[idx]["visit_id"]) == visit_id and is_instance_valid(animal):
+				if not animal.set_state("sit", true):
+					animal.set_state("idle", true)
+		var ctrl: AnimalBehaviorController3D = null
+		for ch: Node in animal.get_children():
+			if ch is AnimalBehaviorController3D:
+				ctrl = ch as AnimalBehaviorController3D
+				break
+		if ctrl != null and is_inside_tree():
+			ctrl.command_step_to_world_position(seat_xz, sit_cb, 0.85)
+		else:
+			# Controller-less direct test/manual tap diner: place only if freshly spawned at origin
+			if animal.global_position.length_squared() < 0.001:
+				animal.global_position = seat_xz
+			sit_cb.call()
 	_order_queue.append({"kind": "COOK", "visit_id": visit_id, "seat_idx": idx})
 	_log("ORDER ticket=%s seat=%d" % [visit_id, idx + 1])
 	order_started.emit(visit_id, idx)
@@ -161,14 +175,14 @@ func cancel_visit(visit_id: String) -> bool:
 			_return_staff_to_entry()
 		_set_pot_steam_cooking(false)
 	# Clear tabletop prop & free seat lock cleanly (0 Coins paid!)
-	if idx < seat_bowl_sprites.size() and seat_bowl_sprites[idx] != null:
-		seat_bowl_sprites[idx].visible = false
+	set_seat_bowl_stage(idx, "none", false)
 	if concept_art:
 		kitchen_root.get_node("Stool_%d" % (idx + 1)).show()
 	seat_records[idx]["state"] = "FREE"
 	seat_records[idx]["visit_id"] = ""
 	seat_records[idx]["animal"] = null
 	seat_records[idx]["eat_timer"] = 0.0
+	seat_records[idx]["bowl_stage"] = "none"
 	_log("CANCEL ticket=%s seat=%d (0 Coins)" % [visit_id, idx + 1])
 	service_cancelled.emit(visit_id, idx)
 	_try_dispatch_next_job()
@@ -199,15 +213,22 @@ func _process(delta: float) -> void:
 				cancel_visit(str(rec["visit_id"]))
 				continue
 			rec["eat_timer"] = float(rec["eat_timer"]) + dt
+			var cur_anim: HybridAnimal3D = raw_cur as HybridAnimal3D if (raw_cur != null and is_instance_valid(raw_cur)) else null
+			var show_counter_bowl: bool = not (concept_art and cur_anim != null and cur_anim.current_state == "eat")
+			var frac: float = float(rec["eat_timer"]) / maxf(eat_duration_sec, 0.1)
+			if frac >= 0.85 and str(rec.get("bowl_stage", "")) != "empty":
+				set_seat_bowl_stage(i, "empty", show_counter_bowl)
+			elif frac >= 0.45 and str(rec.get("bowl_stage", "")) == "full":
+				set_seat_bowl_stage(i, "half", show_counter_bowl)
 			if float(rec["eat_timer"]) >= eat_duration_sec:
 				var vid: String = str(rec["visit_id"])
-				var anim: HybridAnimal3D = raw_cur as HybridAnimal3D if (raw_cur != null and is_instance_valid(raw_cur)) else null
+				var anim: HybridAnimal3D = cur_anim
 				rec["state"] = "NEEDS_CLEAR"
 				rec["animal"] = null
 				# Award revenue strictly ONCE on genuine completion via EconomyManager!
 				if concept_art:
 					kitchen_root.get_node("Stool_%d" % (i + 1)).show()
-					seat_bowl_sprites[i].show()
+					set_seat_bowl_stage(i, "empty", true)
 				_pay_completed_visit(vid)
 				if anim != null and is_instance_valid(anim):
 					anim.show_status_badge("heart", 1.5)
@@ -296,17 +317,15 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 			var prop_world: Vector3 = seat_prop_anchors[seat_idx].global_position
 			if concept_art:
 				staff_actor.carrying_dish = false
-				# Bowl is in cat's paws on F0-F2 of pass; place onto counter precisely at F3!
-				if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-					seat_bowl_sprites[seat_idx].visible = false
+				# Bowl is in cat's paws on F0-F2 of pass; place full bowl onto counter precisely at F3!
+				set_seat_bowl_stage(seat_idx, "none", false)
 				var pass_done := func() -> void:
 					if route_fsm.get_active_ticket() == ticket:
 						staff_actor.set_carried_prop(null)
 						route_fsm.finish(ticket, &"pass")
 				var pass_frame := func(f_idx: int) -> void:
 					if f_idx >= 3 and route_fsm.get_active_ticket() == ticket:
-						if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-							seat_bowl_sprites[seat_idx].visible = true
+						set_seat_bowl_stage(seat_idx, "full", true)
 				staff_actor.perform_action("pass", maxf(pass_duration_sec, 0.68), prop_world, pass_done, pass_frame)
 			else:
 				staff_actor.perform_action("happy", pass_duration_sec, prop_world, func() -> void:
@@ -326,13 +345,11 @@ func _on_route_interact(ticket: String, step: StringName) -> void:
 				var clear_done := func() -> void:
 					if route_fsm.get_active_ticket() != ticket:
 						return
-					if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-						seat_bowl_sprites[seat_idx].visible = false
+					set_seat_bowl_stage(seat_idx, "none", false)
 					staff_actor.perform_action("wipe", 0.72, prop_world, wipe_done)
 				var clear_frame := func(f_idx: int) -> void:
 					if f_idx >= 1 and route_fsm.get_active_ticket() == ticket:
-						if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-							seat_bowl_sprites[seat_idx].visible = false
+						set_seat_bowl_stage(seat_idx, "none", false)
 				staff_actor.perform_action("clear", 0.68, prop_world, clear_done, clear_frame)
 			else:
 				staff_actor.perform_action("happy", clear_duration_sec, prop_world, func() -> void:
@@ -356,9 +373,8 @@ func _on_route_handed_over(ticket: String) -> void:
 			if raw_anim != null and not is_instance_valid(raw_anim):
 				cancel_visit(ticket)
 			else:
-				# Place ramen bowl strictly on tabletop anchor & ONLY NOW start guest eating!
-				if seat_idx < seat_bowl_sprites.size() and seat_bowl_sprites[seat_idx] != null:
-					seat_bowl_sprites[seat_idx].visible = true
+				# Place full ramen bowl strictly on tabletop anchor & ONLY NOW start guest eating!
+				set_seat_bowl_stage(seat_idx, "full", true)
 				rec["state"] = "EATING"
 				rec["eat_timer"] = 0.0
 				var anim: HybridAnimal3D = raw_anim as HybridAnimal3D if raw_anim != null else null
@@ -538,9 +554,16 @@ func _build_kitchen_layout() -> void:
 
 		var bowl_sp: Sprite3D = null
 		if _bowl_tex != null:
-			bowl_sp = _make_prop_sprite("ServedBowl_%d" % (i + 1), _bowl_tex, 0.0017, Vector3(sx, 0.68, 0.68))
-			bowl_sp.visible = false
-			kitchen_root.add_child(bowl_sp)
+			if concept_art:
+				bowl_sp = ConceptArt.card(kitchen_root, "food/food_ramen", 0.44, Vector3(sx, 0.70, 0.73), ConceptPropsCatalog.PIVOT_UV)
+				bowl_sp.name = "ServedBowl_%d" % (i + 1)
+				bowl_sp.hframes = 1
+				bowl_sp.vframes = 1
+				bowl_sp.visible = false
+			else:
+				bowl_sp = _make_prop_sprite("ServedBowl_%d" % (i + 1), _bowl_tex, 0.0017, Vector3(sx, 0.68, 0.68))
+				bowl_sp.visible = false
+				kitchen_root.add_child(bowl_sp)
 		seat_bowl_sprites.append(bowl_sp)
 
 		# Inner-counter Clear/Pass foot marker for chef behind seat i (distinct from Prep/Cook by >= 0.83m!)
@@ -562,7 +585,11 @@ func _build_kitchen_layout() -> void:
 			"visit_id": "",
 			"animal": null,
 			"eat_timer": 0.0,
+			"bowl_stage": "none",
 		})
+		if concept_art:
+			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_chopsticks", 0.28, Vector3(sx - 0.30, 0.70, 0.71), "RamenChopsticks_%d" % (i + 1))
+			ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_spoon", 0.26, Vector3(sx + 0.30, 0.70, 0.71), "RamenSpoon_%d" % (i + 1))
 
 	# 9. External Queue InterestPoint3D when all 3 seats are full
 	queue_point = InterestPoint3D.new()
@@ -641,13 +668,47 @@ func _build_concept_kitchen() -> void:
 	ConceptArt.card(kitchen_root, "food/food_vegetables", 0.52, Vector3(-1.92, 1.38, -1.82), Vector2(0.5, 0.55))
 	ConceptArt.card(kitchen_root, "food/food_noodles_raw", 0.44, Vector3(-1.35, 1.38, -1.82), Vector2(0.5, 0.55))
 	ConceptArt.card(kitchen_root, "food/food_ladle", 0.36, Vector3(1.76, 0.92, -1.16), Vector2(0.5, 0.55))
-	ConceptArt.card(kitchen_root, "food/food_tray", 0.56, Vector3(-1.98, 0.72, 0.66), Vector2(0.5, 0.65))
+	# C2 Ramen counter props: busing clear tray + condiment sets (zero collision, reused cached textures)
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_clear_tray", 0.56, Vector3(-1.98, 0.70, 0.66), "RamenClearTray")
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.34, Vector3(-0.72, 0.70, 0.68), "RamenCondiments_1")
+	ConceptPropsCatalog.make_prop(kitchen_root, "prop_ramen_condiments", 0.34, Vector3( 0.72, 0.70, 0.68), "RamenCondiments_2")
 	ConceptArt.blocker(kitchen_root, "RearWall", Vector3(0, 0.65, -1.95), Vector3(5, 1.3, 0.18))
 	for x: float in [-1.45, 1.15]:
 		ConceptArt.blocker(kitchen_root, "WorkBench", Vector3(x, 0.4, -1.39), Vector3(1.48, 0.8, 0.62))
 	ConceptArt.blocker(kitchen_root, "ServiceCounter", Vector3(0, 0.4, 0.76), Vector3(4.2, 0.8, 0.46))
 	for x: float in [-2.48, 2.48]:
 		ConceptArt.blocker(kitchen_root, "RoofPost", Vector3(x, 1.3, 0.52), Vector3(0.18, 2.6, 0.18))
+
+
+func set_seat_bowl_stage(seat_idx: int, stage: String, visible_now: bool) -> void:
+	## Synchronizes tabletop bowl artwork across full -> half -> empty -> none with uniform 0.44m width.
+	if seat_idx < 0 or seat_idx >= seat_records.size():
+		return
+	seat_records[seat_idx]["bowl_stage"] = stage
+	if seat_idx >= seat_bowl_sprites.size() or seat_bowl_sprites[seat_idx] == null:
+		return
+	var sp: Sprite3D = seat_bowl_sprites[seat_idx]
+	if stage == "none" or not visible_now:
+		sp.visible = false
+		return
+	var tex: Texture2D = _bowl_tex
+	if concept_art:
+		match stage:
+			"full":
+				tex = _bowl_tex
+			"half":
+				tex = ConceptPropsCatalog.get_texture("prop_ramen_half")
+			"empty":
+				tex = ConceptPropsCatalog.get_texture("prop_ramen_empty")
+	if tex != null:
+		sp.texture = tex
+		sp.hframes = 1
+		sp.vframes = 1
+		sp.pixel_size = 0.44 / maxf(float(tex.get_width()), 1.0)
+		if concept_art:
+			sp.centered = true
+			sp.offset = Vector2((0.5 - ConceptPropsCatalog.PIVOT_UV.x) * float(tex.get_width()), (ConceptPropsCatalog.PIVOT_UV.y - 0.5) * float(tex.get_height()))
+	sp.visible = visible_now
 
 
 func _set_work_surface(step: StringName) -> void:

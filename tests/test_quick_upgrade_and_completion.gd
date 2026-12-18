@@ -113,7 +113,8 @@ func run() -> void:
 		for sp: String in ["capybara", "rabbit", "otter", "tanuki", "shiba", "cat", "bear"]:
 			var wpos: Vector3 = world.call("get_tub_soak_world_position", tub_bid, sp) as Vector3
 			var lpos: Vector3 = vis.to_local(wpos)
-			_assert(lpos.y >= 0.90 and lpos.y <= 1.16, "%s %s height %.2f out of natural band [0.90, 1.16]" % [tub_bid, sp, lpos.y])
+			var cerr: Dictionary = PrivateTubWaterGeometry.measure_screen_centering_error(vis, world.camera_rig.camera, wpos, sp, 0, false)
+			_assert(float(cerr.get("err_x_pct", 100.0)) <= 5.0 and float(cerr.get("err_y_pct", 100.0)) <= 5.0, "%s %s visible-water centering error (%.2f%%, %.2f%%) > 5%%" % [tub_bid, sp, float(cerr.get("err_x_pct", 100.0)), float(cerr.get("err_y_pct", 100.0))])
 			_assert(lpos.z > -0.15 and lpos.z < 0.19, "%s %s z=%.2f not between Back(-0.16) and FrontRim(+0.20)" % [tub_bid, sp, lpos.z])
 
 	# --- 4. Smart Quick Upgrade Engine & Extreme BigNumber Tests ---

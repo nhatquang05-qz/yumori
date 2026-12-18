@@ -27,6 +27,9 @@ var is_walking: bool = false
 var _waypoints: Array[Vector3] = []
 var _wp_idx: int = 0
 var _active_tag: StringName = &""
+var _walk_pose_ready: bool = false
+var _segment_stride_m: float = 0.50
+var _segment_speed_mps: float = 2.45
 var _work_timer: float = 0.0
 var _work_callback: Callable = Callable()
 var _work_frame_cb: Callable = Callable()
@@ -103,8 +106,21 @@ func walk_along_path(world_waypoints: Array[Vector3], tag: StringName) -> void:
 	if _waypoints.is_empty():
 		is_walking = false
 		return
+	var curr: Vector3 = get_feet_world_position()
 	is_walking = true
-	_play_anim("serve" if concept_art and carrying_dish else "walk", false)
+	_walk_pose_ready = false
+	_configure_segment_stride(curr, _waypoints[0])
+	var walk_anim: String = "serve" if concept_art and carrying_dish else "walk"
+	if curr.distance_to(_waypoints[0]) > 0.0005:
+		face_toward(_waypoints[0])
+		if animal != null:
+			animal.begin_walk_step(walk_anim, _segment_stride_m)
+
+
+func _configure_segment_stride(from_pos: Vector3, to_pos: Vector3) -> void:
+	var seg_d: float = Vector2(to_pos.x - from_pos.x, to_pos.z - from_pos.z).length()
+	_segment_stride_m = clampf(seg_d * 0.44, 0.04, 0.54)
+	_segment_speed_mps = clampf(walk_speed * clampf(seg_d / 0.42, 0.36, 1.0), 0.42, walk_speed)
 
 
 func walk_to(world_target: Vector3, tag: StringName) -> void:
@@ -210,28 +226,60 @@ func _advance(delta: float) -> void:
 		var to_t: Vector3 = target - curr
 		to_t.y = 0.0
 		var dist: float = to_t.length()
+		var walk_anim: String = "serve" if concept_art and carrying_dish else "walk"
 		if concept_art and not is_segment_clear(curr, target):
 			# A sliding panel may still be clearing the opening during the first few ticks.
+			# Plant feet calmly while waiting so staff never walk in place against a closed door!
+			if animal != null and animal.is_walk_stride_active():
+				animal.plant_feet_idle("idle")
+			_walk_pose_ready = false
 			_blocked_time += dt
 			if _blocked_time > 0.55:
 				cancel_all()
 				route_blocked.emit()
 			return
 		_blocked_time = 0.0
-		if dist <= arrival_tolerance:
-			global_position = Vector3(target.x, 0.0, target.z)
+		if dist <= 0.0005:
+			# Already at target within numerical epsilon: never jump/snap!
 			_wp_idx += 1
 			if _wp_idx >= _waypoints.size():
 				is_walking = false
+				_walk_pose_ready = false
 				_enter_idle_pose()
 				var done_tag: StringName = _active_tag
 				_active_tag = &""
 				arrived_at_target.emit(done_tag, get_feet_world_position())
-		else:
-			var step_dist: float = minf(walk_speed * dt, dist)
-			var move_dir: Vector3 = to_t / dist
-			global_position = Vector3(curr.x + move_dir.x * step_dist, 0.0, curr.z + move_dir.z * step_dist)
+			else:
+				_configure_segment_stride(curr, _waypoints[_wp_idx])
+				face_toward(_waypoints[_wp_idx])
+			return
+		if not _walk_pose_ready:
+			# First tick enters genuine walk/serve pose BEFORE any horizontal displacement!
+			_walk_pose_ready = true
 			face_toward(target)
+			if animal != null:
+				animal.begin_walk_step(walk_anim, _segment_stride_m)
+			return
+		var step_dist: float = minf(_segment_speed_mps * dt, dist)
+		var move_dir: Vector3 = to_t / dist
+		var next_pos := Vector3(curr.x + move_dir.x * step_dist, 0.0, curr.z + move_dir.z * step_dist)
+		global_position = next_pos
+		face_toward(target)
+		if animal != null:
+			animal.advance_walk_stride(step_dist, _segment_stride_m, walk_anim)
+		var rem: float = Vector2(target.x - next_pos.x, target.z - next_pos.z).length()
+		if rem <= 0.0005:
+			_wp_idx += 1
+			if _wp_idx >= _waypoints.size():
+				is_walking = false
+				_walk_pose_ready = false
+				_enter_idle_pose()
+				var done_tag2: StringName = _active_tag
+				_active_tag = &""
+				arrived_at_target.emit(done_tag2, get_feet_world_position())
+			else:
+				_configure_segment_stride(next_pos, _waypoints[_wp_idx])
+				face_toward(_waypoints[_wp_idx])
 	elif _work_timer > 0.0:
 		var tok: int = _work_token
 		_report_work_frame(tok)
@@ -280,13 +328,13 @@ func _enter_idle_pose() -> void:
 	if animal == null:
 		return
 	if concept_art and not staff_role_id.is_empty():
-		animal.set_state("idle", true)
+		animal.plant_feet_idle("idle")
 		if animal.sprite_3d != null:
 			animal.sprite_3d.stop()
 			animal.sprite_3d.frame = 0
 			animal.sprite_3d.frame_progress = 0.0
 	else:
-		_play_anim("idle", false)
+		animal.plant_feet_idle("idle")
 
 
 func _play_anim(anim_name: String, force_restart: bool = false) -> void:

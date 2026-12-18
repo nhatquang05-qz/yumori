@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cv56lqmxe7k1e"
+
+[deps]
+
+files=["res://docs/c/COVERAGE.phase.translation", "res://docs/c/COVERAGE.asset.translation", "res://docs/c/COVERAGE.size.translation", "res://docs/c/COVERAGE.pivot.translation", "res://docs/c/COVERAGE.hframes.translation", "res://docs/c/COVERAGE.facilities.translation", "res://docs/c/COVERAGE.node.translation", "res://docs/c/COVERAGE.status.translation", "res://docs/c/COVERAGE.verification.translation", "res://docs/c/COVERAGE.notes.translation"]
+
+source_file="res://docs/c/COVERAGE.csv"
+dest_files=["res://docs/c/COVERAGE.phase.translation", "res://docs/c/COVERAGE.asset.translation", "res://docs/c/COVERAGE.size.translation", "res://docs/c/COVERAGE.pivot.translation", "res://docs/c/COVERAGE.hframes.translation", "res://docs/c/COVERAGE.facilities.translation", "res://docs/c/COVERAGE.node.translation", "res://docs/c/COVERAGE.status.translation", "res://docs/c/COVERAGE.verification.translation", "res://docs/c/COVERAGE.notes.translation"]
+
+[params]
+
+compress=true
+delimiter=0
