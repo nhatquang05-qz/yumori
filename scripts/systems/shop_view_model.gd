@@ -136,69 +136,31 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 				"enabled": false,
 			})
 
-	# 3. Offers tab (ready to auto-render gem_buy once backend & price_gems are configured; currently "Sắp có" badge)
-	var offers: Array[Dictionary] = [
-		{
-			"id": "buff_tea",
-			"icon_id": "buff_tea",
-			"title": "Trà thịnh vượng",
-			"subtitle": "Tăng tốc thu nhập xu tạm thời cho khu nghỉ dưỡng",
-			"value_text": "Hiệu ứng tăng xu",
-			"resource_type": "coins",
-			"tx_kind": "coming_soon",
-			"coming_soon": true,
-			"price_gems": 0,
-			"can_afford": false,
-			"action_label": "Sắp có",
-			"action_type": "buy_offer",
-			"enabled": false,
-		},
-		{
-			"id": "buff_sakura",
-			"icon_id": "buff_sakura",
-			"title": "Hương hoa anh đào",
-			"subtitle": "Lan tỏa hương hoa thu hút thêm nhiều vị khách",
-			"value_text": "Hiệu ứng thu hút khách",
-			"resource_type": "hearts",
-			"tx_kind": "coming_soon",
-			"coming_soon": true,
-			"price_gems": 0,
-			"can_afford": false,
-			"action_label": "Sắp có",
-			"action_type": "buy_offer",
-			"enabled": false,
-		},
-		{
-			"id": "buff_festival",
-			"icon_id": "buff_festival",
-			"title": "Lễ hội đèn lồng",
-			"subtitle": "Không khí lễ hội rộn ràng cho toàn làng suối nóng",
-			"value_text": "Hiệu ứng lễ hội",
-			"resource_type": "buff",
-			"tx_kind": "coming_soon",
-			"coming_soon": true,
-			"price_gems": 0,
-			"can_afford": false,
-			"action_label": "Sắp có",
-			"action_type": "buy_offer",
-			"enabled": false,
-		},
-		{
-			"id": "chest_starter",
-			"icon_id": "chest_starter",
-			"title": "Rương tân thủ",
-			"subtitle": "Bộ quà khởi đầu đặc biệt của Tiệm Tạp Hóa Tanuki",
-			"value_text": "Gói ưu đãi giới hạn",
-			"resource_type": "gems",
-			"tx_kind": "coming_soon",
-			"coming_soon": true,
-			"price_gems": 0,
-			"can_afford": false,
-			"action_label": "Sắp có",
-			"action_type": "buy_offer",
-			"enabled": false,
-		},
-	]
+	# 3. Offers tab (D5.4.5 — live buff offers + one-time Starter Chest from ShopManager data/shop_offers.json)
+	var offers: Array[Dictionary] = []
+	var has_starter_chest: bool = false
+	if backend_ready and sm.has_method("get_offers_view_model"):
+		offers = sm.call("get_offers_view_model") as Array[Dictionary]
+		if sm.has_method("has_claimable_starter_chest"):
+			has_starter_chest = bool(sm.call("has_claimable_starter_chest"))
+	else:
+		offers = [
+			{
+				"id": "buff_tea",
+				"icon_id": "buff_tea",
+				"title": "Trà thịnh vượng",
+				"subtitle": "x2 thu nhập xu trong 15 phút",
+				"value_text": "x2 thu nhập xu",
+				"resource_type": "coins",
+				"tx_kind": "coming_soon",
+				"coming_soon": true,
+				"price_gems": 0,
+				"can_afford": false,
+				"action_label": "Sắp có",
+				"action_type": "buy_offer",
+				"enabled": false,
+			},
+		]
 
 	# 4. Inventory tab (stacked tickets with corner xN badge, prominent value, jade "Sử dụng" button without gem icon)
 	var inventory: Array[Dictionary] = []
@@ -226,6 +188,8 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 		"is_demo": is_demo,
 		"current_gems": cur_gems,
 		"has_free_gift": has_free_gift,
+		"has_starter_chest": has_starter_chest,
+		"has_shop_red_dot": has_free_gift or has_starter_chest,
 		"gifts": gifts,
 		"tickets": tickets,
 		"offers": offers,

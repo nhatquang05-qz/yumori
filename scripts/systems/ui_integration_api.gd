@@ -17,6 +17,9 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 	var gems_str: String = str(econ.call("get_balance_formatted", "gems")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(gems_i)
 	var hearts_str: String = str(econ.call("get_balance_formatted", "hearts")) if (econ and econ.has_method("get_balance_formatted")) else BigNumber.format_value(hearts_i)
 	var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
+	var eff_ips_bn: BigNumber = econ.call("get_effective_income_per_second_bn") as BigNumber if (econ and econ.has_method("get_effective_income_per_second_bn")) else ips_bn
+	var bm_buff: Node = root.get_node_or_null("BuffManager")
+	var gold_mult: float = float(bm_buff.call("get_gold_multiplier")) if (bm_buff != null and bm_buff.has_method("get_gold_multiplier")) else 1.0
 	var sess_rev: int = int(econ.stats.session_revenue_coins) if (econ and econ.stats) else 0
 	return {
 		"coins": coins_i,
@@ -25,7 +28,9 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 		"coins_str": coins_str,
 		"gems_str": gems_str,
 		"hearts_str": hearts_str,
-		"income_per_sec_str": ips_bn.format_rate(),
+		"income_per_sec_str": eff_ips_bn.format_rate(),
+		"base_income_per_sec_str": ips_bn.format_rate(),
+		"gold_buff_active": gold_mult > 1.0,
 		"income_per_sec_zero": ips_bn.is_zero(),
 		"session_revenue": sess_rev,
 		"session_revenue_str": BigNumber.format_value(sess_rev),

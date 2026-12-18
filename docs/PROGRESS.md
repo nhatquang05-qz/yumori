@@ -743,6 +743,26 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **19 / 19 PASS (`fails=0`, `0` script/runtime errors)** — free gift claim + red dot hide, all 4 ad rewards, early close, double tap, duplicate callback, late/out-of-order callback, restart cooldown persistence, `-50000s` clock rollback protection, `+86400s` UTC daily reset, huge BigNumber (`180sx`), release build disabling mock provider, and 1s in-place countdown preserving Shop `ScrollContainer` (`scroll_vertical=80`).
   - **Live Emulator / Physical Device Run:** **NOT TESTED** in this pass.
 
+## Phase D5.4.5 — Special Offers, Income Buffs & Starter Chest — Completed (2026-12-18)
+
+- **D5.4.4 Pending-Ad Grace Window Fix (`scripts/managers/shop_manager.gd`):**
+  - Added bounded `PENDING_AD_GRACE_SEC = 15` (`PENDING_AD_ORPHAN_SEC = 300`) and `_prune_expired_pending_ad_requests()`.
+  - Blocks duplicate requests for the same `reward_id` while a closed-unearned request is still inside its 15s grace window, allows valid late `reward_earned` within grace (re-checking cooldown & daily limit atomically), and discards expired requests so stale callbacks never mutate newer requests.
+- **Offer Catalog & BuffManager (`data/shop_offers.json`, `scripts/managers/buff_manager.gd`, `project.godot`, `game_manager.gd`, `save_manager.gd`):**
+  - Defined `buff_tea` (`x2` gold, `900s`, `3` gems), `buff_sakura` (`x2` service hearts — fixed description, no guest-count claim, `900s`, `4` gems), `buff_festival` (`x2` gold & hearts, `600s` each, `5` gems), and `chest_starter` (free one-time after tutorial: `15` gems + `2× ticket_gold_15m` + `1× ticket_gold_1h` + `1× ticket_heart_15m`).
+  - Implemented `BuffManager` autoload managing independent `gold` & `heart` channels (`1.0x → 2.0x`, never `4.0x`, extends duration up to `3600s` cap, pauses countdown during app background, focus-out, tree pause, rewarded ad showing, or uninitialized world; saves exact `remaining_active_seconds`, never wall-clock expiry).
+- **Exact Economy Buff Integration (`scripts/managers/economy_manager.gd`, `scripts/systems/ui_integration_api.gd`):**
+  - Preserved pure unbuffed `get_income_per_second_bn()` for tickets, rewarded ads, free gifts, offline income, quests, collection, and starter chest.
+  - Added `get_effective_income_per_second_bn()` and exact mid-tick expiry allocation (`BuffManager.compute_gold_effective_seconds(elapsed_sec)`) in `_tick_idle_facility_income()`.
+  - In `record_service_completed()`, computes `base_hearts_bn` strictly from unbuffed `base_revenue_bn` (so gold buff never inflates hearts), applies `gold_mult` to coins and `heart_mult` to hearts, and emits `base_hearts_bn` on `service_hearts_earned` so heart tickets never compound.
+- **Offers UI, Starter Chest & Active Buff HUD (`scripts/systems/shop_view_model.gd`, `yumori_ui/hud.gd`):**
+  - Activated Tab `Ưu đãi` with live gem buttons, active remaining time, Offer Buy confirmation popup (before → after duration preview, `"Hiệu ứng chỉ tính thời gian khi bạn đang chơi."`, shortfall/cap guards), Starter Chest preview & multi-item reward popup (atomic full-inventory pre-check, never resets on restart/tutorial reset), and red dots on Shop & `Ưu đãi` tab when Starter Chest is claimable.
+  - Added responsive `ActiveBuffHUDGroup` beneath `TopHUDGroup` (max 2 indicators `buff_tea` / `buff_sakura`, `x2` badge, `MM:SS` 1s in-place countdown turning coral orange `#e0632c` under 60s, tap-for-info popup with Festival icon & `"Mở Ưu đãi"`, fade-out on expiry) + clear `x2` effective income display on `TopIncomePerSecPill`.
+- **Verification:**
+  - **Godot Headless Isolated Suite (`verify_d545_offers_buffs.gd`):** **22 / 22 PASS (`fails=0`, `0` script/runtime errors)** covering all 3 buffs, insufficient gems, duration extension (`8m+15m=23m`, Festival `13m/5m+10m`), `3600s` cap, exact mid-tick expiry (`1.4s`), background/ad pause, `2x` online idle & service coins/hearts while tickets/ads/offline/rolling-hearts stay `1x`, save/load remaining time, starter chest one-time/restart/tutorial-reset/full-inventory/legacy-save guards, 15s pending-ad grace pruning, and responsive Active Buff HUD + Offers popups at `720×1280` & `720×1600`.
+  - **x86_64 Emulator APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
+  - **Live Emulator Run:** **NOT TESTED** (no emulator attached in `adb devices`).
+
 ## Next Steps
 
 Integrate production AdMob Android plugin/provider (replace null release provider in `RewardedAdsManager`), configure real AdMob App ID & rewarded Ad Unit IDs in Gradle/Android export, and test on physical Android device.

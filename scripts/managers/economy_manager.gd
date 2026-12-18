@@ -91,10 +91,14 @@ func apply_idle_income_delta(elapsed_sec: float) -> void:
 
 
 func _tick_idle_facility_income(elapsed_sec: float) -> void:
-	var ips_bn: BigNumber = get_income_per_second_bn()
-	if ips_bn.is_zero() or elapsed_sec <= 0.0:
+	var base_ips_bn: BigNumber = get_income_per_second_bn()
+	if base_ips_bn.is_zero() or elapsed_sec <= 0.0:
 		return
-	var earned_bn: BigNumber = ips_bn.mul_float(elapsed_sec)
+	var eff_sec: float = elapsed_sec
+	var bm_buff: Node = get_tree().get_root().get_node_or_null("BuffManager") if get_tree() != null else null
+	if bm_buff != null and bm_buff.has_method("compute_gold_effective_seconds"):
+		eff_sec = float(bm_buff.call("compute_gold_effective_seconds", elapsed_sec))
+	var earned_bn: BigNumber = base_ips_bn.mul_float(eff_sec)
 	if not earned_bn.is_positive():
 		return
 	_balances_bn[CURRENCY_COINS] = get_balance_bn(CURRENCY_COINS).add(earned_bn)
@@ -103,9 +107,10 @@ func _tick_idle_facility_income(elapsed_sec: float) -> void:
 	_mark_dirty()
 	var bal_int: int = get_balance(CURRENCY_COINS)
 	var delta_int: int = maxi(1, earned_bn.to_int_clamped())
+	var disp_rate: String = get_effective_income_per_second_bn().format_rate()
 	currency_changed.emit(CURRENCY_COINS, bal_int, delta_int, "idle_production")
-	currency_bn_changed.emit(CURRENCY_COINS, get_balance_formatted(CURRENCY_COINS), ips_bn.format_rate(), "idle_production")
-	idle_income_ticked.emit(earned_bn.format(), ips_bn.format_rate())
+	currency_bn_changed.emit(CURRENCY_COINS, get_balance_formatted(CURRENCY_COINS), disp_rate, "idle_production")
+	idle_income_ticked.emit(earned_bn.format(), disp_rate)
 
 
 func load_config(path: String = DEFAULT_CONFIG_PATH) -> bool:
@@ -182,12 +187,26 @@ func get_total_earned_bn() -> BigNumber:
 
 
 func get_income_per_second_bn() -> BigNumber:
+	## Pure unbuffed base idle income rate (used by tickets, ads, free gifts, offline income, upgrades).
 	if get_tree() == null:
 		return BigNumber.zero()
 	var bm: Node = get_tree().get_root().get_node_or_null("BuildingManager")
 	if bm != null and bm.has_method("get_total_income_per_second_bn"):
 		return bm.call("get_total_income_per_second_bn") as BigNumber
 	return BigNumber.zero()
+
+
+func get_effective_income_per_second_bn() -> BigNumber:
+	## Active online idle income rate including BuffManager gold multiplier (1.0x or 2.0x).
+	var base_bn: BigNumber = get_income_per_second_bn()
+	if base_bn.is_zero() or get_tree() == null:
+		return base_bn
+	var bm_buff: Node = get_tree().get_root().get_node_or_null("BuffManager")
+	if bm_buff != null and bm_buff.has_method("get_gold_multiplier"):
+		var mult: float = float(bm_buff.call("get_gold_multiplier"))
+		if mult > 1.0:
+			return base_bn.mul_float(mult)
+	return base_bn
 
 
 func can_afford_bn(currency: String, amount_bn: BigNumber) -> bool:
@@ -327,7 +346,11 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 	if _processed_tx_ids.has(tx_id):
 		return 0
 
-	var revenue_bn: BigNumber = get_service_revenue_bn(service_id)
+	var base_revenue_bn: BigNumber = get_service_revenue_bn(service_id)
+	var bm_buff: Node = get_tree().get_root().get_node_or_null("BuffManager") if get_tree() != null else null
+	var gold_mult: float = float(bm_buff.call("get_gold_multiplier")) if (bm_buff != null and bm_buff.has_method("get_gold_multiplier")) else 1.0
+	var heart_mult: float = float(bm_buff.call("get_heart_multiplier")) if (bm_buff != null and bm_buff.has_method("get_heart_multiplier")) else 1.0
+	var revenue_bn: BigNumber = base_revenue_bn.mul_float(gold_mult) if gold_mult > 1.0 else base_revenue_bn
 	var revenue_int: int = revenue_bn.to_int_clamped()
 	if revenue_bn.is_positive():
 		if not add_currency_bn(CURRENCY_COINS, revenue_bn, service_id, tx_id):
@@ -335,14 +358,17 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 	else:
 		_register_tx_id(tx_id)
 
-	if revenue_bn.is_positive():
-		var reward := satisfaction_for(service_id,revenue_bn)
+	if base_revenue_bn.is_positive():
+		# Compute base hearts strictly from UNBUFFED base_revenue_bn so gold buff never inflates hearts!
+		var base_hearts_bn: BigNumber = satisfaction_for(service_id, base_revenue_bn)
+		var effective_hearts_bn: BigNumber = base_hearts_bn.mul_float(heart_mult) if heart_mult > 1.0 else base_hearts_bn
 		# Same visit guard as coins, no extra transaction history slot.
-		_balances_bn["hearts"] = get_balance_bn("hearts").add(reward)
-		service_hearts_earned.emit(service_id, reward.clone(), visit_id)
-		currency_changed.emit("hearts",get_balance("hearts"),reward.to_int_clamped(),"service")
-		currency_bn_changed.emit("hearts",get_balance_formatted("hearts"),get_income_per_second_bn().format_rate(),"service")
-		service_paid_at.emit(revenue_bn.format(),reward.format(),world_pos)
+		_balances_bn["hearts"] = get_balance_bn("hearts").add(effective_hearts_bn)
+		# Emit BASE hearts to ShopManager rolling average so heart tickets never compound from heart buff!
+		service_hearts_earned.emit(service_id, base_hearts_bn.clone(), visit_id)
+		currency_changed.emit("hearts",get_balance("hearts"),effective_hearts_bn.to_int_clamped(),"service")
+		currency_bn_changed.emit("hearts",get_balance_formatted("hearts"),get_effective_income_per_second_bn().format_rate(),"service")
+		service_paid_at.emit(revenue_bn.format(),effective_hearts_bn.format(),world_pos)
 	stats.record_service_completion(service_id, revenue_int)
 	_mark_dirty()
 	statistics_changed.emit()

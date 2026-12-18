@@ -204,6 +204,7 @@ var _debug_viewport_override: Vector2 = Vector2.ZERO
 var _debug_safe_area_override: Rect2i = Rect2i()
 var _debug_window_size_override: Vector2i = Vector2i.ZERO
 var _top_group: Control = null
+var _buff_group: Control = null
 var _right_group: Control = null
 var _bottom_group: Control = null
 var _quick_group: Control = null
@@ -224,10 +225,15 @@ var _shop_afford_cache: Dictionary = {} # item_id -> bool (detect affordability 
 var _shop_cooldown_labels: Dictionary = {} # reward_id -> Label (in-place 1s countdown)
 var _shop_reset_labels: Dictionary = {} # reward_id -> Label (in-place daily reset countdown)
 var _shop_cd_timer: Timer = null
-var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward" | "mock_ad"
+var _buff_hud_timer: Timer = null
+var _buff_hud_labels: Dictionary = {} # "gold" | "heart" -> Label
+var _buff_hud_slots: Dictionary = {} # "gold" | "heart" -> Control
+var _buff_info_type: String = "" # "" | "gold" | "heart"
+var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward" | "mock_ad" | "offer_buy" | "chest_preview" | "chest_reward" | "buff_info"
 var _shop_popup_ticket_id: String = ""
 var _shop_popup_qty: int = 1
 var _shop_reward_popup_data: Dictionary = {}
+var _shop_chest_reward_items: Array[Dictionary] = []
 var _shop_popup_overlay: Control = null
 
 
@@ -802,6 +808,11 @@ func _apply_responsive_layout() -> void:
 		_top_group.position = Vector2(center_x, EDGE_PAD_TOP)
 		_top_group.size = Vector2(BASE_W, TOP_HUD_HEIGHT)
 
+	# 1b. Active Buff HUD cluster tucked cleanly beneath TopHUDGroup on the left (never overlaps TopHUD, RightActions, or notch)
+	if _buff_group != null and is_instance_valid(_buff_group):
+		_buff_group.position = Vector2(center_x + 14.0, EDGE_PAD_TOP + TOP_HUD_HEIGHT + 8.0)
+		_buff_group.size = Vector2(260.0, 76.0)
+
 	# 2. Right-side actions pinned to right edge, safely beneath Top HUD (adapts cleanly for 3 or 4 buttons)
 	var top_bottom_y: float = EDGE_PAD_TOP + TOP_HUD_HEIGHT
 	var bottom_nav_y: float = ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT
@@ -954,7 +965,10 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "ShopManager", "inventory_changed", _on_any_0)
 	_connect_sig(root, "ShopManager", "rewards_state_changed", _on_any_0)
 	_connect_sig(root, "ShopManager", "gift_reward_claimed", _on_shop_gift_reward_claimed)
+	_connect_sig(root, "ShopManager", "starter_chest_claimed", _on_shop_starter_chest_claimed)
 	_connect_sig(root, "ShopManager", "ad_reward_not_earned", _on_shop_ad_not_earned)
+	_connect_sig(root, "BuffManager", "buffs_changed", _on_any_0)
+	_connect_sig(root, "BuffManager", "buff_expired", _on_buff_expired)
 
 
 func _connect_sig(root: Node, mgr_name: String, sig_name: String, cb: Callable) -> void:
@@ -1115,9 +1129,12 @@ func _patch_top_bar_in_place() -> bool:
 			var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
 			lbl.add_theme_font_size_override("font_size", val_fs)
 
-	var ips_str: String = "+%s" % str(data.get("income_per_sec_str", "0/s"))
+	var ips_base_txt: String = str(data.get("income_per_sec_str", "0/s"))
+	var ips_gold_buff: bool = bool(data.get("gold_buff_active", false))
+	var ips_str: String = "+%s  x2" % ips_base_txt if ips_gold_buff else "+%s" % ips_base_txt
 	if ips_lbl.text != ips_str:
 		ips_lbl.text = ips_str
+	ips_lbl.add_theme_color_override("font_color", Color("2c6e3b") if ips_gold_buff else Color("4a2b18"))
 
 	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
 	if is_instance_valid(off_dot):
@@ -1125,7 +1142,7 @@ func _patch_top_bar_in_place() -> bool:
 	var shop_dot: Control = _live_refs.get("shop_dot", null) as Control
 	if is_instance_valid(shop_dot):
 		var sm_d: Node = _bound_root.get_node_or_null("ShopManager") if _bound_root != null else null
-		shop_dot.visible = (sm_d != null and sm_d.has_method("has_claimable_free_gift") and bool(sm_d.call("has_claimable_free_gift")))
+		shop_dot.visible = (sm_d != null and sm_d.has_method("has_any_shop_red_dot") and bool(sm_d.call("has_any_shop_red_dot")))
 	return true
 
 
@@ -1524,6 +1541,42 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 							_hud_structure_dirty = true
 					else:
 						msg = str(res_ad.get("reason", "Chưa có quảng cáo"))
+			"shop_open_offer":
+				var sm_of: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_of != null and sm_of.has_method("get_offer_def") and not (sm_of.call("get_offer_def", id) as Dictionary).is_empty():
+					_shop_popup_mode = "offer_buy"
+					_shop_popup_ticket_id = id
+					_hud_structure_dirty = true
+					ok = true
+			"shop_confirm_offer":
+				var sm_cof: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_cof != null and sm_cof.has_method("purchase_buff_offer"):
+					var res_of: Dictionary = sm_cof.call("purchase_buff_offer", id) as Dictionary
+					ok = bool(res_of.get("ok", false))
+					if ok:
+						var od_f: Dictionary = sm_cof.call("get_offer_def", id) as Dictionary
+						msg = "Đã kích hoạt %s!" % str(od_f.get("display_name", id))
+						_shop_popup_mode = ""
+						_shop_popup_ticket_id = ""
+						_hud_structure_dirty = true
+						if am_act != null and am_act.has_method("play_ui_sfx"):
+							am_act.call("play_ui_sfx", "ui_click")
+					else:
+						msg = str(res_of.get("reason", "Không thể mua ưu đãi"))
+			"shop_open_chest":
+				var sm_ch: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_ch != null and sm_ch.has_method("can_claim_starter_chest"):
+					_shop_popup_mode = "chest_preview"
+					_shop_popup_ticket_id = "chest_starter"
+					_hud_structure_dirty = true
+					ok = true
+			"shop_confirm_chest":
+				var sm_cch: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_cch != null and sm_cch.has_method("claim_starter_chest"):
+					var res_ch: Dictionary = sm_cch.call("claim_starter_chest") as Dictionary
+					ok = bool(res_ch.get("ok", false))
+					if not ok:
+						msg = str(res_ch.get("reason", "Không thể nhận Rương tân thủ"))
 
 	if not msg.is_empty() and not _hold_silent_dispatch:
 		_show_toast(msg, ok)
@@ -1812,6 +1865,7 @@ func render(animate_open: bool = false) -> void:
 	_hold_targets.clear()
 	_live_refs.clear()
 	_top_group = null
+	_buff_group = null
 	_right_group = null
 	_bottom_group = null
 	_quick_group = null
@@ -1830,6 +1884,8 @@ func render(animate_open: bool = false) -> void:
 	_shop_afford_cache.clear()
 	_shop_cooldown_labels.clear()
 	_shop_reset_labels.clear()
+	_buff_hud_labels.clear()
+	_buff_hud_slots.clear()
 	_sync_shop_cooldown_timer()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
@@ -1891,16 +1947,24 @@ func render(animate_open: bool = false) -> void:
 		val_lbl.name = "TopCurrencyValue_" + ckey
 		_live_refs["val_" + ckey] = val_lbl
 
-	# Live Idle Income/sec badge directly beneath Coins pill (duplicate small heart pill removed!)
+	# Live Idle Income/sec badge directly beneath Coins pill (shows clear x2 indicator when Gold Buff active!)
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
+	var ips_gold_on: bool = bool(data.get("gold_buff_active", false))
 	var ips_pill: Control = _skin(tg, "cream", 212, 86, pill_w, 30)
 	ips_pill.name = "TopIncomePerSecPill"
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
-	_live_refs["top_ips_lbl"] = _label(tg, "+%s" % ips_text, 216, 86, pill_w - 8.0, 30, 14, false)
+	var ips_disp: String = "+%s  x2" % ips_text if ips_gold_on else "+%s" % ips_text
+	var ips_l: Label = _label(tg, ips_disp, 214, 86, pill_w - 4.0, 30, 13 if ips_gold_on else 14, false)
+	if ips_gold_on:
+		ips_l.add_theme_color_override("font_color", Color("2c6e3b"))
+	_live_refs["top_ips_lbl"] = ips_l
 
 	var set_ico: TextureRect = _icon(tg, "settings", 646, 23, 60, 60)
 	set_ico.name = "TopSettingsIcon"
 	_hit(tg, 640, 15, 72, 76, show_page.bind(7))
+
+	# --- 1b. ACTIVE BUFF HUD CLUSTER (beneath TopHUDGroup on left, max 2 indicators, 1s in-place countdown) ---
+	_render_active_buff_hud_group()
 
 	# --- 2. RIGHT SIDE SHORTCUTS GROUP (pinned to right edge below Top HUD; 3 or 4 buttons with shop_bag) ---
 	_right_group = _make_hud_group("RightActionsGroup")
@@ -1937,11 +2001,11 @@ func render(animate_open: bool = false) -> void:
 		bag_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		bag_tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_put(shop_slot, bag_tr, 13, 13, 64, 64)
-		# Red badge ONLY when a non-ad free gift is ready to claim (never lights for ads!)
+		# Red badge ONLY when a non-ad free gift or starter chest is ready to claim (never lights for ads!)
 		var sdot := _skin(shop_slot, "rose", 64, 4, 24, 24)
 		sdot.name = "ShopFreeGiftDot"
 		_label(sdot, "!", 0, -2, 24, 24, 15, true)
-		sdot.visible = bool(shop_vm.get("has_free_gift", false))
+		sdot.visible = bool(shop_vm.get("has_shop_red_dot", shop_vm.get("has_free_gift", false)))
 		_live_refs["shop_dot"] = sdot
 		var shop_hit: Button = _hit(shop_slot, 0, 0, 90, 90, show_page.bind(10))
 		shop_hit.name = "ShopEntryButton"
@@ -1987,6 +2051,9 @@ func render(animate_open: bool = false) -> void:
 
 	if page < 0 or page >= TITLES.size():
 		_apply_responsive_layout()
+		if _shop_popup_mode == "buff_info":
+			_render_shop_sub_popup(_modal_layer)
+			_apply_responsive_layout()
 		return
 
 	# --- MODAL BACKDROP (blocks camera pan/zoom completely across full viewport) ---
@@ -3663,9 +3730,10 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		inner.add_child(lbl)
 
-		if tid == "gifts" and bool(shop_vm.get("has_free_gift", false)):
+		var show_tab_dot: bool = (tid == "gifts" and bool(shop_vm.get("has_free_gift", false))) or (tid == "offers" and bool(shop_vm.get("has_starter_chest", false)))
+		if show_tab_dot:
 			var tdot := _skin(tb, "rose", 0, 0, 18, 18)
-			tdot.name = "ShopGiftsTabDot"
+			tdot.name = "ShopTabDot_" + tid
 			tdot.anchor_left = 1.0
 			tdot.anchor_right = 1.0
 			tdot.offset_left = -22.0
@@ -3891,11 +3959,19 @@ func _make_shop_action_button(item: Dictionary, cb: Callable, _narrow_layout: bo
 		_shop_cooldown_labels[str(item.get("id", ""))] = cd_lbl
 		return cd_box
 
-	# 1b. DAILY LIMIT EXHAUSTED BADGE
+	# 1b. DAILY LIMIT EXHAUSTED / CLAIMED / LOCKED BADGES
 	if tx_kind == "daily_exhausted":
 		var ex_badge: PanelContainer = _make_shop_soft_badge("Đã nhận hết\nhôm nay", "eadbc5", "b89872", "7a4e2e", 12)
 		ex_badge.custom_minimum_size = Vector2(120, 52)
 		return ex_badge
+	if tx_kind == "claimed_badge":
+		var cl_badge: PanelContainer = _make_shop_soft_badge("Đã nhận", "dcebd1", "7fa064", "345c26", 14)
+		cl_badge.custom_minimum_size = Vector2(118, 46)
+		return cl_badge
+	if tx_kind == "locked_badge":
+		var lk_badge: PanelContainer = _make_shop_soft_badge("Chưa mở", "e8dcc8", "b59a7a", "7a5b3e", 14)
+		lk_badge.custom_minimum_size = Vector2(118, 46)
+		return lk_badge
 
 	# 2. ADVERTISEMENT CIRCULAR PLAY BUTTON: pure action_video.png (88x88), ZERO rectangular bg/border/text!
 	if tx_kind == "ad":
@@ -4139,6 +4215,14 @@ func _render_shop_sub_popup(parent_layer: Control) -> void:
 			_render_shop_reward_popup(vb)
 		"mock_ad":
 			_render_shop_mock_ad_popup(vb)
+		"offer_buy":
+			_render_shop_offer_popup(vb)
+		"chest_preview":
+			_render_shop_chest_popup(vb)
+		"chest_reward":
+			_render_shop_chest_reward_popup(vb)
+		"buff_info":
+			_render_buff_info_popup(vb)
 
 
 func _render_shop_buy_popup(vb: VBoxContainer) -> void:
@@ -4472,3 +4556,341 @@ func _spawn_shop_reward_fly_icons(resource_type: String, custom_art_id: String =
 		tw.parallel().tween_property(fly, "scale", Vector2(0.55, 0.55), 0.48)
 		tw.parallel().tween_property(fly, "modulate:a", 0.0, 0.48).set_delay(0.28)
 		tw.tween_callback(fly.queue_free)
+
+
+func _render_active_buff_hud_group() -> void:
+	## Renders compact active buff indicators (max 2: Gold & Heart) beneath TopHUDGroup on the left.
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	if bm_buff == null or not bm_buff.has_method("get_active_buffs"):
+		_sync_buff_hud_timer()
+		return
+	var active: Array = bm_buff.call("get_active_buffs") as Array
+	if active.is_empty():
+		_sync_buff_hud_timer()
+		return
+
+	_buff_group = _make_hud_group("ActiveBuffHUDGroup")
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buff_group.add_child(hb)
+
+	var shown: int = 0
+	for raw_b: Variant in active:
+		if shown >= 2 or not (raw_b is Dictionary):
+			break
+		var bd: Dictionary = raw_b as Dictionary
+		var btype: String = str(bd.get("type", "gold"))
+		var rem_sec: int = maxi(1, int(ceil(float(bd.get("remaining_seconds", 0.0)))))
+		var icon_id: String = str(bd.get("icon_id", "buff_tea"))
+
+		var pill := PanelContainer.new()
+		pill.name = "ActiveBuffIndicator_" + btype
+		pill.custom_minimum_size = Vector2(118, 64)
+		pill.mouse_filter = Control.MOUSE_FILTER_STOP
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("fff5dd")
+		sb.border_color = Color("784b2e")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(18)
+		sb.shadow_color = Color(0.24, 0.14, 0.08, 0.16)
+		sb.shadow_size = 2
+		sb.shadow_offset = Vector2(0, 2)
+		sb.content_margin_left = 6
+		sb.content_margin_right = 8
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		pill.add_theme_stylebox_override("panel", sb)
+
+		var btn := Button.new()
+		btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+		btn.flat = true
+		for k: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+			btn.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.pressed.connect(func() -> void:
+			_buff_info_type = btype
+			_shop_popup_mode = "buff_info"
+			_hud_structure_dirty = true
+			if not demo and _bound_root != null:
+				refresh(_bound_root)
+			else:
+				render(false)
+		)
+		pill.add_child(btn)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_child(row)
+
+		var ico: TextureRect = _make_shop_art_rect(icon_id, 50.0)
+		row.add_child(ico)
+
+		var vcol := VBoxContainer.new()
+		vcol.alignment = BoxContainer.ALIGNMENT_CENTER
+		vcol.add_theme_constant_override("separation", 0)
+		vcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(vcol)
+
+		vcol.add_child(_make_flow_label("x2", 15, HORIZONTAL_ALIGNMENT_LEFT, "2c6e3b" if btype == "gold" else "c44558", false))
+		var cd_col: String = "e0632c" if rem_sec < 60 else "4c2c1a"
+		var cd_l: Label = _make_flow_label(_format_countdown_hms(rem_sec), 14, HORIZONTAL_ALIGNMENT_LEFT, cd_col, false)
+		cd_l.name = "BuffHudTimer_" + btype
+		vcol.add_child(cd_l)
+
+		hb.add_child(pill)
+		_buff_hud_labels[btype] = cd_l
+		_buff_hud_slots[btype] = pill
+		shown += 1
+
+	_sync_buff_hud_timer()
+
+
+func _sync_buff_hud_timer() -> void:
+	var need: bool = not _buff_hud_labels.is_empty()
+	if need:
+		if _buff_hud_timer == null:
+			_buff_hud_timer = Timer.new()
+			_buff_hud_timer.name = "ActiveBuffHudTimer"
+			_buff_hud_timer.wait_time = 1.0
+			_buff_hud_timer.one_shot = false
+			_buff_hud_timer.timeout.connect(_on_buff_hud_tick)
+			add_child(_buff_hud_timer)
+		if _buff_hud_timer.is_stopped():
+			_buff_hud_timer.start()
+	elif _buff_hud_timer != null and not _buff_hud_timer.is_stopped():
+		_buff_hud_timer.stop()
+
+
+func _on_buff_hud_tick() -> void:
+	## Updates Active Buff HUD MM:SS countdowns in-place (max 1/sec, zero HUD rebuilds, preserves scroll/slider/hold).
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	if bm_buff == null:
+		return
+	for btype: String in _buff_hud_labels.keys():
+		var lbl: Label = _buff_hud_labels[btype] as Label
+		if lbl == null or not is_instance_valid(lbl):
+			continue
+		var rem: int = int(ceil(float(bm_buff.call("get_remaining_seconds", btype))))
+		if rem <= 0:
+			continue
+		lbl.text = _format_countdown_hms(rem)
+		lbl.add_theme_color_override("font_color", Color("e0632c") if rem < 60 else Color("4c2c1a"))
+
+
+func _on_buff_expired(buff_type: String) -> void:
+	var slot: Control = _buff_hud_slots.get(buff_type, null) as Control
+	if slot != null and is_instance_valid(slot) and not bool(settings_vm.get("reduced_motion", false)):
+		var tw: Tween = slot.create_tween()
+		tw.tween_property(slot, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(func() -> void: schedule_refresh(true))
+	else:
+		schedule_refresh(true)
+
+
+func _on_shop_starter_chest_claimed(rewards_list: Array, _tx_id: String) -> void:
+	_shop_chest_reward_items.clear()
+	for r: Variant in rewards_list:
+		if r is Dictionary:
+			_shop_chest_reward_items.append(r as Dictionary)
+	_shop_popup_mode = "chest_reward"
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var am: Node = root.get_node_or_null("AudioManager") if root != null else null
+	if am != null:
+		if am.has_method("play_gameplay_sfx"):
+			am.call("play_gameplay_sfx", "coin_collect")
+		elif am.has_method("play_ui_sfx"):
+			am.call("play_ui_sfx", "ui_click")
+	_hud_structure_dirty = true
+	schedule_refresh(true)
+	call_deferred("_spawn_shop_reward_fly_icons", "gems", "reward_gems")
+
+
+func _render_shop_offer_popup(vb: VBoxContainer) -> void:
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var sm: Node = root.get_node_or_null("ShopManager") if root != null else null
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+	if sm == null or bm_buff == null:
+		return
+	var od: Dictionary = sm.call("get_offer_def", _shop_popup_ticket_id) as Dictionary
+	if od.is_empty():
+		return
+
+	var price: int = int(od.get("price_gems", 0))
+	var cur_gems: int = int(econ.call("get_balance", "gems")) if econ != null else 0
+	var cap_chk: Dictionary = bm_buff.call("can_activate_offer", _shop_popup_ticket_id) as Dictionary
+	var cap_ok: bool = bool(cap_chk.get("ok", false))
+	var can_afford: bool = (cur_gems >= price and price > 0)
+	var can_buy: bool = (can_afford and cap_ok)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	vb.add_child(hdr)
+	var art_box: PanelContainer = _make_panel_container("cream", 14, 6, 6)
+	art_box.custom_minimum_size = Vector2(108, 108)
+	art_box.get_node("Margin").add_child(_make_shop_art_rect(str(od.get("icon_id", _shop_popup_ticket_id)), 96.0))
+	hdr.add_child(art_box)
+
+	var hcol := VBoxContainer.new()
+	hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hcol.add_theme_constant_override("separation", 4)
+	hdr.add_child(hcol)
+	hcol.add_child(_make_flow_label(str(od.get("display_name", _shop_popup_ticket_id)), 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	hcol.add_child(_make_flow_label(str(od.get("effect_label", "")), 16, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", true))
+	hcol.add_child(_make_flow_label("Hiệu ứng chỉ tính thời gian khi bạn đang chơi.", 13, HORIZONTAL_ALIGNMENT_LEFT, "755035", true))
+
+	# Duration before -> after & Gem cost summary
+	var sum_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
+	vb.add_child(sum_pc)
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 4)
+	sum_pc.get_node("Margin").add_child(svb)
+
+	if int(od.get("gold_duration_seconds", 0)) > 0:
+		var g_b: int = int(ceil(float(cap_chk.get("gold_before", 0.0))))
+		var g_a: int = int(ceil(float(cap_chk.get("gold_after", 0.0))))
+		svb.add_child(_make_flow_label("Xu x2: %s  →  %s" % [_format_countdown_hms(g_b), _format_countdown_hms(g_a)], 15, HORIZONTAL_ALIGNMENT_LEFT, "a3620d", false))
+	if int(od.get("heart_duration_seconds", 0)) > 0:
+		var h_b: int = int(ceil(float(cap_chk.get("heart_before", 0.0))))
+		var h_a: int = int(ceil(float(cap_chk.get("heart_after", 0.0))))
+		svb.add_child(_make_flow_label("Tim x2: %s  →  %s" % [_format_countdown_hms(h_b), _format_countdown_hms(h_a)], 15, HORIZONTAL_ALIGNMENT_LEFT, "c44558", false))
+
+	svb.add_child(_make_flow_label("Giá: %d đá quý  •  Hiện có: %d đá quý" % [price, cur_gems], 15, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+	if not cap_ok:
+		svb.add_child(_make_flow_label(str(cap_chk.get("reason", "Đã đạt giới hạn tối đa 60 phút")), 14, HORIZONTAL_ALIGNMENT_LEFT, "b33b2e", true))
+	elif can_afford:
+		svb.add_child(_make_flow_label("Đá quý còn lại sau mua: %d" % (cur_gems - price), 15, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", false))
+	else:
+		svb.add_child(_make_flow_label("Không đủ đá quý — còn thiếu %d đá quý" % maxi(1, price - cur_gems), 15, HORIZONTAL_ALIGNMENT_LEFT, "b33b2e", true))
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+	var cancel_btn: Button = _make_styled_button("Hủy", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(cancel_btn)
+	var confirm_btn: Button = _make_styled_button("Xác nhận mua", "green", dispatch_action.bind("shop_confirm_offer", _shop_popup_ticket_id), can_buy, 16, Vector2(0, 52))
+	confirm_btn.name = "ShopConfirmOfferButton"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(confirm_btn)
+
+
+func _render_shop_chest_popup(vb: VBoxContainer) -> void:
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var sm: Node = root.get_node_or_null("ShopManager") if root != null else null
+	if sm == null:
+		return
+	var od: Dictionary = sm.call("get_offer_def", "chest_starter") as Dictionary
+	var chk: Dictionary = sm.call("can_claim_starter_chest") as Dictionary
+	var can_claim: bool = bool(chk.get("ok", false))
+	var rew_cfg: Dictionary = od.get("rewards", {}) as Dictionary
+
+	vb.add_child(_make_flow_label(str(od.get("display_name", "Rương tân thủ")), 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	var ico: TextureRect = _make_shop_art_rect("chest_starter", 112.0)
+	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ico)
+	vb.add_child(_make_flow_label("Phần thưởng nhận ngay (miễn phí 1 lần):", 15, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", false))
+
+	var list_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
+	vb.add_child(list_pc)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 6)
+	list_pc.get_node("Margin").add_child(rvb)
+
+	var g_amt: int = int(rew_cfg.get("gems", 0))
+	if g_amt > 0:
+		var gr := HBoxContainer.new()
+		gr.add_theme_constant_override("separation", 10)
+		gr.add_child(_make_shop_art_rect("reward_gems", 36.0))
+		gr.add_child(_make_flow_label("+%d đá quý" % g_amt, 16, HORIZONTAL_ALIGNMENT_LEFT, "7a44a8", false))
+		rvb.add_child(gr)
+	for raw_t: Variant in (rew_cfg.get("tickets", []) as Array):
+		if raw_t is Dictionary:
+			var td: Dictionary = raw_t as Dictionary
+			var tid: String = str(td.get("ticket_id", ""))
+			var qty: int = int(td.get("quantity", 0))
+			var tdef: Dictionary = sm.call("get_ticket_def", tid) as Dictionary
+			var tr := HBoxContainer.new()
+			tr.add_theme_constant_override("separation", 10)
+			tr.add_child(_make_shop_art_rect(str(tdef.get("icon_id", tid)), 36.0))
+			tr.add_child(_make_flow_label("×%d %s" % [qty, str(tdef.get("display_name", tid))], 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+			rvb.add_child(tr)
+
+	if not can_claim:
+		vb.add_child(_make_flow_label(str(chk.get("reason", "Chưa thể nhận rương")), 14, HORIZONTAL_ALIGNMENT_CENTER, "b33b2e", true))
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+	var cancel_btn: Button = _make_styled_button("Đóng", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(cancel_btn)
+	var claim_btn: Button = _make_styled_button("Nhận ngay", "green", dispatch_action.bind("shop_confirm_chest", "chest_starter"), can_claim, 16, Vector2(0, 52))
+	claim_btn.name = "ShopConfirmChestButton"
+	claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(claim_btn)
+
+
+func _render_shop_chest_reward_popup(vb: VBoxContainer) -> void:
+	vb.add_child(_make_flow_label("Mở Rương tân thủ thành công!", 21, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	var list_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
+	vb.add_child(list_pc)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 8)
+	list_pc.get_node("Margin").add_child(rvb)
+	for item: Dictionary in _shop_chest_reward_items:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_shop_art_rect(str(item.get("icon_id", "reward_gems")), 42.0))
+		row.add_child(_make_flow_label(str(item.get("label", "")), 17, HORIZONTAL_ALIGNMENT_LEFT, _shop_resource_color_hex(str(item.get("resource_type", "buff"))), false))
+		rvb.add_child(row)
+
+	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", _close_shop_popup, true, 17, Vector2(200, 52))
+	ok_btn.name = "ShopChestRewardCloseButton"
+	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ok_btn)
+
+
+func _render_buff_info_popup(vb: VBoxContainer) -> void:
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	if bm_buff == null:
+		return
+	var g_rem: int = int(ceil(float(bm_buff.call("get_remaining_seconds", "gold"))))
+	var h_rem: int = int(ceil(float(bm_buff.call("get_remaining_seconds", "heart"))))
+	var is_festival: bool = (g_rem > 0 and h_rem > 0 and str(bm_buff.get("_gold_source")) == "buff_festival" and str(bm_buff.get("_heart_source")) == "buff_festival")
+	var icon_id: String = "buff_festival" if is_festival else ("buff_sakura" if _buff_info_type == "heart" else "buff_tea")
+	var title: String = "Lễ hội đèn lồng" if is_festival else ("Hương hoa anh đào" if _buff_info_type == "heart" else "Trà thịnh vượng")
+	var desc: String = "Đang nhân đôi thu nhập xu và tim từ dịch vụ khách." if is_festival else ("Đang nhân đôi tim nhận được từ dịch vụ khách." if _buff_info_type == "heart" else "Đang nhân đôi thu nhập xu từ công trình và dịch vụ khách.")
+
+	vb.add_child(_make_flow_label(title, 21, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	var ico: TextureRect = _make_shop_art_rect(icon_id, 96.0)
+	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ico)
+	vb.add_child(_make_flow_label(desc, 15, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
+	if g_rem > 0:
+		vb.add_child(_make_flow_label("Xu x2 còn lại: %s" % _format_countdown_hms(g_rem), 16, HORIZONTAL_ALIGNMENT_CENTER, "a3620d", false))
+	if h_rem > 0:
+		vb.add_child(_make_flow_label("Tim x2 còn lại: %s" % _format_countdown_hms(h_rem), 16, HORIZONTAL_ALIGNMENT_CENTER, "c44558", false))
+	vb.add_child(_make_flow_label("Hiệu ứng chỉ tính thời gian khi bạn đang chơi.", 13, HORIZONTAL_ALIGNMENT_CENTER, "755035", true))
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+	var close_b: Button = _make_styled_button("Đóng", "cream", _close_shop_popup, true, 16, Vector2(0, 50))
+	close_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(close_b)
+	var open_off: Button = _make_styled_button("Mở Ưu đãi", "green", func() -> void:
+		_shop_popup_mode = ""
+		shop_tab = 2
+		show_page(10)
+	, true, 16, Vector2(0, 50))
+	open_off.name = "BuffInfoOpenOffersBtn"
+	open_off.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(open_off)

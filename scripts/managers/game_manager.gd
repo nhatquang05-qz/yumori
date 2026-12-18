@@ -59,6 +59,7 @@ func initialize_app() -> void:
 		"QuestManager",
 		"OfflineProgressManager",
 		"TutorialManager",
+		"BuffManager",
 		"ShopManager",
 	]:
 		var mgr: Node = root.get_node_or_null(mgr_name)
@@ -110,6 +111,7 @@ func save_current_state() -> bool:
 		"StaffManager": "staff",
 		"QuestManager": "quests",
 		"TutorialManager": "tutorial",
+		"BuffManager": "buffs",
 		"ShopManager": "shop",
 	}
 	for mgr_name: String in mapping.keys():

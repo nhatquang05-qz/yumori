@@ -18,10 +18,15 @@ signal ticket_used(ticket_id: String, quantity: int, resource_type: String, rewa
 signal ticket_granted(ticket_id: String, quantity: int, source: String, tx_id: String)
 signal gift_reward_claimed(reward_id: String, resource_type: String, reward_str: String, reward_icon_id: String, tx_id: String)
 signal ad_reward_not_earned(reward_id: String, reason: String)
+signal offer_purchased(offer_id: String, price_gems: int, tx_id: String)
+signal starter_chest_claimed(rewards_list: Array[Dictionary], tx_id: String)
 signal rewards_state_changed()
 
 const DEFAULT_CATALOG_PATH: String = "res://data/shop_catalog.json"
 const DEFAULT_REWARDS_PATH: String = "res://data/shop_rewards.json"
+const DEFAULT_OFFERS_PATH: String = "res://data/shop_offers.json"
+const PENDING_AD_GRACE_SEC: int = 15
+const PENDING_AD_ORPHAN_SEC: int = 300
 const MAX_TRACKED_TX_IDS: int = 256
 
 var max_purchase_quantity: int = 999
@@ -57,13 +62,19 @@ var _reward_defs_list: Array[Dictionary] = []
 var _reward_defs_by_id: Dictionary = {} # reward_id -> Dictionary
 var _reward_states: Dictionary = {} # reward_id -> { last_claim_timestamp, next_available_timestamp, daily_claim_count, daily_reset_date }
 var _highest_seen_unix: int = 0
-var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, granted }
+var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, granted, created_unix, closed_unix }
 var _active_ad_request_id: String = ""
+
+# D5.4.5 Special offers & Starter chest state
+var _offer_defs_list: Array[Dictionary] = []
+var _offer_defs_by_id: Dictionary = {}
+var _starter_chest_claimed: bool = false
 
 
 func _ready() -> void:
 	load_catalog()
 	load_rewards_config()
+	load_offers_config()
 	_bind_signals()
 
 
@@ -102,6 +113,12 @@ func _bind_signals() -> void:
 			ads.ad_failed.connect(_on_ad_failed)
 		if ads.has_signal("state_changed"):
 			ads.state_changed.connect(func(_st: int) -> void: rewards_state_changed.emit())
+	var bm_buff: Node = root.get_node_or_null("BuffManager")
+	if bm_buff != null and bm_buff.has_signal("buffs_changed"):
+		bm_buff.buffs_changed.connect(func() -> void: rewards_state_changed.emit())
+	var tut: Node = root.get_node_or_null("TutorialManager")
+	if tut != null and tut.has_signal("tutorial_finished"):
+		tut.tutorial_finished.connect(func(_sk: bool) -> void: rewards_state_changed.emit())
 
 
 # ==============================================================================
@@ -531,6 +548,9 @@ func export_save_data() -> Dictionary:
 			"highest_seen_unix": _highest_seen_unix,
 			"states": _reward_states.duplicate(true),
 		},
+		"offers": {
+			"starter_chest_claimed": _starter_chest_claimed,
+		},
 	}
 
 
@@ -542,6 +562,7 @@ func load_from_save(save_data: Dictionary) -> void:
 	_pending_ad_requests.clear()
 	_active_ad_request_id = ""
 	_highest_seen_unix = 0
+	_starter_chest_claimed = false
 	reset_heart_samples()
 
 	var state: Variant = save_data.get("state", {})
@@ -582,6 +603,10 @@ func load_from_save(save_data: Dictionary) -> void:
 						"daily_claim_count": maxi(0, int(ed.get("daily_claim_count", 0))),
 						"daily_reset_date": str(ed.get("daily_reset_date", "")),
 					}
+
+	var raw_off: Variant = sd.get("offers", {})
+	if raw_off is Dictionary:
+		_starter_chest_claimed = bool((raw_off as Dictionary).get("starter_chest_claimed", false))
 	inventory_changed.emit()
 	rewards_state_changed.emit()
 
@@ -748,9 +773,44 @@ func claim_free_gift(reward_id: String, tx_id: String = "") -> Dictionary:
 	return _commit_gift_reward(reward_id, snap, final_tx)
 
 
+func _prune_expired_pending_ad_requests() -> void:
+	## Bounded pending ad request lifetime: cleans up closed requests after PENDING_AD_GRACE_SEC.
+	var now_u: int = get_effective_now_unix()
+	var to_erase: Array[String] = []
+	for rid: String in _pending_ad_requests.keys():
+		var req: Dictionary = _pending_ad_requests[rid] as Dictionary
+		var is_closed: bool = bool(req.get("closed", false))
+		var is_granted: bool = bool(req.get("granted", false))
+		var created_u: int = int(req.get("created_unix", now_u))
+		var closed_u: int = int(req.get("closed_unix", now_u))
+		if is_granted and is_closed:
+			to_erase.append(rid)
+		elif is_closed and (now_u - closed_u) >= PENDING_AD_GRACE_SEC:
+			to_erase.append(rid)
+		elif not is_closed and (now_u - created_u) >= PENDING_AD_ORPHAN_SEC:
+			to_erase.append(rid)
+	for k: String in to_erase:
+		_pending_ad_requests.erase(k)
+		if k == _active_ad_request_id:
+			_active_ad_request_id = ""
+
+
+func _has_pending_grace_for_reward(reward_id: String) -> bool:
+	_prune_expired_pending_ad_requests()
+	for req_v: Variant in _pending_ad_requests.values():
+		if req_v is Dictionary:
+			var req: Dictionary = req_v as Dictionary
+			if str(req.get("reward_id", "")) == reward_id and not bool(req.get("granted", false)):
+				return true
+	return false
+
+
 func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary:
+	_prune_expired_pending_ad_requests()
 	if _tx_in_flight or not _active_ad_request_id.is_empty():
 		return {"ok": false, "reason": "Đang có quảng cáo đang xử lý"}
+	if _has_pending_grace_for_reward(reward_id):
+		return {"ok": false, "reason": "Đang xác nhận phần thưởng quảng cáo trước đó"}
 	if not _reward_defs_by_id.has(reward_id):
 		return {"ok": false, "reason": "Phần thưởng không tồn tại"}
 	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
@@ -779,12 +839,15 @@ func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary
 	if _processed_tx_ids.has(rid_req) or _pending_ad_requests.has(rid_req):
 		return {"ok": false, "reason": "Yêu cầu quảng cáo bị trùng"}
 
+	var now_u: int = get_effective_now_unix()
 	_pending_ad_requests[rid_req] = {
 		"reward_id": reward_id,
 		"snapshot": snap,
 		"earned": false,
 		"closed": false,
 		"granted": false,
+		"created_unix": now_u,
+		"closed_unix": 0,
 	}
 	_active_ad_request_id = rid_req
 
@@ -800,6 +863,7 @@ func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary
 
 
 func _on_ad_reward_earned(request_id: String) -> void:
+	_prune_expired_pending_ad_requests()
 	if request_id.is_empty() or not _pending_ad_requests.has(request_id):
 		return
 	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
@@ -816,6 +880,7 @@ func _on_ad_reward_earned(request_id: String) -> void:
 
 
 func _on_ad_closed(request_id: String) -> void:
+	_prune_expired_pending_ad_requests()
 	if request_id == _active_ad_request_id:
 		_active_ad_request_id = ""
 	if not _pending_ad_requests.has(request_id):
@@ -823,12 +888,13 @@ func _on_ad_closed(request_id: String) -> void:
 		return
 	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
 	req["closed"] = true
+	req["closed_unix"] = get_effective_now_unix()
 	var earned: bool = bool(req.get("earned", false))
 	var reward_id: String = str(req.get("reward_id", ""))
 	if earned:
 		_pending_ad_requests.erase(request_id)
 	else:
-		# Keep pending entry available for a possible late reward_earned callback (never deducts daily count!)
+		# Bounded grace window (PENDING_AD_GRACE_SEC) for late reward_earned callback (never deducts daily count!)
 		ad_reward_not_earned.emit(reward_id, "Bạn đã đóng quảng cáo trước khi đủ điều kiện nhận thưởng.")
 	rewards_state_changed.emit()
 
@@ -852,6 +918,8 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 		return {"ok": false, "reason": "Giao dịch đã được cấp thưởng"}
 	if get_reward_daily_remaining(reward_id) <= 0:
 		return {"ok": false, "reason": "Đã đạt giới hạn lượt hôm nay"}
+	if get_reward_cooldown_remaining(reward_id) > 0:
+		return {"ok": false, "reason": "Đang hồi chiêu"}
 
 	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
 	var rtype: String = str(snap.get("reward_type", rd.get("reward_type", "")))
@@ -989,3 +1057,293 @@ static func _format_hms(seconds: int) -> String:
 	if h > 0:
 		return "%02d:%02d:%02d" % [h, m, sec]
 	return "%02d:%02d" % [m, sec]
+
+
+# ==============================================================================
+# 8. SPECIAL OFFERS (BUFFS) & ONE-TIME STARTER CHEST (D5.4.5)
+# ==============================================================================
+
+func load_offers_config(path: String = DEFAULT_OFFERS_PATH) -> bool:
+	_offer_defs_list.clear()
+	_offer_defs_by_id.clear()
+	if not FileAccess.file_exists(path):
+		push_warning("ShopManager: Offers config not found at %s" % path)
+		return false
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Dictionary):
+		return false
+	var raw_list: Variant = (parsed as Dictionary).get("offers", [])
+	if raw_list is Array:
+		for raw_o: Variant in (raw_list as Array):
+			if not (raw_o is Dictionary):
+				continue
+			var od: Dictionary = (raw_o as Dictionary).duplicate(true)
+			var oid: String = str(od.get("id", ""))
+			if oid.is_empty():
+				continue
+			_offer_defs_list.append(od)
+			_offer_defs_by_id[oid] = od
+	return not _offer_defs_by_id.is_empty()
+
+
+func get_offer_def(offer_id: String) -> Dictionary:
+	if _offer_defs_by_id.has(offer_id):
+		return (_offer_defs_by_id[offer_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func is_starter_chest_claimed() -> bool:
+	return _starter_chest_claimed
+
+
+func can_claim_starter_chest() -> Dictionary:
+	if _starter_chest_claimed:
+		return {"ok": false, "claimed": true, "locked": false, "reason": "Đã nhận Rương tân thủ"}
+	if not _offer_defs_by_id.has("chest_starter"):
+		return {"ok": false, "claimed": false, "locked": true, "reason": "Chưa có cấu hình Rương tân thủ"}
+	var od: Dictionary = _offer_defs_by_id["chest_starter"] as Dictionary
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	if bool(od.get("requires_tutorial_completed", true)):
+		var tut: Node = root.get_node_or_null("TutorialManager") if root != null else null
+		var tut_done: bool = (tut != null and bool(tut.call("is_completed")))
+		if not tut_done:
+			return {"ok": false, "claimed": false, "locked": true, "reason": "Hoàn thành hướng dẫn để mở khóa"}
+
+	# Pre-validate inventory capacity for EVERY ticket in the chest (all-or-nothing, zero partial grants!)
+	var rew_cfg: Dictionary = od.get("rewards", {}) as Dictionary
+	var tickets_cfg: Array = rew_cfg.get("tickets", []) as Array
+	for raw_t: Variant in tickets_cfg:
+		if not (raw_t is Dictionary):
+			continue
+		var td: Dictionary = raw_t as Dictionary
+		var tid: String = str(td.get("ticket_id", ""))
+		var qty: int = int(td.get("quantity", 0))
+		if not is_valid_ticket_id(tid) or qty <= 0:
+			return {"ok": false, "claimed": false, "locked": false, "reason": "Cấu hình vé trong rương không hợp lệ"}
+		if get_ticket_count(tid) + qty > max_inventory_stack:
+			var tdef: Dictionary = get_ticket_def(tid)
+			return {"ok": false, "claimed": false, "locked": false, "reason": "Túi đồ đã đầy cho %s, hãy dùng bớt trước khi nhận rương!" % str(tdef.get("display_name", tid))}
+
+	return {"ok": true, "claimed": false, "locked": false, "reason": ""}
+
+
+func has_claimable_starter_chest() -> bool:
+	return bool(can_claim_starter_chest().get("ok", false))
+
+
+func has_any_shop_red_dot() -> bool:
+	return has_claimable_free_gift() or has_claimable_starter_chest()
+
+
+func purchase_buff_offer(offer_id: String, tx_id: String = "") -> Dictionary:
+	if _tx_in_flight:
+		return {"ok": false, "reason": "Đang xử lý giao dịch khác"}
+	if not _offer_defs_by_id.has(offer_id):
+		return {"ok": false, "reason": "Ưu đãi không hợp lệ"}
+	var od: Dictionary = _offer_defs_by_id[offer_id] as Dictionary
+	if str(od.get("offer_type", "")) != "buff":
+		return {"ok": false, "reason": "Không phải ưu đãi hiệu ứng"}
+
+	var price: int = int(od.get("price_gems", 0))
+	if price <= 0:
+		return {"ok": false, "reason": "Giá ưu đãi không hợp lệ"}
+
+	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("offer:" + offer_id)
+	if _processed_tx_ids.has(final_tx):
+		return {"ok": false, "reason": "Giao dịch đã được xử lý"}
+
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+	if bm_buff == null or econ == null:
+		return {"ok": false, "reason": "Hệ thống hiệu ứng chưa sẵn sàng"}
+
+	var cap_chk: Dictionary = bm_buff.call("can_activate_offer", offer_id) as Dictionary
+	if not bool(cap_chk.get("ok", false)):
+		return {"ok": false, "reason": str(cap_chk.get("reason", "Đã đạt giới hạn thời gian hiệu ứng"))}
+
+	if not bool(econ.call("can_afford", "gems", price)):
+		var cur_g: int = int(econ.call("get_balance", "gems"))
+		return {"ok": false, "reason": "Thiếu %d đá quý" % maxi(1, price - cur_g)}
+
+	_tx_in_flight = true
+	var spent: bool = bool(econ.call("spend_currency", "gems", price, "shop_offer:" + offer_id, final_tx))
+	if not spent:
+		_tx_in_flight = false
+		return {"ok": false, "reason": "Không thể trừ đá quý"}
+
+	var act_res: Dictionary = bm_buff.call("activate_offer", offer_id) as Dictionary
+	if not bool(act_res.get("ok", false)):
+		# Refund gems atomically if activation ever failed
+		econ.call("add_currency", "gems", price, "refund_offer:" + offer_id, final_tx + ":refund")
+		_tx_in_flight = false
+		return {"ok": false, "reason": str(act_res.get("reason", "Không thể kích hoạt hiệu ứng"))}
+
+	_register_tx_id(final_tx)
+	_persist_save()
+	_tx_in_flight = false
+
+	offer_purchased.emit(offer_id, price, final_tx)
+	rewards_state_changed.emit()
+	return {
+		"ok": true,
+		"offer_id": offer_id,
+		"price_gems": price,
+		"gold_remaining": float(act_res.get("gold_remaining", 0.0)),
+		"heart_remaining": float(act_res.get("heart_remaining", 0.0)),
+		"tx_id": final_tx,
+	}
+
+
+func claim_starter_chest(tx_id: String = "") -> Dictionary:
+	## Atomic all-or-nothing one-time Starter Chest claim (no intermediate saves, zero partial grants).
+	if _tx_in_flight:
+		return {"ok": false, "reason": "Đang xử lý giao dịch khác"}
+	var chk: Dictionary = can_claim_starter_chest()
+	if not bool(chk.get("ok", false)):
+		return chk
+
+	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("chest_starter")
+	if _processed_tx_ids.has(final_tx):
+		return {"ok": false, "reason": "Rương tân thủ đã được nhận"}
+
+	var od: Dictionary = _offer_defs_by_id["chest_starter"] as Dictionary
+	var rew_cfg: Dictionary = od.get("rewards", {}) as Dictionary
+	var gems_amt: int = maxi(0, int(rew_cfg.get("gems", 0)))
+	var tickets_cfg: Array = rew_cfg.get("tickets", []) as Array
+
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+	if gems_amt > 0 and econ == null:
+		return {"ok": false, "reason": "Không tìm thấy EconomyManager"}
+
+	_tx_in_flight = true
+	if gems_amt > 0:
+		var added_g: bool = bool(econ.call("add_currency_bn", "gems", BigNumber.from_int(gems_amt), "starter_chest", final_tx))
+		if not added_g:
+			_tx_in_flight = false
+			return {"ok": false, "reason": "Không thể cộng đá quý từ Rương tân thủ"}
+
+	var granted_items: Array[Dictionary] = []
+	if gems_amt > 0:
+		granted_items.append({
+			"icon_id": "reward_gems",
+			"resource_type": "gems",
+			"label": "+%d đá quý" % gems_amt,
+		})
+
+	for raw_t: Variant in tickets_cfg:
+		if not (raw_t is Dictionary):
+			continue
+		var td: Dictionary = raw_t as Dictionary
+		var tid: String = str(td.get("ticket_id", ""))
+		var qty: int = int(td.get("quantity", 0))
+		if qty > 0 and is_valid_ticket_id(tid):
+			_inventory[tid] = get_ticket_count(tid) + qty
+			var tdef: Dictionary = get_ticket_def(tid)
+			granted_items.append({
+				"icon_id": str(tdef.get("icon_id", tid)),
+				"resource_type": str(tdef.get("resource_type", "coins")),
+				"label": "×%d %s" % [qty, str(tdef.get("display_name", tid))],
+			})
+			ticket_granted.emit(tid, qty, "starter_chest", final_tx)
+
+	_starter_chest_claimed = true
+	_register_tx_id(final_tx)
+	_persist_save()
+	_tx_in_flight = false
+
+	starter_chest_claimed.emit(granted_items, final_tx)
+	inventory_changed.emit()
+	rewards_state_changed.emit()
+	return {
+		"ok": true,
+		"rewards": granted_items,
+		"tx_id": final_tx,
+	}
+
+
+func get_offers_view_model() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+	var bm_buff: Node = root.get_node_or_null("BuffManager") if root != null else null
+	var cur_gems: int = int(econ.call("get_balance", "gems")) if econ != null else 0
+
+	for od: Dictionary in _offer_defs_list:
+		var oid: String = str(od.get("id", ""))
+		var otype: String = str(od.get("offer_type", ""))
+		if otype == "buff":
+			var price: int = int(od.get("price_gems", 0))
+			var cap_chk: Dictionary = bm_buff.call("can_activate_offer", oid) as Dictionary if bm_buff != null else {"ok": false}
+			var at_cap: bool = bool(cap_chk.get("at_cap", false))
+			var gold_rem: int = int(ceil(float(bm_buff.call("get_remaining_seconds", "gold")))) if bm_buff != null else 0
+			var heart_rem: int = int(ceil(float(bm_buff.call("get_remaining_seconds", "heart")))) if bm_buff != null else 0
+			var active_parts: PackedStringArray = PackedStringArray()
+			if int(od.get("gold_duration_seconds", 0)) > 0 and gold_rem > 0:
+				active_parts.append("Xu x2: %s" % _format_hms(gold_rem))
+			if int(od.get("heart_duration_seconds", 0)) > 0 and heart_rem > 0:
+				active_parts.append("Tim x2: %s" % _format_hms(heart_rem))
+			var sub_txt: String = str(od.get("description", ""))
+			if not active_parts.is_empty():
+				sub_txt = "Đang hoạt động: %s" % "  •  ".join(active_parts)
+			var res_type: String = "buff"
+			if int(od.get("gold_duration_seconds", 0)) > 0 and int(od.get("heart_duration_seconds", 0)) <= 0:
+				res_type = "coins"
+			elif int(od.get("heart_duration_seconds", 0)) > 0 and int(od.get("gold_duration_seconds", 0)) <= 0:
+				res_type = "hearts"
+			out.append({
+				"id": oid,
+				"icon_id": str(od.get("icon_id", oid)),
+				"title": str(od.get("display_name", oid)),
+				"subtitle": sub_txt,
+				"value_text": str(od.get("effect_label", "")),
+				"resource_type": res_type,
+				"tx_kind": "gem_buy",
+				"coming_soon": false,
+				"status_tag": "Đã đạt tối đa 60 phút" if at_cap else "",
+				"price_gems": price,
+				"current_gems": cur_gems,
+				"can_afford": (cur_gems >= price and not at_cap),
+				"at_cap": at_cap,
+				"action_label": "Mua",
+				"action_type": "shop_open_offer",
+				"enabled": true,
+			})
+		elif otype == "starter_chest":
+			var chk: Dictionary = can_claim_starter_chest()
+			var is_claimed: bool = bool(chk.get("claimed", false))
+			var is_locked: bool = bool(chk.get("locked", false))
+			var can_open: bool = bool(chk.get("ok", false))
+			var tx_k: String = "coming_soon"
+			var act_lbl: String = "Đã nhận"
+			var st_tag: String = ""
+			if is_claimed:
+				tx_k = "claimed_badge"
+				act_lbl = "Đã nhận"
+			elif is_locked:
+				tx_k = "locked_badge"
+				act_lbl = "Chưa mở"
+				st_tag = "Hoàn thành hướng dẫn để mở khóa"
+			else:
+				tx_k = "free"
+				act_lbl = "Nhận ngay"
+			out.append({
+				"id": oid,
+				"icon_id": str(od.get("icon_id", "chest_starter")),
+				"title": str(od.get("display_name", "Rương tân thủ")),
+				"subtitle": str(od.get("description", "")),
+				"value_text": str(od.get("effect_label", "15 đá quý + 4 vé thu hoạch")),
+				"resource_type": "gems",
+				"tx_kind": tx_k,
+				"coming_soon": false,
+				"status_tag": st_tag,
+				"action_label": act_lbl,
+				"action_type": "shop_open_chest",
+				"enabled": can_open or (not is_claimed and not is_locked),
+			})
+	return out
