@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bptg2mj3r3ufx"
+
+[deps]
+
+files=["res://docs/balance/D5.4.6/simulation_results.strategy.translation", "res://docs/balance/D5.4.6/simulation_results.checkpoint.translation", "res://docs/balance/D5.4.6/simulation_results.seeds.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.coins.translation", "res://docs/balance/D5.4.6/simulation_results.balance.translation", "res://docs/balance/D5.4.6/simulation_results.base.translation", "res://docs/balance/D5.4.6/simulation_results.eff.translation", "res://docs/balance/D5.4.6/simulation_results.hearts.translation", "res://docs/balance/D5.4.6/simulation_results.hearts.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.resort.translation", "res://docs/balance/D5.4.6/simulation_results.buildings.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.zones.translation", "res://docs/balance/D5.4.6/simulation_results.guests.translation", "res://docs/balance/D5.4.6/simulation_results.ads.translation", "res://docs/balance/D5.4.6/simulation_results.tickets.translation", "res://docs/balance/D5.4.6/simulation_results.buff.translation"]
+
+source_file="res://docs/balance/D5.4.6/simulation_results.csv"
+dest_files=["res://docs/balance/D5.4.6/simulation_results.strategy.translation", "res://docs/balance/D5.4.6/simulation_results.checkpoint.translation", "res://docs/balance/D5.4.6/simulation_results.seeds.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.coins.translation", "res://docs/balance/D5.4.6/simulation_results.balance.translation", "res://docs/balance/D5.4.6/simulation_results.base.translation", "res://docs/balance/D5.4.6/simulation_results.eff.translation", "res://docs/balance/D5.4.6/simulation_results.hearts.translation", "res://docs/balance/D5.4.6/simulation_results.hearts.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.gems.translation", "res://docs/balance/D5.4.6/simulation_results.resort.translation", "res://docs/balance/D5.4.6/simulation_results.buildings.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.total.translation", "res://docs/balance/D5.4.6/simulation_results.zones.translation", "res://docs/balance/D5.4.6/simulation_results.guests.translation", "res://docs/balance/D5.4.6/simulation_results.ads.translation", "res://docs/balance/D5.4.6/simulation_results.tickets.translation", "res://docs/balance/D5.4.6/simulation_results.buff.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -18,6 +18,7 @@ var max_buff_duration_seconds: float = 3600.0
 var _offer_defs_by_id: Dictionary = {}
 
 var _gold_remaining_sec: float = 0.0
+var _gold_buffed_accum_sec: float = 0.0
 var _gold_source: String = ""
 var _heart_remaining_sec: float = 0.0
 var _heart_source: String = ""
@@ -88,6 +89,8 @@ func advance_active_playtime(dt: float) -> void:
 		return
 	var changed: bool = false
 	if _gold_remaining_sec > 0.0:
+		var buffed_dt: float = minf(dt, _gold_remaining_sec)
+		_gold_buffed_accum_sec += buffed_dt
 		_gold_remaining_sec = maxf(0.0, _gold_remaining_sec - dt)
 		if _gold_remaining_sec <= 0.0:
 			_gold_remaining_sec = 0.0
@@ -137,8 +140,20 @@ func get_heart_multiplier() -> float:
 	return ACTIVE_MULTIPLIER if _heart_remaining_sec > 0.0 else BASE_MULTIPLIER
 
 
+func consume_gold_effective_seconds(elapsed_sec: float) -> float:
+	## Exact active-time integral over the completed idle tick [0, elapsed_sec].
+	## Consumes the exact gold-buffed seconds accumulated during the tick so neither mid-tick
+	## activation nor mid-tick expiry ever loses or over-credits x2 idle income at any FPS.
+	if elapsed_sec <= 0.0:
+		return 0.0
+	var buffed_sec: float = clampf(_gold_buffed_accum_sec, 0.0, elapsed_sec)
+	_gold_buffed_accum_sec = maxf(0.0, _gold_buffed_accum_sec - buffed_sec)
+	var unbuffed_sec: float = maxf(0.0, elapsed_sec - buffed_sec)
+	return buffed_sec * ACTIVE_MULTIPLIER + unbuffed_sec * BASE_MULTIPLIER
+
+
 func compute_gold_effective_seconds(elapsed_sec: float) -> float:
-	## Exact mid-tick expiry allocation: only the portion of elapsed_sec covered by remaining gold buff gets 2x!
+	## Preview/pure estimate of effective seconds for a future elapsed_sec window.
 	if elapsed_sec <= 0.0:
 		return 0.0
 	if _gold_remaining_sec <= 0.0:
@@ -246,6 +261,7 @@ func activate_offer(offer_id: String) -> Dictionary:
 
 func reset_buffs() -> void:
 	_gold_remaining_sec = 0.0
+	_gold_buffed_accum_sec = 0.0
 	_gold_source = ""
 	_heart_remaining_sec = 0.0
 	_heart_source = ""
@@ -263,6 +279,7 @@ func export_save_data() -> Dictionary:
 
 func load_from_save(save_data: Dictionary) -> void:
 	_gold_remaining_sec = 0.0
+	_gold_buffed_accum_sec = 0.0
 	_gold_source = ""
 	_heart_remaining_sec = 0.0
 	_heart_source = ""

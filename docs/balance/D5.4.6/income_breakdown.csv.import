@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dsos05tqjevtl"
+
+[deps]
+
+files=["res://docs/balance/D5.4.6/income_breakdown.day.translation", "res://docs/balance/D5.4.6/income_breakdown.total.translation", "res://docs/balance/D5.4.6/income_breakdown.online.translation", "res://docs/balance/D5.4.6/income_breakdown.guest.translation", "res://docs/balance/D5.4.6/income_breakdown.buff.translation", "res://docs/balance/D5.4.6/income_breakdown.offline.translation", "res://docs/balance/D5.4.6/income_breakdown.quests.translation", "res://docs/balance/D5.4.6/income_breakdown.collection.translation", "res://docs/balance/D5.4.6/income_breakdown.free.translation", "res://docs/balance/D5.4.6/income_breakdown.ads.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation"]
+
+source_file="res://docs/balance/D5.4.6/income_breakdown.csv"
+dest_files=["res://docs/balance/D5.4.6/income_breakdown.day.translation", "res://docs/balance/D5.4.6/income_breakdown.total.translation", "res://docs/balance/D5.4.6/income_breakdown.online.translation", "res://docs/balance/D5.4.6/income_breakdown.guest.translation", "res://docs/balance/D5.4.6/income_breakdown.buff.translation", "res://docs/balance/D5.4.6/income_breakdown.offline.translation", "res://docs/balance/D5.4.6/income_breakdown.quests.translation", "res://docs/balance/D5.4.6/income_breakdown.collection.translation", "res://docs/balance/D5.4.6/income_breakdown.free.translation", "res://docs/balance/D5.4.6/income_breakdown.ads.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation", "res://docs/balance/D5.4.6/income_breakdown.tickets.translation"]
+
+[params]
+
+compress=true
+delimiter=0

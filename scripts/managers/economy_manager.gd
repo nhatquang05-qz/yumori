@@ -96,8 +96,8 @@ func _tick_idle_facility_income(elapsed_sec: float) -> void:
 		return
 	var eff_sec: float = elapsed_sec
 	var bm_buff: Node = get_tree().get_root().get_node_or_null("BuffManager") if get_tree() != null else null
-	if bm_buff != null and bm_buff.has_method("compute_gold_effective_seconds"):
-		eff_sec = float(bm_buff.call("compute_gold_effective_seconds", elapsed_sec))
+	if bm_buff != null and bm_buff.has_method("consume_gold_effective_seconds"):
+		eff_sec = float(bm_buff.call("consume_gold_effective_seconds", elapsed_sec))
 	var earned_bn: BigNumber = base_ips_bn.mul_float(eff_sec)
 	if not earned_bn.is_positive():
 		return

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d3qpspr4gfusr"
+
+[deps]
+
+files=["res://docs/balance/D5.4.6/progression_milestones.milestone.translation", "res://docs/balance/D5.4.6/progression_milestones.milestone.translation", "res://docs/balance/D5.4.6/progression_milestones.unlocked.translation", "res://docs/balance/D5.4.6/progression_milestones.median.translation", "res://docs/balance/D5.4.6/progression_milestones.median.translation"]
+
+source_file="res://docs/balance/D5.4.6/progression_milestones.csv"
+dest_files=["res://docs/balance/D5.4.6/progression_milestones.milestone.translation", "res://docs/balance/D5.4.6/progression_milestones.milestone.translation", "res://docs/balance/D5.4.6/progression_milestones.unlocked.translation", "res://docs/balance/D5.4.6/progression_milestones.median.translation", "res://docs/balance/D5.4.6/progression_milestones.median.translation"]
+
+[params]
+
+compress=true
+delimiter=0

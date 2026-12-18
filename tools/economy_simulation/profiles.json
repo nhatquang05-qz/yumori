@@ -1,0 +1,81 @@
+{
+	"version": "D5.4.6-v1",
+	"seeds": [101, 202, 303, 404, 505],
+	"base_start_unix_utc": 1797552000,
+	"runtime_throughput_calibration": {
+		"reference_active_facilities": 7,
+		"reference_services_per_min": 21.5,
+		"reference_departures_per_min": 3.5,
+		"max_services_per_min": 38.0,
+		"source_note": "Calibrated from D4.7 120s headless benchmarks (pay=43..45, dep=6..8 -> ~21.5 services/min, ~3.5 departures/min at 7 active facilities)."
+	},
+	"profiles": [
+		{
+			"id": "A_CASUAL_FREE",
+			"name": "Casual Free",
+			"session_hours_utc": [9, 20],
+			"session_minutes": 10,
+			"use_shop": true,
+			"claim_starter_chest": true,
+			"claim_free_gifts": true,
+			"ads_per_day": {"gold": 0, "hearts": 0, "gems": 0, "ticket": 0},
+			"gem_strategy": "hybrid"
+		},
+		{
+			"id": "B_REGULAR_FREE",
+			"name": "Regular Free",
+			"session_hours_utc": [8, 14, 20],
+			"session_minutes": 10,
+			"use_shop": true,
+			"claim_starter_chest": true,
+			"claim_free_gifts": true,
+			"ads_per_day": {"gold": 0, "hearts": 0, "gems": 0, "ticket": 0},
+			"gem_strategy": "hybrid"
+		},
+		{
+			"id": "C_LIGHT_ADS",
+			"name": "Light Ads (4/day)",
+			"session_hours_utc": [8, 14, 20],
+			"session_minutes": 10,
+			"use_shop": true,
+			"claim_starter_chest": true,
+			"claim_free_gifts": true,
+			"ads_per_day": {"gold": 3, "hearts": 0, "gems": 0, "ticket": 1},
+			"gem_strategy": "hybrid"
+		},
+		{
+			"id": "D_ACTIVE_ADS",
+			"name": "Active Ads (10/day)",
+			"session_hours_utc": [8, 14, 20],
+			"session_minutes": 10,
+			"use_shop": true,
+			"claim_starter_chest": true,
+			"claim_free_gifts": true,
+			"ads_per_day": {"gold": 3, "hearts": 3, "gems": 3, "ticket": 1},
+			"gem_strategy": "hybrid"
+		},
+		{
+			"id": "E_POWER_PLAYER",
+			"name": "Power Player",
+			"session_hours_utc": [7, 10, 13, 16, 19, 22],
+			"session_minutes": 20,
+			"use_shop": true,
+			"claim_starter_chest": true,
+			"claim_free_gifts": true,
+			"ads_per_day": {"gold": 8, "hearts": 6, "gems": 3, "ticket": 1},
+			"gem_strategy": "hybrid"
+		},
+		{
+			"id": "F_NO_SHOP_BASELINE",
+			"name": "No-Shop Baseline",
+			"session_hours_utc": [8, 14, 20],
+			"session_minutes": 10,
+			"use_shop": false,
+			"claim_starter_chest": false,
+			"claim_free_gifts": false,
+			"ads_per_day": {"gold": 0, "hearts": 0, "gems": 0, "ticket": 0},
+			"gem_strategy": "hoard"
+		}
+	],
+	"gem_strategies": ["hoard", "tickets_only", "buffs_only", "hybrid", "hoard_tickets_burst"]
+}

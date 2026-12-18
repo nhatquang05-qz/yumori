@@ -763,6 +763,18 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **x86_64 Emulator APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
   - **Live Emulator Run:** **NOT TESTED** (no emulator attached in `adb devices`).
 
+## Phase D5.4.6 — Economy Simulation & Balance Audit — Completed (2026-12-18)
+
+- **Headless Runtime Economy Simulator (`tools/economy_simulation/` — excluded from APK via `tools/*`):**
+  - Built `run_economy_sim.gd` running directly against Yumori's live Godot 4.4.1 autoload managers (`D3-v1`, zero duplicated formulas, zero writes to `user://` saves) across 5 fixed seeds (`101..505`) for 30 simulated days.
+  - Simulated 6 player profiles (`A_CASUAL_FREE`, `B_REGULAR_FREE`, `C_LIGHT_ADS`, `D_ACTIVE_ADS`, `E_POWER_PLAYER`, `F_NO_SHOP_BASELINE`), 5 gem spending strategies (`hoard`, `tickets_only`, `buffs_only`, `hybrid`, `hoard_tickets_burst`), and temporary in-memory previews for Balance Option B (Light Tuning) and Option C (Long-Term Progression).
+  - Generated measurement deliverables in `docs/balance/D5.4.6/`: `ECONOMY_REPORT.md`, `balance_recommendations.md`, `simulation_results.csv`, `progression_milestones.csv`, and `income_breakdown.csv`.
+  - **Production Balance Mutation:** **None** (`data/*.json` untouched, pending owner review).
+- **Section 9 Buff-Tick Timing Bug Found & Fixed (`scripts/managers/buff_manager.gd`, `scripts/managers/economy_manager.gd`):**
+  - Identified mid-tick under-credit (buff expiring before 0.5s idle tick fired) and mid-tick over-credit (buff activated late inside 0.5s tick).
+  - Fixed by accumulating exact per-frame buffed seconds (`_gold_buffed_accum_sec`) inside `BuffManager.advance_active_playtime(dt)` and consuming via `consume_gold_effective_seconds(elapsed_sec)` in `EconomyManager._tick_idle_facility_income()`.
+  - Verified with `tests/test_d546_buff_timing.gd` in Godot 4.4.1 headless: **6 / 6 PASS (`fails=0`, `EXIT 0`)** across mid-tick activation, mid-tick expiry (`0.3s`, `0.1s`), 30/60 FPS parity (`22.0000s` exact), and pause/ad/background freezes.
+
 ## Next Steps
 
-Integrate production AdMob Android plugin/provider (replace null release provider in `RewardedAdsManager`), configure real AdMob App ID & rewarded Ad Unit IDs in Gradle/Android export, and test on physical Android device.
+Owner review of `docs/balance/D5.4.6/ECONOMY_REPORT.md` and `docs/balance/D5.4.6/balance_recommendations.md` (choose Option A / B / C), then proceed to production AdMob Android plugin integration and physical device testing.
