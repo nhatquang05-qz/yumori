@@ -443,10 +443,15 @@ func _return_to_shelf() -> void:
 func _set_kettle_pouring(pouring: bool, local_pos: Vector3) -> void:
 	if pour_kettle_hinge == null:
 		return
+	var was_pouring: bool = pour_kettle_hinge.visible
 	if pouring:
 		pour_kettle_hinge.position = local_pos
 		pour_kettle_hinge.visible = true
 		pour_kettle_hinge.set_opened(true)
+		if not was_pouring:
+			var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+			if am != null and am.has_method("play_world_sfx"):
+				am.call("play_world_sfx", "sfx_tea_pour", pour_kettle_hinge.global_position, 18.0, 260)
 	else:
 		pour_kettle_hinge.set_opened(false)
 		pour_kettle_hinge.visible = false

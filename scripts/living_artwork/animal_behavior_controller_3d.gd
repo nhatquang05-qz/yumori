@@ -65,6 +65,7 @@ var _look_around_timer: float = 0.0
 var _active_bridge: MasterBridge3D = null
 var _yielding_for_bridge: bool = false
 var _bridge_yield_elapsed: float = 0.0
+var _last_walk_step_frame: int = -1
 
 var _precision_token: int = 0
 var _precision_step_active: bool = false
@@ -759,10 +760,45 @@ func _step_movement(dt: float) -> void:
 		actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
 		_is_walking_anim = true
 		_update_facing_from_velocity()
+		if moved_xz > 0.0005 and (fsm == null or fsm.current_state != AnimalStateMachine3D.State.LEAVING):
+			_maybe_emit_walk_footstep(next_world)
 	else:
 		# Zero horizontal displacement -> plant feet cleanly (never walk in place!)
 		_last_frame_xz = prev_xz
+		_last_walk_step_frame = -1
 		_sync_locomotion_animation(0.0, false)
+
+
+func _maybe_emit_walk_footstep(world_pos: Vector3) -> void:
+	if _animal == null or _animal.sprite_3d == null or not _is_walking_anim:
+		return
+	if _animal.current_state != "walk":
+		_last_walk_step_frame = -1
+		return
+	var cur_frame: int = _animal.sprite_3d.frame
+	if cur_frame == _last_walk_step_frame:
+		return
+	_last_walk_step_frame = cur_frame
+	# Ground-contact frames on 4-frame Concept A2 walk strips are F0 and F2.
+	if cur_frame != 0 and cur_frame != 2:
+		return
+	var surface: String = _detect_footstep_surface(world_pos)
+	if surface.is_empty():
+		return
+	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am != null and am.has_method("play_footstep_sfx"):
+		am.call("play_footstep_sfx", guest_id if not guest_id.is_empty() else str(get_instance_id()), surface, _animal.global_position)
+
+
+func _detect_footstep_surface(world_pos: Vector3) -> String:
+	if _active_bridge != null and is_instance_valid(_active_bridge):
+		return "wood"
+	var p: Node = _animal.get_parent() if _animal != null else null
+	while p != null:
+		if p.has_method("get_footstep_surface_at"):
+			return str(p.call("get_footstep_surface_at", world_pos))
+		p = p.get_parent()
+	return ""
 
 
 func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
@@ -771,6 +807,7 @@ func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
 	actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
 	if not allow_walk or inst_speed < 0.01:
 		_is_walking_anim = false
+		_last_walk_step_frame = -1
 		if _animal != null and (_animal.current_state == "walk" or _animal.is_walk_stride_active()):
 			_animal.plant_feet_idle("idle")
 		return

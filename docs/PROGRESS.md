@@ -523,6 +523,16 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - Replaced `Label3D` `"+... xu"` / `"+... tim"` service rewards in `_show_guest_rewards()` with a non-blocking 2-row icon+number floating overlay (`ui/coin.png` + `+coins`, `ui/heart.png` + `+hearts`), zero `"xu"`/`"tim"`/emoji/glyphs, auto-freed on finish.
 - **Targeted Verification (`tests/test_b7_and_hud.gd`):** PASS (`0` fails, `0 B` stderr) covering all 7 walk strips, walk→serve→return & mid-walk cancel, HUD 3-pill rects at `720×1280` & `720×1600` (`0` & long numbers), and floating icon reward validation. Physical Android QA and Phase D remain pending.
 
+## Phase D2.6 — Original Audio Integration (Godot 4.4.1) — Completed (2026-12-18)
+
+- **Controlled Import (`assets/audio/`, `data/audio_catalog.json`):** Verified SHA-256 of all **34 / 34** assets (`11` Ogg Vorbis loops with `loop=true` + `23` WAV PCM one-shots with `loop=false`, `0` conflicts) from `Yumori-D2-Audio/manifest.csv`. Preserved all `21` existing catalog IDs and registered `13` new IDs under `gameplay` (`step_wood_01..03`, `step_stone_01..03`, `step_grass_01..03`, `sfx_tea_pour`, `sfx_bath_splash`, `sfx_massage_cloth`, `sfx_hearts_earn`).
+- **Music & Spatial Ambience (`scripts/managers/audio_manager.gd`, `scripts/master_world/world_spatial_audio_3d.gd`):**
+  - Anchored all 8 spatial emitters to real A2 scene nodes (`0` `Vector3.ZERO` fallbacks), enabled continuous Ogg looping, enforced `max_concurrent_sources = 4` strictly during transitions with `1.0 m` hysteresis and `220 ms` fade releasing evicted slots first, and preserved `1.5 s` day/night crossfade without restarting on `0.35 s` phase polls. `menu` (`bgm_menu_cozy.ogg`) is imported & cataloged but currently unused (no standalone menu screen).
+- **One-Shot SFX & UI Audio (`animal_behavior_controller_3d.gd`, `walkable_tea_pavilion_3d.gd`, `main_onsen_pool_3d.gd`, `concept_slice.gd`, `yumori_ui/hud.gd`):**
+  - Wired surface-aware footsteps (`wood`/`stone`/`grass` from real bridges/decks/paths/terrain, ground-contact frames `F0`/`F2` strictly while XZ moves, `260 ms` per-actor & `85 ms` global cooldown, max 2 closest actors, non-repeating `01..03`).
+  - Wired `sfx_tea_pour` on OFF→ON kettle pour, `sfx_bath_splash` on actual water entry (`MainOnsenPool3D`, private tubs, `main_onsen_2`), `sfx_massage_cloth` on massage `towel` step (deduped per visit and cleared on exit/cancel), `sfx_hearts_earn` staggered `~100 ms` after coins on positive `service_paid_at`, idempotent `bind_gameplay_signals()`, and hold-to-upgrade audio (single tap → `sfx_upgrade`, hold repeat → soft `ui_click` `-5 dB` throttled `250 ms`, zero sound on release/out-of-coins/cancel/error).
+- **Targeted Verification:** Verified headless in Godot 4.4.1 (`0` missing stems, `11/11` Ogg loop, `23/23` WAV no-loop, real A2 anchors, `<= 4` active spatial voices across day/night switch, service SFX & dedupe, footsteps & cooldown, hold-upgrade & mute, and zero duplicate signals on reload). Physical Android device audio QA has not been run yet.
+
 ## Next Steps
 
-Proceed to Phase D upon user approval, deliver licensed audio assets, and execute physical Android device touch/performance QA.
+Proceed to physical Android device audio/touch/performance QA and remaining Phase D tasks upon user approval.

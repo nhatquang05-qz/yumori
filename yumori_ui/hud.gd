@@ -215,6 +215,9 @@ func cancel_hold_upgrade(suppress_click: bool = false) -> void:
 	_hold_next_fire_at = 0.0
 	if suppress_click or was_repeated:
 		_hold_suppress_until_frame = Engine.get_process_frames() + 1
+	var am_h: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else (get_tree().root.get_node_or_null("AudioManager") if get_tree() != null else null)
+	if am_h != null and am_h.has_method("set_hold_upgrade_active"):
+		am_h.call("set_hold_upgrade_active", false)
 	set_process(false)
 
 
@@ -463,8 +466,11 @@ func _process(delta: float) -> void:
 	_hold_next_fire_at = _hold_elapsed + next_interval
 
 	var root: Node = _bound_root if _bound_root != null else get_tree().root
+	var am_hold: Node = root.get_node_or_null("AudioManager") if root != null else null
 	var ok: bool = false
 	_hold_silent_dispatch = true
+	if am_hold != null and am_hold.has_method("set_hold_upgrade_active"):
+		am_hold.call("set_hold_upgrade_active", true)
 	match _hold_action:
 		"quick_upgrade":
 			var bm: Node = root.get_node_or_null("BuildingManager") if root != null else null
@@ -495,6 +501,8 @@ func _process(delta: float) -> void:
 		"staff_upgrade":
 			ok = dispatch_action("staff_upgrade", _hold_id)
 	_hold_silent_dispatch = false
+	if am_hold != null and am_hold.has_method("set_hold_upgrade_active"):
+		am_hold.call("set_hold_upgrade_active", false)
 
 	if not ok:
 		cancel_hold_upgrade(true)
@@ -536,10 +544,15 @@ func is_popup_open() -> bool:
 func open_facility_card(building_id: String) -> void:
 	if building_id.is_empty():
 		return
+	var was_open: bool = is_popup_open()
+	var changed: bool = selected_building_id != building_id
 	cancel_hold_upgrade(true)
 	page = -1
 	selected_building_id = building_id
 	_toast_text = ""
+	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if changed and am != null and am.has_method("play_ui_sfx"):
+		am.call("play_ui_sfx", "ui_click" if was_open else "ui_modal_open")
 	if not demo and _bound_root != null:
 		refresh(_bound_root)
 	else:
@@ -552,6 +565,9 @@ func close_facility_card() -> void:
 	cancel_hold_upgrade(true)
 	selected_building_id = ""
 	_toast_text = ""
+	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if am != null and am.has_method("play_ui_sfx"):
+		am.call("play_ui_sfx", "ui_modal_close")
 	render(false)
 
 
@@ -735,7 +751,8 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 	_action_in_flight = true
 	requested.emit(action, id)
 	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
-	if not _hold_silent_dispatch and am_act != null and am_act.has_method("play_ui_sfx"):
+	var is_purchase_action: bool = action in ["building_upgrade", "building_upgrade_bulk", "quick_upgrade", "staff_upgrade", "building_construct", "zone_unlock"]
+	if not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
 		am_act.call("play_ui_sfx", "ui_click")
 
 	var ok: bool = false

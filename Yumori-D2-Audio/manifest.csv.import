@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://0316iu3h0tir"
+
+[deps]
+
+files=["res://Yumori-D2-Audio/manifest.path.translation", "res://Yumori-D2-Audio/manifest.group.translation", "res://Yumori-D2-Audio/manifest.category.translation", "res://Yumori-D2-Audio/manifest.bus.translation", "res://Yumori-D2-Audio/manifest.loop.translation", "res://Yumori-D2-Audio/manifest.duration.translation", "res://Yumori-D2-Audio/manifest.sample.translation", "res://Yumori-D2-Audio/manifest.channels.translation", "res://Yumori-D2-Audio/manifest.volume.translation", "res://Yumori-D2-Audio/manifest.peak.translation", "res://Yumori-D2-Audio/manifest.peak.translation", "res://Yumori-D2-Audio/manifest.rms.translation", "res://Yumori-D2-Audio/manifest.seam.translation", "res://Yumori-D2-Audio/manifest.sha256.translation", "res://Yumori-D2-Audio/manifest.source.translation", "res://Yumori-D2-Audio/manifest.trigger.translation"]
+
+source_file="res://Yumori-D2-Audio/manifest.csv"
+dest_files=["res://Yumori-D2-Audio/manifest.path.translation", "res://Yumori-D2-Audio/manifest.group.translation", "res://Yumori-D2-Audio/manifest.category.translation", "res://Yumori-D2-Audio/manifest.bus.translation", "res://Yumori-D2-Audio/manifest.loop.translation", "res://Yumori-D2-Audio/manifest.duration.translation", "res://Yumori-D2-Audio/manifest.sample.translation", "res://Yumori-D2-Audio/manifest.channels.translation", "res://Yumori-D2-Audio/manifest.volume.translation", "res://Yumori-D2-Audio/manifest.peak.translation", "res://Yumori-D2-Audio/manifest.peak.translation", "res://Yumori-D2-Audio/manifest.rms.translation", "res://Yumori-D2-Audio/manifest.seam.translation", "res://Yumori-D2-Audio/manifest.sha256.translation", "res://Yumori-D2-Audio/manifest.source.translation", "res://Yumori-D2-Audio/manifest.trigger.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -39,7 +39,16 @@ var _ui_cursor: int = 0
 
 var _is_background_paused: bool = false
 var _signals_bound: bool = false
-var _last_sfx_time_ms: Dictionary = {} # event_id -> ticks_msec (anti-overlap throttle)
+var _last_sfx_time_ms: Dictionary = {}        # event_id -> ticks_msec (anti-overlap throttle)
+var _last_coins_burst_ms: int = -1000         # 150ms burst coalesce for coins
+var _last_hearts_burst_ms: int = -1000        # 150ms burst coalesce for hearts
+var _hold_upgrade_active: bool = false
+var _last_hold_tick_sfx_ms: int = -1000
+var _step_last_actor_ms: Dictionary = {}      # actor_id -> ticks_msec (260ms per-actor cooldown)
+var _step_last_global_ms: int = -1000         # 85ms global footstep cooldown
+var _step_last_surface_idx: Dictionary = {}   # surface -> 1..3 (never repeats same variant twice)
+var _step_recent_actors: Dictionary = {}      # actor_id -> { "dist": float, "ms": int } (max 2 closest)
+var _service_sfx_fired: Dictionary = {}       # dedupe_key -> true (prevents duplicate action SFX)
 
 
 func _ready() -> void:
@@ -187,12 +196,101 @@ func stop_bgm(fade_out_sec: float = 0.0) -> void:
 			deck.stop()
 
 
-func play_ui_sfx(event_id: String) -> bool:
-	return _play_catalog_sfx("ui", event_id, _ui_players, true)
+func play_ui_sfx(event_id: String, extra_db: float = 0.0) -> bool:
+	return _play_catalog_sfx("ui", event_id, _ui_players, true, extra_db)
 
 
-func play_gameplay_sfx(event_id: String) -> bool:
-	return _play_catalog_sfx("gameplay", event_id, _sfx_players, false)
+func play_gameplay_sfx(event_id: String, extra_db: float = 0.0) -> bool:
+	return _play_catalog_sfx("gameplay", event_id, _sfx_players, false, extra_db)
+
+
+func play_world_sfx(event_id: String, world_pos: Vector3, max_dist: float = 18.0, min_throttle_ms: int = 65) -> bool:
+	## Distance-attenuated 2D-pool one-shot for world events (resets player gain cleanly on every reuse).
+	var listener_pos: Vector3 = _get_listener_world_pos()
+	var dist: float = Vector2(world_pos.x - listener_pos.x, world_pos.z - listener_pos.z).length()
+	if dist > max_dist:
+		return false
+	var ratio: float = clampf(dist / maxf(max_dist, 0.1), 0.0, 1.0)
+	var atten_db: float = lerpf(0.0, -18.0, ratio * ratio)
+	return _play_catalog_sfx("gameplay", event_id, _sfx_players, false, atten_db, min_throttle_ms)
+
+
+func play_footstep_sfx(actor_id: String, surface: String, world_pos: Vector3) -> bool:
+	## Surface-aware footstep one-shot: non-repeating 01..03, max 2 closest actors, 260ms/actor & 85ms global cooldown.
+	if surface.is_empty() or _is_background_paused:
+		return false
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _step_last_global_ms < 85:
+		return false
+	if now_ms - int(_step_last_actor_ms.get(actor_id, -1000)) < 260:
+		return false
+	var lpos: Vector3 = _get_listener_world_pos()
+	var dist: float = Vector2(world_pos.x - lpos.x, world_pos.z - lpos.z).length()
+	if dist > 16.0:
+		return false
+
+	# Keep at most 2 closest recently-stepping actors to avoid crowd footstep chatter
+	for k: Variant in _step_recent_actors.keys():
+		if now_ms - int((_step_recent_actors[k] as Dictionary).get("ms", 0)) > 900:
+			_step_recent_actors.erase(k)
+	_step_recent_actors[actor_id] = {"dist": dist, "ms": now_ms}
+	var closer_count: int = 0
+	for k2: Variant in _step_recent_actors.keys():
+		if str(k2) != actor_id and float((_step_recent_actors[k2] as Dictionary).get("dist", 999.0)) < dist:
+			closer_count += 1
+	if closer_count >= 2:
+		return false
+
+	var prev_idx: int = int(_step_last_surface_idx.get(surface, 0))
+	var choices: Array[int] = []
+	for idx: int in [1, 2, 3]:
+		if idx != prev_idx:
+			choices.append(idx)
+	var pick: int = choices[randi() % choices.size()]
+	_step_last_surface_idx[surface] = pick
+	_step_last_actor_ms[actor_id] = now_ms
+	_step_last_global_ms = now_ms
+	var sfx_id: String = "step_%s_%02d" % [surface, pick]
+	return play_world_sfx(sfx_id, world_pos, 16.0, 45)
+
+
+func play_service_event_sfx(event_id: String, dedupe_key: String, world_pos: Vector3, max_dist: float = 18.0) -> bool:
+	## Plays a service action SFX strictly once per (guest, visit, action) key.
+	if not dedupe_key.is_empty():
+		if _service_sfx_fired.has(dedupe_key):
+			return false
+		_service_sfx_fired[dedupe_key] = true
+		if _service_sfx_fired.size() > 160:
+			_service_sfx_fired.clear()
+			_service_sfx_fired[dedupe_key] = true
+	return play_world_sfx(event_id, world_pos, max_dist, 80)
+
+
+func clear_service_sfx_prefix(prefix: String) -> void:
+	if prefix.is_empty():
+		return
+	for k: Variant in _service_sfx_fired.keys():
+		if str(k).begins_with(prefix):
+			_service_sfx_fired.erase(k)
+
+
+func set_hold_upgrade_active(active: bool) -> void:
+	_hold_upgrade_active = active
+	if not active:
+		_last_hold_tick_sfx_ms = -1000
+
+
+func _get_listener_world_pos() -> Vector3:
+	if get_tree() != null:
+		var vp: Viewport = get_tree().get_root()
+		if vp != null:
+			var l3d: AudioListener3D = vp.get_audio_listener_3d()
+			if l3d != null and is_instance_valid(l3d):
+				return l3d.global_position
+			var cam: Camera3D = vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam):
+				return cam.global_position
+	return Vector3.ZERO
 
 
 func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
@@ -204,18 +302,25 @@ func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 	player.play()
 
 
-func _play_catalog_sfx(category: String, event_id: String, pool: Array[AudioStreamPlayer], is_ui: bool) -> bool:
-	# Throttle identical rapid SFX (< 65ms) to prevent harsh overlapping
+func _play_catalog_sfx(
+	category: String,
+	event_id: String,
+	pool: Array[AudioStreamPlayer],
+	is_ui: bool,
+	extra_db: float = 0.0,
+	min_throttle_ms: int = 65
+) -> bool:
+	# Throttle identical rapid SFX to prevent harsh overlapping
 	var now_ms: int = Time.get_ticks_msec()
 	var prev_ms: int = int(_last_sfx_time_ms.get(event_id, -1000))
-	if now_ms - prev_ms < 65:
+	if now_ms - prev_ms < min_throttle_ms:
 		return false
 	_last_sfx_time_ms[event_id] = now_ms
 
 	var sec: Dictionary = _catalog.get(category, {}) as Dictionary
 	var entry: Dictionary = sec.get(event_id, {}) as Dictionary
 	var stem: String = str(entry.get("path_stem", ""))
-	var vol_db: float = float(entry.get("volume_db", -4.0))
+	var vol_db: float = float(entry.get("volume_db", -4.0)) + extra_db
 	var stream: AudioStream = resolve_stream_for_stem(stem)
 
 	sfx_triggered.emit(event_id, stream != null)
@@ -247,30 +352,97 @@ func is_background_paused() -> bool:
 
 
 func bind_gameplay_signals() -> void:
-	if _signals_bound or get_tree() == null:
+	## Idempotent signal binding — safe across scene reloads (never double-connects!).
+	if get_tree() == null:
+		return
+	var root: Window = get_tree().get_root()
+	if root == null:
 		return
 	_signals_bound = true
-	var root: Window = get_tree().get_root()
 
 	var econ: Node = root.get_node_or_null("EconomyManager")
-	if econ != null and econ.has_signal("service_revenue_earned"):
-		econ.service_revenue_earned.connect(func(_sid: String, _amt: int, _vid: String, _pos: Vector3) -> void: play_gameplay_sfx("sfx_coins"))
+	if econ != null:
+		if econ.has_signal("service_revenue_earned") and not econ.is_connected("service_revenue_earned", _on_service_revenue_earned):
+			econ.connect("service_revenue_earned", _on_service_revenue_earned)
+		if econ.has_signal("service_paid_at") and not econ.is_connected("service_paid_at", _on_service_paid_at):
+			econ.connect("service_paid_at", _on_service_paid_at)
 
 	var bm: Node = root.get_node_or_null("BuildingManager")
-	if bm != null and bm.has_signal("building_upgraded"):
-		bm.building_upgraded.connect(func(_bid: String, _lvl: int, _m: int) -> void: play_gameplay_sfx("sfx_upgrade"))
+	if bm != null and bm.has_signal("building_upgraded") and not bm.is_connected("building_upgraded", _on_building_upgraded):
+		bm.connect("building_upgraded", _on_building_upgraded)
 
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
-	if rp != null and rp.has_signal("zone_unlocked"):
-		rp.zone_unlocked.connect(func(_zid: String) -> void: play_gameplay_sfx("sfx_zone_unlock"))
+	if rp != null and rp.has_signal("zone_unlocked") and not rp.is_connected("zone_unlocked", _on_zone_unlocked):
+		rp.connect("zone_unlocked", _on_zone_unlocked)
 
 	var qm: Node = root.get_node_or_null("QuestManager")
-	if qm != null and qm.has_signal("quest_completed"):
-		qm.quest_completed.connect(func(_cat: String, _qid: String) -> void: play_gameplay_sfx("sfx_quest_complete"))
+	if qm != null and qm.has_signal("quest_completed") and not qm.is_connected("quest_completed", _on_quest_completed):
+		qm.connect("quest_completed", _on_quest_completed)
 
 	var cm: Node = root.get_node_or_null("AnimalCollectionManager")
-	if cm != null and cm.has_signal("animal_discovered"):
-		cm.animal_discovered.connect(func(_sid: String, _dn: String, _r: String) -> void: play_gameplay_sfx("sfx_animal_discover"))
+	if cm != null and cm.has_signal("animal_discovered") and not cm.is_connected("animal_discovered", _on_animal_discovered):
+		cm.connect("animal_discovered", _on_animal_discovered)
+
+
+func _is_positive_amount_str(val: Variant) -> bool:
+	var s: String = str(val).strip_edges().to_lower()
+	if s.is_empty():
+		return false
+	for i: int in range(s.length()):
+		var ch: String = s[i]
+		if ch >= "1" and ch <= "9":
+			return true
+	return false
+
+
+func _on_service_revenue_earned(_sid: String, amt: int, _vid: String, _pos: Vector3) -> void:
+	if amt <= 0:
+		return
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_coins_burst_ms < 150:
+		return
+	_last_coins_burst_ms = now_ms
+	play_gameplay_sfx("sfx_coins")
+
+
+func _on_service_paid_at(coins_val: Variant, hearts_val: Variant, _at_pos: Vector3) -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	var fired_coins: bool = false
+	if _is_positive_amount_str(coins_val) and (now_ms - _last_coins_burst_ms >= 150):
+		_last_coins_burst_ms = now_ms
+		play_gameplay_sfx("sfx_coins")
+		fired_coins = true
+	if _is_positive_amount_str(hearts_val) and (now_ms - _last_hearts_burst_ms >= 150):
+		_last_hearts_burst_ms = now_ms
+		if fired_coins or (now_ms - _last_coins_burst_ms < 120):
+			# Stagger hearts chime ~100ms after coins on the same service payout
+			if get_tree() != null:
+				get_tree().create_timer(0.10).timeout.connect(func() -> void: play_gameplay_sfx("sfx_hearts_earn"))
+		else:
+			play_gameplay_sfx("sfx_hearts_earn")
+
+
+func _on_building_upgraded(_bid: String, _lvl: int, _m: int) -> void:
+	if _hold_upgrade_active:
+		# Continuous hold: gentle soft UI click max once per 250ms, never stacking sfx_upgrade!
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _last_hold_tick_sfx_ms >= 250:
+			_last_hold_tick_sfx_ms = now_ms
+			play_ui_sfx("ui_click", -5.0)
+		return
+	play_gameplay_sfx("sfx_upgrade")
+
+
+func _on_zone_unlocked(_zid: String) -> void:
+	play_gameplay_sfx("sfx_zone_unlock")
+
+
+func _on_quest_completed(_cat: String, _qid: String) -> void:
+	play_gameplay_sfx("sfx_quest_complete")
+
+
+func _on_animal_discovered(_sid: String, _dn: String, _r: String) -> void:
+	play_gameplay_sfx("sfx_animal_discover")
 
 
 func _resolve_bus_name(bus_name: String) -> String:
@@ -396,6 +568,10 @@ func _acquire_player(pool: Array[AudioStreamPlayer], is_ui: bool) -> AudioStream
 	var r2: AudioStreamPlayer = pool[_sfx_cursor]
 	_sfx_cursor = (_sfx_cursor + 1) % pool.size()
 	return r2
+
+
+func enable_loop_if_supported(stream: AudioStream) -> void:
+	_enable_loop_if_supported(stream)
 
 
 func _enable_loop_if_supported(stream: AudioStream) -> void:

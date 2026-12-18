@@ -90,6 +90,7 @@ var facility_staff_actors: Dictionary = {} # building_id -> FacilityStaffActor3D
 var _facility_active_visits: Dictionary = {} # building_id -> Array[Dictionary] {guest_id, visit_id, slot_idx}
 var _tea2_kettle_hinge: HingedMechanism3D = null
 var _tea2_stream_mesh: MeshInstance3D = null
+var _walkway_segments: Array[Array] = []
 var _tea2_pour_target: Vector3 = Vector3.ZERO
 var _tea2_vis: Node3D = null
 var _active_handover_tickets: Dictionary = {} # guest_id -> { "booth": ReceptionBooth3D, "visit_id": String }
@@ -399,6 +400,7 @@ func _build_slice_layout_mask() -> ImageTexture:
 		var a: Vector3 = seg[0]
 		var b: Vector3 = seg[1]
 		_paint_seg(img, RES, EXT, Vector2(a.x, a.z), Vector2(b.x, b.z), float(seg[2]), 0)
+	_walkway_segments = segs
 
 	# Spacious welcoming Reception Forecourt
 	var rec_plaza: Vector3 = _uv_to_world(-0.6, 15.8)
@@ -893,15 +895,54 @@ func _set_tea2_pouring(pouring: bool, local_kettle_pos: Vector3 = Vector3.ZERO) 
 			brew_k.visible = not pouring
 	if _tea2_kettle_hinge == null or not is_instance_valid(_tea2_kettle_hinge):
 		return
+	var was_pouring: bool = _tea2_kettle_hinge.visible
 	if pouring:
 		_tea2_kettle_hinge.position = local_kettle_pos
 		_tea2_kettle_hinge.visible = true
 		_tea2_kettle_hinge.set_opened(true)
+		if not was_pouring:
+			var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+			if am != null and am.has_method("play_world_sfx"):
+				am.call("play_world_sfx", "sfx_tea_pour", _tea2_kettle_hinge.global_position, 18.0, 260)
 	else:
 		_tea2_kettle_hinge.set_opened(false)
 		_tea2_kettle_hinge.visible = false
 		if _tea2_stream_mesh != null and is_instance_valid(_tea2_stream_mesh):
 			_tea2_stream_mesh.visible = false
+
+
+func get_footstep_surface_at(world_pos: Vector3) -> String:
+	for br: MasterBridge3D in [bridge_wood, bridge_east]:
+		if br != null and is_instance_valid(br):
+			var bl: Vector3 = br.to_local(world_pos)
+			if absf(bl.x) <= br.span_length * 0.5 + 0.35 and absf(bl.z) <= br.deck_width * 0.65:
+				return "wood"
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	for wood_node: Node3D in [ramen_kitchen, tea_pavilion, reception_booth]:
+		if wood_node != null and is_instance_valid(wood_node):
+			var d_wood: float = p2.distance_to(Vector2(wood_node.global_position.x, wood_node.global_position.z))
+			if d_wood <= 1.65:
+				return "wood"
+	var rec_plaza: Vector3 = _uv_to_world(-0.6, 15.8)
+	if p2.distance_to(Vector2(rec_plaza.x, rec_plaza.z)) <= 3.0:
+		return "stone"
+	var center_plaza: Vector3 = _uv_to_world(0.4, 7.4)
+	if p2.distance_to(Vector2(center_plaza.x, center_plaza.z)) <= 2.5:
+		return "stone"
+	for seg: Array in _walkway_segments:
+		var a3: Vector3 = seg[0] as Vector3
+		var b3: Vector3 = seg[1] as Vector3
+		var a2 := Vector2(a3.x, a3.z)
+		var b2 := Vector2(b3.x, b3.z)
+		var ab: Vector2 = b2 - a2
+		var len_sq: float = ab.length_squared()
+		var t: float = clampf((p2 - a2).dot(ab) / maxf(len_sq, 0.0001), 0.0, 1.0)
+		var closest: Vector2 = a2 + ab * t
+		if p2.distance_to(closest) <= float(seg[2]) * 0.55:
+			return "stone"
+	if absf(world_pos.x) <= 34.0 and absf(world_pos.z) <= 34.0:
+		return "grass"
+	return ""
 
 
 func _update_tea2_pour_stream() -> void:
@@ -1094,6 +1135,9 @@ func _dispatch_massage_staff(bid: String, guest_id: String, visit_id: String, sl
 	var tw_start := func() -> void:
 		if towel_prop != null and is_instance_valid(towel_prop):
 			towel_prop.visible = false
+		var am_m: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+		if am_m != null and am_m.has_method("play_service_event_sfx") and is_instance_valid(actor):
+			am_m.call("play_service_event_sfx", "sfx_massage_cloth", "massage:%s:%s:%s" % [bid, guest_id, visit_id], actor.global_position, 18.0)
 	var tw_done := func() -> void:
 		if towel_prop != null and is_instance_valid(towel_prop):
 			towel_prop.visible = true
@@ -1135,6 +1179,9 @@ func _finish_facility_staff_visit(bid: String, guest_id: String, visit_id: Strin
 			if w2_r != null: w2_r.visible = true
 			if m2_r != null: m2_r.visible = true
 	if bid in ["massage_house", "massage_house_2"] and is_instance_valid(vis):
+		var am_mc: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+		if am_mc != null and am_mc.has_method("clear_service_sfx_prefix"):
+			am_mc.call("clear_service_sfx_prefix", "massage:%s:%s" % [bid, guest_id])
 		var tp: Node3D = vis.get_node_or_null("ServiceProp") as Node3D
 		if tp != null:
 			tp.visible = true
@@ -2670,6 +2717,9 @@ func _begin_facility_service(
 				if _active_tub_bathers.has(guest_id):
 					(_active_tub_bathers[guest_id] as Dictionary)["base_pos"] = a_b.global_position
 					(_active_tub_bathers[guest_id] as Dictionary)["settled"] = true
+				var am_b: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+				if am_b != null and am_b.has_method("play_service_event_sfx"):
+					am_b.call("play_service_event_sfx", "sfx_bath_splash", "bath:%s:%s:%s" % [bid, guest_id, vid], a_b.global_position, 20.0)
 				c_b.command_interact_in_place(dur, "bath" if use_bath_anim else "idle")
 			if ftype == "private_bath":
 				# Walk to cedar step -> step up to rim level -> step over rim -> lower vertically into water!
@@ -3013,6 +3063,10 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 	var plan: Dictionary = _guest_active_plan[guest_id]
 	_guest_active_plan.erase(guest_id)
 	var bid: String = str(plan.get("building_id", ""))
+	var am_clr_p: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am_clr_p != null and am_clr_p.has_method("clear_service_sfx_prefix"):
+		am_clr_p.call("clear_service_sfx_prefix", "bath:%s:%s" % [bid, guest_id])
+		am_clr_p.call("clear_service_sfx_prefix", "massage:%s:%s" % [bid, guest_id])
 	if bath_attendants.has(bid):
 		bath_attendants[bid].depart(guest_id)
 	var vid: String = str(plan.get("visit_id", ""))

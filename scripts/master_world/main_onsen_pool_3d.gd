@@ -177,6 +177,9 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 			entry_dict["collar"] = collar
 		entry_dict["base_pos"] = settled_animal.global_position
 		entry_dict["settled"] = true
+		var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+		if am != null and am.has_method("play_service_event_sfx"):
+			am.call("play_service_event_sfx", "sfx_bath_splash", "bath:%s:%s" % [name, guest_id], seat_pos, 20.0)
 
 	var ctrl: AnimalBehaviorController3D = _find_animal_controller(animal)
 	var seat_xz := Vector3(seat_pos.x, animal.global_position.y, seat_pos.z)
@@ -203,6 +206,9 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 
 
 func leave_bath(guest_id: String, animal: HybridAnimal3D, on_exited: Callable = Callable()) -> Vector3:
+	var am_clr: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
+	if am_clr != null and am_clr.has_method("clear_service_sfx_prefix"):
+		am_clr.call("clear_service_sfx_prefix", "bath:%s:%s" % [name, guest_id])
 	var seat_idx: int = int(_reserved_seats.get(guest_id, -1))
 	_reserved_seats.erase(guest_id)
 	if seat_idx != -1 and _occupied_seats.has(seat_idx):

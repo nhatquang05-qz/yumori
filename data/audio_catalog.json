@@ -131,6 +131,84 @@
 			"path_stem": "res://assets/audio/gameplay/sfx_decor_recall",
 			"bus": "SFX",
 			"volume_db": -5.0
+		},
+		"step_wood_01": {
+			"path_stem": "res://assets/audio/footsteps/step_wood_01",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_wood_02": {
+			"path_stem": "res://assets/audio/footsteps/step_wood_02",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_wood_03": {
+			"path_stem": "res://assets/audio/footsteps/step_wood_03",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_stone_01": {
+			"path_stem": "res://assets/audio/footsteps/step_stone_01",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_stone_02": {
+			"path_stem": "res://assets/audio/footsteps/step_stone_02",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_stone_03": {
+			"path_stem": "res://assets/audio/footsteps/step_stone_03",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_grass_01": {
+			"path_stem": "res://assets/audio/footsteps/step_grass_01",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_grass_02": {
+			"path_stem": "res://assets/audio/footsteps/step_grass_02",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"step_grass_03": {
+			"path_stem": "res://assets/audio/footsteps/step_grass_03",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -13.0
+		},
+		"sfx_tea_pour": {
+			"path_stem": "res://assets/audio/gameplay/sfx_tea_pour",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -9.0
+		},
+		"sfx_bath_splash": {
+			"path_stem": "res://assets/audio/gameplay/sfx_bath_splash",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -10.0
+		},
+		"sfx_massage_cloth": {
+			"path_stem": "res://assets/audio/gameplay/sfx_massage_cloth",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -11.0
+		},
+		"sfx_hearts_earn": {
+			"path_stem": "res://assets/audio/gameplay/sfx_hearts_earn",
+			"bus": "SFX",
+			"loop": false,
+			"volume_db": -6.0
 		}
 	}
 }
