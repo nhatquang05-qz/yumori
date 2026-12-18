@@ -19,6 +19,7 @@ var max_resort_level: int = 50
 var _zones: Dictionary = {}          # zone_id -> Dictionary config
 var _unlocked_zones: Dictionary = {} # zone_id -> true
 var _service_to_zone: Dictionary = {} # service_point_id -> zone_id
+var seen_unlock_notifications: Dictionary = {} # "b:<id>" or "z:<id>" -> true (save-safe dedupe)
 
 
 func _ready() -> void:
@@ -168,8 +169,18 @@ func get_all_zones() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for zid: String in _zones.keys():
 		var d: Dictionary = (_zones[zid] as Dictionary).duplicate(true)
+		var blk: Dictionary = get_zone_unlock_blockers(zid)
 		d["unlocked"] = is_zone_unlocked(zid)
-		d["can_unlock"] = can_unlock_zone(zid)
+		d["can_unlock"] = bool(blk.get("can_unlock", false))
+		d["prereqs_met"] = bool(blk.get("prereqs_met", false))
+		d["resort_level"] = int(blk.get("resort_level", resort_level))
+		d["guests_served"] = int(blk.get("guests_served", 0))
+		d["missing_level"] = bool(blk.get("missing_level", false))
+		d["missing_guests"] = bool(blk.get("missing_guests", false))
+		d["missing_buildings"] = blk.get("missing_buildings", [])
+		d["required_building_names"] = blk.get("required_building_names", [])
+		d["missing_coins"] = bool(blk.get("missing_coins", false))
+		d["reason_text"] = str(blk.get("reason_text", ""))
 		out.append(d)
 	return out
 
@@ -182,34 +193,78 @@ func get_total_zone_count() -> int:
 	return _zones.size()
 
 
-func can_unlock_zone(zone_id: String) -> bool:
+func get_zone_unlock_blockers(zone_id: String) -> Dictionary:
+	var out: Dictionary = {
+		"can_unlock": false,
+		"prereqs_met": false,
+		"unlocked": is_zone_unlocked(zone_id),
+		"resort_level": resort_level,
+		"req_level": 1,
+		"missing_level": false,
+		"guests_served": 0,
+		"req_guests": 0,
+		"missing_guests": false,
+		"required_buildings": [],
+		"required_building_names": [],
+		"missing_buildings": [],
+		"missing_coins": false,
+		"cost_coins": 0,
+		"reason_text": "",
+	}
 	if not _zones.has(zone_id) or is_zone_unlocked(zone_id):
-		return false
+		return out
 	var cfg: Dictionary = _zones[zone_id] as Dictionary
-	if resort_level < int(cfg.get("unlock_resort_level", 1)):
-		return false
-
+	var req_lvl: int = maxi(1, int(cfg.get("unlock_resort_level", 1)))
+	var req_guests: int = maxi(0, int(cfg.get("required_guests_served", 0)))
 	var cost: int = maxi(0, int(cfg.get("unlock_cost_coins", 0)))
 	var econ: Node = _get_autoload("EconomyManager")
-	if cost > 0 and (econ == null or not bool(econ.call("can_afford", "coins", cost))):
-		return false
+	var served: int = int(econ.stats.total_guests_served) if (econ != null and "stats" in econ and econ.stats != null) else 0
+	var miss_lvl: bool = resort_level < req_lvl
+	var miss_g: bool = req_guests > 0 and served < req_guests
+	var miss_c: bool = cost > 0 and (econ == null or not bool(econ.call("can_afford", "coins", cost)))
 
-	var req_guests: int = maxi(0, int(cfg.get("required_guests_served", 0)))
-	if req_guests > 0:
-		var served: int = int(econ.stats.total_guests_served) if (econ != null and "stats" in econ and econ.stats != null) else 0
-		if served < req_guests:
-			return false
-
+	var req_b_ids: Array[String] = []
+	var req_b_names: Array[String] = []
+	var miss_b_names: Array[String] = []
 	var req_bld: Variant = cfg.get("required_buildings", [])
 	if req_bld is Array and not (req_bld as Array).is_empty():
 		var bm: Node = _get_autoload("BuildingManager")
-		if bm == null:
-			return false
-		for bid: Variant in (req_bld as Array):
-			var bd: BuildingData = bm.call("get_building", str(bid)) as BuildingData
+		for bid_v: Variant in (req_bld as Array):
+			var bid_s: String = str(bid_v)
+			req_b_ids.append(bid_s)
+			var bd: BuildingData = bm.call("get_building", bid_s) as BuildingData if bm != null else null
+			var disp: String = bd.display_name if bd != null else bid_s
+			req_b_names.append(disp)
 			if bd == null or (bd.state != BuildingData.State.ACTIVE and bd.state != BuildingData.State.UPGRADING):
-				return false
-	return true
+				miss_b_names.append(disp)
+
+	var parts: PackedStringArray = []
+	if miss_lvl:
+		parts.append("Cấp resort %d/%d" % [resort_level, req_lvl])
+	if miss_g:
+		parts.append("Lượt phục vụ %d/%d" % [served, req_guests])
+	if not miss_b_names.is_empty():
+		parts.append("Cần: %s" % ", ".join(miss_b_names))
+
+	var prereqs_ok: bool = (not miss_lvl) and (not miss_g) and miss_b_names.is_empty()
+	out["req_level"] = req_lvl
+	out["missing_level"] = miss_lvl
+	out["guests_served"] = served
+	out["req_guests"] = req_guests
+	out["missing_guests"] = miss_g
+	out["required_buildings"] = req_b_ids
+	out["required_building_names"] = req_b_names
+	out["missing_buildings"] = miss_b_names
+	out["missing_coins"] = miss_c
+	out["cost_coins"] = cost
+	out["prereqs_met"] = prereqs_ok
+	out["can_unlock"] = prereqs_ok and (not miss_c)
+	out["reason_text"] = " · ".join(parts)
+	return out
+
+
+func can_unlock_zone(zone_id: String) -> bool:
+	return bool(get_zone_unlock_blockers(zone_id).get("can_unlock", false))
 
 
 func unlock_zone(zone_id: String) -> bool:
@@ -232,14 +287,27 @@ func unlock_zone(zone_id: String) -> bool:
 	return true
 
 
+func mark_unlock_notification_seen(key: String) -> void:
+	if not key.is_empty():
+		seen_unlock_notifications[key] = true
+
+
+func is_unlock_notification_seen(key: String) -> bool:
+	return seen_unlock_notifications.has(key)
+
+
 func export_save_data() -> Dictionary:
 	var list: Array[String] = []
 	for zid: String in _unlocked_zones.keys():
 		list.append(zid)
+	var seen_list: Array[String] = []
+	for sk: Variant in seen_unlock_notifications.keys():
+		seen_list.append(str(sk))
 	return {
 		"resort_level": resort_level,
 		"resort_exp": resort_exp,
 		"unlocked_zones": list,
+		"seen_unlock_notifications": seen_list,
 	}
 
 
@@ -247,6 +315,7 @@ func load_from_save(save_data: Dictionary) -> void:
 	if _zones.is_empty():
 		load_zones()
 	reset_to_defaults()
+	seen_unlock_notifications.clear()
 	var state: Variant = save_data.get("state", {})
 	var prog: Variant = (state as Dictionary).get("progression", {}) if (state is Dictionary) else {}
 	if prog is Dictionary and not (prog as Dictionary).is_empty():
@@ -258,12 +327,18 @@ func load_from_save(save_data: Dictionary) -> void:
 			for z: Variant in (uz as Array):
 				if _zones.has(str(z)):
 					_unlocked_zones[str(z)] = true
+		var sn: Variant = p.get("seen_unlock_notifications", [])
+		if sn is Array:
+			for sk2: Variant in (sn as Array):
+				var s_str: String = str(sk2)
+				if not s_str.is_empty():
+					seen_unlock_notifications[s_str] = true
 
-	# Never re-lock zones that already contain player-owned ACTIVE buildings from legacy saves
+	# Never re-lock zones that already contain player-owned ACTIVE/UPGRADING/CONSTRUCTING buildings from legacy saves
 	var bm: Node = _get_autoload("BuildingManager")
 	if bm != null and bm.has_method("get_all_buildings"):
 		for bd: BuildingData in bm.call("get_all_buildings"):
-			if bd.state == BuildingData.State.ACTIVE or bd.state == BuildingData.State.UPGRADING:
+			if bd.state == BuildingData.State.ACTIVE or bd.state == BuildingData.State.UPGRADING or bd.state == BuildingData.State.CONSTRUCTING:
 				if _zones.has(bd.zone_id):
 					_unlocked_zones[bd.zone_id] = true
 

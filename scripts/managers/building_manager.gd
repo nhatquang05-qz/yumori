@@ -332,10 +332,11 @@ func get_construct_blockers(building_id: String) -> Dictionary:
 	if miss_lvl:
 		parts.append("Cấp resort %d/%d" % [resort_lvl, bd.unlock_resort_level])
 	if miss_g:
-		parts.append("Phục vụ %d/%d lượt" % [served, bd.required_guests_served])
+		parts.append("Lượt phục vụ %d/%d" % [served, bd.required_guests_served])
 	if miss_z:
 		parts.append("Mở khu %s" % _get_zone_vi_name(bd.required_zone))
 
+	var prereqs_ok: bool = (not miss_lvl) and (not miss_g) and (not miss_z)
 	out["missing_level"] = miss_lvl
 	out["resort_level"] = resort_lvl
 	out["req_level"] = bd.unlock_resort_level
@@ -348,7 +349,8 @@ func get_construct_blockers(building_id: String) -> Dictionary:
 	out["missing_coins"] = miss_c
 	out["cost_bn"] = cost_bn
 	out["reason_text"] = " · ".join(parts)
-	out["can_construct"] = (not miss_lvl) and (not miss_g) and (not miss_z) and (not miss_c)
+	out["prereqs_met"] = prereqs_ok
+	out["can_construct"] = prereqs_ok and (not miss_c)
 	return out
 
 

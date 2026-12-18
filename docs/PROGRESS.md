@@ -790,6 +790,26 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 - **Targeted Verification (`tests/test_d547_option_b2.gd`):**
   - Executed in Godot 4.4.1 headless → **11 / 11 PASS (`fails=0`, `EXIT 0`)** covering Tea/Sakura/Festival exact deductions, insufficient gem guards, 10-gem + 4-ticket Starter Chest, legacy saves, zero clawback on previously claimed 15-gem chests, active buff & inventory preservation, unchanged Ad/Ticket/Offline configs, and UI ViewModel price consistency.
 
+## Phase D5.5.1 — Resort Progression & Expansion UX — Completed (2026-12-19)
+
+- **Production Progression Config (`data/d3_balance_override.json`):**
+  - Applied owner-approved `PROG_EXP1_GUEST_LEVEL` directly to production: `food_stall_2` (`1350` / Lv 17), `main_onsen_2` (`2500` / Lv 20), `souvenir_shop_2` (`4800` / Lv 23), `massage_house_2` (`8800` / Lv 26), `guest_house_2` (`13500` / Lv 28), `reception_2` (`20000` / Lv 30), and `zones.zone_northeast` (`4200` / Lv 22). All costs, revenues, growth, initial 7 facilities, Shop B2, Offline, and Staff configs preserved untouched.
+  - Verified `ResortStatistics.total_guests_served` increments strictly 1:1 on deduplicated `EconomyManager.record_service_completed()` (matching simulator semantics; UI labeled `"Lượt phục vụ"`).
+- **Save-Safe Progression APIs (`scripts/managers/resort_progression_manager.gd`, `building_manager.gd`, `ui_integration_api.gd`):**
+  - Added `ResortProgressionManager.get_zone_unlock_blockers(zone_id)`, save-safe `seen_unlock_notifications` persistence, and `CONSTRUCTING` zone protection on legacy save load.
+  - Added `UIIntegrationAPI.get_next_expansion_goal(root)` (3-tier priority: ready+affordable → ready+missing coins → closest unmet goal) and `get_expansion_readiness_snapshot(root)`.
+- **Expansion UX in `yumori_ui/hud.gd` (Concept A2 Watercolor, Zero Emoji, Zero Per-Frame Polling):**
+  - Upgraded unlocked/unbuilt Building Unlock Cards (`AVAILABLE`) with separate clamped A2 progress bars for `Cấp resort` & `Lượt phục vụ`, green tick badges for met conditions, warm amber/brown for missing, zone link button, and in-place patching via `_try_patch_page1_in_place()`.
+  - Added compact `"Mục tiêu tiếp theo"` banner inside Tab Xây dựng with artwork thumbnail, remaining condition, progress bar, `"Xem"` scroll+highlight jump, and completed celebration state.
+  - Upgraded Tab Bản đồ (`_render_page_9_zones`) with full Zone Unlock progress bars, prerequisite building status, cost row, and in-place patching (`_try_patch_page9_in_place()`).
+  - Implemented non-blocking A2 Unlock Notification Toast (with Gấu Lễ Tân portrait, tap-to-view, 3s auto-dismiss, multi-unlock coalescing, and silent seeding on save load so legacy/reloaded saves never spam).
+  - Added `BuildReadyDot` & `MapReadyDot` on bottom nav buttons (only lighting for newly affordable expansion targets, never normal upgrades, clearing when viewed).
+- **Production Simulation Verification (`docs/balance/D5.5.1/`):**
+  - Ran `tools/economy_simulation/run_production_progression_d551.gd` with **zero overrides** across 6 profiles × 5 seeds (`Casual Free` extended to Day 45) → **exact 0.0% drift match with EXP1** (`B_REGULAR_FREE`: Day 1=12, Day 3=14, Day 7=15, Day 14=16, Day 21=17, **Day 22=18/18**; `A_CASUAL_FREE`: **Day 33=18/18**; `E_POWER_PLAYER`: Day 6=18/18).
+- **Targeted Verification (`tests/test_d551_progression_ux.gd`):**
+  - Executed in Godot 4.4.1 headless → **8 / 8 PASS (`fails=0`, `EXIT 0`)** covering all 6 buildings & `zone_northeast` at threshold `-1 / exact / +1`, missing zone / building / coins, zero double-charge, legacy save keeping owned `reception_2` (Lv 42→43) & `CONSTRUCTING` `guest_house_2` & `zone_northeast`, Red Dot filtering & clear, Toast single-fire dedupe, Next Goal scroll, and responsive layout at `720×1280` & `720×1600`.
+  - **Live Emulator / Physical Device Run:** **NOT TESTED** in this pass.
+
 ## Next Steps
 
-Owner review of `docs/balance/D5.4.7/FINAL_BALANCE_REPORT.md` and `docs/balance/D5.4.7/heart_economy_report.md` (decide whether to adopt `PROG_EXP1_GUEST_LEVEL` and Phase-E Heart sinks), then proceed to production AdMob Android plugin integration and physical device testing.
+Visual review of D5.5.1 Unlock Cards / Next Goal / Unlock Toast on Android device or emulator, then proceed to production AdMob Android plugin integration or Phase-E Heart Sinks.

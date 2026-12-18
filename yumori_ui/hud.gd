@@ -236,6 +236,19 @@ var _shop_reward_popup_data: Dictionary = {}
 var _shop_chest_reward_items: Array[Dictionary] = []
 var _shop_popup_overlay: Control = null
 
+# D5.5.1 Progression & Expansion UX state (zero per-frame polling, save-safe dedupe)
+var next_goal_vm: Dictionary = {}
+var _expansion_readiness: Dictionary = {}
+var _expansion_seeded: bool = false
+var _known_prereq_ready: Dictionary = {}
+var _dismissed_red_dot_targets: Dictionary = {}
+var _pending_focus_target_type: String = ""
+var _pending_focus_target_id: String = ""
+var _unlock_toast_panel: PanelContainer = null
+var _unlock_toast_timer: SceneTreeTimer = null
+var _unlock_toast_active_key: String = ""
+var _unlock_toast_count_shown: int = 0
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -1044,6 +1057,8 @@ func refresh(root: Node) -> void:
 		return
 
 	data = UIIntegrationAPI.get_hud_view_model(root)
+	_expansion_readiness = UIIntegrationAPI.get_expansion_readiness_snapshot(root)
+	_sync_expansion_notifications(root)
 	if settings_vm.is_empty() or page == 7:
 		settings_vm = UIIntegrationAPI.get_settings_view_model(root)
 
@@ -1061,6 +1076,7 @@ func refresh(root: Node) -> void:
 				profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
 			1:
 				buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
+				next_goal_vm = UIIntegrationAPI.get_next_expansion_goal(root)
 			2:
 				staff_vm = UIIntegrationAPI.get_staff_view_model(root)
 			3:
@@ -1082,6 +1098,8 @@ func refresh(root: Node) -> void:
 		if page == 1 and build_subtab == 0 and _try_patch_page1_in_place():
 			return
 		if page == 7 and _patch_top_bar_in_place():
+			return
+		if page == 9 and _try_patch_page9_in_place():
 			return
 		if page == 10 and _try_patch_page10_shop_in_place():
 			return
@@ -1143,6 +1161,7 @@ func _patch_top_bar_in_place() -> bool:
 	if is_instance_valid(shop_dot):
 		var sm_d: Node = _bound_root.get_node_or_null("ShopManager") if _bound_root != null else null
 		shop_dot.visible = (sm_d != null and sm_d.has_method("has_any_shop_red_dot") and bool(sm_d.call("has_any_shop_red_dot")))
+	_patch_expansion_red_dots_in_place()
 	return true
 
 
@@ -1167,9 +1186,22 @@ func _try_patch_base_hud_in_place() -> bool:
 func _try_patch_page1_in_place() -> bool:
 	if not _patch_top_bar_in_place():
 		return false
+	_patch_expansion_red_dots_in_place()
 	var b_refs: Dictionary = _live_refs.get("page1_btns", {}) as Dictionary
 	if b_refs.size() != buildings_vm.size():
 		return false
+	# Patch Next Expansion Goal banner in-place if target unchanged
+	var ng_ref: Dictionary = _live_refs.get("next_goal_ref", {}) as Dictionary
+	if not ng_ref.is_empty():
+		var ng_id: String = str(next_goal_vm.get("target_id", ""))
+		if ng_id != str(ng_ref.get("target_id", "")) or bool(next_goal_vm.get("all_completed", false)) != bool(ng_ref.get("all_completed", false)):
+			return false
+		var ng_lbl: Label = ng_ref.get("lbl", null) as Label
+		var ng_bar: ProgressBar = ng_ref.get("bar", null) as ProgressBar
+		if is_instance_valid(ng_lbl):
+			ng_lbl.text = str(next_goal_vm.get("primary_label", ""))
+		if is_instance_valid(ng_bar):
+			ng_bar.value = clampf(float(next_goal_vm.get("primary_ratio", 0.0)) * 100.0, 0.0, 100.0)
 	for b: Dictionary in buildings_vm:
 		var bid: String = str(b.get("building_id", ""))
 		var rec: Dictionary = b_refs.get(bid, {}) as Dictionary
@@ -1183,10 +1215,26 @@ func _try_patch_page1_in_place() -> bool:
 			var can_c: bool = bool(b.get("can_construct", false))
 			if can_c != (not btn.disabled):
 				return false
-			var r_lbl: Label = rec.get("sub_lbl", null) as Label
-			var c_reason: String = str(b.get("construct_reason", ""))
-			if is_instance_valid(r_lbl) and not c_reason.is_empty():
-				r_lbl.text = c_reason
+			if bool(b.get("prereqs_met", false)) != bool(rec.get("prereqs_met", false)):
+				return false
+			if bool(b.get("missing_zone", false)) != bool(rec.get("missing_zone", false)):
+				return false
+			var lvl_lbl: Label = rec.get("lvl_lbl", null) as Label
+			var lvl_bar: ProgressBar = rec.get("lvl_bar", null) as ProgressBar
+			var cur_l: int = int(b.get("resort_level", 1))
+			var req_l: int = maxi(1, int(b.get("unlock_resort_level", 1)))
+			if is_instance_valid(lvl_lbl):
+				lvl_lbl.text = "%d / %d" % [cur_l, req_l]
+			if is_instance_valid(lvl_bar):
+				lvl_bar.value = clampf(float(cur_l) / float(req_l) * 100.0, 0.0, 100.0)
+			var g_lbl: Label = rec.get("g_lbl", null) as Label
+			var g_bar: ProgressBar = rec.get("g_bar", null) as ProgressBar
+			var cur_g: int = int(b.get("guests_served", 0))
+			var req_g: int = maxi(0, int(b.get("required_guests_served", 0)))
+			if is_instance_valid(g_lbl) and req_g > 0:
+				g_lbl.text = "%d / %d" % [cur_g, req_g]
+			if is_instance_valid(g_bar) and req_g > 0:
+				g_bar.value = clampf(float(cur_g) / float(req_g) * 100.0, 0.0, 100.0)
 		elif st_str == "ACTIVE":
 			var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
 			var cnt: int = int(prev.get("count", 1))
@@ -1198,6 +1246,48 @@ func _try_patch_page1_in_place() -> bool:
 			var want_txt: String = "Nâng %s\n%s" % [tag_cnt, cost_s]
 			if btn.text != want_txt:
 				btn.text = want_txt
+	return true
+
+
+func _try_patch_page9_in_place() -> bool:
+	if not _patch_top_bar_in_place():
+		return false
+	_patch_expansion_red_dots_in_place()
+	var z_refs: Dictionary = _live_refs.get("page9_zones", {}) as Dictionary
+	if z_refs.size() != zones_vm.size():
+		return false
+	for z: Dictionary in zones_vm:
+		var zid: String = str(z.get("zone_id", ""))
+		var rec: Dictionary = z_refs.get(zid, {}) as Dictionary
+		if rec.is_empty():
+			return false
+		var unlocked: bool = bool(z.get("unlocked", false))
+		if unlocked != bool(rec.get("unlocked", false)):
+			return false
+		if unlocked:
+			continue
+		var btn: Button = rec.get("btn", null) as Button
+		if not is_instance_valid(btn):
+			return false
+		var can_u: bool = bool(z.get("can_unlock", false))
+		if can_u != (not btn.disabled):
+			return false
+		var lvl_lbl: Label = rec.get("lvl_lbl", null) as Label
+		var lvl_bar: ProgressBar = rec.get("lvl_bar", null) as ProgressBar
+		var cur_l: int = int(z.get("resort_level", 1))
+		var req_l: int = maxi(1, int(z.get("unlock_resort_level", 1)))
+		if is_instance_valid(lvl_lbl):
+			lvl_lbl.text = "%d / %d" % [cur_l, req_l]
+		if is_instance_valid(lvl_bar):
+			lvl_bar.value = clampf(float(cur_l) / float(req_l) * 100.0, 0.0, 100.0)
+		var g_lbl: Label = rec.get("g_lbl", null) as Label
+		var g_bar: ProgressBar = rec.get("g_bar", null) as ProgressBar
+		var cur_g: int = int(z.get("guests_served", 0))
+		var req_g: int = maxi(0, int(z.get("required_guests_served", 0)))
+		if is_instance_valid(g_lbl) and req_g > 0:
+			g_lbl.text = "%d / %d" % [cur_g, req_g]
+		if is_instance_valid(g_bar) and req_g > 0:
+			g_bar.value = clampf(float(cur_g) / float(req_g) * 100.0, 0.0, 100.0)
 	return true
 
 
@@ -1216,6 +1306,14 @@ func show_page(n: int) -> void:
 	page = n
 	_sync_android_back_behavior()
 	_toast_text = ""
+
+	# D5.5.1: Opening Build (1) or Map/Zones (9) acknowledges currently affordable expansion red dots
+	if n == 1:
+		for bid_a: Variant in (_expansion_readiness.get("affordable_buildings", []) as Array):
+			_dismissed_red_dot_targets["b:" + str(bid_a)] = true
+	elif n == 9:
+		for zid_a: Variant in (_expansion_readiness.get("affordable_zones", []) as Array):
+			_dismissed_red_dot_targets["z:" + str(zid_a)] = true
 
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	if am != null and am.has_method("play_ui_sfx"):
@@ -2021,6 +2119,18 @@ func render(animate_open: bool = false) -> void:
 		_skin(bg, "avatar", nx, 0, 135, 137)
 		_icon(bg, nav_icons[i], nx + 29, 14, 77, 68)
 		_label(bg, nav_labels[i], nx + 3, 80, 129, 36, 18)
+		if i == 0:
+			var bdot := _skin(bg, "rose", nx + 98, 4, 24, 24)
+			bdot.name = "BuildReadyDot"
+			_label(bdot, "!", 0, -2, 24, 24, 15, true)
+			bdot.visible = _has_unseen_build_red_dot()
+			_live_refs["build_dot"] = bdot
+		elif i == 4:
+			var mdot := _skin(bg, "rose", nx + 98, 4, 24, 24)
+			mdot.name = "MapReadyDot"
+			_label(mdot, "!", 0, -2, 24, 24, 15, true)
+			mdot.visible = _has_unseen_map_red_dot()
+			_live_refs["map_dot"] = mdot
 		_hit(bg, nx, 0, 135, 137, show_page.bind(nav_pages[i]))
 
 	# --- 4. PERSISTENT SMART QUICK UPGRADE GROUP (stacked above BottomNavGroup) ---
@@ -2417,8 +2527,14 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		list.add_child(_make_flow_label("Chưa có dữ liệu công trình", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
+	# --- D5.5.1 NEXT EXPANSION GOAL COMPACT BANNER (inside Build tab, never on world HUD) ---
+	_render_next_expansion_goal_banner(list)
+
 	var page1_btns: Dictionary = {}
+	var page1_cards: Dictionary = {}
 	_live_refs["page1_btns"] = page1_btns
+	_live_refs["page1_cards"] = page1_cards
+	_live_refs["page1_scroll"] = sc
 	for b: Dictionary in buildings_vm:
 		var bid: String = str(b.get("building_id", ""))
 		var lvl: int = int(b.get("level", 1))
@@ -2428,15 +2544,17 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		var prev: Dictionary = b.get("bulk_preview", {}) as Dictionary
 
 		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		card.name = "BuildingCard_" + bid
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_child(card)
+		page1_cards[bid] = card
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		card.get_node("Margin").add_child(row)
 
-		# Representative Facility Thumbnail (uniform 80x80 inside cream frame)
+		# Representative Facility Thumbnail (uniform 80x80 inside cream frame — zero overlaid text)
 		var thumb_frame: PanelContainer = _make_panel_container("cream", 12, 4, 4)
 		thumb_frame.custom_minimum_size = Vector2(84, 84)
 		thumb_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2451,6 +2569,76 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(info)
 
+		if st_str == "AVAILABLE":
+			# --- D5.5.1 BUILDING UNLOCK CARD UI ---
+			var can_c: bool = bool(b.get("can_construct", false))
+			var prereqs_ok: bool = bool(b.get("prereqs_met", false))
+			var miss_c: bool = bool(b.get("missing_coins", false))
+			var miss_z: bool = bool(b.get("missing_zone", false))
+			var req_z: String = str(b.get("required_zone", ""))
+			var req_z_name: String = str(b.get("required_zone_name", ""))
+			var cur_l: int = int(b.get("resort_level", 1))
+			var req_l: int = maxi(1, int(b.get("unlock_resort_level", 1)))
+			var cur_g: int = int(b.get("guests_served", 0))
+			var req_g: int = maxi(0, int(b.get("required_guests_served", 0)))
+			var cost_str: String = str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
+
+			var hdr := HBoxContainer.new()
+			hdr.add_theme_constant_override("separation", 8)
+			hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			info.add_child(hdr)
+			var nm_lbl: Label = _make_flow_label(str(b.get("display_name", bid)), 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true)
+			nm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hdr.add_child(nm_lbl)
+			var st_txt: String = "Sẵn sàng xây" if can_c else ("Thiếu xu" if prereqs_ok else "Chưa mở khóa")
+			var st_bg: String = "dcefd8" if can_c else ("f9e4c8" if prereqs_ok else "efe0c4")
+			var st_col: String = "2e6b34" if can_c else ("a8551a" if prereqs_ok else "7c5230")
+			hdr.add_child(_make_shop_soft_badge(st_txt, st_bg, "bfa07a", st_col, 12))
+
+			var lvl_ref: Dictionary = {}
+			if req_l > 1:
+				lvl_ref = _make_req_progress_row(info, "Cấp resort", cur_l, req_l, not bool(b.get("missing_level", false)))
+			var g_ref: Dictionary = {}
+			if req_g > 0:
+				g_ref = _make_req_progress_row(info, "Lượt phục vụ", cur_g, req_g, not bool(b.get("missing_guests", false)))
+			if not req_z.is_empty():
+				var z_row := HBoxContainer.new()
+				z_row.add_theme_constant_override("separation", 6)
+				z_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				info.add_child(z_row)
+				z_row.add_child(_make_req_status_dot(not miss_z))
+				var z_txt: String = "Khu %s: %s" % [req_z_name, "Đã mở" if not miss_z else "Chưa mở"]
+				z_row.add_child(_make_flow_label(z_txt, 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a" if not miss_z else "b55622", true))
+
+			var c_row := HBoxContainer.new()
+			c_row.add_theme_constant_override("separation", 6)
+			c_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			info.add_child(c_row)
+			c_row.add_child(_make_req_status_dot(not miss_c))
+			c_row.add_child(_make_flow_label("Giá xây dựng: %s xu" % cost_str, 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a" if not miss_c else "b55622", true))
+
+			if miss_z:
+				var z_link: Button = _make_styled_button("Tới trang Mở khu", "cream", _focus_expansion_goal.bind("zone", req_z), true, 13, Vector2(0, 32))
+				z_link.name = "GotoZoneBtn_" + bid
+				z_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				info.add_child(z_link)
+
+			var act_btn: Button = _make_styled_button("Xây ngay\n%s xu" % cost_str, "green" if can_c else "gold", dispatch_action.bind("building_construct", bid, null), can_c, 15, Vector2(142, 74), false)
+			act_btn.name = "BuildingActionBtn_" + bid
+			act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(act_btn)
+			page1_btns[bid] = {
+				"btn": act_btn,
+				"state": st_str,
+				"prereqs_met": prereqs_ok,
+				"missing_zone": miss_z,
+				"lvl_lbl": lvl_ref.get("lbl", null),
+				"lvl_bar": lvl_ref.get("bar", null),
+				"g_lbl": g_ref.get("lbl", null),
+				"g_bar": g_ref.get("bar", null),
+			}
+			continue
+
 		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
 		info.add_child(_make_flow_label(title_s, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 		if bid == "watermill":
@@ -2460,21 +2648,11 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 
 		var sub_s: String = _translate_building_state(st_str)
 		var sub_col: String = "7a5538"
-		var construct_reason: String = str(b.get("construct_reason", ""))
-		var missing_zone: bool = bool(b.get("missing_zone", false))
-		if st_str == "AVAILABLE" and not construct_reason.is_empty():
-			sub_s = construct_reason
-			sub_col = "a04a2b"
-		elif st_str == "ACTIVE" and bid != "watermill" and not prev.is_empty():
+		if st_str == "ACTIVE" and bid != "watermill" and not prev.is_empty():
 			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
 			sub_col = "386c2a"
 		var sub_lbl: Label = _make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, true)
 		info.add_child(sub_lbl)
-		if st_str == "AVAILABLE" and missing_zone:
-			var z_link: Button = _make_styled_button("Tới trang Mở khu", "cream", show_page.bind(9), true, 13, Vector2(0, 34))
-			z_link.name = "GotoZoneBtn_" + bid
-			z_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			info.add_child(z_link)
 
 		# Action button
 		var btn_label: String = ""
@@ -2487,11 +2665,6 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			btn_action = "building_unlock"
 			btn_enabled = true
 			btn_skin = "gold"
-		elif st_str == "AVAILABLE":
-			btn_label = "Mở ngay\n%s xu" % str(b.get("construction_cost_str", fmt_num(int(b.get("construction_cost", 0)))))
-			btn_action = "building_construct"
-			btn_enabled = bool(b.get("can_construct", false))
-			btn_skin = "gold"
 		else:
 			var cnt: int = int(prev.get("count", 1))
 			var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
@@ -2502,15 +2675,21 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			btn_enabled = bool(prev.get("can_afford", false)) and cnt > 0
 
 		var btn_cb: Callable = _on_upgrade_button_pressed.bind(btn_action, bid, btn_extra) if (btn_action in REPEATABLE_UPGRADE_ACTIONS) else dispatch_action.bind(btn_action, bid, btn_extra)
-		var act_btn: Button = _make_styled_button(btn_label, btn_skin, btn_cb, btn_enabled, 15, Vector2(154, 76), false)
-		act_btn.name = "BuildingActionBtn_" + bid
-		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(act_btn)
-		page1_btns[bid] = {"btn": act_btn, "state": st_str, "sub_lbl": sub_lbl}
+		var act_btn2: Button = _make_styled_button(btn_label, btn_skin, btn_cb, btn_enabled, 15, Vector2(154, 76), false)
+		act_btn2.name = "BuildingActionBtn_" + bid
+		act_btn2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(act_btn2)
+		page1_btns[bid] = {"btn": act_btn2, "state": st_str, "sub_lbl": sub_lbl}
 		if btn_action in REPEATABLE_UPGRADE_ACTIONS:
-			_register_hold_upgrade_button(act_btn, btn_action, bid, str(btn_extra), btn_extra, true)
+			_register_hold_upgrade_button(act_btn2, btn_action, bid, str(btn_extra), btn_extra, true)
 
-	_restore_scroll(sc)
+	if _pending_focus_target_type == "building" and not _pending_focus_target_id.is_empty():
+		var t_bid: String = _pending_focus_target_id
+		_pending_focus_target_type = ""
+		_pending_focus_target_id = ""
+		call_deferred("_apply_pending_card_focus", sc, page1_cards.get(t_bid, null))
+	else:
+		_restore_scroll(sc)
 	_sync_shop_cooldown_timer()
 
 
@@ -3564,13 +3743,18 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 		list.add_child(_make_flow_label("Chưa có dữ liệu khu vực", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 		return
 
+	var z_refs: Dictionary = {}
+	var z_cards: Dictionary = {}
+	_live_refs["page9_zones"] = z_refs
 	for z: Dictionary in zones_vm:
 		var zid: String = str(z.get("zone_id", ""))
 		var unlocked: bool = bool(z.get("unlocked", false))
 		var can_u: bool = bool(z.get("can_unlock", false))
 
 		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		card.name = "ZoneCard_" + zid
 		list.add_child(card)
+		z_cards[zid] = card
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -3597,17 +3781,57 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 			var ub: Button = _make_styled_button("Đã mở", "gold", Callable(), false, 16, Vector2(142, 60))
 			ub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(ub)
+			z_refs[zid] = {"unlocked": true, "btn": ub}
 		else:
-			var req_lvl: int = int(z.get("unlock_resort_level", 1))
-			var req_g: int = int(z.get("required_guests_served", 0))
-			var cost: int = int(z.get("unlock_cost_coins", 0))
-			info.add_child(_make_flow_label("Cấp %d · %d lượt · %s xu" % [req_lvl, req_g, fmt_num(cost)], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
-			var ub2: Button = _make_styled_button("Mở\n%s" % fmt_num(cost), "green", dispatch_action.bind("zone_unlock", zid), can_u, 15, Vector2(142, 60))
+			var cur_l: int = int(z.get("resort_level", 1))
+			var req_lvl: int = maxi(1, int(z.get("unlock_resort_level", 1)))
+			var cur_g: int = int(z.get("guests_served", 0))
+			var req_g: int = maxi(0, int(z.get("required_guests_served", 0)))
+			var cost: int = maxi(0, int(z.get("unlock_cost_coins", 0)))
+			var miss_b: Array = z.get("missing_buildings", []) as Array
+			var req_b_names: Array = z.get("required_building_names", []) as Array
+			var miss_c: bool = bool(z.get("missing_coins", false))
+
+			var lvl_ref: Dictionary = {}
+			if req_lvl > 1:
+				lvl_ref = _make_req_progress_row(info, "Cấp resort", cur_l, req_lvl, not bool(z.get("missing_level", false)))
+			var g_ref: Dictionary = {}
+			if req_g > 0:
+				g_ref = _make_req_progress_row(info, "Lượt phục vụ", cur_g, req_g, not bool(z.get("missing_guests", false)))
+			if not req_b_names.is_empty():
+				var b_ok: bool = miss_b.is_empty()
+				var b_row := HBoxContainer.new()
+				b_row.add_theme_constant_override("separation", 6)
+				info.add_child(b_row)
+				b_row.add_child(_make_req_status_dot(b_ok))
+				var b_txt: String = "Công trình: %s (%s)" % [", ".join(req_b_names), "Đã có" if b_ok else "Chưa xây"]
+				b_row.add_child(_make_flow_label(b_txt, 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a" if b_ok else "b55622", true))
+			var c_row := HBoxContainer.new()
+			c_row.add_theme_constant_override("separation", 6)
+			info.add_child(c_row)
+			c_row.add_child(_make_req_status_dot(not miss_c))
+			c_row.add_child(_make_flow_label("Chi phí mở khu: %s xu" % fmt_num(cost), 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a" if not miss_c else "b55622", true))
+
+			var ub2: Button = _make_styled_button("Mở khu\n%s xu" % fmt_num(cost), "green", dispatch_action.bind("zone_unlock", zid), can_u, 15, Vector2(142, 68))
 			ub2.name = "ZoneUnlockBtn_" + zid
 			ub2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(ub2)
+			z_refs[zid] = {
+				"unlocked": false,
+				"btn": ub2,
+				"lvl_lbl": lvl_ref.get("lbl", null),
+				"lvl_bar": lvl_ref.get("bar", null),
+				"g_lbl": g_ref.get("lbl", null),
+				"g_bar": g_ref.get("bar", null),
+			}
 
-	_restore_scroll(sc)
+	if _pending_focus_target_type == "zone" and not _pending_focus_target_id.is_empty():
+		var t_zid: String = _pending_focus_target_id
+		_pending_focus_target_type = ""
+		_pending_focus_target_id = ""
+		call_deferred("_apply_pending_card_focus", sc, z_cards.get(t_zid, null))
+	else:
+		_restore_scroll(sc)
 	_sync_shop_cooldown_timer()
 
 
@@ -4894,3 +5118,320 @@ func _render_buff_info_popup(vb: VBoxContainer) -> void:
 	open_off.name = "BuffInfoOpenOffersBtn"
 	open_off.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arow.add_child(open_off)
+
+
+# ==============================================================================
+# D5.5.1 — RESORT PROGRESSION & EXPANSION UX HELPERS (ZERO PER-FRAME POLLING)
+# ==============================================================================
+
+func _make_req_status_dot(met: bool) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = Vector2(18, 18)
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("4c9950") if met else Color("cf7c32")
+	sb.corner_radius_top_left = 9
+	sb.corner_radius_top_right = 9
+	sb.corner_radius_bottom_left = 9
+	sb.corner_radius_bottom_right = 9
+	pc.add_theme_stylebox_override("panel", sb)
+	var lbl := Label.new()
+	lbl.text = "✓" if met else "·"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 12 if met else 14)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(lbl)
+	return pc
+
+
+func _make_a2_progress_bar(ratio: float, met: bool) -> ProgressBar:
+	var pb := ProgressBar.new()
+	pb.min_value = 0.0
+	pb.max_value = 100.0
+	pb.value = clampf(ratio * 100.0, 0.0, 100.0)
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(0, 10)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color("ead9bc")
+	bg_sb.border_color = Color("c4a67d")
+	bg_sb.set_border_width_all(1)
+	bg_sb.set_corner_radius_all(5)
+	pb.add_theme_stylebox_override("background", bg_sb)
+
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color("5aa45b") if met else Color("d9873c")
+	fill_sb.set_corner_radius_all(5)
+	pb.add_theme_stylebox_override("fill", fill_sb)
+	return pb
+
+
+func _make_req_progress_row(parent_vb: VBoxContainer, title: String, cur_val: int, req_val: int, met: bool) -> Dictionary:
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 2)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent_vb.add_child(wrap)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(top)
+	top.add_child(_make_req_status_dot(met))
+	var t_lbl: Label = _make_flow_label(title, 13, HORIZONTAL_ALIGNMENT_LEFT, "5c3a22", false)
+	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(t_lbl)
+	var v_lbl: Label = _make_flow_label("%d / %d" % [cur_val, req_val], 13, HORIZONTAL_ALIGNMENT_RIGHT, "386c2a" if met else "b55622", false)
+	top.add_child(v_lbl)
+
+	var ratio: float = clampf(float(cur_val) / float(maxi(1, req_val)), 0.0, 1.0)
+	var bar: ProgressBar = _make_a2_progress_bar(ratio, met)
+	wrap.add_child(bar)
+	return {"lbl": v_lbl, "bar": bar}
+
+
+func _render_next_expansion_goal_banner(list: VBoxContainer) -> void:
+	var pc: PanelContainer = _make_panel_container("cream", 16, 12, 10)
+	pc.name = "NextExpansionGoalCard"
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(pc)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.get_node("Margin").add_child(vbox)
+
+	vbox.add_child(_make_flow_label("Mục tiêu tiếp theo", 14, HORIZONTAL_ALIGNMENT_LEFT, "8a5a32", false))
+
+	if next_goal_vm.is_empty() or bool(next_goal_vm.get("all_completed", false)):
+		var done_row := HBoxContainer.new()
+		done_row.add_theme_constant_override("separation", 8)
+		vbox.add_child(done_row)
+		done_row.add_child(_make_req_status_dot(true))
+		done_row.add_child(_make_flow_label("Đã mở khóa toàn bộ công trình và khu vực!", 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", true))
+		_live_refs["next_goal_ref"] = {"all_completed": true, "target_id": ""}
+		return
+
+	var t_type: String = str(next_goal_vm.get("target_type", "building"))
+	var t_id: String = str(next_goal_vm.get("target_id", ""))
+	var t_name: String = str(next_goal_vm.get("display_name", t_id))
+	var p_lbl_txt: String = str(next_goal_vm.get("primary_label", ""))
+	var p_rat: float = clampf(float(next_goal_vm.get("primary_ratio", 0.0)), 0.0, 1.0)
+	var can_act: bool = bool(next_goal_vm.get("can_act", false))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	vbox.add_child(row)
+
+	var thumb: Control = _make_facility_thumb(t_id, 54.0) if t_type == "building" else _make_icon_rect("map", 52.0)
+	row.add_child(thumb)
+
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 4)
+	row.add_child(mid)
+	mid.add_child(_make_flow_label(t_name, 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	var cond_lbl: Label = _make_flow_label(p_lbl_txt, 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a" if can_act else "a8551a", true)
+	mid.add_child(cond_lbl)
+	var bar: ProgressBar = _make_a2_progress_bar(p_rat, can_act or p_rat >= 1.0)
+	mid.add_child(bar)
+
+	var view_btn: Button = _make_styled_button("Xem", "green" if can_act else "gold", _focus_expansion_goal.bind(t_type, t_id), true, 15, Vector2(90, 48))
+	view_btn.name = "NextGoalViewBtn"
+	view_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(view_btn)
+
+	_live_refs["next_goal_ref"] = {
+		"all_completed": false,
+		"target_id": t_id,
+		"lbl": cond_lbl,
+		"bar": bar,
+	}
+
+
+func _focus_expansion_goal(target_type: String, target_id: String) -> void:
+	if target_id.is_empty():
+		return
+	if target_type == "building":
+		if page == 1 and build_subtab == 0:
+			var sc: ScrollContainer = _live_refs.get("page1_scroll", null) as ScrollContainer
+			var cards: Dictionary = _live_refs.get("page1_cards", {}) as Dictionary
+			_apply_pending_card_focus(sc, cards.get(target_id, null))
+		else:
+			_pending_focus_target_type = "building"
+			_pending_focus_target_id = target_id
+			build_subtab = 0
+			show_page(1)
+	elif target_type == "zone":
+		_pending_focus_target_type = "zone"
+		_pending_focus_target_id = target_id
+		show_page(9)
+
+
+func _apply_pending_card_focus(sc: ScrollContainer, card_v: Variant) -> void:
+	if not is_instance_valid(sc) or not (card_v is Control) or not is_instance_valid(card_v):
+		return
+	var card: Control = card_v as Control
+	var target_y: int = maxi(0, int(card.position.y) - 12)
+	sc.scroll_vertical = target_y
+	if not bool(settings_vm.get("reduced_motion", false)) and get_tree() != null:
+		card.modulate = Color(1.08, 1.04, 0.88, 1.0)
+		var tw: Tween = create_tween()
+		tw.tween_property(card, "modulate", Color.WHITE, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _has_unseen_build_red_dot() -> bool:
+	for bid_v: Variant in (_expansion_readiness.get("affordable_buildings", []) as Array):
+		if not _dismissed_red_dot_targets.has("b:" + str(bid_v)):
+			return true
+	return false
+
+
+func _has_unseen_map_red_dot() -> bool:
+	for zid_v: Variant in (_expansion_readiness.get("affordable_zones", []) as Array):
+		if not _dismissed_red_dot_targets.has("z:" + str(zid_v)):
+			return true
+	return false
+
+
+func _patch_expansion_red_dots_in_place() -> void:
+	var bdot: Control = _live_refs.get("build_dot", null) as Control
+	if is_instance_valid(bdot):
+		bdot.visible = _has_unseen_build_red_dot()
+	var mdot: Control = _live_refs.get("map_dot", null) as Control
+	if is_instance_valid(mdot):
+		mdot.visible = _has_unseen_map_red_dot()
+
+
+func _sync_expansion_notifications(root: Node) -> void:
+	if demo or root == null:
+		return
+	var rp: Node = root.get_node_or_null("ResortProgressionManager")
+	var cur_ready: Dictionary = _expansion_readiness.get("prereq_ready", {}) as Dictionary
+
+	# First snapshot after bind/save-load: seed silently so existing/legacy saves NEVER spam toasts!
+	if not _expansion_seeded:
+		_expansion_seeded = true
+		_known_prereq_ready = cur_ready.duplicate(true)
+		if rp != null and rp.has_method("mark_unlock_notification_seen"):
+			for k0: Variant in cur_ready.keys():
+				rp.call("mark_unlock_notification_seen", str(k0))
+		return
+
+	var newly_ready: Array[Dictionary] = []
+	for raw_k: Variant in cur_ready.keys():
+		var k: String = str(raw_k)
+		if _known_prereq_ready.has(k):
+			continue
+		_known_prereq_ready[k] = true
+		if rp != null and rp.has_method("is_unlock_notification_seen") and bool(rp.call("is_unlock_notification_seen", k)):
+			continue
+		if rp != null and rp.has_method("mark_unlock_notification_seen"):
+			rp.call("mark_unlock_notification_seen", k)
+		var parts: PackedStringArray = k.split(":", false, 1)
+		if parts.size() == 2:
+			newly_ready.append({
+				"key": k,
+				"type": "building" if parts[0] == "b" else "zone",
+				"id": parts[1],
+				"name": str(cur_ready[raw_k]),
+			})
+
+	# Also clear dismissed red dots for targets that are no longer affordable (e.g. player spent coins)
+	var live_aff: Dictionary = {}
+	for bid_a: Variant in (_expansion_readiness.get("affordable_buildings", []) as Array):
+		live_aff["b:" + str(bid_a)] = true
+	for zid_a: Variant in (_expansion_readiness.get("affordable_zones", []) as Array):
+		live_aff["z:" + str(zid_a)] = true
+	for dk: Variant in _dismissed_red_dot_targets.keys():
+		if not live_aff.has(str(dk)):
+			_dismissed_red_dot_targets.erase(dk)
+
+	if not newly_ready.is_empty():
+		var first: Dictionary = newly_ready[0]
+		var verb: String = "xây" if str(first["type"]) == "building" else "mở"
+		var msg: String = "Bạn đã có thể %s %s!" % [verb, str(first["name"])]
+		if newly_ready.size() > 1:
+			msg = "Bạn đã có thể %s %s (+%d mục tiêu khác)!" % [verb, str(first["name"]), newly_ready.size() - 1]
+		_show_unlock_toast(msg, str(first["type"]), str(first["id"]), str(first["key"]))
+
+
+func _show_unlock_toast(msg: String, target_type: String, target_id: String, dedupe_key: String) -> void:
+	if canvas == null or not is_instance_valid(canvas):
+		return
+	if _unlock_toast_active_key == dedupe_key and is_instance_valid(_unlock_toast_panel) and _unlock_toast_panel.visible:
+		return
+	_unlock_toast_active_key = dedupe_key
+	_unlock_toast_count_shown += 1
+
+	if is_instance_valid(_unlock_toast_panel):
+		_unlock_toast_panel.queue_free()
+		_unlock_toast_panel = null
+
+	var pc: PanelContainer = _make_panel_container("cream", 18, 12, 8)
+	pc.name = "UnlockNotificationToast"
+	pc.z_index = 90
+	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas.add_child(pc)
+	_unlock_toast_panel = pc
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.get_node("Margin").add_child(row)
+
+	# Receptionist Bear portrait (Concept A2 asset)
+	var bear_frame: PanelContainer = _make_panel_container("paper", 24, 2, 2)
+	bear_frame.custom_minimum_size = Vector2(48, 48)
+	bear_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bear_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bear_frame.get_node("Margin").add_child(_make_icon_rect("bear", 42.0))
+	row.add_child(bear_frame)
+
+	var text_vb := VBoxContainer.new()
+	text_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_vb.add_theme_constant_override("separation", 2)
+	text_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text_vb)
+	text_vb.add_child(_make_flow_label(msg, 15, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	text_vb.add_child(_make_flow_label("Chạm để xem ngay", 12, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+
+	var tap_btn := Button.new()
+	tap_btn.flat = true
+	tap_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tap_btn.pressed.connect(func() -> void:
+		if is_instance_valid(_unlock_toast_panel):
+			_unlock_toast_panel.queue_free()
+			_unlock_toast_panel = null
+		_unlock_toast_active_key = ""
+		_focus_expansion_goal(target_type, target_id)
+	)
+	pc.add_child(tap_btn)
+
+	# Position cleanly below TopHUDGroup inside safe area
+	var toast_w: float = minf(640.0, BASE_W - 40.0)
+	pc.custom_minimum_size = Vector2(toast_w, 68.0)
+	pc.size = Vector2(toast_w, 68.0)
+	var top_y: float = (_top_group.position.y + 132.0) if is_instance_valid(_top_group) else 156.0
+	pc.position = Vector2((BASE_W - toast_w) * 0.5, top_y)
+
+	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if am != null and am.has_method("play_ui_sfx"):
+		am.call("play_ui_sfx", "ui_click")
+
+	if get_tree() != null:
+		var t_ref: PanelContainer = pc
+		_unlock_toast_timer = get_tree().create_timer(3.0)
+		_unlock_toast_timer.timeout.connect(func() -> void:
+			if is_instance_valid(t_ref):
+				t_ref.queue_free()
+			if _unlock_toast_panel == t_ref:
+				_unlock_toast_panel = null
+				_unlock_toast_active_key = ""
+		)

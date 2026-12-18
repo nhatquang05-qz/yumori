@@ -70,6 +70,12 @@ static func get_building_details(root: Node, building_id: String, upgrade_mode: 
 		"max_level": bd.max_level,
 		"unlock_resort_level": bd.unlock_resort_level,
 		"required_guests_served": bd.required_guests_served,
+		"resort_level": int(blockers.get("resort_level", 1)),
+		"guests_served": int(blockers.get("guests_served", 0)),
+		"missing_level": bool(blockers.get("missing_level", false)),
+		"missing_guests": bool(blockers.get("missing_guests", false)),
+		"missing_coins": bool(blockers.get("missing_coins", false)),
+		"prereqs_met": bool(blockers.get("prereqs_met", false)),
 		"required_zone": bd.required_zone,
 		"required_zone_name": str(blockers.get("required_zone_name", "")),
 		"missing_zone": bool(blockers.get("missing_zone", false)),
@@ -164,6 +170,181 @@ static func get_resort_profile_view_model(root: Node) -> Dictionary:
 static func get_zones_view_model(root: Node) -> Array[Dictionary]:
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
 	return rp.call("get_all_zones") if rp else []
+
+
+static func get_next_expansion_goal(root: Node) -> Dictionary:
+	## Returns the single best next expansion goal (building or zone) by priority:
+	## 1. Prereqs met AND affordable (ready to build/unlock right now)
+	## 2. Prereqs met AND missing coins
+	## 3. Closest locked/unmet goal whose prerequisite is feasible (never active/constructing/completed)
+	var bm: Node = root.get_node_or_null("BuildingManager")
+	var rp: Node = root.get_node_or_null("ResortProgressionManager")
+	var candidates: Array[Dictionary] = []
+
+	if bm != null and bm.has_method("get_all_buildings"):
+		for bd: BuildingData in bm.call("get_all_buildings"):
+			if bd.state != BuildingData.State.AVAILABLE:
+				continue
+			var blk: Dictionary = bm.call("get_construct_blockers", bd.building_id) as Dictionary
+			var prereqs: bool = bool(blk.get("prereqs_met", false))
+			var miss_c: bool = bool(blk.get("missing_coins", false))
+			var miss_z: bool = bool(blk.get("missing_zone", false))
+			var cur_lvl: int = int(blk.get("resort_level", 1))
+			var req_lvl: int = maxi(1, int(blk.get("req_level", 1)))
+			var cur_g: int = int(blk.get("guests_served", 0))
+			var req_g: int = maxi(0, int(blk.get("req_guests", 0)))
+			var p_lvl: float = clampf(float(cur_lvl) / float(req_lvl), 0.0, 1.0)
+			var p_g: float = clampf(float(cur_g) / float(req_g), 0.0, 1.0) if req_g > 0 else 1.0
+			var progress: float = minf(p_lvl, p_g)
+			var prio: int = 1 if (prereqs and not miss_c) else (2 if prereqs else (4 if miss_z else 3))
+			var cost_bn: BigNumber = blk.get("cost_bn", BigNumber.from_int(bd.construction_cost)) as BigNumber
+			var primary_label: String = ""
+			var primary_ratio: float = progress
+			if prereqs and not miss_c:
+				primary_label = "Đủ điều kiện · Sẵn sàng xây (%s xu)" % cost_bn.format()
+				primary_ratio = 1.0
+			elif prereqs and miss_c:
+				primary_label = "Đủ điều kiện · Cần %s xu" % cost_bn.format()
+				primary_ratio = 1.0
+			elif miss_z:
+				primary_label = "Cần mở khu %s" % str(blk.get("required_zone_name", bd.required_zone))
+				primary_ratio = progress
+			elif bool(blk.get("missing_guests", false)) and p_g <= p_lvl:
+				primary_label = "Lượt phục vụ: %d / %d" % [cur_g, req_g]
+				primary_ratio = p_g
+			else:
+				primary_label = "Cấp resort: %d / %d" % [cur_lvl, req_lvl]
+				primary_ratio = p_lvl
+			candidates.append({
+				"target_type": "building",
+				"target_id": bd.building_id,
+				"display_name": bd.display_name,
+				"priority": prio,
+				"progress": progress,
+				"primary_ratio": clampf(primary_ratio, 0.0, 1.0),
+				"primary_label": primary_label,
+				"prereqs_met": prereqs,
+				"can_act": prereqs and not miss_c,
+				"missing_coins": miss_c,
+				"cost_str": cost_bn.format(),
+				"req_guests": req_g,
+				"req_level": req_lvl,
+			})
+
+	if rp != null and rp.has_method("get_all_zones"):
+		var zone_vi_names: Dictionary = {
+			"zone_northwest": "Khu Tây Bắc",
+			"zone_northeast": "Khu Đông Bắc",
+			"zone_east": "Khu Phía Đông",
+			"zone_north": "Khu Phía Bắc",
+		}
+		for z: Dictionary in rp.call("get_all_zones"):
+			if bool(z.get("unlocked", false)):
+				continue
+			var zid: String = str(z.get("zone_id", ""))
+			var prereqs_z: bool = bool(z.get("prereqs_met", false))
+			var miss_cz: bool = bool(z.get("missing_coins", false))
+			var cur_lz: int = int(z.get("resort_level", 1))
+			var req_lz: int = maxi(1, int(z.get("unlock_resort_level", 1)))
+			var cur_gz: int = int(z.get("guests_served", 0))
+			var req_gz: int = maxi(0, int(z.get("required_guests_served", 0)))
+			var miss_b: Array = z.get("missing_buildings", []) as Array
+			var p_lz: float = clampf(float(cur_lz) / float(req_lz), 0.0, 1.0)
+			var p_gz: float = clampf(float(cur_gz) / float(req_gz), 0.0, 1.0) if req_gz > 0 else 1.0
+			var prog_z: float = minf(p_lz, p_gz)
+			var prio_z: int = 1 if (prereqs_z and not miss_cz) else (2 if prereqs_z else (4 if not miss_b.is_empty() else 3))
+			var cost_z: int = maxi(0, int(z.get("unlock_cost_coins", 0)))
+			var cost_zs: String = BigNumber.format_value(cost_z)
+			var lbl_z: String = ""
+			var rat_z: float = prog_z
+			if prereqs_z and not miss_cz:
+				lbl_z = "Đủ điều kiện · Sẵn sàng mở (%s xu)" % cost_zs
+				rat_z = 1.0
+			elif prereqs_z and miss_cz:
+				lbl_z = "Đủ điều kiện · Cần %s xu" % cost_zs
+				rat_z = 1.0
+			elif not miss_b.is_empty():
+				lbl_z = "Cần công trình: %s" % ", ".join(miss_b)
+			elif bool(z.get("missing_guests", false)) and p_gz <= p_lz:
+				lbl_z = "Lượt phục vụ: %d / %d" % [cur_gz, req_gz]
+				rat_z = p_gz
+			else:
+				lbl_z = "Cấp resort: %d / %d" % [cur_lz, req_lz]
+				rat_z = p_lz
+			candidates.append({
+				"target_type": "zone",
+				"target_id": zid,
+				"display_name": str(zone_vi_names.get(zid, str(z.get("display_name", zid)))),
+				"priority": prio_z,
+				"progress": prog_z,
+				"primary_ratio": clampf(rat_z, 0.0, 1.0),
+				"primary_label": lbl_z,
+				"prereqs_met": prereqs_z,
+				"can_act": prereqs_z and not miss_cz,
+				"missing_coins": miss_cz,
+				"cost_str": cost_zs,
+				"req_guests": req_gz,
+				"req_level": req_lz,
+			})
+
+	if candidates.is_empty():
+		return {"all_completed": true}
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = int(a["priority"])
+		var pb: int = int(b["priority"])
+		if pa != pb:
+			return pa < pb
+		var proga: float = float(a["progress"])
+		var progb: float = float(b["progress"])
+		if not is_equal_approx(proga, progb):
+			return proga > progb
+		return int(a["req_guests"]) < int(b["req_guests"])
+	)
+	var best: Dictionary = candidates[0]
+	best["all_completed"] = false
+	return best
+
+
+static func get_expansion_readiness_snapshot(root: Node) -> Dictionary:
+	## Snapshot of currently prereq-ready and affordable-ready buildings & zones for zero-polling Toasts & Red Dots.
+	var bm: Node = root.get_node_or_null("BuildingManager")
+	var rp: Node = root.get_node_or_null("ResortProgressionManager")
+	var prereq_ready: Dictionary = {}     # "b:<id>" or "z:<id>" -> display_name
+	var affordable_buildings: Array[String] = []
+	var affordable_zones: Array[String] = []
+
+	if bm != null and bm.has_method("get_all_buildings"):
+		for bd: BuildingData in bm.call("get_all_buildings"):
+			if bd.state != BuildingData.State.AVAILABLE:
+				continue
+			var blk: Dictionary = bm.call("get_construct_blockers", bd.building_id) as Dictionary
+			if bool(blk.get("prereqs_met", false)):
+				prereq_ready["b:" + bd.building_id] = bd.display_name
+				if not bool(blk.get("missing_coins", false)):
+					affordable_buildings.append(bd.building_id)
+
+	if rp != null and rp.has_method("get_all_zones"):
+		var zone_vi_names: Dictionary = {
+			"zone_northwest": "Khu Tây Bắc",
+			"zone_northeast": "Khu Đông Bắc",
+			"zone_east": "Khu Phía Đông",
+			"zone_north": "Khu Phía Bắc",
+		}
+		for z: Dictionary in rp.call("get_all_zones"):
+			if bool(z.get("unlocked", false)):
+				continue
+			var zid: String = str(z.get("zone_id", ""))
+			if bool(z.get("prereqs_met", false)):
+				prereq_ready["z:" + zid] = str(zone_vi_names.get(zid, str(z.get("display_name", zid))))
+				if not bool(z.get("missing_coins", false)):
+					affordable_zones.append(zid)
+
+	return {
+		"prereq_ready": prereq_ready,
+		"affordable_buildings": affordable_buildings,
+		"affordable_zones": affordable_zones,
+	}
 
 
 static func get_offline_summary_view_model(root: Node) -> Dictionary:
