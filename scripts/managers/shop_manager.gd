@@ -1332,12 +1332,19 @@ func get_offers_view_model() -> Array[Dictionary]:
 			else:
 				tx_k = "free"
 				act_lbl = "Nhận ngay"
+			var rw_cfg: Dictionary = od.get("rewards", {}) as Dictionary
+			var rw_gems: int = maxi(0, int(rw_cfg.get("gems", 0)))
+			var rw_t_cnt: int = 0
+			for t_item: Variant in (rw_cfg.get("tickets", []) as Array):
+				if t_item is Dictionary:
+					rw_t_cnt += maxi(0, int((t_item as Dictionary).get("quantity", 0)))
+			var fallback_chest_label: String = "%d đá quý + %d vé thu hoạch" % [rw_gems, rw_t_cnt]
 			out.append({
 				"id": oid,
 				"icon_id": str(od.get("icon_id", "chest_starter")),
 				"title": str(od.get("display_name", "Rương tân thủ")),
 				"subtitle": str(od.get("description", "")),
-				"value_text": str(od.get("effect_label", "15 đá quý + 4 vé thu hoạch")),
+				"value_text": str(od.get("effect_label", fallback_chest_label)),
 				"resource_type": "gems",
 				"tx_kind": tx_k,
 				"coming_soon": false,

@@ -1,5 +1,5 @@
 {
-	"version": "D5.4.5-v1",
+	"version": "D5.4.7-v1",
 	"max_buff_duration_seconds": 3600,
 	"buff_multiplier": 2.0,
 	"offers": [
@@ -10,7 +10,7 @@
 			"description": "Nhân đôi thu nhập xu cơ bản từ công trình và dịch vụ khách.",
 			"effect_label": "x2 thu nhập xu trong 15 phút",
 			"icon_id": "buff_tea",
-			"price_gems": 3,
+			"price_gems": 4,
 			"gold_duration_seconds": 900,
 			"heart_duration_seconds": 0,
 			"multiplier": 2.0
@@ -22,7 +22,7 @@
 			"description": "Nhân đôi lượng tim nhận được khi khách hoàn thành dịch vụ.",
 			"effect_label": "x2 tim từ dịch vụ trong 15 phút",
 			"icon_id": "buff_sakura",
-			"price_gems": 4,
+			"price_gems": 6,
 			"gold_duration_seconds": 0,
 			"heart_duration_seconds": 900,
 			"multiplier": 2.0
@@ -34,7 +34,7 @@
 			"description": "Nhân đôi đồng thời cả thu nhập xu và tim từ dịch vụ khách.",
 			"effect_label": "x2 xu và tim trong 10 phút",
 			"icon_id": "buff_festival",
-			"price_gems": 5,
+			"price_gems": 8,
 			"gold_duration_seconds": 600,
 			"heart_duration_seconds": 600,
 			"multiplier": 2.0
@@ -44,13 +44,13 @@
 			"offer_type": "starter_chest",
 			"display_name": "Rương tân thủ",
 			"description": "Quà khởi đầu miễn phí dành tặng chủ khu nghỉ dưỡng sau khi hoàn thành hướng dẫn.",
-			"effect_label": "15 đá quý + 4 vé thu hoạch",
+			"effect_label": "10 đá quý + 4 vé thu hoạch",
 			"icon_id": "chest_starter",
 			"price_gems": 0,
 			"one_time": true,
 			"requires_tutorial_completed": true,
 			"rewards": {
-				"gems": 15,
+				"gems": 10,
 				"tickets": [
 					{"ticket_id": "ticket_gold_15m", "quantity": 2},
 					{"ticket_id": "ticket_gold_1h", "quantity": 1},

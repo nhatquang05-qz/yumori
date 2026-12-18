@@ -775,6 +775,21 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Fixed by accumulating exact per-frame buffed seconds (`_gold_buffed_accum_sec`) inside `BuffManager.advance_active_playtime(dt)` and consuming via `consume_gold_effective_seconds(elapsed_sec)` in `EconomyManager._tick_idle_facility_income()`.
   - Verified with `tests/test_d546_buff_timing.gd` in Godot 4.4.1 headless: **6 / 6 PASS (`fails=0`, `EXIT 0`)** across mid-tick activation, mid-tick expiry (`0.3s`, `0.1s`), 30/60 FPS parity (`22.0000s` exact), and pause/ad/background freezes.
 
+## Phase D5.4.7 — Economy Final Tuning (Option B2) — Completed (2026-12-19)
+
+- **Simulator Accuracy Fixes (`tools/economy_simulation/run_economy_sim.gd`):**
+  - Eliminated bogus pre-session offline reward on Session 0 (new saves start at `first_session_unix` with `has_completed_first_session` guard).
+  - Replaced hardcoded gem thresholds with live offer/ticket price lookups, actual `EconomyManager` gem deltas, and smart `Festival → Tea → Sakura` fallback.
+  - Switched income breakdown to 5-seed normalized mean across all 5 consistent seeds (`101..505`), added `Day 21`, Heart source/surplus tracking, and `staff_maxed_day` / `all_18_day`.
+- **Corrected Baseline, Shop Candidates & Late-Game Experiments (`docs/balance/D5.4.7/` — excluded from APK via `docs/*`):**
+  - Generated `baseline_corrected.csv`, `shop_options_comparison.csv` (Options A, B, B2 across 5 seeds), `progression_experiments.csv` (Current vs `PROG_EXP1_GUEST_LEVEL` hitting Day 22 for 18/18 vs `PROG_EXP2_HYBRID_COST`), `FINAL_BALANCE_REPORT.md`, `heart_economy_report.md`, and `final_production_changes.md`.
+  - Preserved all D5.4.6 data untouched; late-game progression experiments & Heart sink proposals remain simulation/report only pending owner review.
+- **Production Shop Tuning — Option B2 Applied (`data/shop_offers.json`, `scripts/managers/shop_manager.gd`):**
+  - Updated `buff_tea.price_gems = 4`, `buff_sakura.price_gems = 6`, `buff_festival.price_gems = 8`, `chest_starter.rewards.gems = 10`, and `chest_starter.effect_label = "10 đá quý + 4 vé thu hoạch"` (with dynamic fallback in `ShopManager.get_offers_view_model()`).
+  - Preserved all Rewarded Ads (`gift_video_gold = 1800s`), Tickets, Offline (`0.25 / 8h`), Staff, and D3-v1 progression unchanged.
+- **Targeted Verification (`tests/test_d547_option_b2.gd`):**
+  - Executed in Godot 4.4.1 headless → **11 / 11 PASS (`fails=0`, `EXIT 0`)** covering Tea/Sakura/Festival exact deductions, insufficient gem guards, 10-gem + 4-ticket Starter Chest, legacy saves, zero clawback on previously claimed 15-gem chests, active buff & inventory preservation, unchanged Ad/Ticket/Offline configs, and UI ViewModel price consistency.
+
 ## Next Steps
 
-Owner review of `docs/balance/D5.4.6/ECONOMY_REPORT.md` and `docs/balance/D5.4.6/balance_recommendations.md` (choose Option A / B / C), then proceed to production AdMob Android plugin integration and physical device testing.
+Owner review of `docs/balance/D5.4.7/FINAL_BALANCE_REPORT.md` and `docs/balance/D5.4.7/heart_economy_report.md` (decide whether to adopt `PROG_EXP1_GUEST_LEVEL` and Phase-E Heart sinks), then proceed to production AdMob Android plugin integration and physical device testing.
