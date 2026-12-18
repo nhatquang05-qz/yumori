@@ -1,0 +1,98 @@
+{
+	"version": "D5.4.3-v1",
+	"max_purchase_quantity": 999,
+	"max_inventory_stack": 99999,
+	"heart_rate_config": {
+		"rolling_window_sec": 300.0,
+		"min_effective_window_sec": 120.0,
+		"min_samples_for_full_live": 5,
+		"fallback_base_services_per_min_per_facility": 1.5,
+		"fallback_max_facilities_weight": 8.0,
+		"fallback_staff_score_weight": 0.35,
+		"min_hearts_per_sec": 0.02,
+		"max_hearts_per_sec_multiplier_over_fallback": 4.0
+	},
+	"tickets": [
+		{
+			"id": "ticket_gold_15m",
+			"display_name": "Vé xu · 15 phút",
+			"description": "Thu hoạch ngay 15 phút thu nhập xu cơ bản hiện tại.",
+			"resource_type": "coins",
+			"duration_seconds": 900,
+			"price_gems": 5,
+			"icon_id": "ticket_gold_15m",
+			"sellable": true
+		},
+		{
+			"id": "ticket_gold_1h",
+			"display_name": "Vé xu · 1 giờ",
+			"description": "Thu hoạch ngay 1 giờ thu nhập xu cơ bản hiện tại.",
+			"resource_type": "coins",
+			"duration_seconds": 3600,
+			"price_gems": 15,
+			"icon_id": "ticket_gold_1h",
+			"sellable": true
+		},
+		{
+			"id": "ticket_gold_3h",
+			"display_name": "Vé xu · 3 giờ",
+			"description": "Thu hoạch ngay 3 giờ thu nhập xu cơ bản hiện tại.",
+			"resource_type": "coins",
+			"duration_seconds": 10800,
+			"price_gems": 40,
+			"icon_id": "ticket_gold_3h",
+			"sellable": true
+		},
+		{
+			"id": "ticket_gold_6h",
+			"display_name": "Vé xu · 6 giờ",
+			"description": "Thu hoạch ngay 6 giờ thu nhập xu cơ bản hiện tại.",
+			"resource_type": "coins",
+			"duration_seconds": 21600,
+			"price_gems": 70,
+			"icon_id": "ticket_gold_6h",
+			"sellable": true
+		},
+		{
+			"id": "ticket_heart_15m",
+			"display_name": "Vé tim · 15 phút",
+			"description": "Thu hoạch ngay 15 phút tốc độ tim từ dịch vụ khách.",
+			"resource_type": "hearts",
+			"duration_seconds": 900,
+			"price_gems": 8,
+			"icon_id": "ticket_heart_15m",
+			"sellable": true
+		},
+		{
+			"id": "ticket_heart_1h",
+			"display_name": "Vé tim · 1 giờ",
+			"description": "Thu hoạch ngay 1 giờ tốc độ tim từ dịch vụ khách.",
+			"resource_type": "hearts",
+			"duration_seconds": 3600,
+			"price_gems": 25,
+			"icon_id": "ticket_heart_1h",
+			"sellable": true
+		},
+		{
+			"id": "ticket_heart_3h",
+			"display_name": "Vé tim · 3 giờ",
+			"description": "Thu hoạch ngay 3 giờ tốc độ tim từ dịch vụ khách.",
+			"resource_type": "hearts",
+			"duration_seconds": 10800,
+			"price_gems": 60,
+			"icon_id": "ticket_heart_3h",
+			"sellable": true
+		},
+		{
+			"id": "ticket_heart_6h",
+			"display_name": "Vé tim · 6 giờ",
+			"description": "Mẫu vé dự phòng (chưa mở bán).",
+			"resource_type": "hearts",
+			"duration_seconds": 21600,
+			"price_gems": 110,
+			"icon_id": "ticket_heart_6h",
+			"sellable": false,
+			"reserve": true
+		}
+	]
+}

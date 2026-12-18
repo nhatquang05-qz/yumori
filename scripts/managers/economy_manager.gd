@@ -11,6 +11,7 @@ extends Node
 signal currency_changed(currency: String, new_balance: int, delta: int, reason: String)
 signal currency_bn_changed(currency: String, new_balance_str: String, income_rate_str: String, reason: String)
 signal service_revenue_earned(service_id: String, amount: int, visit_id: String, world_pos: Vector3)
+signal service_hearts_earned(service_id: String, hearts_bn: BigNumber, visit_id: String)
 signal idle_income_ticked(earned_str: String, total_rate_str: String)
 signal statistics_changed()
 
@@ -338,6 +339,7 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 		var reward := satisfaction_for(service_id,revenue_bn)
 		# Same visit guard as coins, no extra transaction history slot.
 		_balances_bn["hearts"] = get_balance_bn("hearts").add(reward)
+		service_hearts_earned.emit(service_id, reward.clone(), visit_id)
 		currency_changed.emit("hearts",get_balance("hearts"),reward.to_int_clamped(),"service")
 		currency_bn_changed.emit("hearts",get_balance_formatted("hearts"),get_income_per_second_bn().format_rate(),"service")
 		service_paid_at.emit(revenue_bn.format(),reward.format(),world_pos)

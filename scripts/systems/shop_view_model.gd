@@ -1,13 +1,11 @@
 class_name ShopViewModel
 extends RefCounted
 
-## Decoupled presentation ViewModel builder for Tiệm Tạp Hóa Tanuki (D5.4.2).
-## Separates UI display data from purchase, claim, ticket consumption, and ad logic (D5.4.3-D5.4.5).
-## - If ShopManager backend is absent, exposes preview_mode=true (visible only in debug/demo builds),
-##   all unhooked actions disabled with "Sắp có", and never grants fake rewards or shows fake red dots.
+## Decoupled presentation ViewModel builder for Tiệm Tạp Hóa Tanuki (D5.4.2 + D5.4.3).
+## - Reads live ticket catalog, gem prices, stacked inventory, and live BigNumber rewards from ShopManager.
+## - Never hardcodes ticket prices in HUD.
 ## - Never includes "ticket_heart_6h" in the sellable ticket catalog (reserve asset only).
-## - Uses EconomyManager.get_income_per_second_bn() * seconds via BigNumber for gold ticket estimates.
-## - Never uses coin balance or coin income to estimate heart tickets.
+## - Gifts & Offers remain disabled ("Sắp có") until D5.4.4 / D5.4.5 backend integration.
 
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "gifts", "label": "Quà tặng", "icon_id": "tab_gifts"},
@@ -30,14 +28,8 @@ static func is_shop_accessible(root: Node, is_demo: bool = false, force_preview:
 
 
 static func build(root: Node, is_demo: bool = false) -> Dictionary:
-	var backend: Node = get_shop_backend(root)
-	if backend != null and backend.has_method("get_shop_view_model"):
-		var live_vm: Variant = backend.call("get_shop_view_model")
-		if live_vm is Dictionary:
-			var vm_copy: Dictionary = (live_vm as Dictionary).duplicate(true)
-			vm_copy["backend_ready"] = true
-			vm_copy["preview_mode"] = false
-			return vm_copy
+	var sm: Node = get_shop_backend(root)
+	var backend_ready: bool = (sm != null and sm.has_method("get_sellable_tickets"))
 
 	var ips_bn: BigNumber = BigNumber.zero()
 	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
@@ -48,9 +40,8 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 
 	var gold_15m_str: String = _estimate_gold_label(ips_bn, 900)
 	var gold_1h_str: String = _estimate_gold_label(ips_bn, 3600)
-	var gold_3h_str: String = _estimate_gold_label(ips_bn, 10800)
-	var gold_6h_str: String = _estimate_gold_label(ips_bn, 21600)
 
+	# 1. Gifts tab (D5.4.4/D5.4.5 — stays disabled "Sắp có", zero fake rewards/ads)
 	var gifts: Array[Dictionary] = [
 		{
 			"id": "gift_daily_free",
@@ -114,80 +105,59 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 		},
 	]
 
-	# Sellable tickets catalog (strictly excludes backup asset ticket_heart_6h)
-	var tickets: Array[Dictionary] = [
-		{
-			"id": "ticket_gold_15m",
-			"icon_id": "ticket_gold_15m",
-			"title": "Vé xu · 15 phút",
-			"subtitle": "Thu hoạch ngay 15 phút thu nhập xu",
-			"value_text": "Ước tính: %s" % gold_15m_str if not gold_15m_str.is_empty() else "Thời lượng: 15 phút",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_gold_1h",
-			"icon_id": "ticket_gold_1h",
-			"title": "Vé xu · 1 giờ",
-			"subtitle": "Thu hoạch ngay 1 giờ thu nhập xu",
-			"value_text": "Ước tính: %s" % gold_1h_str if not gold_1h_str.is_empty() else "Thời lượng: 1 giờ",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_gold_3h",
-			"icon_id": "ticket_gold_3h",
-			"title": "Vé xu · 3 giờ",
-			"subtitle": "Thu hoạch ngay 3 giờ thu nhập xu",
-			"value_text": "Ước tính: %s" % gold_3h_str if not gold_3h_str.is_empty() else "Thời lượng: 3 giờ",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_gold_6h",
-			"icon_id": "ticket_gold_6h",
-			"title": "Vé xu · 6 giờ",
-			"subtitle": "Thu hoạch ngay 6 giờ thu nhập xu",
-			"value_text": "Ước tính: %s" % gold_6h_str if not gold_6h_str.is_empty() else "Thời lượng: 6 giờ",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_heart_15m",
-			"icon_id": "ticket_heart_15m",
-			"title": "Vé tim · 15 phút",
-			"subtitle": "Thu hoạch tim theo thời lượng vé",
-			"value_text": "Thời lượng: 15 phút",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_heart_1h",
-			"icon_id": "ticket_heart_1h",
-			"title": "Vé tim · 1 giờ",
-			"subtitle": "Thu hoạch tim theo thời lượng vé",
-			"value_text": "Thời lượng: 1 giờ",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-		{
-			"id": "ticket_heart_3h",
-			"icon_id": "ticket_heart_3h",
-			"title": "Vé tim · 3 giờ",
-			"subtitle": "Thu hoạch tim theo thời lượng vé",
-			"value_text": "Thời lượng: 3 giờ",
-			"action_label": "Sắp có",
-			"action_type": "buy_ticket",
-			"enabled": false,
-		},
-	]
+	# 2. Tickets tab (active in D5.4.3 via ShopManager catalog, strictly excludes ticket_heart_6h)
+	var tickets: Array[Dictionary] = []
+	if backend_ready:
+		var raw_sellable: Variant = sm.call("get_sellable_tickets")
+		if raw_sellable is Array:
+			for raw_td: Variant in (raw_sellable as Array):
+				if not (raw_td is Dictionary):
+					continue
+				var td: Dictionary = raw_td as Dictionary
+				var tid: String = str(td.get("id", ""))
+				var price_gems: int = int(td.get("price_gems", 0))
+				var owned: int = int(sm.call("get_ticket_count", tid))
+				var calc: Dictionary = sm.call("calculate_ticket_reward_bn", tid, 1) as Dictionary
+				var val_txt: String = "Hiện quy đổi: %s" % str(calc.get("reward_str", "")) if bool(calc.get("valid", false)) else _duration_fallback_label(int(td.get("duration_seconds", 0)))
+				if owned > 0:
+					val_txt += "  •  Đang có: %d" % owned
+				tickets.append({
+					"id": tid,
+					"icon_id": str(td.get("icon_id", tid)),
+					"title": str(td.get("display_name", tid)),
+					"subtitle": str(td.get("description", "")),
+					"value_text": val_txt,
+					"price_gems": price_gems,
+					"owned": owned,
+					"action_label": "%d đá quý" % price_gems,
+					"action_type": "shop_open_buy",
+					"enabled": true,
+				})
+	else:
+		# Fallback preview when ShopManager is not loaded
+		for spec: Array in [
+			["ticket_gold_15m", "Vé xu · 15 phút", 900, "coins"],
+			["ticket_gold_1h", "Vé xu · 1 giờ", 3600, "coins"],
+			["ticket_gold_3h", "Vé xu · 3 giờ", 10800, "coins"],
+			["ticket_gold_6h", "Vé xu · 6 giờ", 21600, "coins"],
+			["ticket_heart_15m", "Vé tim · 15 phút", 900, "hearts"],
+			["ticket_heart_1h", "Vé tim · 1 giờ", 3600, "hearts"],
+			["ticket_heart_3h", "Vé tim · 3 giờ", 10800, "hearts"],
+		]:
+			var tid_f: String = str(spec[0])
+			var est_f: String = _estimate_gold_label(ips_bn, int(spec[2])) if str(spec[3]) == "coins" else ""
+			tickets.append({
+				"id": tid_f,
+				"icon_id": tid_f,
+				"title": str(spec[1]),
+				"subtitle": "Thu hoạch ngay theo thời lượng vé",
+				"value_text": "Ước tính: %s" % est_f if not est_f.is_empty() else _duration_fallback_label(int(spec[2])),
+				"action_label": "Sắp có",
+				"action_type": "buy_ticket",
+				"enabled": false,
+			})
 
+	# 3. Offers tab (future buff / starter pack — stays disabled "Sắp có")
 	var offers: Array[Dictionary] = [
 		{
 			"id": "buff_tea",
@@ -231,11 +201,30 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 		},
 	]
 
+	# 4. Inventory tab (active in D5.4.3 — stacked tickets with live reward value & Use action)
 	var inventory: Array[Dictionary] = []
+	if backend_ready:
+		var snap: Dictionary = sm.call("get_inventory_snapshot") as Dictionary
+		# Preserve catalog display order for clean stacking
+		var ordered_defs: Array[Dictionary] = sm.call("get_sellable_tickets") as Array[Dictionary]
+		var seen: Dictionary = {}
+		for td_o: Dictionary in ordered_defs:
+			var tid_o: String = str(td_o.get("id", ""))
+			var qty_o: int = int(snap.get(tid_o, 0))
+			if qty_o > 0:
+				seen[tid_o] = true
+				inventory.append(_build_inventory_entry(sm, td_o, qty_o))
+		for raw_k: Variant in snap.keys():
+			var tid_x: String = str(raw_k)
+			var qty_x: int = int(snap[raw_k])
+			if qty_x > 0 and not seen.has(tid_x):
+				var td_x: Dictionary = sm.call("get_ticket_def", tid_x) as Dictionary
+				if not td_x.is_empty():
+					inventory.append(_build_inventory_entry(sm, td_x, qty_x))
 
 	return {
-		"backend_ready": false,
-		"preview_mode": true,
+		"backend_ready": backend_ready,
+		"preview_mode": not backend_ready,
 		"is_demo": is_demo,
 		"has_free_gift": false,
 		"gifts": gifts,
@@ -243,6 +232,30 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 		"offers": offers,
 		"inventory": inventory,
 	}
+
+
+static func _build_inventory_entry(sm: Node, td: Dictionary, qty: int) -> Dictionary:
+	var tid: String = str(td.get("id", ""))
+	var calc1: Dictionary = sm.call("calculate_ticket_reward_bn", tid, 1) as Dictionary
+	var can_use: bool = bool(calc1.get("valid", false))
+	var val_txt: String = "Mỗi vé: +%s" % str(calc1.get("reward_str", "")) if can_use else str(calc1.get("reason", "Chưa thể quy đổi"))
+	return {
+		"id": tid,
+		"icon_id": str(td.get("icon_id", tid)),
+		"title": str(td.get("display_name", tid)),
+		"subtitle": str(td.get("description", "")),
+		"value_text": val_txt,
+		"quantity": qty,
+		"action_label": "Sử dụng",
+		"action_type": "shop_open_use",
+		"enabled": can_use,
+	}
+
+
+static func _duration_fallback_label(seconds: int) -> String:
+	if seconds >= 3600:
+		return "Thời lượng: %d giờ" % int(seconds / 3600)
+	return "Thời lượng: %d phút" % maxi(1, int(seconds / 60))
 
 
 static func _estimate_gold_label(ips_bn: BigNumber, seconds: int) -> String:

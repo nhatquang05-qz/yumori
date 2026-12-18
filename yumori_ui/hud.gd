@@ -220,6 +220,11 @@ var _facility_card_root: PanelContainer = null
 var _right_action_slots: Array[Control] = []
 var _shop_scroll_positions: Dictionary = {} # shop_tab -> int
 var _shop_value_labels: Dictionary = {} # item_id -> Label (in-place BigNumber refresh)
+var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward"
+var _shop_popup_ticket_id: String = ""
+var _shop_popup_qty: int = 1
+var _shop_reward_popup_data: Dictionary = {}
+var _shop_popup_overlay: Control = null
 
 
 func _ready() -> void:
@@ -249,7 +254,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
-		if not selected_building_id.is_empty():
+		if not _shop_popup_mode.is_empty():
+			_close_shop_popup()
+		elif not selected_building_id.is_empty():
 			close_facility_card()
 		elif page >= 0:
 			show_page(-1)
@@ -599,7 +606,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if page < 0 and selected_building_id.is_empty():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not selected_building_id.is_empty():
+		if not _shop_popup_mode.is_empty():
+			_close_shop_popup()
+		elif not selected_building_id.is_empty():
 			close_facility_card()
 		else:
 			show_page(-1)
@@ -850,6 +859,10 @@ func _apply_responsive_layout() -> void:
 		_modal_layer.position = Vector2.ZERO
 		_modal_layer.size = Vector2(cw, ch)
 
+	if _shop_popup_overlay != null and is_instance_valid(_shop_popup_overlay):
+		_shop_popup_overlay.position = Vector2.ZERO
+		_shop_popup_overlay.size = Vector2(cw, ch)
+
 	if _modal_shade != null and is_instance_valid(_modal_shade):
 		_modal_shade.position = full_pos
 		_modal_shade.size = full_size
@@ -934,6 +947,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "TutorialManager", "tutorial_step_changed", _on_any_2)
 	_connect_sig(root, "TutorialManager", "tutorial_step_fallback_ready", _on_any_1)
 	_connect_sig(root, "TutorialManager", "tutorial_finished", _on_any_1)
+	_connect_sig(root, "ShopManager", "inventory_changed", _on_any_0)
 
 
 func _connect_sig(root: Node, mgr_name: String, sig_name: String, cb: Callable) -> void:
@@ -1166,6 +1180,10 @@ func show_page(n: int) -> void:
 		_flush_pending_volume_commits()
 	_save_current_scroll()
 	var opening_new: bool = (n >= 0 and page != n)
+	if page == 10 and n != 10:
+		_shop_popup_mode = ""
+		_shop_popup_ticket_id = ""
+		_shop_reward_popup_data.clear()
 	selected_building_id = ""
 	page = n
 	_sync_android_back_behavior()
@@ -1416,6 +1434,63 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 					tut.call("skip_tutorial")
 					ok = true
 					show_page(-1)
+			"shop_open_buy":
+				var sm_b: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_b != null and sm_b.has_method("is_sellable_ticket") and bool(sm_b.call("is_sellable_ticket", id)):
+					_shop_popup_mode = "buy"
+					_shop_popup_ticket_id = id
+					_shop_popup_qty = 1
+					_hud_structure_dirty = true
+					ok = true
+			"shop_open_use":
+				var sm_u: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_u != null and sm_u.has_method("get_ticket_count") and int(sm_u.call("get_ticket_count", id)) > 0:
+					_shop_popup_mode = "use"
+					_shop_popup_ticket_id = id
+					_shop_popup_qty = 1
+					_hud_structure_dirty = true
+					ok = true
+			"shop_confirm_buy":
+				var sm_cb: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_cb != null and sm_cb.has_method("purchase_ticket"):
+					var buy_qty: int = int(extra) if extra != null else _shop_popup_qty
+					var res_b: Dictionary = sm_cb.call("purchase_ticket", id, buy_qty) as Dictionary
+					ok = bool(res_b.get("ok", false))
+					if ok:
+						var td_b: Dictionary = sm_cb.call("get_ticket_def", id) as Dictionary
+						msg = "Đã mua ×%d %s vào Túi đồ!" % [buy_qty, str(td_b.get("display_name", id))]
+						_shop_popup_mode = ""
+						_shop_popup_ticket_id = ""
+						_hud_structure_dirty = true
+						if am_act != null and am_act.has_method("play_ui_sfx"):
+							am_act.call("play_ui_sfx", "ui_click")
+					else:
+						msg = str(res_b.get("reason", "Không thể mua vé"))
+			"shop_confirm_use":
+				var sm_cu: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_cu != null and sm_cu.has_method("use_ticket"):
+					var use_qty: int = int(extra) if extra != null else _shop_popup_qty
+					var res_u: Dictionary = sm_cu.call("use_ticket", id, use_qty) as Dictionary
+					ok = bool(res_u.get("ok", false))
+					if ok:
+						var res_type: String = str(res_u.get("resource_type", "coins"))
+						var rew_str: String = str(res_u.get("reward_str", ""))
+						_shop_popup_mode = "reward"
+						_shop_reward_popup_data = {
+							"resource_type": res_type,
+							"reward_str": rew_str,
+							"ticket_id": id,
+							"quantity": use_qty,
+						}
+						_hud_structure_dirty = true
+						if am_act != null:
+							if am_act.has_method("play_gameplay_sfx"):
+								am_act.call("play_gameplay_sfx", "coin_collect")
+							elif am_act.has_method("play_ui_sfx"):
+								am_act.call("play_ui_sfx", "ui_click")
+						call_deferred("_spawn_shop_reward_fly_icons", res_type)
+					else:
+						msg = str(res_u.get("reason", "Không thể sử dụng vé"))
 
 	if not msg.is_empty() and not _hold_silent_dispatch:
 		_show_toast(msg, ok)
@@ -1716,6 +1791,7 @@ func render(animate_open: bool = false) -> void:
 	_card_backdrop = null
 	_card_dismiss_hit = null
 	_facility_card_root = null
+	_shop_popup_overlay = null
 	_right_action_slots.clear()
 	_shop_value_labels.clear()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
@@ -1980,6 +2056,9 @@ func render(animate_open: bool = false) -> void:
 		body_vbox.add_child(toast_pc)
 
 	_apply_responsive_layout()
+	if page == 10 and not _shop_popup_mode.is_empty():
+		_render_shop_sub_popup(_modal_layer)
+		_apply_responsive_layout()
 	if animate_open:
 		_animate_modal_open()
 
@@ -3712,3 +3791,284 @@ func _render_shop_empty_inventory(list: VBoxContainer) -> void:
 	go_tickets_btn.name = "ShopGotoTicketsBtn"
 	go_tickets_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(go_tickets_btn)
+
+
+func _close_shop_popup() -> void:
+	_shop_popup_mode = ""
+	_shop_popup_ticket_id = ""
+	_shop_reward_popup_data.clear()
+	_hud_structure_dirty = true
+	if not demo and _bound_root != null:
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func _set_shop_popup_qty(new_qty: int, min_q: int, max_q: int) -> void:
+	var clamped: int = clampi(new_qty, min_q, maxi(min_q, max_q))
+	if clamped == _shop_popup_qty:
+		return
+	_shop_popup_qty = clamped
+	_hud_structure_dirty = true
+	if not demo and _bound_root != null:
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func _render_shop_sub_popup(parent_layer: Control) -> void:
+	if parent_layer == null or _shop_popup_mode.is_empty():
+		return
+	var overlay := Control.new()
+	overlay.name = "ShopSubPopupOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent_layer.add_child(overlay)
+	_shop_popup_overlay = overlay
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.11, 0.06, 0.04, 0.55)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(dim)
+
+	var dismiss := Button.new()
+	dismiss.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dismiss.flat = true
+	for k: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		dismiss.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+	dismiss.mouse_filter = Control.MOUSE_FILTER_STOP
+	dismiss.pressed.connect(_close_shop_popup)
+	overlay.add_child(dismiss)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(cc)
+
+	var card_w: float = minf(620.0, maxf(340.0, canvas.size.x - 48.0))
+	var card: PanelContainer = _make_panel_container("panel", 22, 20, 18)
+	card.name = "ShopSubPopupCard"
+	card.custom_minimum_size = Vector2(card_w, 0)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	cc.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	vb.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.get_node("Margin").add_child(vb)
+
+	match _shop_popup_mode:
+		"buy":
+			_render_shop_buy_popup(vb)
+		"use":
+			_render_shop_use_popup(vb)
+		"reward":
+			_render_shop_reward_popup(vb)
+
+
+func _render_shop_buy_popup(vb: VBoxContainer) -> void:
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var sm: Node = root.get_node_or_null("ShopManager") if root != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+	if sm == null:
+		return
+	var td: Dictionary = sm.call("get_ticket_def", _shop_popup_ticket_id) as Dictionary
+	if td.is_empty():
+		return
+
+	var unit_price: int = int(td.get("price_gems", 0))
+	var owned: int = int(sm.call("get_ticket_count", _shop_popup_ticket_id))
+	var cur_gems: int = int(econ.call("get_balance", "gems")) if econ != null else 0
+	var max_aff: int = int(sm.call("get_max_affordable_quantity", _shop_popup_ticket_id))
+	var max_allowed: int = int(sm.get("max_purchase_quantity"))
+	var qty: int = clampi(_shop_popup_qty, 1, max_allowed)
+	_shop_popup_qty = qty
+	var total_cost: int = unit_price * qty
+	var remain_gems: int = cur_gems - total_cost
+	var can_afford: bool = (cur_gems >= total_cost and unit_price > 0)
+
+	# Header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	vb.add_child(hdr)
+	var art_box: PanelContainer = _make_panel_container("cream", 14, 6, 6)
+	art_box.custom_minimum_size = Vector2(108, 108)
+	art_box.get_node("Margin").add_child(_make_shop_art_rect(str(td.get("icon_id", _shop_popup_ticket_id)), 96.0))
+	hdr.add_child(art_box)
+
+	var hcol := VBoxContainer.new()
+	hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hcol.add_theme_constant_override("separation", 4)
+	hdr.add_child(hcol)
+	hcol.add_child(_make_flow_label(str(td.get("display_name", _shop_popup_ticket_id)), 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	hcol.add_child(_make_flow_label(str(td.get("description", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
+	hcol.add_child(_make_flow_label("Giá mỗi vé: %d đá quý  •  Đang sở hữu: %d" % [unit_price, owned], 14, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", false))
+
+	# Quantity selector (- / qty / +)
+	var qrow := HBoxContainer.new()
+	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	qrow.add_theme_constant_override("separation", 10)
+	vb.add_child(qrow)
+	qrow.add_child(_make_styled_button("−", "cream", _set_shop_popup_qty.bind(qty - 1, 1, max_allowed), qty > 1, 20, Vector2(54, 46)))
+	var qty_lbl: Label = _make_flow_label("Số lượng: %d" % qty, 18, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false)
+	qty_lbl.custom_minimum_size = Vector2(150, 44)
+	qrow.add_child(qty_lbl)
+	qrow.add_child(_make_styled_button("+", "cream", _set_shop_popup_qty.bind(qty + 1, 1, max_allowed), qty < max_allowed, 20, Vector2(54, 46)))
+
+	# Quick presets: x1 | x5 | x10 | Tối đa
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 8)
+	vb.add_child(prow)
+	for preset: Array in [["x1", 1], ["x5", 5], ["x10", 10], ["Tối đa", maxi(1, max_aff)]]:
+		var pb: Button = _make_styled_button(str(preset[0]), "gold" if qty == int(preset[1]) else "cream", _set_shop_popup_qty.bind(int(preset[1]), 1, max_allowed), true, 15, Vector2(0, 42))
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(pb)
+
+	# Cost summary box
+	var sum_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
+	vb.add_child(sum_pc)
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 4)
+	sum_pc.get_node("Margin").add_child(svb)
+	svb.add_child(_make_flow_label("Đá quý hiện tại: %d" % cur_gems, 15, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+	svb.add_child(_make_flow_label("Tổng chi phí: %d đá quý" % total_cost, 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+	if can_afford:
+		svb.add_child(_make_flow_label("Đá quý còn lại sau mua: %d" % remain_gems, 15, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", false))
+	else:
+		svb.add_child(_make_flow_label("Không đủ đá quý — còn thiếu %d đá quý" % maxi(1, total_cost - cur_gems), 15, HORIZONTAL_ALIGNMENT_LEFT, "b33b2e", true))
+
+	# Action buttons
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+	var cancel_btn: Button = _make_styled_button("Hủy", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(cancel_btn)
+	var confirm_btn: Button = _make_styled_button("Xác nhận mua", "green", dispatch_action.bind("shop_confirm_buy", _shop_popup_ticket_id, qty), can_afford, 16, Vector2(0, 52))
+	confirm_btn.name = "ShopConfirmBuyButton"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(confirm_btn)
+
+
+func _render_shop_use_popup(vb: VBoxContainer) -> void:
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var sm: Node = root.get_node_or_null("ShopManager") if root != null else null
+	if sm == null:
+		return
+	var td: Dictionary = sm.call("get_ticket_def", _shop_popup_ticket_id) as Dictionary
+	var owned: int = int(sm.call("get_ticket_count", _shop_popup_ticket_id))
+	if td.is_empty() or owned <= 0:
+		_close_shop_popup()
+		return
+
+	var qty: int = clampi(_shop_popup_qty, 1, owned)
+	_shop_popup_qty = qty
+	var calc: Dictionary = sm.call("calculate_ticket_reward_bn", _shop_popup_ticket_id, qty) as Dictionary
+	var valid_rew: bool = bool(calc.get("valid", false))
+	var rew_str: String = str(calc.get("reward_str", "0"))
+
+	# Header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	vb.add_child(hdr)
+	var art_box: PanelContainer = _make_panel_container("cream", 14, 6, 6)
+	art_box.custom_minimum_size = Vector2(108, 108)
+	art_box.get_node("Margin").add_child(_make_shop_art_rect(str(td.get("icon_id", _shop_popup_ticket_id)), 96.0))
+	hdr.add_child(art_box)
+
+	var hcol := VBoxContainer.new()
+	hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hcol.add_theme_constant_override("separation", 4)
+	hdr.add_child(hcol)
+	hcol.add_child(_make_flow_label(str(td.get("display_name", _shop_popup_ticket_id)), 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	hcol.add_child(_make_flow_label("Đang sở hữu: %d vé" % owned, 15, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+
+	# Quantity controls
+	var qrow := HBoxContainer.new()
+	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	qrow.add_theme_constant_override("separation", 10)
+	vb.add_child(qrow)
+	qrow.add_child(_make_styled_button("−", "cream", _set_shop_popup_qty.bind(qty - 1, 1, owned), qty > 1, 20, Vector2(54, 46)))
+	var qty_lbl: Label = _make_flow_label("Dùng: %d / %d" % [qty, owned], 18, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false)
+	qty_lbl.custom_minimum_size = Vector2(160, 44)
+	qrow.add_child(qty_lbl)
+	qrow.add_child(_make_styled_button("+", "cream", _set_shop_popup_qty.bind(qty + 1, 1, owned), qty < owned, 20, Vector2(54, 46)))
+
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 8)
+	vb.add_child(prow)
+	for preset: Array in [["x1", 1], ["x5", mini(5, owned)], ["x10", mini(10, owned)], ["Tất cả", owned]]:
+		var p_val: int = maxi(1, int(preset[1]))
+		var pb: Button = _make_styled_button(str(preset[0]), "gold" if qty == p_val else "cream", _set_shop_popup_qty.bind(p_val, 1, owned), true, 15, Vector2(0, 42))
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(pb)
+
+	# Reward preview
+	var rew_pc: PanelContainer = _make_panel_container("paper", 14, 14, 12)
+	vb.add_child(rew_pc)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 4)
+	rew_pc.get_node("Margin").add_child(rvb)
+	if valid_rew:
+		rvb.add_child(_make_flow_label("Tổng phần thưởng nhận ngay:", 14, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", false))
+		rvb.add_child(_make_flow_label("+%s" % rew_str, 24, HORIZONTAL_ALIGNMENT_CENTER, "2f6e57", false))
+	else:
+		rvb.add_child(_make_flow_label(str(calc.get("reason", "Chưa thể quy đổi phần thưởng")), 15, HORIZONTAL_ALIGNMENT_CENTER, "b33b2e", true))
+
+	# Action buttons
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+	var cancel_btn: Button = _make_styled_button("Hủy", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(cancel_btn)
+	var confirm_btn: Button = _make_styled_button("Sử dụng ngay", "green", dispatch_action.bind("shop_confirm_use", _shop_popup_ticket_id, qty), valid_rew, 16, Vector2(0, 52))
+	confirm_btn.name = "ShopConfirmUseButton"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(confirm_btn)
+
+
+func _render_shop_reward_popup(vb: VBoxContainer) -> void:
+	var res_type: String = str(_shop_reward_popup_data.get("resource_type", "coins"))
+	var rew_str: String = str(_shop_reward_popup_data.get("reward_str", ""))
+	var art_id: String = "reward_hearts" if res_type == "hearts" else "reward_gold"
+
+	vb.add_child(_make_flow_label("Nhận thưởng thành công!", 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	var ico: TextureRect = _make_shop_art_rect(art_id, 118.0)
+	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ico)
+	vb.add_child(_make_flow_label("+%s" % rew_str, 26, HORIZONTAL_ALIGNMENT_CENTER, "2f6e57", false))
+
+	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", _close_shop_popup, true, 17, Vector2(200, 52))
+	ok_btn.name = "ShopRewardCloseButton"
+	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ok_btn)
+
+
+func _spawn_shop_reward_fly_icons(resource_type: String) -> void:
+	## Lightweight non-blocking fly-to-HUD feedback (5 icons max, respects reduced_motion).
+	if canvas == null or bool(settings_vm.get("reduced_motion", false)):
+		return
+	var art_id: String = "reward_hearts" if resource_type == "hearts" else "reward_gold"
+	var target_key: String = "val_hearts" if resource_type == "hearts" else "val_coins"
+	var target_node: Control = _live_refs.get(target_key, null) as Control
+	var start_pos: Vector2 = canvas.size * 0.5
+	var end_pos: Vector2 = Vector2(280.0, 52.0) if resource_type == "coins" else Vector2(560.0, 52.0)
+	if target_node != null and is_instance_valid(target_node) and _top_group != null and is_instance_valid(_top_group):
+		end_pos = _top_group.position + target_node.position + target_node.size * 0.5
+
+	for i: int in range(5):
+		var fly: TextureRect = _make_shop_art_rect(art_id, 38.0)
+		fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var jitter := Vector2(float(i - 2) * 26.0, float((i % 2) * 20 - 10))
+		fly.position = start_pos + jitter - Vector2(19.0, 19.0)
+		fly.size = Vector2(38.0, 38.0)
+		canvas.add_child(fly)
+		var tw: Tween = fly.create_tween()
+		tw.tween_interval(0.05 * float(i))
+		tw.tween_property(fly, "position", end_pos - Vector2(19.0, 19.0), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tw.parallel().tween_property(fly, "scale", Vector2(0.55, 0.55), 0.48)
+		tw.parallel().tween_property(fly, "modulate:a", 0.0, 0.48).set_delay(0.28)
+		tw.tween_callback(fly.queue_free)

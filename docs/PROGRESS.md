@@ -695,6 +695,23 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **x86_64 APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
   - **Live Emulator Run:** **NOT TESTED** (`adb install -r` hit host ADB `tcp:5037` socket contention `connect error for write: closed`).
 
+## Phase D5.4.3 — Shop Backend & Ticket Inventory — Completed (2026-12-18)
+
+- **Data-Driven Catalog (`data/shop_catalog.json`):**
+  - Defined all 7 sellable tickets (`ticket_gold_15m=5`, `1h=15`, `3h=40`, `6h=70`; `ticket_heart_15m=8`, `1h=25`, `3h=60` gems) with duration, resource type, icon ID, and `sellable` flag; kept `ticket_heart_6h` as `sellable=false, reserve=true`.
+  - Stored configurable `heart_rate_config` (`rolling_window_sec=300`, `min_effective_window_sec=120`, `min_samples_for_full_live=5`, fallback facility/staff weights, `min_hearts_per_sec=0.02`, `max_hearts_per_sec_multiplier_over_fallback=4.0`) and quantity limits (`max_purchase_quantity=999`, `max_inventory_stack=99999`).
+- **ShopManager Backend (`scripts/managers/shop_manager.gd`, `project.godot`, `game_manager.gd`, `save_manager.gd`, `economy_manager.gd`):**
+  - Added typed `EconomyManager.service_hearts_earned(service_id, hearts_bn, visit_id)` signal emitted strictly on valid guest service completion (never parses formatted strings, never counts shop/quest/ads/ticket hearts).
+  - Implemented `ShopManager` autoload with separated catalog, atomic purchase (`purchase_ticket`), stacked inventory + future `grant_ticket(ticket_id, quantity, source, tx_id)` API, live BigNumber reward calculation (`calculate_ticket_reward_bn`), atomic use (`use_ticket`), transaction-ID / re-entrancy guards, and save/load compatibility (`state.shop`; old saves initialize empty inventory without affecting currency/buildings/tutorial).
+  - Gold ticket reward: `EconomyManager.get_income_per_second_bn() × duration_seconds × quantity` (100% duration, evaluated live at use time, refuses to consume if base income is 0).
+  - Heart ticket reward: 5-minute active-foreground rolling average from `service_hearts_earned` BigNumber samples blended smoothly during warm-up with a facility/staff-based fallback (never converts gold income to hearts; pauses clock while backgrounded; caps burst spikes at `4×` fallback).
+- **Shop UI Wiring (`scripts/systems/shop_view_model.gd`, `yumori_ui/hud.gd`):**
+  - Enabled `Vé` and `Túi đồ` tabs via `ShopManager` while keeping `Quà tặng` and `Ưu đãi` disabled (`"Sắp có"`).
+  - Added A2-styled Buy Confirmation Popup (`- / +`, `x1 / x5 / x10 / Tối đa`, unit price, owned, current gems, total cost, remaining gems or shortfall warning), Use Confirmation Popup (`- / +`, `x1 / x5 / x10 / Tất cả`, live total reward preview), and Reward Feedback Popup (`reward_gold` / `reward_hearts` + 5 lightweight fly-to-HUD icons respecting `reduced_motion` + existing audio SFX).
+- **Verification:**
+  - **Godot Headless Isolated Suite (`verify_d543_shop_backend.gd`):** **17 / 17 PASS (`fails=0`, `0` script/runtime errors)** — all 7 tickets purchased (`-223` gems), `ticket_heart_6h` rejected, insufficient gems guarded, bulk buy `x15` no auto-use, use `x1/x5/x10/all` + over-use rejected, live post-upgrade gold ticket recalculation (`322.2k → 327.6k`), huge BigNumber (`21.6sp`), heart rolling average unaffected by ticket use & paused in background, duplicate `tx_id` blocked, save/load & legacy save compatibility, responsive Buy/Use/Reward popups at `720×1280` & `720×1600`, and Tutorial D5.4.1 intact.
+  - **Android Emulator / Physical Device Live Run:** **NOT TESTED** in this pass.
+
 ## Next Steps
 
-Install and test updated ARM64/x86_64 builds on emulator or physical Android device, then implement Shop backend logic (`ShopManager`, claims, ticket inventory/use, and voluntary rewarded ads) in D5.4.3–D5.4.5.
+Proceed to D5.4.4 / D5.4.5 (Daily gifts, voluntary rewarded ads, offers/buffs) and physical Android device testing when ready.
