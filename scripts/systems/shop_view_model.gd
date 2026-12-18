@@ -46,84 +46,31 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 	var gold_15m_str: String = _estimate_gold_label(ips_bn, 900)
 	var gold_1h_str: String = _estimate_gold_label(ips_bn, 3600)
 
-	# 1. Gifts tab (D5.4.4/D5.4.5 — voluntary ad rows use circular Play artwork dimmed + "Sắp có" in content)
-	var gifts: Array[Dictionary] = [
-		{
-			"id": "gift_daily_free",
-			"icon_id": "gift_free",
-			"title": "Quà miễn phí mỗi ngày",
-			"subtitle": "Gói quà tri ân hằng ngày từ chủ tiệm Tanuki",
-			"value_text": "Nhận miễn phí mỗi ngày",
-			"resource_type": "buff",
-			"tx_kind": "coming_soon",
-			"coming_soon": true,
-			"action_label": "Sắp có",
-			"action_type": "claim_gift",
-			"uses_video": false,
-			"cooldown_seconds": 0,
-			"enabled": false,
-		},
-		{
-			"id": "gift_video_gold",
-			"icon_id": "reward_gold",
-			"title": "Giỏ xu thưởng",
-			"subtitle": "Xem quảng cáo để nhận",
-			"value_text": "+%s" % gold_15m_str if not gold_15m_str.is_empty() else "Quà xu theo thu nhập hiện tại",
-			"resource_type": "coins",
-			"tx_kind": "ad",
-			"coming_soon": true,
-			"action_label": "Sắp có",
-			"action_type": "watch_video_reward",
-			"uses_video": true,
-			"cooldown_seconds": 0,
-			"enabled": false,
-		},
-		{
-			"id": "gift_video_hearts",
-			"icon_id": "reward_hearts",
-			"title": "Bát tim ấm áp",
-			"subtitle": "Xem quảng cáo để nhận",
-			"value_text": "Thưởng tim trực tiếp",
-			"resource_type": "hearts",
-			"tx_kind": "ad",
-			"coming_soon": true,
-			"action_label": "Sắp có",
-			"action_type": "watch_video_reward",
-			"uses_video": true,
-			"cooldown_seconds": 0,
-			"enabled": false,
-		},
-		{
-			"id": "gift_video_gems",
-			"icon_id": "reward_gems",
-			"title": "Túi đá quý",
-			"subtitle": "Xem quảng cáo để nhận",
-			"value_text": "Thưởng đá quý trực tiếp",
-			"resource_type": "gems",
-			"tx_kind": "ad",
-			"coming_soon": true,
-			"action_label": "Sắp có",
-			"action_type": "watch_video_reward",
-			"uses_video": true,
-			"cooldown_seconds": 0,
-			"enabled": false,
-		},
-		{
-			"id": "gift_video_ticket_gold_1h",
-			"icon_id": "ticket_gold_1h",
-			"title": "Vé xu · 1 giờ",
-			"subtitle": "Xem quảng cáo để nhận 1 vé vào Túi đồ",
-			"value_text": "+%s" % gold_1h_str if not gold_1h_str.is_empty() else "Thu hoạch 1 giờ thu nhập xu",
-			"resource_type": "coins",
-			"tx_kind": "ad",
-			"coming_soon": true,
-			"action_label": "Sắp có",
-			"action_type": "watch_video_reward",
-			"uses_video": true,
-			"cooldown_seconds": 0,
-			"enabled": false,
-		},
-	]
+	# 1. Gifts tab (D5.4.4 — live from ShopManager data/shop_rewards.json; zero hardcoded amounts/durations!)
+	var gifts: Array[Dictionary] = []
+	var has_free_gift: bool = false
+	if backend_ready and sm.has_method("get_gift_rewards_view_model"):
+		gifts = sm.call("get_gift_rewards_view_model") as Array[Dictionary]
+		if sm.has_method("has_claimable_free_gift"):
+			has_free_gift = bool(sm.call("has_claimable_free_gift"))
+	else:
+		gifts = [
+			{
+				"id": "gift_daily_free",
+				"icon_id": "gift_free",
+				"title": "Quà miễn phí mỗi ngày",
+				"subtitle": "Gói quà tri ân hằng ngày từ chủ tiệm Tanuki",
+				"value_text": "Nhận miễn phí mỗi ngày",
+				"resource_type": "coins",
+				"tx_kind": "coming_soon",
+				"coming_soon": true,
+				"action_label": "Sắp có",
+				"action_type": "claim_gift",
+				"uses_video": false,
+				"cooldown_seconds": 0,
+				"enabled": false,
+			},
+		]
 
 	# 2. Tickets tab (active via ShopManager catalog, strictly excludes ticket_heart_6h)
 	var tickets: Array[Dictionary] = []
@@ -278,7 +225,7 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 		"preview_mode": not backend_ready,
 		"is_demo": is_demo,
 		"current_gems": cur_gems,
-		"has_free_gift": false,
+		"has_free_gift": has_free_gift,
 		"gifts": gifts,
 		"tickets": tickets,
 		"offers": offers,

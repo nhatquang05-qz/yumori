@@ -16,8 +16,12 @@ signal inventory_changed()
 signal ticket_purchased(ticket_id: String, quantity: int, total_gems: int, tx_id: String)
 signal ticket_used(ticket_id: String, quantity: int, resource_type: String, reward_bn: BigNumber, tx_id: String)
 signal ticket_granted(ticket_id: String, quantity: int, source: String, tx_id: String)
+signal gift_reward_claimed(reward_id: String, resource_type: String, reward_str: String, reward_icon_id: String, tx_id: String)
+signal ad_reward_not_earned(reward_id: String, reason: String)
+signal rewards_state_changed()
 
 const DEFAULT_CATALOG_PATH: String = "res://data/shop_catalog.json"
+const DEFAULT_REWARDS_PATH: String = "res://data/shop_rewards.json"
 const MAX_TRACKED_TX_IDS: int = 256
 
 var max_purchase_quantity: int = 999
@@ -47,9 +51,19 @@ var _active_playtime_sec: float = 0.0
 var _is_app_backgrounded: bool = false
 var _signals_bound: bool = false
 
+# D5.4.4 Free gifts, rewarded ads, cooldowns & daily limits (timestamp-based, UTC daily reset)
+var clock_override_unix: int = -1 # >= 0 for deterministic isolated tests
+var _reward_defs_list: Array[Dictionary] = []
+var _reward_defs_by_id: Dictionary = {} # reward_id -> Dictionary
+var _reward_states: Dictionary = {} # reward_id -> { last_claim_timestamp, next_available_timestamp, daily_claim_count, daily_reset_date }
+var _highest_seen_unix: int = 0
+var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, granted }
+var _active_ad_request_id: String = ""
+
 
 func _ready() -> void:
 	load_catalog()
+	load_rewards_config()
 	_bind_signals()
 
 
@@ -78,6 +92,16 @@ func _bind_signals() -> void:
 	var eb: Node = root.get_node_or_null("EventBus")
 	if eb != null and eb.has_signal("app_paused"):
 		eb.app_paused.connect(func(paused: bool) -> void: _is_app_backgrounded = paused)
+	var ads: Node = root.get_node_or_null("RewardedAdsManager")
+	if ads != null:
+		if ads.has_signal("reward_earned"):
+			ads.reward_earned.connect(_on_ad_reward_earned)
+		if ads.has_signal("ad_closed"):
+			ads.ad_closed.connect(_on_ad_closed)
+		if ads.has_signal("ad_failed"):
+			ads.ad_failed.connect(_on_ad_failed)
+		if ads.has_signal("state_changed"):
+			ads.state_changed.connect(func(_st: int) -> void: rewards_state_changed.emit())
 
 
 # ==============================================================================
@@ -503,6 +527,10 @@ func export_save_data() -> Dictionary:
 	return {
 		"inventory": get_inventory_snapshot(),
 		"processed_tx_ids": _tx_id_order.duplicate(),
+		"rewards": {
+			"highest_seen_unix": _highest_seen_unix,
+			"states": _reward_states.duplicate(true),
+		},
 	}
 
 
@@ -510,6 +538,10 @@ func load_from_save(save_data: Dictionary) -> void:
 	_inventory.clear()
 	_processed_tx_ids.clear()
 	_tx_id_order.clear()
+	_reward_states.clear()
+	_pending_ad_requests.clear()
+	_active_ad_request_id = ""
+	_highest_seen_unix = 0
 	reset_heart_samples()
 
 	var state: Variant = save_data.get("state", {})
@@ -532,4 +564,428 @@ func load_from_save(save_data: Dictionary) -> void:
 	if raw_tx is Array:
 		for item: Variant in (raw_tx as Array):
 			_register_tx_id(str(item))
+
+	var raw_rew: Variant = sd.get("rewards", {})
+	if raw_rew is Dictionary:
+		var rd: Dictionary = raw_rew as Dictionary
+		_highest_seen_unix = maxi(0, int(rd.get("highest_seen_unix", 0)))
+		var raw_st: Variant = rd.get("states", {})
+		if raw_st is Dictionary:
+			for rk: Variant in (raw_st as Dictionary).keys():
+				var rid: String = str(rk)
+				var entry: Variant = (raw_st as Dictionary)[rk]
+				if entry is Dictionary and _reward_defs_by_id.has(rid):
+					var ed: Dictionary = entry as Dictionary
+					_reward_states[rid] = {
+						"last_claim_timestamp": maxi(0, int(ed.get("last_claim_timestamp", 0))),
+						"next_available_timestamp": maxi(0, int(ed.get("next_available_timestamp", 0))),
+						"daily_claim_count": maxi(0, int(ed.get("daily_claim_count", 0))),
+						"daily_reset_date": str(ed.get("daily_reset_date", "")),
+					}
 	inventory_changed.emit()
+	rewards_state_changed.emit()
+
+
+# ==============================================================================
+# 7. FREE GIFTS, REWARDED ADS, COOLDOWNS & DAILY LIMITS (D5.4.4)
+# ==============================================================================
+
+func load_rewards_config(path: String = DEFAULT_REWARDS_PATH) -> bool:
+	_reward_defs_list.clear()
+	_reward_defs_by_id.clear()
+	if not FileAccess.file_exists(path):
+		push_warning("ShopManager: Rewards config not found at %s" % path)
+		return false
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (parsed is Dictionary):
+		return false
+	var raw_list: Variant = (parsed as Dictionary).get("rewards", [])
+	if raw_list is Array:
+		for raw_r: Variant in (raw_list as Array):
+			if not (raw_r is Dictionary):
+				continue
+			var rd: Dictionary = (raw_r as Dictionary).duplicate(true)
+			var rid: String = str(rd.get("id", ""))
+			if rid.is_empty():
+				continue
+			_reward_defs_list.append(rd)
+			_reward_defs_by_id[rid] = rd
+	return not _reward_defs_by_id.is_empty()
+
+
+func get_effective_now_unix() -> int:
+	## Monotonic UTC unix clock protected against device clock rollback.
+	var raw_now: int = clock_override_unix if clock_override_unix >= 0 else int(Time.get_unix_time_from_system())
+	if raw_now > _highest_seen_unix:
+		_highest_seen_unix = raw_now
+	return maxi(raw_now, _highest_seen_unix)
+
+
+func get_utc_date_key(unix_ts: int) -> String:
+	return Time.get_date_string_from_unix_time(unix_ts)
+
+
+func get_seconds_until_daily_reset() -> int:
+	var now_u: int = get_effective_now_unix()
+	var sec_in_day: int = now_u % 86400
+	return maxi(1, 86400 - sec_in_day)
+
+
+func _ensure_reward_state(reward_id: String, now_u: int) -> Dictionary:
+	var today_utc: String = get_utc_date_key(now_u)
+	if not _reward_states.has(reward_id):
+		_reward_states[reward_id] = {
+			"last_claim_timestamp": 0,
+			"next_available_timestamp": 0,
+			"daily_claim_count": 0,
+			"daily_reset_date": today_utc,
+		}
+	var st: Dictionary = _reward_states[reward_id] as Dictionary
+	var saved_date: String = str(st.get("daily_reset_date", ""))
+	# Only reset daily count when effective monotonic UTC date moves forward (never on rollback!)
+	if saved_date.is_empty() or today_utc > saved_date:
+		st["daily_claim_count"] = 0
+		st["daily_reset_date"] = today_utc
+	return st
+
+
+func get_reward_cooldown_remaining(reward_id: String) -> int:
+	if not _reward_defs_by_id.has(reward_id):
+		return 0
+	var now_u: int = get_effective_now_unix()
+	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
+	var next_ts: int = int(st.get("next_available_timestamp", 0))
+	return maxi(0, next_ts - now_u)
+
+
+func get_reward_daily_remaining(reward_id: String) -> int:
+	if not _reward_defs_by_id.has(reward_id):
+		return 0
+	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
+	var limit: int = maxi(1, int(rd.get("daily_limit", 1)))
+	var now_u: int = get_effective_now_unix()
+	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
+	return maxi(0, limit - int(st.get("daily_claim_count", 0)))
+
+
+func calculate_gift_reward(reward_id: String) -> Dictionary:
+	if not _reward_defs_by_id.has(reward_id):
+		return {"valid": false, "reason": "Phần thưởng không hợp lệ"}
+	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
+	var rtype: String = str(rd.get("reward_type", ""))
+	var dur_sec: int = int(rd.get("duration_seconds", 0))
+	var fixed_amt: int = int(rd.get("amount", 0))
+	var tid: String = str(rd.get("ticket_id", ""))
+	var reward_icon: String = str(rd.get("reward_icon_id", rd.get("icon_id", "reward_gold")))
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+
+	match rtype:
+		"coins_duration":
+			var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+			var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ != null and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
+			if ips_bn == null or not ips_bn.is_positive() or dur_sec <= 0:
+				return {"valid": false, "resource_type": "coins", "reward_bn": BigNumber.zero(), "reward_str": "0 xu", "reward_icon_id": reward_icon, "reason": "Thu nhập xu hiện bằng 0"}
+			var rew_c: BigNumber = ips_bn.mul_float(float(dur_sec))
+			return {"valid": true, "reward_type": rtype, "resource_type": "coins", "reward_bn": rew_c, "reward_str": "%s xu" % rew_c.format(), "reward_icon_id": reward_icon, "reason": ""}
+		"hearts_duration":
+			var h_rate: BigNumber = get_heart_income_per_second_bn()
+			if h_rate == null or not h_rate.is_positive() or dur_sec <= 0:
+				return {"valid": false, "resource_type": "hearts", "reward_bn": BigNumber.zero(), "reward_str": "0 tim", "reward_icon_id": reward_icon, "reason": "Chưa xác định được tốc độ tim"}
+			var rew_h: BigNumber = h_rate.mul_float(float(dur_sec))
+			return {"valid": true, "reward_type": rtype, "resource_type": "hearts", "reward_bn": rew_h, "reward_str": "%s tim" % rew_h.format(), "reward_icon_id": reward_icon, "reason": ""}
+		"gems_fixed":
+			if fixed_amt <= 0:
+				return {"valid": false, "resource_type": "gems", "reward_bn": BigNumber.zero(), "reward_str": "0 đá quý", "reward_icon_id": reward_icon, "reason": "Số lượng đá quý không hợp lệ"}
+			var rew_g: BigNumber = BigNumber.from_int(fixed_amt)
+			return {"valid": true, "reward_type": rtype, "resource_type": "gems", "reward_bn": rew_g, "reward_str": "%d đá quý" % fixed_amt, "reward_icon_id": reward_icon, "reason": ""}
+		"ticket":
+			if tid.is_empty() or not is_valid_ticket_id(tid) or fixed_amt <= 0:
+				return {"valid": false, "resource_type": "coins", "ticket_id": tid, "amount": fixed_amt, "reward_str": "", "reward_icon_id": reward_icon, "reason": "Vé thưởng không hợp lệ"}
+			var td: Dictionary = get_ticket_def(tid)
+			return {"valid": true, "reward_type": rtype, "resource_type": "ticket", "ticket_id": tid, "amount": fixed_amt, "reward_str": "×%d %s" % [fixed_amt, str(td.get("display_name", tid))], "reward_icon_id": reward_icon, "reason": ""}
+	return {"valid": false, "reason": "Loại phần thưởng không hỗ trợ"}
+
+
+func has_claimable_free_gift() -> bool:
+	## True ONLY when a non-ad free gift is ready to claim (never lights red dot for ad-only rewards).
+	for rd: Dictionary in _reward_defs_list:
+		if bool(rd.get("requires_ad", true)):
+			continue
+		var rid: String = str(rd.get("id", ""))
+		if get_reward_daily_remaining(rid) > 0 and get_reward_cooldown_remaining(rid) <= 0:
+			var calc: Dictionary = calculate_gift_reward(rid)
+			if bool(calc.get("valid", false)):
+				return true
+	return false
+
+
+func claim_free_gift(reward_id: String, tx_id: String = "") -> Dictionary:
+	if _tx_in_flight:
+		return {"ok": false, "reason": "Đang xử lý giao dịch khác"}
+	if not _reward_defs_by_id.has(reward_id):
+		return {"ok": false, "reason": "Quà không tồn tại"}
+	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
+	if bool(rd.get("requires_ad", true)):
+		return {"ok": false, "reason": "Phần thưởng này yêu cầu xem quảng cáo"}
+
+	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("free:" + reward_id)
+	if _processed_tx_ids.has(final_tx):
+		return {"ok": false, "reason": "Quà này đã được nhận"}
+
+	if get_reward_daily_remaining(reward_id) <= 0:
+		return {"ok": false, "reason": "Đã nhận hết lượt hôm nay"}
+	if get_reward_cooldown_remaining(reward_id) > 0:
+		return {"ok": false, "reason": "Đang hồi chiêu"}
+
+	var snap: Dictionary = calculate_gift_reward(reward_id)
+	if not bool(snap.get("valid", false)):
+		return {"ok": false, "reason": str(snap.get("reason", "Không thể tính phần thưởng"))}
+
+	return _commit_gift_reward(reward_id, snap, final_tx)
+
+
+func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary:
+	if _tx_in_flight or not _active_ad_request_id.is_empty():
+		return {"ok": false, "reason": "Đang có quảng cáo đang xử lý"}
+	if not _reward_defs_by_id.has(reward_id):
+		return {"ok": false, "reason": "Phần thưởng không tồn tại"}
+	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
+	if not bool(rd.get("requires_ad", false)):
+		return claim_free_gift(reward_id, request_id)
+
+	if get_reward_daily_remaining(reward_id) <= 0:
+		return {"ok": false, "reason": "Đã nhận hết lượt hôm nay"}
+	if get_reward_cooldown_remaining(reward_id) > 0:
+		return {"ok": false, "reason": "Đang hồi chiêu"}
+
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var ads: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
+	if ads == null or not bool(ads.call("is_available")):
+		return {"ok": false, "reason": "Chưa có quảng cáo"}
+	if not bool(ads.call("is_ready")):
+		ads.call("preload_rewarded")
+		return {"ok": false, "reason": "Quảng cáo đang tải, vui lòng thử lại"}
+
+	# Lock exact reward value BEFORE opening ad so preview and granted reward match 100%
+	var snap: Dictionary = calculate_gift_reward(reward_id)
+	if not bool(snap.get("valid", false)):
+		return {"ok": false, "reason": str(snap.get("reason", "Không có phần thưởng hợp lệ"))}
+
+	var rid_req: String = request_id if not request_id.is_empty() else _next_tx_id("ad:" + reward_id)
+	if _processed_tx_ids.has(rid_req) or _pending_ad_requests.has(rid_req):
+		return {"ok": false, "reason": "Yêu cầu quảng cáo bị trùng"}
+
+	_pending_ad_requests[rid_req] = {
+		"reward_id": reward_id,
+		"snapshot": snap,
+		"earned": false,
+		"closed": false,
+		"granted": false,
+	}
+	_active_ad_request_id = rid_req
+
+	var placement: String = str(rd.get("placement_id", reward_id))
+	var shown: bool = bool(ads.call("show_rewarded", placement, rid_req))
+	if not shown:
+		_pending_ad_requests.erase(rid_req)
+		_active_ad_request_id = ""
+		return {"ok": false, "reason": "Không thể mở quảng cáo"}
+
+	rewards_state_changed.emit()
+	return {"ok": true, "request_id": rid_req, "reward_id": reward_id, "snapshot": snap}
+
+
+func _on_ad_reward_earned(request_id: String) -> void:
+	if request_id.is_empty() or not _pending_ad_requests.has(request_id):
+		return
+	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
+	if bool(req.get("granted", false)) or _processed_tx_ids.has(request_id):
+		return
+	req["earned"] = true
+	var reward_id: String = str(req.get("reward_id", ""))
+	var snap: Dictionary = req.get("snapshot", {}) as Dictionary
+	var res: Dictionary = _commit_gift_reward(reward_id, snap, request_id)
+	if bool(res.get("ok", false)):
+		req["granted"] = true
+	if bool(req.get("closed", false)):
+		_pending_ad_requests.erase(request_id)
+
+
+func _on_ad_closed(request_id: String) -> void:
+	if request_id == _active_ad_request_id:
+		_active_ad_request_id = ""
+	if not _pending_ad_requests.has(request_id):
+		rewards_state_changed.emit()
+		return
+	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
+	req["closed"] = true
+	var earned: bool = bool(req.get("earned", false))
+	var reward_id: String = str(req.get("reward_id", ""))
+	if earned:
+		_pending_ad_requests.erase(request_id)
+	else:
+		# Keep pending entry available for a possible late reward_earned callback (never deducts daily count!)
+		ad_reward_not_earned.emit(reward_id, "Bạn đã đóng quảng cáo trước khi đủ điều kiện nhận thưởng.")
+	rewards_state_changed.emit()
+
+
+func _on_ad_failed(request_id: String, reason: String) -> void:
+	if request_id == _active_ad_request_id:
+		_active_ad_request_id = ""
+	if _pending_ad_requests.has(request_id):
+		var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
+		if not bool(req.get("granted", false)):
+			var reward_id: String = str(req.get("reward_id", ""))
+			_pending_ad_requests.erase(request_id)
+			ad_reward_not_earned.emit(reward_id, reason if not reason.is_empty() else "Quảng cáo gặp lỗi")
+	rewards_state_changed.emit()
+
+
+func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> Dictionary:
+	if _tx_in_flight:
+		return {"ok": false, "reason": "Đang xử lý giao dịch khác"}
+	if _processed_tx_ids.has(tx_id):
+		return {"ok": false, "reason": "Giao dịch đã được cấp thưởng"}
+	if get_reward_daily_remaining(reward_id) <= 0:
+		return {"ok": false, "reason": "Đã đạt giới hạn lượt hôm nay"}
+
+	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
+	var rtype: String = str(snap.get("reward_type", rd.get("reward_type", "")))
+	var res_type: String = str(snap.get("resource_type", "coins"))
+	var rew_str: String = str(snap.get("reward_str", ""))
+	var rew_icon: String = str(snap.get("reward_icon_id", "reward_gold"))
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
+
+	_tx_in_flight = true
+	var credited: bool = false
+	if rtype == "ticket":
+		var tid: String = str(snap.get("ticket_id", ""))
+		var amt: int = int(snap.get("amount", 1))
+		var owned: int = get_ticket_count(tid)
+		if is_valid_ticket_id(tid) and amt > 0 and owned + amt <= max_inventory_stack:
+			_inventory[tid] = owned + amt
+			credited = true
+			ticket_granted.emit(tid, amt, "shop_reward:" + reward_id, tx_id)
+	else:
+		var rew_bn: BigNumber = snap.get("reward_bn", null) as BigNumber
+		if econ != null and rew_bn != null and rew_bn.is_positive():
+			# Note: EconomyManager.add_currency_bn("hearts", ...) NEVER emits service_hearts_earned!
+			credited = bool(econ.call("add_currency_bn", res_type, rew_bn, "shop_reward:" + reward_id, tx_id))
+
+	if not credited:
+		_tx_in_flight = false
+		return {"ok": false, "reason": "Không thể cộng phần thưởng"}
+
+	var now_u: int = get_effective_now_unix()
+	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
+	var cd_sec: int = maxi(0, int(rd.get("cooldown_seconds", 0)))
+	st["last_claim_timestamp"] = now_u
+	st["next_available_timestamp"] = now_u + cd_sec if cd_sec > 0 else 0
+	st["daily_claim_count"] = int(st.get("daily_claim_count", 0)) + 1
+	_register_tx_id(tx_id)
+	_persist_save()
+	_tx_in_flight = false
+
+	gift_reward_claimed.emit(reward_id, res_type, rew_str, rew_icon, tx_id)
+	inventory_changed.emit()
+	rewards_state_changed.emit()
+	return {
+		"ok": true,
+		"reward_id": reward_id,
+		"resource_type": res_type,
+		"reward_str": rew_str,
+		"reward_icon_id": rew_icon,
+		"tx_id": tx_id,
+	}
+
+
+func get_gift_rewards_view_model() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var ads: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
+	var ads_avail: bool = (ads != null and bool(ads.call("is_available")))
+	var ads_ready: bool = (ads != null and bool(ads.call("is_ready")))
+	var ads_state: int = int(ads.call("get_state")) if ads != null else 0
+	var reset_in: int = get_seconds_until_daily_reset()
+
+	for rd: Dictionary in _reward_defs_list:
+		var rid: String = str(rd.get("id", ""))
+		var req_ad: bool = bool(rd.get("requires_ad", true))
+		var limit: int = maxi(1, int(rd.get("daily_limit", 1)))
+		var daily_rem: int = get_reward_daily_remaining(rid)
+		var cd_rem: int = get_reward_cooldown_remaining(rid)
+		var calc: Dictionary = calculate_gift_reward(rid)
+		var valid_rew: bool = bool(calc.get("valid", false))
+		var res_type: String = str(calc.get("resource_type", "coins"))
+		if res_type == "ticket":
+			res_type = "coins"
+		var val_txt: String = "+%s" % str(calc.get("reward_str", "")) if valid_rew else str(calc.get("reason", "Chưa có phần thưởng"))
+
+		var sub_txt: String = "Còn %d/%d lượt hôm nay" % [daily_rem, limit]
+		var tx_kind: String = "ad" if req_ad else "free"
+		var action_type: String = "shop_watch_ad" if req_ad else "shop_claim_free"
+		var action_label: String = "Nhận ngay"
+		var enabled: bool = false
+		var status_tag: String = ""
+
+		if daily_rem <= 0:
+			tx_kind = "daily_exhausted"
+			action_label = "Đã nhận hết hôm nay"
+			sub_txt = "Làm mới sau %s" % _format_hms(reset_in)
+			enabled = false
+		elif cd_rem > 0:
+			tx_kind = "cooldown"
+			enabled = false
+		elif not req_ad:
+			tx_kind = "free"
+			action_label = "Nhận ngay"
+			enabled = valid_rew
+		else:
+			tx_kind = "ad"
+			if not ads_avail:
+				status_tag = "Chưa có quảng cáo"
+				enabled = false
+			elif ads_state == 1: # LOADING
+				status_tag = "Đang tải..."
+				enabled = false
+			elif ads_ready and valid_rew:
+				enabled = true
+			else:
+				status_tag = "Chưa có quảng cáo"
+				enabled = false
+
+		out.append({
+			"id": rid,
+			"icon_id": str(rd.get("icon_id", "gift_free")),
+			"title": str(rd.get("display_name", rid)),
+			"subtitle": sub_txt,
+			"value_text": val_txt,
+			"resource_type": res_type,
+			"tx_kind": tx_kind,
+			"coming_soon": false,
+			"status_tag": status_tag,
+			"requires_ad": req_ad,
+			"daily_remaining": daily_rem,
+			"daily_limit": limit,
+			"cooldown_seconds": cd_rem,
+			"reset_in_seconds": reset_in,
+			"action_label": action_label,
+			"action_type": action_type,
+			"enabled": enabled,
+		})
+	return out
+
+
+static func _format_hms(seconds: int) -> String:
+	var s: int = maxi(0, seconds)
+	var h: int = int(s / 3600)
+	var m: int = int((s % 3600) / 60)
+	var sec: int = s % 60
+	if h > 0:
+		return "%02d:%02d:%02d" % [h, m, sec]
+	return "%02d:%02d" % [m, sec]

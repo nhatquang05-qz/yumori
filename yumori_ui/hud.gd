@@ -221,7 +221,10 @@ var _right_action_slots: Array[Control] = []
 var _shop_scroll_positions: Dictionary = {} # shop_tab -> int
 var _shop_value_labels: Dictionary = {} # item_id -> Label (in-place BigNumber refresh)
 var _shop_afford_cache: Dictionary = {} # item_id -> bool (detect affordability transition without scroll loss)
-var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward"
+var _shop_cooldown_labels: Dictionary = {} # reward_id -> Label (in-place 1s countdown)
+var _shop_reset_labels: Dictionary = {} # reward_id -> Label (in-place daily reset countdown)
+var _shop_cd_timer: Timer = null
+var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward" | "mock_ad"
 var _shop_popup_ticket_id: String = ""
 var _shop_popup_qty: int = 1
 var _shop_reward_popup_data: Dictionary = {}
@@ -949,6 +952,9 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "TutorialManager", "tutorial_step_fallback_ready", _on_any_1)
 	_connect_sig(root, "TutorialManager", "tutorial_finished", _on_any_1)
 	_connect_sig(root, "ShopManager", "inventory_changed", _on_any_0)
+	_connect_sig(root, "ShopManager", "rewards_state_changed", _on_any_0)
+	_connect_sig(root, "ShopManager", "gift_reward_claimed", _on_shop_gift_reward_claimed)
+	_connect_sig(root, "ShopManager", "ad_reward_not_earned", _on_shop_ad_not_earned)
 
 
 func _connect_sig(root: Node, mgr_name: String, sig_name: String, cb: Callable) -> void:
@@ -1116,6 +1122,10 @@ func _patch_top_bar_in_place() -> bool:
 	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
 	if is_instance_valid(off_dot):
 		off_dot.visible = bool(data.get("has_offline_rewards", false))
+	var shop_dot: Control = _live_refs.get("shop_dot", null) as Control
+	if is_instance_valid(shop_dot):
+		var sm_d: Node = _bound_root.get_node_or_null("ShopManager") if _bound_root != null else null
+		shop_dot.visible = (sm_d != null and sm_d.has_method("has_claimable_free_gift") and bool(sm_d.call("has_claimable_free_gift")))
 	return true
 
 
@@ -1494,6 +1504,26 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 						call_deferred("_spawn_shop_reward_fly_icons", res_type)
 					else:
 						msg = str(res_u.get("reason", "Không thể sử dụng vé"))
+			"shop_claim_free":
+				var sm_fg: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_fg != null and sm_fg.has_method("claim_free_gift"):
+					var res_fg: Dictionary = sm_fg.call("claim_free_gift", id) as Dictionary
+					ok = bool(res_fg.get("ok", false))
+					if not ok:
+						msg = str(res_fg.get("reason", "Không thể nhận quà"))
+			"shop_watch_ad":
+				var sm_ad: Node = root.get_node_or_null("ShopManager") if root != null else null
+				if sm_ad != null and sm_ad.has_method("request_ad_reward"):
+					var res_ad: Dictionary = sm_ad.call("request_ad_reward", id) as Dictionary
+					ok = bool(res_ad.get("ok", false))
+					if ok:
+						var ads_m: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
+						if ads_m != null and bool(ads_m.call("is_mock_mode")) and bool(ads_m.call("is_showing")):
+							_shop_popup_mode = "mock_ad"
+							_shop_popup_ticket_id = id
+							_hud_structure_dirty = true
+					else:
+						msg = str(res_ad.get("reason", "Chưa có quảng cáo"))
 
 	if not msg.is_empty() and not _hold_silent_dispatch:
 		_show_toast(msg, ok)
@@ -1798,6 +1828,9 @@ func render(animate_open: bool = false) -> void:
 	_right_action_slots.clear()
 	_shop_value_labels.clear()
 	_shop_afford_cache.clear()
+	_shop_cooldown_labels.clear()
+	_shop_reset_labels.clear()
+	_sync_shop_cooldown_timer()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
 	_last_rendered_selected_bid = selected_building_id
@@ -1904,10 +1937,12 @@ func render(animate_open: bool = false) -> void:
 		bag_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		bag_tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_put(shop_slot, bag_tr, 13, 13, 64, 64)
-		# Red badge ONLY when backend reports a real free gift ready to claim (never fake in preview)
-		if bool(shop_vm.get("has_free_gift", false)):
-			var sdot := _skin(shop_slot, "rose", 64, 4, 24, 24)
-			_label(sdot, "!", 0, -2, 24, 24, 15, true)
+		# Red badge ONLY when a non-ad free gift is ready to claim (never lights for ads!)
+		var sdot := _skin(shop_slot, "rose", 64, 4, 24, 24)
+		sdot.name = "ShopFreeGiftDot"
+		_label(sdot, "!", 0, -2, 24, 24, 15, true)
+		sdot.visible = bool(shop_vm.get("has_free_gift", false))
+		_live_refs["shop_dot"] = sdot
 		var shop_hit: Button = _hit(shop_slot, 0, 0, 90, 90, show_page.bind(10))
 		shop_hit.name = "ShopEntryButton"
 
@@ -2273,6 +2308,7 @@ func _render_page_0_profile(body: VBoxContainer) -> void:
 	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(map_btn)
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_1_buildings(body: VBoxContainer) -> void:
@@ -2408,6 +2444,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			_register_hold_upgrade_button(act_btn, btn_action, bid, str(btn_extra), btn_extra, true)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_facility_card(p: Control) -> void:
@@ -2584,6 +2621,7 @@ func _render_page_1_decor_subtab(body: VBoxContainer) -> void:
 			bcol.add_child(_make_styled_button("Thu hồi", "gold", dispatch_action.bind("decor_recall", did), true, 15, Vector2(142, 38)))
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_2_staff(body: VBoxContainer) -> void:
@@ -2644,6 +2682,7 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 			_register_hold_upgrade_button(sb, "staff_upgrade", sid, "x1", null, true)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_3_collection(body: VBoxContainer) -> void:
@@ -2697,6 +2736,7 @@ func _render_page_3_collection(body: VBoxContainer) -> void:
 			tvb.add_child(_make_styled_button("Nhận", "gold", dispatch_action.bind("collection_claim", sp_id), true, 14, Vector2(0, 32)))
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_4_quests(body: VBoxContainer) -> void:
@@ -2755,6 +2795,7 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 		row.add_child(qb)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_5_achievements(body: VBoxContainer) -> void:
@@ -2797,6 +2838,7 @@ func _render_page_5_achievements(body: VBoxContainer) -> void:
 		row.add_child(ab)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _render_page_6_offline(body: VBoxContainer) -> void:
@@ -3041,6 +3083,7 @@ func _render_page_7_settings(body: VBoxContainer) -> void:
 	_add_toggle_row(list, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _add_fine_slider_row(parent_vb: VBoxContainer, title: String, key: String, val: float) -> void:
@@ -3498,6 +3541,7 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 			row.add_child(ub2)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _translate_building_state(st: String) -> String:
@@ -3619,6 +3663,17 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		inner.add_child(lbl)
 
+		if tid == "gifts" and bool(shop_vm.get("has_free_gift", false)):
+			var tdot := _skin(tb, "rose", 0, 0, 18, 18)
+			tdot.name = "ShopGiftsTabDot"
+			tdot.anchor_left = 1.0
+			tdot.anchor_right = 1.0
+			tdot.offset_left = -22.0
+			tdot.offset_right = -4.0
+			tdot.offset_top = 4.0
+			tdot.offset_bottom = 22.0
+			_label(tdot, "!", 0, -2, 18, 18, 12, true)
+
 		tab_row.add_child(tb)
 
 	# Scrollable tab body
@@ -3653,6 +3708,7 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 						_add_shop_item_card(list, raw_item as Dictionary, narrow_layout)
 
 	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
 
 
 func _shop_resource_color_hex(res_type: String) -> String:
@@ -3722,6 +3778,7 @@ func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: b
 	var res_type: String = str(item.get("resource_type", "buff"))
 	var tx_kind: String = str(item.get("tx_kind", "coming_soon"))
 	var coming_soon: bool = bool(item.get("coming_soon", false))
+	var status_tag: String = str(item.get("status_tag", ""))
 	var action_type: String = str(item.get("action_type", "shop_action"))
 	var cooldown_sec: int = int(item.get("cooldown_seconds", 0))
 	var qty: int = int(item.get("quantity", 0))
@@ -3784,17 +3841,24 @@ func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: b
 		info.add_child(val_lbl)
 		_shop_value_labels[iid] = val_lbl
 	if not subtitle.is_empty():
-		info.add_child(_make_flow_label(subtitle, 13, HORIZONTAL_ALIGNMENT_LEFT, "755035", true))
-	if coming_soon and tx_kind == "ad" and cooldown_sec <= 0:
+		var sub_lbl: Label = _make_flow_label(subtitle, 13, HORIZONTAL_ALIGNMENT_LEFT, "755035", true)
+		info.add_child(sub_lbl)
+		if tx_kind == "daily_exhausted":
+			_shop_reset_labels[iid] = sub_lbl
+	if not status_tag.is_empty():
+		var st_tag: PanelContainer = _make_shop_soft_badge(status_tag, "efe0c4", "c2a37c", "7a5634", 12)
+		st_tag.name = "ShopStatusTag_" + iid
+		info.add_child(st_tag)
+	elif coming_soon and tx_kind == "ad" and cooldown_sec <= 0:
 		var cs_tag: PanelContainer = _make_shop_soft_badge("Sắp có", "efe0c4", "c2a37c", "7a5634", 12)
 		cs_tag.name = "ShopComingSoonTag_" + iid
 		info.add_child(cs_tag)
 
-	# Right: Transaction-specific action control (Play circle, Gem pill, Use pill, Cooldown clock, or Coming Soon badge)
+	# Right: Transaction-specific action control (Play circle, Gem pill, Use pill, Cooldown clock, or badge)
 	var act_ctrl: Control = _make_shop_action_button(item, dispatch_action.bind(action_type, iid), narrow_layout)
 	act_ctrl.name = "ShopActionBtn_" + iid
 	var is_circular_ad: bool = (tx_kind == "ad" and cooldown_sec <= 0)
-	if narrow_layout and not is_circular_ad and cooldown_sec <= 0 and tx_kind != "coming_soon":
+	if narrow_layout and not is_circular_ad and cooldown_sec <= 0 and tx_kind != "coming_soon" and tx_kind != "daily_exhausted":
 		act_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		outer_vb.add_child(act_ctrl)
 	else:
@@ -3811,7 +3875,7 @@ func _make_shop_action_button(item: Dictionary, cb: Callable, _narrow_layout: bo
 	var can_afford: bool = bool(item.get("can_afford", false))
 	var action_label: String = str(item.get("action_label", "Sắp có"))
 
-	# 1. COOLDOWN STATE: cooldown_clock.png + remaining time (no rectangular button frame)
+	# 1. COOLDOWN STATE: cooldown_clock.png + remaining mm:ss / hh:mm:ss (no rectangular button frame)
 	if cooldown_sec > 0:
 		var cd_box := VBoxContainer.new()
 		cd_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3821,8 +3885,17 @@ func _make_shop_action_button(item: Dictionary, cb: Callable, _narrow_layout: bo
 		var clk: TextureRect = _make_shop_art_rect("cooldown_clock", 50.0)
 		clk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cd_box.add_child(clk)
-		cd_box.add_child(_make_flow_label(fmt_duration_vn(cooldown_sec), 13, HORIZONTAL_ALIGNMENT_CENTER, "7a4e2e", false))
+		var cd_lbl: Label = _make_flow_label(_format_countdown_hms(cooldown_sec), 14, HORIZONTAL_ALIGNMENT_CENTER, "7a4e2e", false)
+		cd_lbl.name = "ShopCooldownLabel_" + str(item.get("id", ""))
+		cd_box.add_child(cd_lbl)
+		_shop_cooldown_labels[str(item.get("id", ""))] = cd_lbl
 		return cd_box
+
+	# 1b. DAILY LIMIT EXHAUSTED BADGE
+	if tx_kind == "daily_exhausted":
+		var ex_badge: PanelContainer = _make_shop_soft_badge("Đã nhận hết\nhôm nay", "eadbc5", "b89872", "7a4e2e", 12)
+		ex_badge.custom_minimum_size = Vector2(120, 52)
+		return ex_badge
 
 	# 2. ADVERTISEMENT CIRCULAR PLAY BUTTON: pure action_video.png (88x88), ZERO rectangular bg/border/text!
 	if tx_kind == "ad":
@@ -4064,6 +4137,8 @@ func _render_shop_sub_popup(parent_layer: Control) -> void:
 			_render_shop_use_popup(vb)
 		"reward":
 			_render_shop_reward_popup(vb)
+		"mock_ad":
+			_render_shop_mock_ad_popup(vb)
 
 
 func _render_shop_buy_popup(vb: VBoxContainer) -> void:
@@ -4233,13 +4308,15 @@ func _render_shop_use_popup(vb: VBoxContainer) -> void:
 func _render_shop_reward_popup(vb: VBoxContainer) -> void:
 	var res_type: String = str(_shop_reward_popup_data.get("resource_type", "coins"))
 	var rew_str: String = str(_shop_reward_popup_data.get("reward_str", ""))
-	var art_id: String = "reward_hearts" if res_type == "hearts" else "reward_gold"
+	var art_id: String = str(_shop_reward_popup_data.get("reward_icon_id", ""))
+	if art_id.is_empty():
+		art_id = "reward_hearts" if res_type == "hearts" else ("reward_gems" if res_type == "gems" else "reward_gold")
 
 	vb.add_child(_make_flow_label("Nhận thưởng thành công!", 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
 	var ico: TextureRect = _make_shop_art_rect(art_id, 118.0)
 	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(ico)
-	vb.add_child(_make_flow_label("+%s" % rew_str, 26, HORIZONTAL_ALIGNMENT_CENTER, "2f6e57", false))
+	vb.add_child(_make_flow_label("+%s" % rew_str, 26, HORIZONTAL_ALIGNMENT_CENTER, _shop_resource_color_hex(res_type), false))
 
 	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", _close_shop_popup, true, 17, Vector2(200, 52))
 	ok_btn.name = "ShopRewardCloseButton"
@@ -4247,12 +4324,135 @@ func _render_shop_reward_popup(vb: VBoxContainer) -> void:
 	vb.add_child(ok_btn)
 
 
-func _spawn_shop_reward_fly_icons(resource_type: String) -> void:
+func _render_shop_mock_ad_popup(vb: VBoxContainer) -> void:
+	## Debug/Test-only overlay for MockRewardedAdProvider. Never shown in release builds.
+	vb.add_child(_make_flow_label("Quảng cáo thử nghiệm", 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
+	var ico: TextureRect = _make_shop_art_rect("action_video", 96.0)
+	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ico)
+	vb.add_child(_make_flow_label("Chế độ debug — chọn kết quả mô phỏng cho quảng cáo tự nguyện:", 15, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 12)
+	vb.add_child(arow)
+
+	var early_btn: Button = _make_styled_button("Đóng sớm", "rose", func() -> void:
+		var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+		var ads: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
+		var prov: Variant = ads.call("get_provider") if (ads != null and ads.has_method("get_provider")) else null
+		_shop_popup_mode = ""
+		if prov != null and prov.has_method("close_early"):
+			prov.call("close_early")
+		_hud_structure_dirty = true
+		schedule_refresh(true)
+	, true, 16, Vector2(0, 52), true)
+	early_btn.name = "MockAdCloseEarlyBtn"
+	early_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(early_btn)
+
+	var done_btn: Button = _make_styled_button("Hoàn thành xem", "green", func() -> void:
+		var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+		var ads: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
+		var prov: Variant = ads.call("get_provider") if (ads != null and ads.has_method("get_provider")) else null
+		if prov != null and prov.has_method("complete_current_ad"):
+			prov.call("complete_current_ad")
+	, true, 16, Vector2(0, 52), false)
+	done_btn.name = "MockAdCompleteBtn"
+	done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arow.add_child(done_btn)
+
+
+func _on_shop_gift_reward_claimed(reward_id: String, res_type: String, rew_str: String, rew_icon: String, _tx_id: String) -> void:
+	_shop_popup_mode = "reward"
+	_shop_reward_popup_data = {
+		"reward_id": reward_id,
+		"resource_type": res_type,
+		"reward_str": rew_str,
+		"reward_icon_id": rew_icon,
+	}
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var am: Node = root.get_node_or_null("AudioManager") if root != null else null
+	if am != null:
+		if am.has_method("play_gameplay_sfx"):
+			am.call("play_gameplay_sfx", "coin_collect")
+		elif am.has_method("play_ui_sfx"):
+			am.call("play_ui_sfx", "ui_click")
+	_hud_structure_dirty = true
+	schedule_refresh(true)
+	call_deferred("_spawn_shop_reward_fly_icons", res_type, rew_icon)
+
+
+func _on_shop_ad_not_earned(_reward_id: String, reason: String) -> void:
+	if _shop_popup_mode == "mock_ad":
+		_shop_popup_mode = ""
+	if not reason.is_empty():
+		_show_toast(reason, false)
+	_hud_structure_dirty = true
+	schedule_refresh(true)
+
+
+func _sync_shop_cooldown_timer() -> void:
+	var need_timer: bool = (page == 10 and shop_tab == 0 and (not _shop_cooldown_labels.is_empty() or not _shop_reset_labels.is_empty()))
+	if need_timer:
+		if _shop_cd_timer == null:
+			_shop_cd_timer = Timer.new()
+			_shop_cd_timer.name = "ShopCooldownTimer"
+			_shop_cd_timer.wait_time = 1.0
+			_shop_cd_timer.one_shot = false
+			_shop_cd_timer.timeout.connect(_on_shop_cooldown_tick)
+			add_child(_shop_cd_timer)
+		if _shop_cd_timer.is_stopped():
+			_shop_cd_timer.start()
+	elif _shop_cd_timer != null and not _shop_cd_timer.is_stopped():
+		_shop_cd_timer.stop()
+
+
+func _on_shop_cooldown_tick() -> void:
+	## Updates gift cooldown & daily reset countdown labels in-place (max 1/sec, zero Shop rebuilds, preserves scroll!).
+	if page != 10 or shop_tab != 0:
+		_sync_shop_cooldown_timer()
+		return
+	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
+	var sm: Node = root.get_node_or_null("ShopManager") if root != null else null
+	if sm == null:
+		return
+	var needs_rebuild: bool = false
+	for rid: String in _shop_cooldown_labels.keys():
+		var lbl: Label = _shop_cooldown_labels[rid] as Label
+		if lbl == null or not is_instance_valid(lbl):
+			continue
+		var rem: int = int(sm.call("get_reward_cooldown_remaining", rid))
+		if rem <= 0:
+			needs_rebuild = true
+		else:
+			lbl.text = _format_countdown_hms(rem)
+	if not _shop_reset_labels.is_empty():
+		var reset_s: int = int(sm.call("get_seconds_until_daily_reset"))
+		for rid_r: String in _shop_reset_labels.keys():
+			var rlbl: Label = _shop_reset_labels[rid_r] as Label
+			if rlbl != null and is_instance_valid(rlbl):
+				rlbl.text = "Làm mới sau %s" % _format_countdown_hms(reset_s)
+	if needs_rebuild:
+		_hud_structure_dirty = true
+		schedule_refresh(true)
+
+
+static func _format_countdown_hms(seconds: int) -> String:
+	var s: int = maxi(0, seconds)
+	var h: int = int(s / 3600)
+	var m: int = int((s % 3600) / 60)
+	var sec: int = s % 60
+	if h > 0:
+		return "%02d:%02d:%02d" % [h, m, sec]
+	return "%02d:%02d" % [m, sec]
+
+
+func _spawn_shop_reward_fly_icons(resource_type: String, custom_art_id: String = "") -> void:
 	## Lightweight non-blocking fly-to-HUD feedback (5 icons max, respects reduced_motion).
 	if canvas == null or bool(settings_vm.get("reduced_motion", false)):
 		return
-	var art_id: String = "reward_hearts" if resource_type == "hearts" else "reward_gold"
-	var target_key: String = "val_hearts" if resource_type == "hearts" else "val_coins"
+	var art_id: String = custom_art_id if not custom_art_id.is_empty() else ("reward_hearts" if resource_type == "hearts" else ("reward_gems" if resource_type == "gems" else "reward_gold"))
+	var target_key: String = "val_hearts" if resource_type == "hearts" else ("val_gems" if resource_type == "gems" else "val_coins")
 	var target_node: Control = _live_refs.get(target_key, null) as Control
 	var start_pos: Vector2 = canvas.size * 0.5
 	var end_pos: Vector2 = Vector2(280.0, 52.0) if resource_type == "coins" else Vector2(560.0, 52.0)

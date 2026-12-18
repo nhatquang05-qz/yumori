@@ -1,0 +1,81 @@
+{
+	"version": "D5.4.4-v1",
+	"daily_reset_timezone": "UTC",
+	"rewards": [
+		{
+			"id": "gift_daily_free",
+			"display_name": "Quà miễn phí mỗi ngày",
+			"description": "Gói xu tri ân từ chủ tiệm Tanuki",
+			"icon_id": "gift_free",
+			"reward_icon_id": "reward_gold",
+			"requires_ad": false,
+			"placement_id": "",
+			"reward_type": "coins_duration",
+			"duration_seconds": 300,
+			"amount": 0,
+			"ticket_id": "",
+			"cooldown_seconds": 14400,
+			"daily_limit": 6
+		},
+		{
+			"id": "gift_video_gold",
+			"display_name": "Giỏ xu thưởng",
+			"description": "Xem quảng cáo để nhận 30 phút thu nhập xu",
+			"icon_id": "reward_gold",
+			"reward_icon_id": "reward_gold",
+			"requires_ad": true,
+			"placement_id": "shop_gift_gold",
+			"reward_type": "coins_duration",
+			"duration_seconds": 1800,
+			"amount": 0,
+			"ticket_id": "",
+			"cooldown_seconds": 900,
+			"daily_limit": 8
+		},
+		{
+			"id": "gift_video_hearts",
+			"display_name": "Bát tim ấm áp",
+			"description": "Xem quảng cáo để nhận 20 phút thu nhập tim",
+			"icon_id": "reward_hearts",
+			"reward_icon_id": "reward_hearts",
+			"requires_ad": true,
+			"placement_id": "shop_gift_hearts",
+			"reward_type": "hearts_duration",
+			"duration_seconds": 1200,
+			"amount": 0,
+			"ticket_id": "",
+			"cooldown_seconds": 1200,
+			"daily_limit": 6
+		},
+		{
+			"id": "gift_video_gems",
+			"display_name": "Túi đá quý",
+			"description": "Xem quảng cáo để nhận đá quý",
+			"icon_id": "reward_gems",
+			"reward_icon_id": "reward_gems",
+			"requires_ad": true,
+			"placement_id": "shop_gift_gems",
+			"reward_type": "gems_fixed",
+			"duration_seconds": 0,
+			"amount": 5,
+			"ticket_id": "",
+			"cooldown_seconds": 3600,
+			"daily_limit": 3
+		},
+		{
+			"id": "gift_video_ticket_gold_1h",
+			"display_name": "Vé xu · 1 giờ",
+			"description": "Xem quảng cáo để nhận 1 vé cất vào Túi đồ",
+			"icon_id": "ticket_gold_1h",
+			"reward_icon_id": "ticket_gold_1h",
+			"requires_ad": true,
+			"placement_id": "shop_gift_ticket_gold_1h",
+			"reward_type": "ticket",
+			"duration_seconds": 0,
+			"amount": 1,
+			"ticket_id": "ticket_gold_1h",
+			"cooldown_seconds": 0,
+			"daily_limit": 1
+		}
+	]
+}

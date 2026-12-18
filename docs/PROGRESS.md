@@ -726,6 +726,23 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - **x86_64 Emulator APK Export (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS (`EXIT 0`)**.
   - **Live Emulator Run:** **NOT TESTED** (no emulator attached in `adb devices`).
 
+## Phase D5.4.4 — Free Gifts & Rewarded Ads Foundation — Completed (2026-12-18)
+
+- **Reward Configuration (`data/shop_rewards.json`):**
+  - Defined all 5 gift/ad rewards: `gift_daily_free` (`300s` gold, `14400s` cd, `6/day`, no ad), `gift_video_gold` (`1800s` gold, `900s` cd, `8/day`), `gift_video_hearts` (`1200s` hearts, `1200s` cd, `6/day`), `gift_video_gems` (`5` gems, `3600s` cd, `3/day`), `gift_video_ticket_gold_1h` (`1` `ticket_gold_1h`, `0s` cd, `1/day`), with UTC calendar-day daily reset.
+- **Rewarded Ads Architecture (`rewarded_ad_provider.gd`, `mock_rewarded_ad_provider.gd`, `rewarded_ads_manager.gd`):**
+  - Created decoupled `RewardedAdsManager` autoload (`UNAVAILABLE`, `LOADING`, `READY`, `SHOWING`, `FAILED`) enforcing strictly 1 active request at a time.
+  - Isolated `MockRewardedAdProvider` strictly for debug/test builds (`OS.is_debug_build()`); release builds NEVER attach the mock provider (remain `UNAVAILABLE` until production AdMob SDK is integrated).
+- **ShopManager Free Gifts, Cooldowns & Transaction Safety (`scripts/managers/shop_manager.gd`):**
+  - Calculates live BigNumber rewards (`EconomyManager.get_income_per_second_bn() × duration`, `ShopManager.get_heart_income_per_second_bn() × duration`, `EconomyManager.add_currency_bn` for gems, `ShopManager.grant_ticket` for tickets — never inflating heart rolling average).
+  - Locks exact reward snapshot upon ad confirmation; grants reward strictly on valid `reward_earned(request_id)` (never on `ad_closed` alone), supports out-of-order late `reward_earned` after `ad_closed`, blocks duplicate/replay callbacks and double taps, and never deducts daily count or starts cooldown on early close / ad failure.
+  - Persists timestamp-based cooldowns, daily count, UTC reset date, and monotonic `highest_seen_unix` under `state.shop.rewards` (backward compatible with old saves; protects against device clock rollback).
+- **Shop UI Integration (`scripts/systems/shop_view_model.gd`, `yumori_ui/hud.gd`):**
+  - Wired `"Nhận ngay"` green pill for free gifts, `88×88` circular `action_video.png` for ready ads, `"Đã nhận hết hôm nay"` + UTC reset countdown, `"Chưa có quảng cáo"` / `"Đang tải..."` status tags, 1s in-place cooldown timer (`_on_shop_cooldown_tick`) preserving scroll position, red dot ONLY when a non-ad free gift is claimable (on Shop entry button & Gifts tab), unified A2 reward popup + fly-to-HUD icons, and debug `"Quảng cáo thử nghiệm"` overlay.
+- **Verification (`verify_d544_rewards_ads.gd`, isolated save + simulated UTC clock):**
+  - **19 / 19 PASS (`fails=0`, `0` script/runtime errors)** — free gift claim + red dot hide, all 4 ad rewards, early close, double tap, duplicate callback, late/out-of-order callback, restart cooldown persistence, `-50000s` clock rollback protection, `+86400s` UTC daily reset, huge BigNumber (`180sx`), release build disabling mock provider, and 1s in-place countdown preserving Shop `ScrollContainer` (`scroll_vertical=80`).
+  - **Live Emulator / Physical Device Run:** **NOT TESTED** in this pass.
+
 ## Next Steps
 
-Proceed to D5.4.4 / D5.4.5 (Daily gifts, voluntary rewarded ads, offers/buffs) and physical Android device testing when ready.
+Integrate production AdMob Android plugin/provider (replace null release provider in `RewardedAdsManager`), configure real AdMob App ID & rewarded Ad Unit IDs in Gradle/Android export, and test on physical Android device.
