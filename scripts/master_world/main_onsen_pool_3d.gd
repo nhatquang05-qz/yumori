@@ -9,6 +9,9 @@ extends Node3D
 ##  - Continuous animated water shader + soft rising steam particles + water ripple rings around bathers
 ##  - Entry/exit access markers & StaticBody3D perimeter collision
 
+signal bath_entered(guest_id: String, animal: HybridAnimal3D)
+signal bath_left(guest_id: String)
+
 const POOL_TEX_PATH: String = "res://assets/master_world/onsen/pool.png"
 const POOL_FG_PATH: String = "res://assets/master_world/onsen/pool_fg_rim.png"
 const WATER_SHADER_PATH: String = "res://shaders/living_artwork/living_water_25d.gdshader"
@@ -137,6 +140,7 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 		"settled": false,
 	}
 	_occupied_seats[seat_idx] = entry_dict
+	bath_entered.emit(guest_id, animal)
 
 	var animal_id: int = animal.get_instance_id()
 	var on_settled := func() -> void:
@@ -195,6 +199,7 @@ func leave_bath(guest_id: String, animal: HybridAnimal3D) -> Vector3:
 		if raw_collar != null and is_instance_valid(raw_collar):
 			(raw_collar as MeshInstance3D).queue_free()
 		_occupied_seats.erase(seat_idx)
+		bath_left.emit(guest_id)
 
 	var exit_pos: Vector3 = entry_point.global_position if entry_point != null else (global_position + Vector3(0.0, 0.0, 3.6))
 	exit_pos.y = 0.0

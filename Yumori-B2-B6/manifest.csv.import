@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d16nsptmalu2h"
+
+[deps]
+
+files=["res://Yumori-B2-B6/manifest.role.translation", "res://Yumori-B2-B6/manifest.label.translation", "res://Yumori-B2-B6/manifest.action.translation", "res://Yumori-B2-B6/manifest.path.translation", "res://Yumori-B2-B6/manifest.width.translation", "res://Yumori-B2-B6/manifest.height.translation", "res://Yumori-B2-B6/manifest.hframes.translation", "res://Yumori-B2-B6/manifest.fps.translation", "res://Yumori-B2-B6/manifest.pivot.translation", "res://Yumori-B2-B6/manifest.pivot.translation", "res://Yumori-B2-B6/manifest.playback.translation", "res://Yumori-B2-B6/manifest.props.translation", "res://Yumori-B2-B6/manifest.sha256.translation"]
+
+source_file="res://Yumori-B2-B6/manifest.csv"
+dest_files=["res://Yumori-B2-B6/manifest.role.translation", "res://Yumori-B2-B6/manifest.label.translation", "res://Yumori-B2-B6/manifest.action.translation", "res://Yumori-B2-B6/manifest.path.translation", "res://Yumori-B2-B6/manifest.width.translation", "res://Yumori-B2-B6/manifest.height.translation", "res://Yumori-B2-B6/manifest.hframes.translation", "res://Yumori-B2-B6/manifest.fps.translation", "res://Yumori-B2-B6/manifest.pivot.translation", "res://Yumori-B2-B6/manifest.pivot.translation", "res://Yumori-B2-B6/manifest.playback.translation", "res://Yumori-B2-B6/manifest.props.translation", "res://Yumori-B2-B6/manifest.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0

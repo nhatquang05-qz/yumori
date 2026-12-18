@@ -14,6 +14,7 @@ signal behavior_state_changed(guest_id: String, state_name: String)
 signal service_interaction_completed(guest_id: String, point_id: String)
 signal guest_departed(guest_id: String)
 signal world_destination_arrived(guest_id: String, tag: String)
+signal destination_commanded(guest_id: String, destination_tag: String)
 signal stuck_recovered(guest_id: String, reason: String, pos: Vector3, target: Vector3)
 
 @export_range(0.1, 0.8, 0.05) var ai_tick_interval: float = 0.25
@@ -146,6 +147,7 @@ func command_go_to_world_position(
 	## Sends this guest reliably to any navigable world destination with a completion tag.
 	if not active or _animal == null:
 		return false
+	destination_commanded.emit(guest_id, tag)
 	_release_current_point()
 	custom_destination_tag = tag
 	_stuck_timer = 0.0
@@ -190,6 +192,7 @@ func command_go_to_point(point_id: String, move_state: AnimalStateMachine3D.Stat
 	custom_destination_tag = ""
 	if not pt.reserve(guest_id):
 		return false
+	destination_commanded.emit(guest_id, "")
 	current_point = pt
 	last_point_id = pt.point_id
 	_stuck_timer = 0.0

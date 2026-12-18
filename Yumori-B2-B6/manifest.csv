@@ -1,0 +1,35 @@
+phase,role,label,action,path,width,height,hframes,fps,pivot_u,pivot_v,playback,props,sha256
+B2,cat_ramen,Mèo · Ramen,idle,assets/concept_a/staff/chr_staff_cat_ramen_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,04e24a31192e6295b01d681d7cb31bd3b3e62ce864a5c6f9e303b4974a1a8bd5
+B2,cat_ramen,Mèo · Ramen,pass,assets/concept_a/staff/chr_staff_cat_ramen_pass.png,1024,256,4,6,0.5,0.94140625,once,Tô mì F0–2,415a77bc2d5bb7dace4b380e54ff21a831634e21ef604ead4a325e29f8748781
+B2,cat_ramen,Mèo · Ramen,clear,assets/concept_a/staff/chr_staff_cat_ramen_clear.png,1024,256,4,6,0.5,0.94140625,once,Tô rỗng F1–3,64d71b3e392014e2629bebe8caffbab62776e656835bb6718b5e4c0c5436e035
+B2,cat_ramen,Mèo · Ramen,wipe,assets/concept_a/staff/chr_staff_cat_ramen_wipe.png,1024,256,4,6,0.5,0.94140625,while_active,Khăn xanh,6976c37a6610f976e0d99ad51274c4a2895abc562fca8e4532e9c13f2db07f65
+B3,bear_tea,Gấu · Trà,idle,assets/concept_a/staff/chr_staff_bear_tea_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,2670cca790a6e9cd0e2f14ebafc8b54e43457923c058c946c88c71e471f7d70f
+B3,bear_tea,Gấu · Trà,brew,assets/concept_a/staff/chr_staff_bear_tea_brew.png,1024,256,4,6,0.5,0.94140625,while_active,Bát và chổi trà,487e38e1fc1376b0cf4309d4d21d7fcd0847e8a3906b927819ac09cf8bd8184b
+B3,bear_tea,Gấu · Trà,pour,assets/concept_a/staff/chr_staff_bear_tea_pour.png,1024,256,4,6,0.5,0.94140625,once,Tay trống • cần ấm rời,29dd55123e391203365536b368d465b02ca59520f94123fbf18e216969c37c86
+B3,bear_tea,Gấu · Trà,clear,assets/concept_a/staff/chr_staff_bear_tea_clear.png,1024,256,4,6,0.5,0.94140625,once,Chén từ F0,b4c37dd18e1ee0fbd39c86be2311535ec2c6e4580f9d1fe4e4a29ee70f105497
+B3,bear_tea,Gấu · Trà,give,assets/concept_a/staff/chr_staff_bear_tea_give.png,1024,256,4,6,0.5,0.94140625,once,Chén trà F0–2,4028ab64a1d41f42871d65aaafcaf25941fe167ac5addc2eeee541f2fe992bc2
+B3,bear_tea,Gấu · Trà,bow,assets/concept_a/staff/chr_staff_bear_tea_bow.png,1024,256,4,6,0.5,0.94140625,pingpong_once,—,775c20d1c9d5c5803519f643d071713203f39a6bb16fad45d59e5481a170eca8
+B4,rabbit_spa,Thỏ · Massage,idle,assets/concept_a/staff/chr_staff_rabbit_spa_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,35de5d55f1a6ef4c0c0ddc3d727dede8dc776289ce93545d20d9993825c3b20a
+B4,rabbit_spa,Thỏ · Massage,towel,assets/concept_a/staff/chr_staff_rabbit_spa_towel.png,1024,256,4,6,0.5,0.94140625,once,Khăn trắng,052ed98dd4080102271c9ad11df330b1cd7c30d975a501dba975121bbc233690
+B4,rabbit_spa,Thỏ · Massage,massage,assets/concept_a/staff/chr_staff_rabbit_spa_massage.png,1024,256,4,6,0.5,0.94140625,while_active,—,83531992feb69954e2294738f86885d1c3f07575bd429f572c3ceb92c32ddeb9
+B4,rabbit_spa,Thỏ · Massage,clean,assets/concept_a/staff/chr_staff_rabbit_spa_clean.png,1024,256,4,6,0.5,0.94140625,while_active,Khăn tím,1b8bfed63d894d60b621b25ac6a235f31a5cc70f1370ffd8b624b48a0889aecf
+B4,bear_spa,Gấu · Massage,idle,assets/concept_a/staff/chr_staff_bear_spa_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,45753b4f8975981124645cbb4e4ae7ebf9bee07ec78d920960c4a5a77d0a71bc
+B4,bear_spa,Gấu · Massage,towel,assets/concept_a/staff/chr_staff_bear_spa_towel.png,1024,256,4,6,0.5,0.94140625,once,Khăn trắng,7ae89753d3a11381dd715fbcaea9a9a7a89222d8ec961c8c7d8335879e4eecb4
+B4,bear_spa,Gấu · Massage,massage,assets/concept_a/staff/chr_staff_bear_spa_massage.png,1024,256,4,6,0.5,0.94140625,while_active,—,401f4b680715d479900f826e50fd257aa5ae099c99030f2b97c57cf930f2c02c
+B4,bear_spa,Gấu · Massage,clean,assets/concept_a/staff/chr_staff_bear_spa_clean.png,1024,256,4,6,0.5,0.94140625,while_active,Khăn xanh,192fcffd869b375479e02a098197c771231585c4e208a62393fd00e3a8d15516
+B4,rabbit_inn,Thỏ · Ryokan,idle,assets/concept_a/staff/chr_staff_rabbit_inn_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,1014e7f66223eca8758a37b2fb6fd3cf304a0c40eea4967d5f0488c659e14912
+B4,rabbit_inn,Thỏ · Ryokan,linen,assets/concept_a/staff/chr_staff_rabbit_inn_linen.png,1024,256,4,6,0.5,0.94140625,while_active,Chăn gấp,deed527be8b2936289f4846bc14ec5050404c2b44083e333f411ee77039a00ac
+B4,rabbit_inn,Thỏ · Ryokan,bed,assets/concept_a/staff/chr_staff_rabbit_inn_bed.png,1024,256,4,6,0.5,0.94140625,once,Chăn trải,d45e0d8e006d6f6113b7bcc25ce6b1b5cf5e9909ecc544e091fe69faad9724e9
+B4,rabbit_inn,Thỏ · Ryokan,pillow,assets/concept_a/staff/chr_staff_rabbit_inn_pillow.png,1024,256,4,6,0.5,0.94140625,once,Gối,408bddfbefc59864214cb52058448e2861603ce07a3b950240739317ff53a68c
+B5,tanuki_shop,Tanuki · Quà,idle,assets/concept_a/staff/chr_staff_tanuki_shop_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,2da314b7fdc9631654fe4dd63bfe1083a19dcd5074b894ccc019969ad6aef200
+B5,tanuki_shop,Tanuki · Quà,wrap,assets/concept_a/staff/chr_staff_tanuki_shop_wrap.png,1024,256,4,6,0.5,0.94140625,once,Hộp và khăn gói,8514edba5463e0d9c86b4bf31577b3e7bc728dc07df96e5146ed1dbf9af2f46c
+B5,tanuki_shop,Tanuki · Quà,give,assets/concept_a/staff/chr_staff_tanuki_shop_give.png,1024,256,4,6,0.5,0.94140625,once,Quà F0–2,60038f458857772e84db23c3bc29d3ddc54764c3747286af46766d311981b7a1
+B5,tanuki_shop,Tanuki · Quà,bow,assets/concept_a/staff/chr_staff_tanuki_shop_bow.png,1024,256,4,6,0.5,0.94140625,pingpong_once,—,e2755e32add7c38f0ab17d9a802a4e6dbb23666599e82e1e07c26bc2adef484b
+B5,otter_shrine,Rái cá · Đền,idle,assets/concept_a/staff/chr_staff_otter_shrine_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,e5c9949a8cbaf308323ee6eb168cb6aebb702226bc133657ce0347499482d65f
+B5,otter_shrine,Rái cá · Đền,wrap,assets/concept_a/staff/chr_staff_otter_shrine_wrap.png,1024,256,4,6,0.5,0.94140625,once,Bùa và dây,600773ace6937caf78d5b825e47af400b3bedb1d87b321b106186541749f70b9
+B5,otter_shrine,Rái cá · Đền,give,assets/concept_a/staff/chr_staff_otter_shrine_give.png,1024,256,4,6,0.5,0.94140625,once,Bùa F0–2,3e22318310b4c210a0b17063b6c13034da9e576405e538661a8f9ed7927f7a88
+B5,otter_shrine,Rái cá · Đền,bow,assets/concept_a/staff/chr_staff_otter_shrine_bow.png,1024,256,4,6,0.5,0.94140625,once,—,4907231384d2b598be01cbc8e7278e2361b5a88f3093a22186618642e22f1409
+B6,otter_mill,Rái cá · Cối nước,idle,assets/concept_a/staff/chr_staff_otter_mill_idle.png,1024,256,4,5,0.5,0.94140625,blink_once,—,44703fef3d513c8ad6a03b5c367a9893a11f286e1008e55435160354c8008938
+B6,otter_mill,Rái cá · Cối nước,inspect,assets/concept_a/staff/chr_staff_otter_mill_inspect.png,1024,256,4,6,0.5,0.94140625,once,Kính lúp,f0bb344d655cfebb121ecd3262a90d48ace532e06cb9ac4573abdc467b8a10ff
+B6,otter_mill,Rái cá · Cối nước,repair,assets/concept_a/staff/chr_staff_otter_mill_repair.png,1024,256,4,6,0.5,0.94140625,while_active,Búa gỗ,fa44c06463463ecdb7a201bd867b30f5059e78593ab72b5fda9b24bb0971ab84
+B6,otter_mill,Rái cá · Cối nước,oil,assets/concept_a/staff/chr_staff_otter_mill_oil.png,1024,256,4,6,0.5,0.94140625,once,Bình dầu,98c5e85bfe4920f95e977088c9c84a15af8b895e62a212d37c4834a88906bda3

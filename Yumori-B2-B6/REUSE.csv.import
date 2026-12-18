@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://rurlgg3lis0w"
+
+[deps]
+
+files=["res://Yumori-B2-B6/REUSE.usage.translation", "res://Yumori-B2-B6/REUSE.sha256.translation"]
+
+source_file="res://Yumori-B2-B6/REUSE.csv"
+dest_files=["res://Yumori-B2-B6/REUSE.usage.translation", "res://Yumori-B2-B6/REUSE.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0

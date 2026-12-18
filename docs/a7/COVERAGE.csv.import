@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bvb4s7etvccuu"
+
+[deps]
+
+files=["res://docs/a7/COVERAGE.species.translation", "res://docs/a7/COVERAGE.display.translation", "res://docs/a7/COVERAGE.rarity.translation", "res://docs/a7/COVERAGE.source.translation", "res://docs/a7/COVERAGE.idle.translation", "res://docs/a7/COVERAGE.walk.translation", "res://docs/a7/COVERAGE.sit.translation", "res://docs/a7/COVERAGE.bath.translation", "res://docs/a7/COVERAGE.eat.translation", "res://docs/a7/COVERAGE.drink.translation", "res://docs/a7/COVERAGE.sleep.translation", "res://docs/a7/COVERAGE.massage.translation", "res://docs/a7/COVERAGE.receive.translation", "res://docs/a7/COVERAGE.happy.translation", "res://docs/a7/COVERAGE.valid.translation", "res://docs/a7/COVERAGE.total.translation", "res://docs/a7/COVERAGE.notes.translation"]
+
+source_file="res://docs/a7/COVERAGE.csv"
+dest_files=["res://docs/a7/COVERAGE.species.translation", "res://docs/a7/COVERAGE.display.translation", "res://docs/a7/COVERAGE.rarity.translation", "res://docs/a7/COVERAGE.source.translation", "res://docs/a7/COVERAGE.idle.translation", "res://docs/a7/COVERAGE.walk.translation", "res://docs/a7/COVERAGE.sit.translation", "res://docs/a7/COVERAGE.bath.translation", "res://docs/a7/COVERAGE.eat.translation", "res://docs/a7/COVERAGE.drink.translation", "res://docs/a7/COVERAGE.sleep.translation", "res://docs/a7/COVERAGE.massage.translation", "res://docs/a7/COVERAGE.receive.translation", "res://docs/a7/COVERAGE.happy.translation", "res://docs/a7/COVERAGE.valid.translation", "res://docs/a7/COVERAGE.total.translation", "res://docs/a7/COVERAGE.notes.translation"]
+
+[params]
+
+compress=true
+delimiter=0

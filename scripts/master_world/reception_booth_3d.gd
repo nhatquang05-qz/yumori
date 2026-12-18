@@ -31,21 +31,64 @@ var _night_light: OmniLight3D = null
 var _counter_ticket: Sprite3D = null
 
 
+## A2 uses the otter from the existing greeting sheet. Keep the legacy clerk separate.
+const CLERK_IDLE := preload("res://assets/concept_a/staff/chr_staff_otter_idle.png")
+const CLERK_OFFER := preload("res://assets/concept_a/staff/chr_staff_otter_handover.png")
+const CLERK_BOW := preload("res://assets/concept_a/animals/chr_reception_bow.png")
+var _idle_time := 0.0
+var _idle_period := 5.8
+var _ticket_target := Vector3.ZERO
+var _transfer_seconds := 0.35
+
+
 func _ready() -> void:
 	add_to_group("master_reception_booths")
 	_build_layered_booth()
 	_build_points_and_collision()
+	_idle_period = 5.4 + fposmod(absf(global_position.x) * 0.19, 1.3)
+	_idle_time = fposmod(absf(global_position.x) * 0.77, _idle_period)
 
 
-var _idle_time := 0.0
+func _pose(sheet: Texture2D, cell: int) -> void:
+	var clerk := $LayeredVisuals/Clerk as Sprite3D
+	clerk.texture = sheet
+	clerk.frame = cell
+
+
+func align_handover(animal: HybridAnimal3D, at: Vector3) -> void:
+	var sprite := animal.sprite_3d
+	sprite.flip_h = true
+	var fps := sprite.sprite_frames.get_animation_speed(&"receive")
+	_transfer_seconds = maxf(0.05, animal.get_receive_ticket_frame() / fps)
+	_ticket_target = $LayeredVisuals.to_local(at) + Vector3(-68, 105, 0) * sprite.pixel_size
+
+
+func _animate_clerk() -> void:
+	if _serve_timer < 0.85:
+		_pose(CLERK_BOW, mini(3, int(_serve_timer * 4.7)))
+	elif _serve_timer < 2.18:
+		var cell := clampi(int((_serve_timer - 0.85) * 4.6), 0, 2)
+		var released := _serve_timer >= 1.6 and not is_counter_ticket_visible()
+		_pose(CLERK_OFFER, 3 if released else cell)
+		# Project grip along the -35 deg isometric view ray so z=0.66 stays in front of the desk (z=0.60)
+		# throughout both offer and transfer for every species (including ticket_handover_frame=2).
+		var grip := Vector3(0.42, 1.48, 0.66) if cell < 2 else Vector3(0.54, 1.48, 0.66)
+		var progress := smoothstep(1.43, 1.60 + _transfer_seconds, _serve_timer)
+		_counter_ticket.position = grip.lerp(_ticket_target, progress)
+		_counter_ticket.position.z += sin(progress * PI) * 0.14
+	else:
+		_pose(CLERK_IDLE, 0)
+
 
 func _process(delta: float) -> void:
 	if not busy:
 		if concept_art:
-			_idle_time = fmod(_idle_time+delta,6.4)
-			_set_clerk_frame(1 if _idle_time>6.04 else 0)
+			_idle_time = fmod(_idle_time + delta, _idle_period)
+			_pose(CLERK_IDLE, mini(3, int(_idle_time * 12)) if _idle_time < 0.33 else 0)
 		return
 	_serve_timer += delta
+	if concept_art:
+		_animate_clerk()
 	if _serve_stage == 1 and _serve_timer >= 0.85:
 		_serve_stage = 2
 		_set_clerk_frame(2) # Prepare ticket
@@ -72,6 +115,7 @@ func start_serving(visit_id: String) -> bool:
 	current_visit_id = visit_id
 	_serve_timer = 0.0
 	_serve_stage = 1
+	_ticket_target = Vector3(0.52, 1.00, 0.68)
 	_set_clerk_frame(1) # Greet guest
 	return true
 
@@ -84,6 +128,7 @@ func cancel_serving(visit_id: String) -> void:
 		_set_clerk_frame(0)
 		if _counter_ticket != null:
 			_counter_ticket.visible = false
+		ready_for_next_guest.emit()
 
 
 func hide_counter_ticket() -> void:
@@ -109,7 +154,10 @@ func get_night_light() -> OmniLight3D:
 
 func _set_clerk_frame(frame_idx: int) -> void:
 	if concept_art:
-		$LayeredVisuals/Clerk.frame = frame_idx
+		if frame_idx == 0:
+			_pose(CLERK_IDLE, 0)
+		else:
+			_animate_clerk()
 	if _staff_mat != null:
 		_staff_mat.set_shader_parameter("current_frame", clampi(frame_idx, 0, 3))
 
@@ -122,9 +170,9 @@ func _build_layered_booth() -> void:
 
 	if concept_art:
 		ConceptArt.card(root, "building/reception_roof", booth_width, Vector3(0, 0, -0.2))
-		var clerk := ConceptArt.card(root, "animals/chr_reception_bow", 6.3, Vector3(0, 0.47, 0))
+		var clerk := ConceptArt.card(root, "staff/chr_staff_otter_idle", 6.3, Vector3(0, 0.47, 0))
 		clerk.hframes = 4
-		clerk.offset = Vector2(0, 112)
+		clerk.offset = Vector2(0, 113)
 		clerk.name = "Clerk"
 		var desk := ConceptArt.card(root, "building/reception_desk", booth_width * 0.64, Vector3(0, 0, 0.6))
 		desk.scale.y = 0.72

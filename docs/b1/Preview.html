@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yumori • B1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6efdf;color:#423527;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:30px 20px}header,nav,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between}small{font-weight:700;letter-spacing:.14em;color:#336457}h1{font:normal clamp(28px,5vw,44px) Georgia,serif;margin:8px 0 16px}
+button,select{font:inherit;cursor:pointer;border:1px solid #c9baa4;border-radius:10px;color:inherit;background:#fffcf6;padding:8px 14px}button[aria-pressed=true],#play{background:#245648;border-color:#245648;color:white}
+#stage{display:grid;place-items:center;border:1px solid #cdbfa9;border-radius:18px;margin:18px 0;min-height:300px;padding:16px;gap:6px}
+.light{background:#fffdf7}.dark{background:#19272b}.grid{background:repeating-conic-gradient(#d5cfc3 0% 25%,#f7f4ee 0% 50%) 0 0/24px 24px}
+.sprite{background-size:400% 100%;background-repeat:no-repeat;width:min(100%,340px);aspect-ratio:1}
+#frames{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}#frames button{padding:0;overflow:hidden}#frames button[aria-pressed=true]{outline:3px solid #bd7b41;outline-offset:1px}
+code{font-size:13px;overflow-wrap:anywhere}footer{margin-top:22px;border-top:1px solid #c9baa4;padding-top:15px}
+</style>
+<main>
+<header><div><small>YUMORI　 /　 B1</small><h1>Lễ tân và khu tắm</h1></div>
+<select id="bg" aria-label="Nền"><option value="light">Nền sáng</option><option value="dark">Nền tối</option><option value="grid">Ô trong suốt</option></select></header>
+<nav id="tabs" aria-label="Động tác"></nav>
+<div id="stage"><div class="sprite" id="focusFrame"></div></div>
+<div class="tools"><button id="play">Tạm dừng</button><button id="prev" aria-label="Khung trước">←</button><button id="next" aria-label="Khung sau">→</button><span id="counter"></span>
+<select id="speed" aria-label="Tốc độ"><option value="0.5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div id="frames"></div>
+<footer><code id="filename"></code><p>4 ô 256 × 256 px · Mũi tên để chọn khung · Phím cách để phát hoặc dừng.</p>
+<p>Trình xem lặp từng dải để soi nét. Trong game, lễ tân dùng lại động tác cúi chào của A7. Vé rời xuất hiện theo sự kiện. Nhân viên khu tắm chỉ lau khi khách cuối rời bồn.</p></footer>
+</main>
+<script>
+const data=[{"path": "assets/concept_a/staff/chr_staff_otter_idle.png", "label": "Rái cá · Chớp mắt", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 128, "pivot_y": 241, "fps": 12, "sha256": "ea77a007bdfc8469bb19fcb3ea1f62dea8c8953ef1d6cf3bb70d0f1e91e20b62"}, {"path": "assets/concept_a/staff/chr_staff_otter_handover.png", "label": "Rái cá · Trao vé", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 128, "pivot_y": 241, "fps": 4.6, "sha256": "a8f1c0695bc5bb947232becd3783346136d687461f9c4c08362f3abc1fec5930"}, {"path": "assets/concept_a/staff/chr_staff_rabbit_idle.png", "label": "Thỏ · Chớp mắt", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 122, "pivot_y": 241, "fps": 10, "sha256": "f1420e75012f7e4b0d29dbe8d1402935236e1e5e76629a5b9e563c4304cdef99"}, {"path": "assets/concept_a/staff/chr_staff_rabbit_prepare.png", "label": "Thỏ · Gấp khăn", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 122, "pivot_y": 241, "fps": 5.5, "sha256": "d6df9276976913dc7845b9e346a53d62ad22e8d235d9637713036acd61eca2fd"}, {"path": "assets/concept_a/staff/chr_staff_rabbit_care.png", "label": "Thỏ · Mời khăn", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 122, "pivot_y": 241, "fps": 5, "sha256": "ef1c254bc8507a1bdddb3ebd9b594b33293e1803571868f788838bc65441b7ea"}, {"path": "assets/concept_a/staff/chr_staff_rabbit_clean.png", "label": "Thỏ · Lau bồn", "width": 1024, "height": 256, "hframes": 4, "pivot_x": 122, "pivot_y": 241, "fps": 5, "sha256": "6d3bf0600f72a27a0a1358bafc8b3ac533680430d3bd41ede27100f3423f3bcc"}];
+const el=id=>document.getElementById(id);
+let track=0,frame=0,playing=true,timer;
+function view(box,idx){
+ box.style.backgroundImage='url("../../'+data[track].path+'")';
+ box.style.backgroundPosition=(idx*100/3)+'% 0';
+}
+function render(){
+ clearTimeout(timer);
+ view(el('focusFrame'),frame);
+ el('counter').textContent='Khung '+frame+' / 3';
+ el('play').textContent=playing?'Tạm dừng':'Phát';
+ el('filename').textContent=data[track].path;
+ [...el('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===track));
+ [...el('frames').children].forEach((b,i)=>{view(b.firstChild,i);b.setAttribute('aria-pressed',i===frame)});
+ if(playing)timer=setTimeout(()=>{frame=(frame+1)%4;render()},1000/data[track].fps/Number(el('speed').value));
+}
+function pick(i){playing=false;frame=(i+4)%4;render()}
+data.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s.label;b.onclick=()=>{track=i;frame=0;render()};el('tabs').append(b)});
+for(let i=0;i<4;i++){let b=document.createElement('button');b.innerHTML='<div class="sprite"></div>'+i;b.onclick=()=>pick(i);el('frames').append(b)}
+el('bg').onchange=()=>{el('stage').className=el('bg').value;document.querySelectorAll('#frames .sprite').forEach(s=>s.className='sprite '+el('bg').value)};
+el('speed').onchange=render;
+el('play').onclick=()=>{playing=!playing;render()};
+el('prev').onclick=()=>pick(frame-1);el('next').onclick=()=>pick(frame+1);
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')pick(frame-1);if(e.key==='ArrowRight')pick(frame+1);if(e.code==='Space'){e.preventDefault();el('play').click()}};
+el('bg').onchange();render();
+</script></html>
