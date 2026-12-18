@@ -46,7 +46,7 @@ const ROLE_SPECS: Dictionary = {
 		"species_id": "bear",
 		"render_scale": 1.12,
 		"actions": {
-			"idle":  {"path": "res://assets/concept_a/staff/chr_staff_bear_tea_idle.png",  "fps": 5.0, "playback": "blink_once",    "reuse": false},
+			"idle":  {"path": "res://assets/concept_a/staff/chr_staff_bear_tea_idle.png",  "fps": 5.0, "playback": "blink_once",    "reuse": false, "visual_scale": 1.185},
 			"walk":  {"path": "res://assets/concept_a/animals/chr_bear_walk.png",          "fps": 6.5, "playback": "while_active",  "reuse": true},
 			"serve": {"path": "res://assets/concept_a/animals/chr_bear_serve.png",         "fps": 6.0, "playback": "while_active",  "reuse": true},
 			"brew":  {"path": "res://assets/concept_a/staff/chr_staff_bear_tea_brew.png",  "fps": 6.0, "playback": "while_active",  "reuse": false},
@@ -183,6 +183,12 @@ static func get_action_fps(role_id: String, action: String) -> float:
 
 static func get_role_render_scale(role_id: String) -> float:
 	return float(get_role_spec(role_id).get("render_scale", 1.0))
+
+
+static func get_action_visual_scale(role_id: String, action: String) -> float:
+	## Optional per-action body-size compensation (e.g. bear_tea idle 187px -> 222px to match walk/serve)
+	## preserving exact foot pivot without scaling the whole actor!
+	return float(get_action_spec(role_id, action).get("visual_scale", 1.0))
 
 
 static func get_foot_margins(role_id: String) -> Dictionary:

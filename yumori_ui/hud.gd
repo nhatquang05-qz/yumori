@@ -1874,9 +1874,10 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		row.add_child(info)
 		info.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), int(s.get("level", 1))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 		info.add_child(_make_flow_label("Phụ trách: %s" % str(s.get("assigned_building", "")).capitalize(), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
-		var spd_pct: int = int(round(float(s.get("speed_bonus", 0.0)) * 100.0))
 		var rev_pct: int = int(round(float(s.get("revenue_bonus", 0.0)) * 100.0))
-		info.add_child(_make_flow_label("Tốc độ +%d%% • Xu +%d%% • Phục vụ %d/100" % [spd_pct, rev_pct, roundi(float(s.get("service_score",0))*100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
+		var stat_lbl: Label = _make_flow_label("Xu +%d%% • Phục vụ %d/100" % [rev_pct, roundi(float(s.get("service_score", 0)) * 100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+		stat_lbl.name = "StaffStats_" + sid
+		info.add_child(stat_lbl)
 
 		var upg_cost: int = int(s.get("upgrade_cost", 0))
 		var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))

@@ -99,16 +99,9 @@ func get_revenue_bonus(staff_id: String) -> float:
 	return minf(max_b, float(maxi(0, int(d.get("level", 1)) - 1)) * per_lvl)
 
 
-func get_speed_bonus(staff_id: String) -> float:
-	if not _staff.has(staff_id):
-		return 0.0
-	var d: Dictionary = _staff[staff_id] as Dictionary
-	if not bool(d.get("unlocked", false)):
-		return 0.0
-	var cfg: Dictionary = balance.config.get("staff", {}) as Dictionary
-	var per_lvl: float = float(cfg.get("speed_bonus_per_level", 0.015))
-	var max_b: float = float(cfg.get("max_speed_bonus", 0.30))
-	return minf(max_b, float(maxi(0, int(d.get("level", 1)) - 1)) * per_lvl)
+func get_speed_bonus(_staff_id: String) -> float:
+	## Staff upgrades no longer alter walking/animation/service speed (cozy pace preserved across all levels).
+	return 0.0
 
 
 func record_service_completed(service_point_id: String) -> void:

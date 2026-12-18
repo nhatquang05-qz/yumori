@@ -38,6 +38,13 @@ var _last_work_frame: int = -1
 var _blink_period: float = 4.6
 var _blink_timer: float = 0.0
 var _blinking: bool = false
+var _base_pixel_size: float = 0.0
+
+
+func _apply_action_visual_scale(anim_name: String) -> void:
+	if concept_art and not staff_role_id.is_empty() and _base_pixel_size > 0.0 and animal != null and animal.sprite_3d != null:
+		var vs: float = StaffAnimationRegistry.get_action_visual_scale(staff_role_id, anim_name)
+		animal.sprite_3d.pixel_size = _base_pixel_size * vs
 
 
 func setup_staff_role(p_role_id: String, p_species_id: String, asset_registry: AssetRegistry, animal_database: AnimalDatabase) -> bool:
@@ -50,7 +57,8 @@ func setup_staff_role(p_role_id: String, p_species_id: String, asset_registry: A
 			animal.sprite_3d.sprite_frames = frames
 			animal._foot_margins = StaffAnimationRegistry.get_foot_margins(p_role_id)
 			var sc: float = StaffAnimationRegistry.get_role_render_scale(p_role_id)
-			animal.sprite_3d.pixel_size = StaffAnimationRegistry.BASE_PIXEL_SIZE * sc
+			_base_pixel_size = StaffAnimationRegistry.BASE_PIXEL_SIZE * sc
+			animal.sprite_3d.pixel_size = _base_pixel_size
 			_blink_period = 4.3 + fmod(absf(global_position.x) * 0.27 + float(get_instance_id() % 7) * 0.31, 1.8)
 			_blink_timer = fmod(absf(global_position.z) * 0.53 + float(get_instance_id() % 11) * 0.41, _blink_period)
 			_enter_idle_pose()
@@ -111,6 +119,7 @@ func walk_along_path(world_waypoints: Array[Vector3], tag: StringName) -> void:
 	_walk_pose_ready = false
 	_configure_segment_stride(curr, _waypoints[0])
 	var walk_anim: String = "serve" if concept_art and carrying_dish else "walk"
+	_apply_action_visual_scale(walk_anim)
 	if curr.distance_to(_waypoints[0]) > 0.0005:
 		face_toward(_waypoints[0])
 		if animal != null:
@@ -257,6 +266,7 @@ func _advance(delta: float) -> void:
 			# First tick enters genuine walk/serve pose BEFORE any horizontal displacement!
 			_walk_pose_ready = true
 			face_toward(target)
+			_apply_action_visual_scale(walk_anim)
 			if animal != null:
 				animal.begin_walk_step(walk_anim, _segment_stride_m)
 			return
@@ -330,6 +340,7 @@ func _enter_idle_pose() -> void:
 		return
 	if concept_art and not staff_role_id.is_empty():
 		animal.plant_feet_idle("idle")
+		_apply_action_visual_scale("idle")
 		if animal.sprite_3d != null:
 			animal.sprite_3d.stop()
 			animal.sprite_3d.frame = 0
@@ -343,8 +354,11 @@ func _play_anim(anim_name: String, force_restart: bool = false) -> void:
 		return
 	if concept_art and anim_name == "happy" and (staff_role_id.is_empty() or not StaffAnimationRegistry.has_action(staff_role_id, "happy")):
 		anim_name = "idle"
-	if not animal.set_state(anim_name, force_restart):
+	if animal.set_state(anim_name, force_restart):
+		_apply_action_visual_scale(anim_name)
+	else:
 		animal.set_state("idle", force_restart)
+		_apply_action_visual_scale("idle")
 
 
 ## Evaluate the staff footprint against the furniture bodies, including initial overlaps.

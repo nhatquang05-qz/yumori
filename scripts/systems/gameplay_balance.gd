@@ -137,13 +137,13 @@ func compute_service_revenue(base_revenue: int, level: int, staff_revenue_bonus:
 	return maxi(1, compute_service_revenue_bn(float(base_revenue), level, "service", staff_revenue_bonus).to_int_clamped())
 
 
-func compute_service_duration(base_duration: float, level: int, staff_speed_bonus: float = 0.0) -> float:
+func compute_service_duration(base_duration: float, level: int, _staff_speed_bonus: float = 0.0) -> float:
 	var f: Dictionary = get_formulas()
 	var red_per_lvl: float = clampf(float(f.get("duration_reduction_per_level", 0.012)), 0.0, 0.05)
 	var min_dur: float = maxf(0.8, float(f.get("min_service_duration_sec", 1.8)))
 	var lvl_factor: float = maxf(0.50, 1.0 - red_per_lvl * float(mini(maxi(0, level - 1), 40)))
-	var staff_factor: float = maxf(0.65, 1.0 - clampf(staff_speed_bonus, 0.0, 0.35))
-	return maxf(min_dur, base_duration * lvl_factor * staff_factor)
+	# Staff upgrades do NOT alter service duration; keep building-level progression only.
+	return maxf(min_dur, base_duration * lvl_factor)
 
 
 func compute_resort_exp_required(level: int) -> int:

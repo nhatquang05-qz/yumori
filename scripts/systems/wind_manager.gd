@@ -9,14 +9,14 @@ signal wind_changed(speed_scale: float, strength: float, direction_3d: Vector3)
 const FOLIAGE_SHADER_PATH: String = "res://shaders/foliage_sway.gdshader"
 
 @export var wind_enabled: bool = true
-@export_range(0.0, 2.0, 0.05) var base_strength: float = 1.0
-@export_range(0.0, 1.5, 0.05) var gust_strength: float = 0.35
-@export_range(0.05, 2.0, 0.05) var gust_frequency: float = 0.25
-@export_range(0.0, 3.0, 0.05) var wind_speed_scale: float = 1.0
+@export_range(0.0, 2.0, 0.05) var base_strength: float = 0.55
+@export_range(0.0, 1.5, 0.05) var gust_strength: float = 0.08
+@export_range(0.05, 2.0, 0.05) var gust_frequency: float = 0.11
+@export_range(0.0, 3.0, 0.05) var wind_speed_scale: float = 0.45
 @export var wind_direction_3d: Vector3 = Vector3(1.0, 0.0, 0.35)
 
-var current_wind_intensity: float = 1.0
-var current_wind_speed: float = 1.0
+var current_wind_intensity: float = 0.55
+var current_wind_speed: float = 0.45
 var sim_time: float = 0.0
 
 var _foliage_shader: Shader = null

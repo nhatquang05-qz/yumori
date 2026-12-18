@@ -540,12 +540,8 @@ func _get_staff_revenue_bonus(staff_id: String) -> float:
 	return 0.0
 
 
-func _get_staff_speed_bonus(staff_id: String) -> float:
-	if staff_id.is_empty():
-		return 0.0
-	var sm: Node = _get_autoload("StaffManager")
-	if sm != null and sm.has_method("get_speed_bonus"):
-		return float(sm.call("get_speed_bonus", staff_id))
+func _get_staff_speed_bonus(_staff_id: String) -> float:
+	## Staff level upgrades do not shorten service duration; building-level stats remain independent.
 	return 0.0
 
 

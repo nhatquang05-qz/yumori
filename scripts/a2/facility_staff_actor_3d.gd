@@ -46,6 +46,12 @@ var _walk_returning_home: bool = false
 var _walk_frame_advances: int = 0
 var _watermill_mode: bool = false
 var _watermill_rest_timer: float = 0.0
+var _base_pixel_size: float = 0.0
+
+
+func _apply_action_visual_scale(act: String) -> void:
+	if sprite_3d != null and _base_pixel_size > 0.0 and not role_id.is_empty():
+		sprite_3d.pixel_size = _base_pixel_size * StaffAnimationRegistry.get_action_visual_scale(role_id, act)
 
 
 func setup(p_role_id: String, home_local_pos: Vector3, actor_index: int = 0, default_flip_h: bool = false) -> bool:
@@ -66,8 +72,9 @@ func setup(p_role_id: String, home_local_pos: Vector3, actor_index: int = 0, def
 		add_child(sprite_3d)
 
 	var sc: float = StaffAnimationRegistry.get_role_render_scale(p_role_id)
+	_base_pixel_size = StaffAnimationRegistry.BASE_PIXEL_SIZE * sc
 	sprite_3d.sprite_frames = frames
-	sprite_3d.pixel_size = StaffAnimationRegistry.BASE_PIXEL_SIZE * sc
+	sprite_3d.pixel_size = _base_pixel_size
 	sprite_3d.centered = false
 	sprite_3d.offset = Vector2(-StaffAnimationRegistry.FRAME_WIDTH * 0.5, -StaffAnimationRegistry.FOOT_MARGIN_PX)
 	sprite_3d.flip_h = default_flip_h
@@ -136,6 +143,7 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 	if absf(dx) > 0.02:
 		set_facing_left(dx < 0.0)
 	if not already_walking_same and sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(use_anim)):
+		_apply_action_visual_scale(use_anim)
 		sprite_3d.animation = StringName(use_anim)
 		sprite_3d.stop()
 		sprite_3d.speed_scale = 0.0
@@ -207,6 +215,7 @@ func _exit_tree() -> void:
 func _enter_idle() -> void:
 	current_action = "idle"
 	_blinking = false
+	_apply_action_visual_scale("idle")
 	if sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(&"idle"):
 		sprite_3d.animation = &"idle"
 		sprite_3d.stop()
@@ -265,6 +274,7 @@ func _begin_work_step(st: Dictionary, token: int) -> void:
 	_last_reported_frame = -1
 
 	if sprite_3d != null and sprite_3d.sprite_frames != null and sprite_3d.sprite_frames.has_animation(StringName(act)):
+		_apply_action_visual_scale(act)
 		sprite_3d.animation = StringName(act)
 		sprite_3d.frame = 0
 		sprite_3d.frame_progress = 0.0
