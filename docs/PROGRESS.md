@@ -661,6 +661,24 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
     - `aapt2` emits Godot 4.4.1's standard prebuilt-template warning `warn: resource com.godot.game:mipmap/themed_icon for config 'anydpi-v26' is a file reference to 'res/mipmap-anydpi-v26/themed_icon.xml' but no such path exists.` because `adaptive_monochrome_432x432` is intentionally unset.
     - On Android's circular adaptive launcher mask, the capybara's eyes, cheeks, and laughing mouth are crisp and clear, while the top of the yuzu leaf and left waving paw are slightly cropped by the circular mask because V2 is a flat full-bleed square image. A separate 2-layer adaptive icon (`adaptive_foreground_432x432` transparent PNG with mascot inside the `264 px` center circle + `adaptive_background_432x432` water layer) is recommended for final Play Store polish.
 
+## Phase D5.4.2 — Tiệm Tạp Hóa Tanuki (Shop UI & Artwork Integration) — Completed (2026-12-18)
+
+- **Artwork Import & Typed Registry (`res://assets/shop/`, `scripts/systems/shop_asset_registry.gd`):**
+  - Copied all `25` alpha PNGs from `Yumori-D5.4.2-Shop/assets/shop/` into `res://assets/shop/` and imported cleanly via Godot 4.4.1 (`25/25` `.import` generated; excluded untracked root `Yumori-D5.4.2-Shop/*` in `export_presets.cfg`; zero preview/prompt/ZIP files in `res://`).
+  - Added typed `ShopAssetRegistry` preloading all `25` textures directly in GDScript (no runtime dependency on external JSON paths inside APK); kept `ticket_heart_6h` strictly as a reserve asset excluded from the sellable ticket catalog.
+- **Decoupled ViewModel & Preview-Debug Guard (`scripts/systems/shop_view_model.gd`):**
+  - Separated UI presentation data from future purchase/claim/ticket/ad backend logic (`D5.4.3–D5.4.5`).
+  - When `ShopManager` backend is absent, Shop entry is visible only in debug/demo builds (`preview_mode = true`), all unhooked actions are `disabled` with `"Sắp có"`, no red dot is shown without real free gifts, and no fake rewards, ads, D3 changes, or save schema changes occur.
+  - Gold ticket estimates use `EconomyManager.get_income_per_second_bn().mul_float(seconds).format()` via `BigNumber`; heart tickets display duration only (never estimating hearts from coin income/balance).
+- **HUD Entry & 4-Tab Modal (`yumori_ui/hud.gd`):**
+  - Added `shop_bag` as the 4th button in `RightActionsGroup` using the existing HUD circular button skin and dynamic vertical spacing so all 4 buttons stay clear of Top HUD, Tutorial Banner, Quick Upgrade Bar, notch, and Bottom Nav.
+  - Added Page `10` (`Tiệm Tạp Hóa Tanuki`) with `merchant_tanuki` on the left of the header, title plank, `×` close button on the right, live top currency bar visible above (no duplicate currency HUD), 4 fixed tabs (`Quà tặng`, `Vé`, `Ưu đãi`, `Túi đồ`) with jade/teal active accent and independent per-tab scroll preservation, horizontal item cards (`100–112` art on left, Vietnamese labels in center, action button on right wrapping on narrow widths), `action_video` exclusively on voluntary ad rows, `cooldown_clock` only when real cooldown `> 0`, and empty inventory state with `shop_stall`, Vietnamese message, and active button to switch to tab `Vé`.
+  - Updated `_sync_android_back_behavior()` (`set_quit_on_go_back(not is_popup_open())`) so Android Back closes any open modal first instead of exiting the app.
+- **Verification:**
+  - **Godot Headless Suite (`verify_d542_shop.gd`):** **PASS (`fails=0`)** — `25/25` textures loaded, `ticket_heart_6h` excluded (`count=7`), `BigNumber` 6h estimate (`2.5e18/s → '54sx xu'`), 4 right-side buttons non-overlapping at `720×1280` and `720×1600 (20:9)`, all 4 tabs, per-tab scroll preservation (`120`), empty inventory `shop_stall` + button, and `NOTIFICATION_WM_GO_BACK_REQUEST` closing modal first.
+  - **x86_64 APK Export & Packaging (`builds/android/Yumori-D5.2-emulator.apk`):** **PASS** (`201.35 MB`, `EXIT 0`, `25/25` `assets/shop/*.import` packaged, `0` leaks from `Yumori-D5.4.2-Shop/`).
+  - **Live Emulator Run:** **NOT TESTED** (no active emulator attached in `adb devices` at verification time).
+
 ## Next Steps
 
-Install and test updated ARM64 build on a physical Android phone (verify real notch/cutout safe area values, 3-button vs gesture nav bars, hardware Back button `set_quit_on_go_back(false)`, real touch/audio, thermals, and battery/performance).
+Install and test updated ARM64/x86_64 builds on emulator or physical Android device, then implement Shop backend logic (`ShopManager`, claims, ticket inventory/use, and voluntary rewarded ads) in D5.4.3–D5.4.5.

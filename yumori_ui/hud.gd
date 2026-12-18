@@ -48,6 +48,7 @@ const TITLES: PackedStringArray = [
 	"Cài đặt",
 	"Hướng dẫn",
 	"Mở rộng",
+	"Tiệm Tạp Hóa Tanuki",
 ]
 
 const BUILDING_ICONS: Dictionary = {
@@ -113,6 +114,8 @@ const REPEATABLE_UPGRADE_ACTIONS: PackedStringArray = [
 
 var page: int = -1
 var build_subtab: int = 0 # 0 = Công trình (4.2), 1 = Trang trí (4.3)
+var shop_tab: int = 0 # 0 = Quà tặng, 1 = Vé, 2 = Ưu đãi, 3 = Túi đồ (D5.4.2)
+var shop_preview_override: bool = false
 var upgrade_mode: String = "x1" # "x1", "x10", "x100", "MAX"
 var selected_building_id: String = "" # Floating direct facility tap card
 var resort_catalog: ResortCatalog = ResortCatalog.new()
@@ -129,6 +132,7 @@ var offline_vm: Dictionary = {}
 var zones_vm: Array[Dictionary] = []
 var settings_vm: Dictionary = {}
 var tutorial_vm: Dictionary = {}
+var shop_vm: Dictionary = {}
 
 var _bound_root: Node = null
 var _signals_bound: bool = false
@@ -211,6 +215,9 @@ var _modal_panel_rect: Rect2 = Rect2(20, 134, 680, 964)
 var _card_backdrop: ColorRect = null
 var _card_dismiss_hit: Button = null
 var _facility_card_root: PanelContainer = null
+var _right_action_slots: Array[Control] = []
+var _shop_scroll_positions: Dictionary = {} # shop_tab -> int
+var _shop_value_labels: Dictionary = {} # item_id -> Label (in-place BigNumber refresh)
 
 
 func _ready() -> void:
@@ -604,6 +611,11 @@ func is_popup_open() -> bool:
 	return page >= 0 or not selected_building_id.is_empty()
 
 
+func _sync_android_back_behavior() -> void:
+	if get_tree() != null:
+		get_tree().set_quit_on_go_back(not is_popup_open())
+
+
 func open_facility_card(building_id: String) -> void:
 	if building_id.is_empty():
 		return
@@ -612,6 +624,7 @@ func open_facility_card(building_id: String) -> void:
 	cancel_hold_upgrade(true)
 	page = -1
 	selected_building_id = building_id
+	_sync_android_back_behavior()
 	_toast_text = ""
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	if changed and am != null and am.has_method("play_ui_sfx"):
@@ -628,6 +641,7 @@ func close_facility_card() -> void:
 		return
 	cancel_hold_upgrade(true)
 	selected_building_id = ""
+	_sync_android_back_behavior()
 	_selected_building_vm.clear()
 	_toast_text = ""
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
@@ -773,23 +787,47 @@ func _apply_responsive_layout() -> void:
 		_top_group.position = Vector2(center_x, EDGE_PAD_TOP)
 		_top_group.size = Vector2(BASE_W, TOP_HUD_HEIGHT)
 
-	# 2. Right-side actions pinned to right edge, safely beneath Top HUD
+	# 2. Right-side actions pinned to right edge, safely beneath Top HUD (adapts cleanly for 3 or 4 buttons)
 	var top_bottom_y: float = EDGE_PAD_TOP + TOP_HUD_HEIGHT
+	var bottom_nav_y: float = ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT
+	var quick_y: float = bottom_nav_y - BOTTOM_STACK_GAP - QUICK_BAR_HEIGHT
+	var quick_expanded: bool = (_quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible and not quick_folded)
+	var tut_vis_now: bool = (_tutorial_group != null and is_instance_valid(_tutorial_group) and _tutorial_group.visible)
+	var stack_top_y: float = bottom_nav_y
+	if tut_vis_now:
+		var tut_anchor: float = quick_y if quick_expanded else bottom_nav_y
+		stack_top_y = maxf(top_bottom_y + 8.0, tut_anchor - BOTTOM_STACK_GAP - TUTORIAL_BANNER_HEIGHT)
+	elif _quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible:
+		stack_top_y = quick_y
+
 	if _right_group != null and is_instance_valid(_right_group):
+		var slot_count: int = maxi(1, _right_action_slots.size())
+		var btn_sz: float = 90.0
+		var default_gap: float = 14.0
+		var avail_right_h: float = maxf(240.0, stack_top_y - (top_bottom_y + 10.0) - 8.0)
+		var gap: float = default_gap
+		if slot_count > 1:
+			var needed_h: float = btn_sz * float(slot_count) + gap * float(slot_count - 1)
+			if needed_h > avail_right_h:
+				gap = maxf(4.0, (avail_right_h - btn_sz * float(slot_count)) / float(slot_count - 1))
+		var step_y: float = btn_sz + gap
+		var total_h: float = btn_sz * float(slot_count) + gap * float(maxi(0, slot_count - 1))
 		var right_x: float = maxf(center_x + 610.0, cw - RIGHT_ACTIONS_WIDTH - 14.0)
 		right_x = minf(right_x, cw - RIGHT_ACTIONS_WIDTH - 6.0)
 		_right_group.position = Vector2(right_x, top_bottom_y + 10.0)
-		_right_group.size = Vector2(RIGHT_ACTIONS_WIDTH, RIGHT_ACTIONS_HEIGHT)
+		_right_group.size = Vector2(RIGHT_ACTIONS_WIDTH, total_h)
+		for idx: int in range(_right_action_slots.size()):
+			var slot: Control = _right_action_slots[idx]
+			if slot != null and is_instance_valid(slot):
+				slot.position = Vector2(0.0, step_y * float(idx))
+				slot.size = Vector2(btn_sz, btn_sz)
 
 	# 3. Bottom navigation anchored to bottom of usable safe area
-	var bottom_nav_y: float = ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT
 	if _bottom_group != null and is_instance_valid(_bottom_group):
 		_bottom_group.position = Vector2(center_x, bottom_nav_y)
 		_bottom_group.size = Vector2(BASE_W, BOTTOM_NAV_HEIGHT)
 
 	# 4. Quick upgrade bar stacked directly above bottom navigation
-	var quick_y: float = bottom_nav_y - BOTTOM_STACK_GAP - QUICK_BAR_HEIGHT
-	var quick_expanded: bool = (_quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible and not quick_folded)
 	if _quick_group != null and is_instance_valid(_quick_group):
 		_quick_group.position = Vector2(center_x, quick_y)
 		_quick_group.size = Vector2(BASE_W, QUICK_BAR_HEIGHT)
@@ -975,6 +1013,8 @@ func refresh(root: Node) -> void:
 	if base_only:
 		quick_upgrade_vm = UIIntegrationAPI.get_quick_upgrade_view_model(root)
 		tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
+		if ShopViewModel.is_shop_accessible(root, demo, shop_preview_override):
+			shop_vm = ShopViewModel.build(root, demo)
 	elif not selected_building_id.is_empty():
 		_selected_building_vm = UIIntegrationAPI.get_building_details(root, selected_building_id, upgrade_mode)
 	else:
@@ -995,6 +1035,8 @@ func refresh(root: Node) -> void:
 				tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
 			9:
 				zones_vm = UIIntegrationAPI.get_zones_view_model(root)
+			10:
+				shop_vm = ShopViewModel.build(root, demo)
 
 	if not _hud_structure_dirty and _last_rendered_page == page and _last_rendered_selected_bid == selected_building_id:
 		if base_only and _try_patch_base_hud_in_place():
@@ -1002,6 +1044,8 @@ func refresh(root: Node) -> void:
 		if page == 1 and build_subtab == 0 and _try_patch_page1_in_place():
 			return
 		if page == 7 and _patch_top_bar_in_place():
+			return
+		if page == 10 and _try_patch_page10_shop_in_place():
 			return
 
 	_hud_structure_dirty = false
@@ -1119,6 +1163,7 @@ func show_page(n: int) -> void:
 	var opening_new: bool = (n >= 0 and page != n)
 	selected_building_id = ""
 	page = n
+	_sync_android_back_behavior()
 	_toast_text = ""
 
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
@@ -1150,7 +1195,36 @@ func _save_current_scroll() -> void:
 	if _scroll_restore_pending:
 		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
-		_scroll_positions[page] = _active_scroll.scroll_vertical
+		if page == 10:
+			_shop_scroll_positions[shop_tab] = _active_scroll.scroll_vertical
+		else:
+			_scroll_positions[page] = _active_scroll.scroll_vertical
+
+
+func _try_patch_page10_shop_in_place() -> bool:
+	if not _patch_top_bar_in_place():
+		return false
+	# Keep active shop tab and scroll untouched while updating dynamic gold-ticket estimates in-place
+	var lists: Array = [
+		shop_vm.get("gifts", []),
+		shop_vm.get("tickets", []),
+		shop_vm.get("offers", []),
+		shop_vm.get("inventory", []),
+	]
+	for raw_list: Variant in lists:
+		if not (raw_list is Array):
+			continue
+		for raw_item: Variant in (raw_list as Array):
+			if not (raw_item is Dictionary):
+				continue
+			var item: Dictionary = raw_item as Dictionary
+			var iid: String = str(item.get("id", ""))
+			var lbl: Label = _shop_value_labels.get(iid, null) as Label
+			if lbl != null and is_instance_valid(lbl):
+				var vtxt: String = str(item.get("value_text", ""))
+				if lbl.text != vtxt:
+					lbl.text = vtxt
+	return true
 
 
 func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
@@ -1632,6 +1706,8 @@ func render(animate_open: bool = false) -> void:
 	_card_backdrop = null
 	_card_dismiss_hit = null
 	_facility_card_root = null
+	_right_action_slots.clear()
+	_shop_value_labels.clear()
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
 	_last_rendered_selected_bid = selected_building_id
@@ -1701,21 +1777,47 @@ func render(animate_open: bool = false) -> void:
 	set_ico.name = "TopSettingsIcon"
 	_hit(tg, 640, 15, 72, 76, show_page.bind(7))
 
-	# --- 2. RIGHT SIDE SHORTCUTS GROUP (pinned to right edge below Top HUD) ---
+	# --- 2. RIGHT SIDE SHORTCUTS GROUP (pinned to right edge below Top HUD; 3 or 4 buttons with shop_bag) ---
 	_right_group = _make_hud_group("RightActionsGroup")
 	var rg: Control = _right_group
 	var side_icons: Array[String] = ["gift", "trophy", "leaf"]
 	var side_pages: Array[int] = [6, 5, 8]
 	for i: int in range(3):
-		var sy: float = 107.0 * float(i)
-		_skin(rg, "avatar", 0, sy, 90, 90)
-		_icon(rg, side_icons[i], 15, sy + 15, 60, 60)
+		var slot := Control.new()
+		slot.name = "RightActionSlot_%d" % i
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rg.add_child(slot)
+		_right_action_slots.append(slot)
+		_skin(slot, "avatar", 0, 0, 90, 90)
+		_icon(slot, side_icons[i], 15, 15, 60, 60)
 		if i == 0:
-			var dot := _skin(rg, "rose", 64, sy + 4, 24, 24)
+			var dot := _skin(slot, "rose", 64, 4, 24, 24)
 			_label(dot, "!", 0, -2, 24, 24, 15, true)
 			dot.visible = bool(data.get("has_offline_rewards", false))
 			_live_refs["offline_dot"] = dot
-		_hit(rg, 0, sy, 90, 90, show_page.bind(side_pages[i]))
+		_hit(slot, 0, 0, 90, 90, show_page.bind(side_pages[i]))
+
+	var shop_visible: bool = ShopViewModel.is_shop_accessible(_bound_root, demo, shop_preview_override)
+	if shop_visible:
+		var shop_slot := Control.new()
+		shop_slot.name = "RightActionSlot_Shop"
+		shop_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rg.add_child(shop_slot)
+		_right_action_slots.append(shop_slot)
+		_skin(shop_slot, "avatar", 0, 0, 90, 90)
+		var bag_tr := TextureRect.new()
+		bag_tr.name = "ShopBagIcon"
+		bag_tr.texture = ShopAssetRegistry.get_texture("shop_bag")
+		bag_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bag_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		bag_tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_put(shop_slot, bag_tr, 13, 13, 64, 64)
+		# Red badge ONLY when backend reports a real free gift ready to claim (never fake in preview)
+		if bool(shop_vm.get("has_free_gift", false)):
+			var sdot := _skin(shop_slot, "rose", 64, 4, 24, 24)
+			_label(sdot, "!", 0, -2, 24, 24, 15, true)
+		var shop_hit: Button = _hit(shop_slot, 0, 0, 90, 90, show_page.bind(10))
+		shop_hit.name = "ShopEntryButton"
 
 	# --- 3. BOTTOM NAVIGATION GROUP (anchored to bottom of usable safe area; 5 evenly distributed circular buttons) ---
 	_bottom_group = _make_hud_group("BottomNavGroup")
@@ -1801,18 +1903,26 @@ func render(animate_open: bool = false) -> void:
 	body_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_child(body_vbox)
 
-	# 1. DEDICATED MODAL HEADER (Title pill + non-overlapping Close button)
+	# 1. DEDICATED MODAL HEADER (Title pill + non-overlapping Close button; merchant_tanuki on left for Page 10)
 	var header := HBoxContainer.new()
 	header.name = "ModalHeader"
-	header.custom_minimum_size = Vector2(0, 62)
+	header.custom_minimum_size = Vector2(0, 76 if page == 10 else 62)
 	header.add_theme_constant_override("separation", 10)
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
 	body_vbox.add_child(header)
 
+	if page == 10:
+		var merchant_pc: PanelContainer = _make_panel_container("cream", 18, 4, 4)
+		merchant_pc.name = "ShopMerchantFrame"
+		merchant_pc.custom_minimum_size = Vector2(76, 76)
+		merchant_pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		merchant_pc.get_node("Margin").add_child(_make_shop_art_rect("merchant_tanuki", 66.0))
+		header.add_child(merchant_pc)
+
 	var title_box: PanelContainer = _make_panel_container("plank", 18, 14, 8)
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var title_lbl: Label = _make_flow_label(TITLES[page], 25, HORIZONTAL_ALIGNMENT_CENTER, "fff6da", false)
+	var title_lbl: Label = _make_flow_label(TITLES[page], 23 if page == 10 else 25, HORIZONTAL_ALIGNMENT_CENTER, "fff6da", false)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	title_box.get_node("Margin").add_child(title_lbl)
@@ -1820,6 +1930,7 @@ func render(animate_open: bool = false) -> void:
 
 	var close_btn: Button = _make_styled_button("×", "rose", show_page.bind(-1), true, 26, Vector2(62, 62), true)
 	close_btn.name = "ModalCloseButton"
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(close_btn)
 
 	# 2. PAGE CONTENT (fills all remaining vertical space cleanly!)
@@ -1844,6 +1955,8 @@ func render(animate_open: bool = false) -> void:
 			_render_page_8_tutorial(body_vbox)
 		9:
 			_render_page_9_zones(body_vbox)
+		10:
+			_render_page_10_shop(body_vbox)
 
 	# 3. OPTIONAL FOOTER TOAST (never overlaps scrolled content!)
 	if not _toast_text.is_empty():
@@ -1996,6 +2109,12 @@ func _make_scroll_list(sc: ScrollContainer, sep: int = 10) -> VBoxContainer:
 
 
 func _restore_scroll(sc: ScrollContainer) -> void:
+	if page == 10:
+		if _shop_scroll_positions.has(shop_tab):
+			var saved_s: int = int(_shop_scroll_positions[shop_tab])
+			_scroll_restore_pending = true
+			call_deferred("_apply_restored_scroll", sc, saved_s)
+		return
 	if _scroll_positions.has(page):
 		var saved_v: int = int(_scroll_positions[page])
 		_scroll_restore_pending = true
@@ -3251,3 +3370,286 @@ func _translate_building_state(st: String) -> String:
 			return "Đang nâng cấp"
 		_:
 			return "Đang hoạt động"
+
+
+func set_shop_tab(idx: int) -> void:
+	var target: int = clampi(idx, 0, ShopViewModel.TAB_DEFS.size() - 1)
+	if shop_tab == target and page == 10:
+		return
+	cancel_hold_upgrade(true)
+	_save_current_scroll()
+	_active_scroll = null
+	shop_tab = target
+	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
+	if am != null and am.has_method("play_ui_sfx"):
+		am.call("play_ui_sfx", "ui_click")
+	if not demo and _bound_root != null:
+		_hud_structure_dirty = true
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func _make_shop_art_rect(asset_id: String, size_px: float) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.name = "ShopArt_" + asset_id
+	tr.texture = ShopAssetRegistry.get_texture(asset_id)
+	tr.custom_minimum_size = Vector2(size_px, size_px)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+func _make_shop_tab_style(active: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("4ea688") if active else Color("fae9c8")
+	sb.border_color = Color("3c826a") if active else Color("b58f65")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+
+func _render_page_10_shop(body: VBoxContainer) -> void:
+	## Tiệm Tạp Hóa Tanuki (D5.4.2): 4 fixed tabs, separate scrollable body, decoupled from backend logic.
+	if shop_vm.is_empty():
+		shop_vm = ShopViewModel.build(_bound_root, demo)
+
+	var is_preview: bool = bool(shop_vm.get("preview_mode", true))
+	if is_preview:
+		var prev_bar: PanelContainer = _make_panel_container("cream", 12, 12, 6)
+		prev_bar.name = "ShopPreviewNotice"
+		prev_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var prev_lbl: Label = _make_flow_label(
+			"Chế độ xem trước (Debug) • Giao dịch và quà tặng sẽ mở sớm.",
+			13,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			"6e472b",
+			false
+		)
+		prev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prev_bar.get_node("Margin").add_child(prev_lbl)
+		body.add_child(prev_bar)
+
+	# 4 Fixed Tabs (never scroll with item list)
+	var tab_row := HBoxContainer.new()
+	tab_row.name = "ShopTabBar"
+	tab_row.add_theme_constant_override("separation", 8)
+	tab_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(tab_row)
+
+	for i: int in range(ShopViewModel.TAB_DEFS.size()):
+		var tdef: Dictionary = ShopViewModel.TAB_DEFS[i]
+		var tid: String = str(tdef.get("id", ""))
+		var tlabel: String = str(tdef.get("label", tid))
+		var ticon: String = str(tdef.get("icon_id", ""))
+		var is_active: bool = (shop_tab == i)
+
+		var tb := Button.new()
+		tb.name = "ShopTab_" + tid
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.custom_minimum_size = Vector2(0, 74)
+		tb.mouse_filter = Control.MOUSE_FILTER_STOP
+		tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var st_norm: StyleBoxFlat = _make_shop_tab_style(is_active)
+		for st_name: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+			tb.add_theme_stylebox_override(st_name, st_norm)
+		tb.pressed.connect(set_shop_tab.bind(i))
+
+		var inner := VBoxContainer.new()
+		inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+		inner.alignment = BoxContainer.ALIGNMENT_CENTER
+		inner.add_theme_constant_override("separation", 2)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tb.add_child(inner)
+
+		var ico: TextureRect = _make_shop_art_rect(ticon, 36.0)
+		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		inner.add_child(ico)
+
+		var lbl: Label = _make_flow_label(tlabel, 14, HORIZONTAL_ALIGNMENT_CENTER, "fffdf8" if is_active else "4c2c1a", false)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		inner.add_child(lbl)
+
+		tab_row.add_child(tb)
+
+	# Scrollable tab body
+	var sc: ScrollContainer = _make_scroll_in(body)
+	sc.name = "ShopPageScroll"
+	var list: VBoxContainer = _make_scroll_list(sc, 10)
+	var narrow_layout: bool = (_modal_panel_rect.size.x < 500.0)
+
+	match shop_tab:
+		0:
+			var gifts: Array = shop_vm.get("gifts", []) as Array
+			for raw_item: Variant in gifts:
+				if raw_item is Dictionary:
+					_add_shop_item_card(list, raw_item as Dictionary, narrow_layout)
+		1:
+			var tickets: Array = shop_vm.get("tickets", []) as Array
+			for raw_item: Variant in tickets:
+				if raw_item is Dictionary:
+					_add_shop_item_card(list, raw_item as Dictionary, narrow_layout)
+		2:
+			var offers: Array = shop_vm.get("offers", []) as Array
+			for raw_item: Variant in offers:
+				if raw_item is Dictionary:
+					_add_shop_item_card(list, raw_item as Dictionary, narrow_layout)
+		3:
+			var inv: Array = shop_vm.get("inventory", []) as Array
+			if inv.is_empty():
+				_render_shop_empty_inventory(list)
+			else:
+				for raw_item: Variant in inv:
+					if raw_item is Dictionary:
+						_add_shop_item_card(list, raw_item as Dictionary, narrow_layout)
+
+	_restore_scroll(sc)
+
+
+func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: bool) -> void:
+	var iid: String = str(item.get("id", ""))
+	var icon_id: String = str(item.get("icon_id", ""))
+	var title: String = str(item.get("title", iid))
+	var subtitle: String = str(item.get("subtitle", ""))
+	var value_text: String = str(item.get("value_text", ""))
+	var action_label: String = str(item.get("action_label", "Sắp có"))
+	var action_type: String = str(item.get("action_type", "shop_action"))
+	var enabled: bool = bool(item.get("enabled", false))
+	var uses_video: bool = bool(item.get("uses_video", false))
+	var cooldown_sec: int = int(item.get("cooldown_seconds", 0))
+	var qty: int = int(item.get("quantity", 0))
+
+	var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+	card.name = "ShopCard_" + iid
+	list.add_child(card)
+
+	var outer_vb := VBoxContainer.new()
+	outer_vb.add_theme_constant_override("separation", 8)
+	outer_vb.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.get_node("Margin").add_child(outer_vb)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	outer_vb.add_child(row)
+
+	# Left artwork (104x104, linear filtered, aspect preserved, never text over ticket)
+	var art_frame: PanelContainer = _make_panel_container("cream", 14, 6, 6)
+	art_frame.custom_minimum_size = Vector2(112, 112)
+	art_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art_frame.get_node("Margin").add_child(_make_shop_art_rect(icon_id, 100.0))
+	row.add_child(art_frame)
+
+	# Center Vietnamese text info
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.add_theme_constant_override("separation", 4)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(info)
+
+	var display_title: String = "%s (×%d)" % [title, qty] if qty > 0 else title
+	info.add_child(_make_flow_label(display_title, 18, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	if not subtitle.is_empty():
+		info.add_child(_make_flow_label(subtitle, 13, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
+	if not value_text.is_empty():
+		var val_lbl: Label = _make_flow_label(value_text, 15, HORIZONTAL_ALIGNMENT_LEFT, "2f6e57", true)
+		val_lbl.name = "ShopVal_" + iid
+		info.add_child(val_lbl)
+		_shop_value_labels[iid] = val_lbl
+	if cooldown_sec > 0:
+		var cd_row := HBoxContainer.new()
+		cd_row.add_theme_constant_override("separation", 6)
+		cd_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_row.add_child(_make_shop_art_rect("cooldown_clock", 22.0))
+		cd_row.add_child(_make_flow_label("Còn %s" % fmt_duration_vn(cooldown_sec), 13, HORIZONTAL_ALIGNMENT_LEFT, "8a5233", false))
+		info.add_child(cd_row)
+
+	# Action button (right side on 720 width, wraps to next row on narrow screens)
+	var act_btn: Button = _make_shop_action_button(action_label, enabled, uses_video, dispatch_action.bind(action_type, iid))
+	act_btn.name = "ShopActionBtn_" + iid
+	if narrow_layout:
+		act_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		outer_vb.add_child(act_btn)
+	else:
+		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(act_btn)
+
+
+func _make_shop_action_button(label_text: String, enabled: bool, uses_video: bool, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.disabled = not enabled
+	btn.custom_minimum_size = Vector2(142, 56)
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+
+	var sb := StyleBoxFlat.new()
+	if enabled:
+		sb.bg_color = Color("4ea688")
+		sb.border_color = Color("3c826a")
+	else:
+		sb.bg_color = Color("dfd3bd")
+		sb.border_color = Color("9e8a71")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	for st_name: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(st_name, sb)
+	if enabled and cb.is_valid():
+		btn.pressed.connect(cb)
+
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 6)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(hb)
+
+	if uses_video:
+		var v_ico: TextureRect = _make_shop_art_rect("action_video", 26.0)
+		v_ico.modulate = Color(1, 1, 1, 1.0 if enabled else 0.65)
+		hb.add_child(v_ico)
+
+	var txt_lbl: Label = _make_flow_label(label_text, 15, HORIZONTAL_ALIGNMENT_CENTER, "fffdf8" if enabled else "6b5d4e", false)
+	hb.add_child(txt_lbl)
+	return btn
+
+
+func _render_shop_empty_inventory(list: VBoxContainer) -> void:
+	var card: PanelContainer = _make_panel_container("paper", 18, 20, 24)
+	card.name = "ShopEmptyInventoryCard"
+	list.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	card.get_node("Margin").add_child(vb)
+
+	var stall: TextureRect = _make_shop_art_rect("shop_stall", 188.0)
+	stall.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(stall)
+
+	var empty_lbl: Label = _make_flow_label(
+		"Túi đang trống. Vé bạn nhận sẽ được cất ở đây.",
+		17,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		"5c3a22",
+		true
+	)
+	empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(empty_lbl)
+
+	var go_tickets_btn: Button = _make_styled_button("Xem danh mục Vé", "green", set_shop_tab.bind(1), true, 16, Vector2(220, 52), false)
+	go_tickets_btn.name = "ShopGotoTicketsBtn"
+	go_tickets_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(go_tickets_btn)
