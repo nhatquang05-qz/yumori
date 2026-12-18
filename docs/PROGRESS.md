@@ -646,6 +646,21 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
     - Real Android Logcat: `vp=(720.0, 1600.0)`, `win=[0, 0, 1080, 2400]`, `safe=[0, 0, 1080, 2400]` (Godot immersive fullscreen hides status/nav bars on this AVD), `usable=[0, 0, 720, 1600]`.
     - Top HUD and Bottom Nav sit cleanly at top/bottom edges with no 16:9 center-gap; Quick Upgrade hold (`+120/s → +122/s`), Settings slider drag (`50% → 81%`), and Building modal (`Công trình`) all verified with accurate hitboxes and zero clipping.
 
+## Phase D6 — Android Launcher Icon V2 & Branded Boot Splash — Completed (2026-12-18)
+
+- **Source Verification & Asset Generation (`res://assets/branding/`):**
+  - Verified both original PNGs in Downloads (`Yumori Capybara Onsen Logo.png`: `1536×1024`, `2,854,970` bytes, genuine transparent RGBA with clean alpha on both `#FFF4DD` and `#1C1410`; `Sunny kawaii capybara yuzu onsen.png`: `1254×1254`, `2,262,152` bytes, opaque full-bleed V2 icon). Originals kept untouched outside runtime assets.
+  - Exported `res://assets/branding/yumori_icon.png` (`512×512`, PNG RGBA8 sRGB, `462.4 KB` < `1024 KB`, full background, no rounded corners/shadow, Lanczos downscale).
+  - Exported `res://assets/branding/yumori_boot_splash.png` (`1200×800` exact 3:2 transparent RGBA8 with Lanczos-scaled `936×624` logo centered at `78%` width so Godot `fullsize=true` renders cleanly at `78%` safe width across 720p/1080p/1440p portrait screens with ample notch/camera clearance).
+- **Configuration (`project.godot`, `export_presets.cfg`):**
+  - Configured `config/icon="res://assets/branding/yumori_icon.png"` (kept `res://icon.svg` intact) and Godot Boot Splash (`bg_color=#FFF4DD`, `show_image=true`, `fullsize=true`, `use_filter=true`, `image="res://assets/branding/yumori_boot_splash.png"`), preserving `scripts/core/boot.gd` (`GameManager.initialize_app()` + `SceneManager.change_scene_deferred`) with zero extra splash scene or artificial delay.
+  - Configured `launcher_icons/main_192x192="res://assets/branding/yumori_icon.png"` in both `"Android Debug"` (`arm64-v8a`) and `"Android Emulator Debug"` (`x86_64`); kept adaptive foreground/background/monochrome empty (`""`) per D6 rules; excluded untracked root original PNGs from APK packaging.
+- **Emulator & `aapt2` Verification (`Medium_Phone_API_37.0`, `x86_64`):**
+  - Exported `builds/android/Yumori-D5.2-emulator.apk` (`197.82 MB`, `EXIT 0`), verified `aapt2 dump badging` (`com.yumori.resort.debug`, `x86_64`, `application-icon` mipmaps packaged), installed with `adb -s emulator-5554 install -r` (`Success`), and verified cold launch (`PID 5196`) from branded `#FFF4DD` Boot Splash straight into the live responsive world with `0` GDScript/shader/resource errors and intact save data.
+  - **Known Non-Blocking Notes:**
+    - `aapt2` emits Godot 4.4.1's standard prebuilt-template warning `warn: resource com.godot.game:mipmap/themed_icon for config 'anydpi-v26' is a file reference to 'res/mipmap-anydpi-v26/themed_icon.xml' but no such path exists.` because `adaptive_monochrome_432x432` is intentionally unset.
+    - On Android's circular adaptive launcher mask, the capybara's eyes, cheeks, and laughing mouth are crisp and clear, while the top of the yuzu leaf and left waving paw are slightly cropped by the circular mask because V2 is a flat full-bleed square image. A separate 2-layer adaptive icon (`adaptive_foreground_432x432` transparent PNG with mascot inside the `264 px` center circle + `adaptive_background_432x432` water layer) is recommended for final Play Store polish.
+
 ## Next Steps
 
 Install and test updated ARM64 build on a physical Android phone (verify real notch/cutout safe area values, 3-button vs gesture nav bars, hardware Back button `set_quit_on_go_back(false)`, real touch/audio, thermals, and battery/performance).
