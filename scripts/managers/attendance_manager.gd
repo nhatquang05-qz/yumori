@@ -368,40 +368,49 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 	## Validates all rewards, income readiness, and ticket stacks before mutation;
 	## persists atomically and rolls back all state on save failure.
 	if _tx_in_flight:
-		return {"ok": false, "reason": "Đang xử lý nhận dấu"}
+		return {"ok": false, "save_failed": false, "reason": "Đang xử lý nhận dấu"}
 	_tx_in_flight = true
+
+	var snap_high_entry: int = highest_seen_unix
 
 	if not _config_valid:
 		_tx_in_flight = false
-		return {"ok": false, "reason": "Dữ liệu Sổ dấu chưa sẵn sàng"}
+		return {"ok": false, "save_failed": false, "reason": "Dữ liệu Sổ dấu chưa sẵn sàng"}
+
+	var gm: Node = _get_autoload("GameManager")
+	var econ: Node = _get_autoload("EconomyManager")
+	var sm: Node = _get_autoload("ShopManager")
+	if econ == null or sm == null:
+		_tx_in_flight = false
+		return {"ok": false, "save_failed": false, "reason": "Hệ thống chưa sẵn sàng"}
+	if gm == null or not bool(gm.get("is_initialized")) or not gm.has_method("save_current_state"):
+		_tx_in_flight = false
+		return {"ok": false, "save_failed": true, "reason": "Hệ thống lưu chưa sẵn sàng"}
 
 	var st: Dictionary = _compute_effective_cycle_state()
 	if not bool(st["can_claim_today"]):
+		highest_seen_unix = snap_high_entry
 		_tx_in_flight = false
-		return {"ok": false, "reason": "Hôm nay bạn đã nhận dấu rồi"}
+		return {"ok": false, "save_failed": false, "reason": "Hôm nay bạn đã nhận dấu rồi"}
 
 	var eff_cycle: int = int(st["cycle_id"])
 	var target_day: int = int(st["next_day"])
 	var today_utc: String = str(st["today_utc"])
 	var claim_id: String = "attendance:c%d:d%d" % [eff_cycle, target_day]
 	if _claimed_tx_ids.has(claim_id):
+		highest_seen_unix = snap_high_entry
 		_tx_in_flight = false
-		return {"ok": false, "reason": "Dấu này đã được nhận"}
+		return {"ok": false, "save_failed": false, "reason": "Dấu này đã được nhận"}
 
 	var preview: Dictionary = get_day_reward_preview(target_day)
 	if not bool(preview.get("valid", false)):
+		highest_seen_unix = snap_high_entry
 		_tx_in_flight = false
-		return {"ok": false, "reason": str(preview.get("reason", "Chưa thể nhận quà lúc này"))}
+		return {"ok": false, "save_failed": false, "reason": str(preview.get("reason", "Chưa thể nhận quà lúc này"))}
 	if not expected_quote_sig.is_empty() and str(preview.get("quote_sig", "")) != expected_quote_sig:
+		highest_seen_unix = snap_high_entry
 		_tx_in_flight = false
-		return {"ok": false, "stale": true, "reason": "Giá trị quà vừa cập nhật, vui lòng kiểm tra lại."}
-
-	var econ: Node = _get_autoload("EconomyManager")
-	var sm: Node = _get_autoload("ShopManager")
-	var gm: Node = _get_autoload("GameManager")
-	if econ == null or sm == null:
-		_tx_in_flight = false
-		return {"ok": false, "reason": "Hệ thống chưa sẵn sàng"}
+		return {"ok": false, "stale": true, "save_failed": false, "reason": "Giá trị quà vừa cập nhật, vui lòng kiểm tra lại."}
 
 	# Pre-validate ticket batch cleanly before touching ANY balance
 	var items: Array = preview.get("items", []) as Array
@@ -411,24 +420,23 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 		if str(it.get("kind", "")) == "ticket":
 			ticket_batch.append({"ticket_id": str(it["ticket_id"]), "quantity": int(it["quantity"])})
 
-	# Snapshot pre-mutation state for guaranteed atomic rollback on persistence error
-	var snap_coins: BigNumber = econ.call("get_balance_bn", "coins") as BigNumber
-	var snap_hearts: BigNumber = econ.call("get_balance_bn", "hearts") as BigNumber
-	var snap_gems: BigNumber = econ.call("get_balance_bn", "gems") as BigNumber
-	var snap_total_earned: BigNumber = (econ.get("_total_earned_bn") as BigNumber).clone()
-	var snap_econ_tx: Dictionary = (econ.get("_processed_tx_ids") as Dictionary).duplicate(true)
-	var snap_shop_inv: Dictionary = (sm.get("_inventory") as Dictionary).duplicate(true)
-	var snap_shop_tx: Dictionary = (sm.get("_processed_tx_ids") as Dictionary).duplicate(true)
+	# Snapshot pre-mutation state via clean internal transaction APIs (full coverage!)
+	var econ_snap: Dictionary = econ.call("capture_transaction_snapshot") as Dictionary
+	var shop_snap: Dictionary = sm.call("capture_transaction_snapshot") as Dictionary
 	var snap_cycle: int = cycle_id
 	var snap_claimed: int = claimed_count
 	var snap_date: String = last_claim_utc_date
-	var snap_high: int = highest_seen_unix
+	var snap_high: int = snap_high_entry
 	var snap_att_tx: Dictionary = _claimed_tx_ids.duplicate(true)
 	var snap_att_order: Array[String] = _claimed_tx_order.duplicate()
 
-	# Apply all rewards in-memory without mid-flight autosaves
+	# Apply all rewards silently in-memory without mid-flight autosaves or premature signals
 	var mut_ok: bool = true
+	var save_failed: bool = false
 	var fail_reason: String = ""
+	var committed_currencies: Array[Dictionary] = []
+	var reason_tag: String = "attendance_d%d" % target_day
+
 	if not ticket_batch.is_empty():
 		var tb_res: Dictionary = sm.call("grant_ticket_batch_no_save", ticket_batch, "attendance", claim_id) as Dictionary
 		if not bool(tb_res.get("ok", false)):
@@ -441,21 +449,30 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 			var kind: String = str(it2.get("kind", ""))
 			if kind == "coins_seconds":
 				var c_bn: BigNumber = it2.get("amount_bn", BigNumber.zero()) as BigNumber
-				if not c_bn.is_positive() or not bool(econ.call("add_currency_bn", "coins", c_bn, "attendance_d%d" % target_day, claim_id + ":coins")):
+				if not c_bn.is_positive() or not bool(econ.call("add_currency_bn_silent", "coins", c_bn, reason_tag, claim_id + ":coins")):
 					mut_ok = false
 					fail_reason = "Không thể cộng xu thưởng"
 					break
+				committed_currencies.append({"currency": "coins", "delta_bn": c_bn})
 			elif kind == "hearts":
-				# Direct heart credit: NEVER emits service_hearts_earned, never affects rolling heart rate or stats!
+				# Fixed heart credit: NEVER emits service_hearts_earned, never affects rolling heart rate or stats!
 				var h_amt: int = int(it2.get("amount", 0))
 				if h_amt > 0:
-					econ._balances_bn["hearts"] = (econ.call("get_balance_bn", "hearts") as BigNumber).add(BigNumber.from_int(h_amt))
+					var h_bn: BigNumber = BigNumber.from_int(h_amt)
+					if not bool(econ.call("add_currency_bn_silent", "hearts", h_bn, reason_tag, claim_id + ":hearts")):
+						mut_ok = false
+						fail_reason = "Không thể cộng tim thưởng"
+						break
+					committed_currencies.append({"currency": "hearts", "delta_bn": h_bn})
 			elif kind == "gems":
 				var g_amt: int = int(it2.get("amount", 0))
-				if g_amt > 0 and not bool(econ.call("add_currency_bn", "gems", BigNumber.from_int(g_amt), "attendance_d%d" % target_day, claim_id + ":gems")):
-					mut_ok = false
-					fail_reason = "Không thể cộng đá quý thưởng"
-					break
+				if g_amt > 0:
+					var g_bn: BigNumber = BigNumber.from_int(g_amt)
+					if not bool(econ.call("add_currency_bn_silent", "gems", g_bn, reason_tag, claim_id + ":gems")):
+						mut_ok = false
+						fail_reason = "Không thể cộng đá quý thưởng"
+						break
+					committed_currencies.append({"currency": "gems", "delta_bn": g_bn})
 
 	if mut_ok:
 		cycle_id = eff_cycle
@@ -464,25 +481,19 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 		highest_seen_unix = maxi(highest_seen_unix, int(st["now_unix"]))
 		_register_claim_tx(claim_id)
 
-		# Atomic persistence check (roll back EVERYTHING if save fails!)
-		var save_ok: bool = true
-		if force_save_failure_for_test:
-			save_ok = false
-		elif gm != null and bool(gm.get("is_initialized")) and gm.has_method("save_current_state"):
+		# Atomic persistence check (roll back EVERYTHING if save fails for ANY reason!)
+		var save_ok: bool = false
+		if not force_save_failure_for_test:
 			save_ok = bool(gm.call("save_current_state"))
 		if not save_ok:
 			mut_ok = false
+			save_failed = true
 			fail_reason = "Không thể lưu tiến độ Sổ dấu, vui lòng thử lại."
 
 	if not mut_ok:
-		# Full atomic rollback
-		econ._balances_bn["coins"] = snap_coins
-		econ._balances_bn["hearts"] = snap_hearts
-		econ._balances_bn["gems"] = snap_gems
-		econ.set("_total_earned_bn", snap_total_earned)
-		econ.set("_processed_tx_ids", snap_econ_tx)
-		sm.set("_inventory", snap_shop_inv)
-		sm.set("_processed_tx_ids", snap_shop_tx)
+		# Full atomic rollback across Economy, Shop, and Attendance
+		econ.call("restore_transaction_snapshot", econ_snap)
+		sm.call("restore_transaction_snapshot", shop_snap)
 		cycle_id = snap_cycle
 		claimed_count = snap_claimed
 		last_claim_utc_date = snap_date
@@ -490,18 +501,19 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 		_claimed_tx_ids = snap_att_tx
 		_claimed_tx_order = snap_att_order
 		_tx_in_flight = false
-		return {"ok": false, "save_failed": force_save_failure_for_test, "reason": fail_reason}
+		return {"ok": false, "save_failed": save_failed, "reason": fail_reason}
 
-	# Commit complete -> emit deferred UI & inventory signals
-	if not ticket_batch.is_empty():
-		sm.inventory_changed.emit()
-	econ.currency_bn_changed.emit("hearts", econ.call("get_balance_formatted", "hearts"), econ.call("get_effective_income_per_second_bn").format_rate(), "attendance")
-	sm.rewards_state_changed.emit()
+	# Commit complete -> clear dirty flag & emit deferred currency, inventory, and attendance signals
+	econ.call("mark_clean_after_save")
+	for cc: Dictionary in committed_currencies:
+		econ.call("emit_currency_committed", str(cc["currency"]), cc["delta_bn"], reason_tag)
+	sm.call("emit_batch_committed", not ticket_batch.is_empty())
 	_tx_in_flight = false
 	stamp_claimed.emit(cycle_id, target_day, items, claim_id)
 	attendance_state_changed.emit()
 	return {
 		"ok": true,
+		"save_failed": false,
 		"cycle_id": cycle_id,
 		"day": target_day,
 		"claim_id": claim_id,

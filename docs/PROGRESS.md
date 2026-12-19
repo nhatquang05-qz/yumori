@@ -858,3 +858,25 @@ Implemented a cumulative 30-day Attendance Stamp Book (`Sổ dấu suối nóng`
   - Targeted headless suite `tests/test_d553_attendance.gd`: **189 PASSED, 0 FAILED** (zero script errors).
   - Quick OFF vs ON economy simulation `tools/economy_simulation/run_attendance_sim_d553.gd` (`B_REGULAR_FREE`, `D_ACTIVE_ADS`, 5 seeds, 30 days) → `docs/balance/D5.5.3/attendance_sim_comparison.csv` & `docs/balance/D5.5.3/ATTENDANCE_REPORT.md` (zero disruption to EXP1 / Mastery milestones).
   - Live Android emulator/device smoke test: **NOT TESTED** in this pass (headless UI layout verified at `720×1280` and `720×1600` with safe area insets).
+
+---
+
+## Phase D5.5.3.1 — Save & Atomic Transaction Hotfix (2026-12-19)
+
+### Summary
+Hardened immediate persistence and full atomic rollback for both **Staff Mastery** (`StaffManager.promote_mastery()`) and **Attendance Stamp Book** (`AttendanceManager.claim_today()`) using clean internal transaction snapshot/restore APIs across `EconomyManager` and `ShopManager`.
+
+### Key Changes
+- **Clean Internal Transaction APIs:**
+  - `scripts/managers/economy_manager.gd`: Added `capture_transaction_snapshot()`, `restore_transaction_snapshot()`, `add_currency_bn_silent()`, `spend_currency_bn_silent()`, `emit_currency_committed()`, and `mark_clean_after_save()` covering balances, `_total_earned_bn`, `_session_earned_bn`, `_transaction_history`, `_processed_tx_ids`, `_tx_id_order`, `_dirty`, and `_autosave_timer`.
+  - `scripts/managers/shop_manager.gd`: Added `capture_transaction_snapshot()`, `restore_transaction_snapshot()`, and `emit_batch_committed()` covering `_inventory`, `_processed_tx_ids`, and `_tx_id_order`.
+- **Staff Mastery Save & Rollback (`scripts/managers/staff_manager.gd`):**
+  - Replaced nonexistent `save_current_game()` call with `GameManager.save_current_state() -> bool`.
+  - Requires initialized `GameManager` in runtime; deducts hearts silently, persists immediately, rolls back hearts + mastery rank + economy transaction state on any save failure with zero success/currency signals emitted, and returns `save_failed: true`.
+- **Attendance Atomic Rollback (`scripts/managers/attendance_manager.gd`):**
+  - Replaced cross-manager private field mutation with `EconomyManager` and `ShopManager` snapshot/restore & silent mutation APIs.
+  - Captures `highest_seen_unix` before clock evaluation so failed/rejected claims leave zero side effects.
+  - Defers all currency, inventory, rewards, and stamp signals until `GameManager.save_current_state()` returns `true`; returns `save_failed: true` for any real save failure or uninitialized `GameManager`.
+- **Verification:**
+  - `tests/test_d553_1_save_transactions.gd`: **114 PASSED, 0 FAILED** (immediate reload after promote, forced & real disk save failure rollbacks for Mastery, Day 1 coins incl. `_session_earned_bn`, Day 30 chest, reload + retry, duplicate tx guard, zero signals on failure, uninitialized `GameManager` guard).
+  - `tests/test_d553_attendance.gd`: **189 PASSED, 0 FAILED**.

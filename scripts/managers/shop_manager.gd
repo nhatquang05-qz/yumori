@@ -428,6 +428,30 @@ func grant_ticket_batch_no_save(tickets: Array[Dictionary], source: String, tx_p
 	return {"ok": true, "source": source}
 
 
+func capture_transaction_snapshot() -> Dictionary:
+	return {
+		"inventory": _inventory.duplicate(true),
+		"processed_tx_ids": _processed_tx_ids.duplicate(true),
+		"tx_id_order": _tx_id_order.duplicate(),
+	}
+
+
+func restore_transaction_snapshot(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	_inventory = (snap.get("inventory", {}) as Dictionary).duplicate(true)
+	_processed_tx_ids = (snap.get("processed_tx_ids", {}) as Dictionary).duplicate(true)
+	_tx_id_order.clear()
+	for raw_tid: Variant in (snap.get("tx_id_order", []) as Array):
+		_tx_id_order.append(str(raw_tid))
+
+
+func emit_batch_committed(tickets_granted: bool) -> void:
+	if tickets_granted:
+		inventory_changed.emit()
+	rewards_state_changed.emit()
+
+
 # ==============================================================================
 # 5. ATOMIC PURCHASE & USE TRANSACTIONS
 # ==============================================================================

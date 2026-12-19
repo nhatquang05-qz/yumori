@@ -216,6 +216,15 @@ func can_afford_bn(currency: String, amount_bn: BigNumber) -> bool:
 
 
 func add_currency_bn(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	if not add_currency_bn_silent(currency, amount_bn, reason, transaction_id):
+		return false
+	emit_currency_committed(currency, amount_bn, reason)
+	return true
+
+
+func add_currency_bn_silent(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	## Mutates balance, totals, transaction history, and dirty flag WITHOUT emitting UI signals.
+	## Used by multi-manager atomic transactions that defer signals until save_current_state() commits.
 	if not _is_valid_currency(currency) or amount_bn == null or not amount_bn.is_positive():
 		return false
 	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
@@ -228,12 +237,18 @@ func add_currency_bn(currency: String, amount_bn: BigNumber, reason: String = ""
 		_session_earned_bn = _session_earned_bn.add(amount_bn)
 	_record_transaction_bn(currency, amount_bn, new_bal, reason, transaction_id)
 	_mark_dirty()
-	currency_changed.emit(currency, new_bal.to_int_clamped(), amount_bn.to_int_clamped(), reason)
-	currency_bn_changed.emit(currency, new_bal.format(), get_income_per_second_bn().format_rate(), reason)
 	return true
 
 
 func spend_currency_bn(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	if not spend_currency_bn_silent(currency, amount_bn, reason, transaction_id):
+		return false
+	emit_currency_committed(currency, amount_bn.negated(), reason)
+	return true
+
+
+func spend_currency_bn_silent(currency: String, amount_bn: BigNumber, reason: String = "", transaction_id: String = "") -> bool:
+	## Deducts balance and records transaction WITHOUT emitting UI signals until caller commits.
 	if not _is_valid_currency(currency) or amount_bn == null or not amount_bn.is_positive():
 		return false
 	if not transaction_id.is_empty() and _processed_tx_ids.has(transaction_id):
@@ -246,9 +261,62 @@ func spend_currency_bn(currency: String, amount_bn: BigNumber, reason: String = 
 	_balances_bn[currency] = new_bal
 	_record_transaction_bn(currency, amount_bn.negated(), new_bal, reason, transaction_id)
 	_mark_dirty()
-	currency_changed.emit(currency, new_bal.to_int_clamped(), -amount_bn.to_int_clamped(), reason)
-	currency_bn_changed.emit(currency, new_bal.format(), get_income_per_second_bn().format_rate(), reason)
 	return true
+
+
+func emit_currency_committed(currency: String, delta_bn: BigNumber, reason: String = "") -> void:
+	if not _is_valid_currency(currency):
+		return
+	var new_bal: BigNumber = get_balance_bn(currency)
+	var d_int: int = delta_bn.to_int_clamped() if delta_bn != null else 0
+	currency_changed.emit(currency, new_bal.to_int_clamped(), d_int, reason)
+	currency_bn_changed.emit(currency, new_bal.format(), get_effective_income_per_second_bn().format_rate(), reason)
+
+
+func capture_transaction_snapshot() -> Dictionary:
+	var bal_copy: Dictionary = {}
+	for k: Variant in _balances_bn.keys():
+		var v: BigNumber = _balances_bn[k] as BigNumber
+		bal_copy[str(k)] = v.clone() if v != null else BigNumber.zero()
+	return {
+		"balances_bn": bal_copy,
+		"total_earned_bn": _total_earned_bn.clone(),
+		"session_earned_bn": _session_earned_bn.clone(),
+		"transaction_history": _transaction_history.duplicate(true),
+		"processed_tx_ids": _processed_tx_ids.duplicate(true),
+		"tx_id_order": _tx_id_order.duplicate(),
+		"dirty": _dirty,
+		"autosave_timer": _autosave_timer,
+	}
+
+
+func restore_transaction_snapshot(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	_balances_bn.clear()
+	var bal_copy: Dictionary = snap.get("balances_bn", {}) as Dictionary
+	for k: Variant in bal_copy.keys():
+		var v: BigNumber = bal_copy[k] as BigNumber
+		_balances_bn[str(k)] = v.clone() if v != null else BigNumber.zero()
+	var te: BigNumber = snap.get("total_earned_bn", null) as BigNumber
+	_total_earned_bn = te.clone() if te != null else BigNumber.zero()
+	var se: BigNumber = snap.get("session_earned_bn", null) as BigNumber
+	_session_earned_bn = se.clone() if se != null else BigNumber.zero()
+	_transaction_history.clear()
+	for raw_h: Variant in (snap.get("transaction_history", []) as Array):
+		if raw_h is Dictionary:
+			_transaction_history.append((raw_h as Dictionary).duplicate(true))
+	_processed_tx_ids = (snap.get("processed_tx_ids", {}) as Dictionary).duplicate(true)
+	_tx_id_order.clear()
+	for raw_tid: Variant in (snap.get("tx_id_order", []) as Array):
+		_tx_id_order.append(str(raw_tid))
+	_dirty = bool(snap.get("dirty", false))
+	_autosave_timer = float(snap.get("autosave_timer", 0.0))
+
+
+func mark_clean_after_save() -> void:
+	_dirty = false
+	_autosave_timer = 0.0
 
 
 # ==============================================================================

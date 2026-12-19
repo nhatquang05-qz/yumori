@@ -28,6 +28,7 @@ var _mastery_ranks_by_num: Dictionary = {}     # rank (int) -> rank dict
 var _mastery_paths: Dictionary = {}            # icon_id -> res:// path
 var _mastery_scope_building_to_staff: Dictionary = {} # building_id -> staff_id (explicit array scopes e.g. otter)
 var _mastery_tx_in_flight: bool = false
+var force_save_failure_for_test: bool = false
 
 
 func _ready() -> void:
@@ -376,29 +377,47 @@ func promote_mastery(staff_id: String, expected_rank: int) -> Dictionary:
 	var next_rank: int = int(q.get("next_rank", cur_rank + 1))
 	var cost_h: int = int(q.get("cost_hearts", 0))
 	var econ: Node = _get_autoload("EconomyManager")
-	if econ == null or not econ.has_method("spend_currency_bn") or cost_h <= 0:
+	var gm: Node = _get_autoload("GameManager")
+	if econ == null or not econ.has_method("spend_currency_bn_silent") or cost_h <= 0:
 		_mastery_tx_in_flight = false
-		return {"ok": false, "reason": "Lỗi hệ thống giao dịch"}
+		return {"ok": false, "save_failed": false, "reason": "Lỗi hệ thống giao dịch"}
+	if gm == null or not bool(gm.get("is_initialized")) or not gm.has_method("save_current_state"):
+		_mastery_tx_in_flight = false
+		return {"ok": false, "save_failed": true, "reason": "Hệ thống lưu chưa sẵn sàng"}
 
+	var econ_snap: Dictionary = econ.call("capture_transaction_snapshot") as Dictionary
+	var d: Dictionary = _staff[staff_id] as Dictionary
+	var old_rank: int = int(d.get("mastery_rank", 0))
+	var cost_bn: BigNumber = BigNumber.from_int(cost_h)
+	var reason_str: String = "mastery_%s_r%d" % [staff_id, next_rank]
 	var tx_id: String = "staff_mastery:%s:R%d->R%d" % [staff_id, cur_rank, next_rank]
-	var paid: bool = bool(econ.call("spend_currency_bn", "hearts", BigNumber.from_int(cost_h), "mastery_%s_r%d" % [staff_id, next_rank], tx_id))
+
+	var paid: bool = bool(econ.call("spend_currency_bn_silent", "hearts", cost_bn, reason_str, tx_id))
 	if not paid:
 		_mastery_tx_in_flight = false
-		return {"ok": false, "reason": "Không đủ tim hoặc giao dịch đã thực hiện"}
+		return {"ok": false, "save_failed": false, "reason": "Không đủ tim hoặc giao dịch đã thực hiện"}
 
-	var d: Dictionary = _staff[staff_id] as Dictionary
 	d["mastery_rank"] = next_rank
 	var new_bonus: float = get_mastery_bonus_pct_for_rank(next_rank)
 
-	# Persist atomically when game is initialized (never leaves spend without rank persisted)
-	var gm: Node = _get_autoload("GameManager")
-	if gm != null and bool(gm.get("is_initialized")) and gm.has_method("save_current_game"):
-		gm.call("save_current_game")
+	# Persist atomically via GameManager.save_current_state() -> bool; full rollback on failure!
+	var save_ok: bool = false
+	if not force_save_failure_for_test:
+		save_ok = bool(gm.call("save_current_state"))
 
+	if not save_ok:
+		d["mastery_rank"] = old_rank
+		econ.call("restore_transaction_snapshot", econ_snap)
+		_mastery_tx_in_flight = false
+		return {"ok": false, "save_failed": true, "reason": "Không thể lưu tiến độ thăng bậc, vui lòng thử lại."}
+
+	econ.call("mark_clean_after_save")
+	econ.call("emit_currency_committed", "hearts", cost_bn.negated(), reason_str)
 	_mastery_tx_in_flight = false
 	staff_mastery_changed.emit(staff_id, next_rank, new_bonus)
 	return {
 		"ok": true,
+		"save_failed": false,
 		"staff_id": staff_id,
 		"old_rank": cur_rank,
 		"new_rank": next_rank,
