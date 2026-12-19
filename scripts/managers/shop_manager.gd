@@ -396,6 +396,38 @@ func grant_ticket(ticket_id: String, quantity: int, source: String = "system", t
 	return true
 
 
+func grant_ticket_batch_no_save(tickets: Array[Dictionary], source: String, tx_prefix: String) -> Dictionary:
+	## Atomic in-memory ticket batch grant used by AttendanceManager (validates all stacks first,
+	## mutates without mid-flight _persist_save() so caller can persist once or roll back cleanly).
+	var needed_by_id: Dictionary = {}
+	for td: Dictionary in tickets:
+		var tid: String = str(td.get("ticket_id", ""))
+		var qty: int = int(td.get("quantity", 0))
+		if not is_valid_ticket_id(tid) or qty <= 0:
+			return {"ok": false, "reason": "Vé thưởng không hợp lệ"}
+		needed_by_id[tid] = int(needed_by_id.get(tid, 0)) + qty
+
+	for tid_k: String in needed_by_id.keys():
+		var owned: int = get_ticket_count(tid_k)
+		var add_qty: int = int(needed_by_id[tid_k])
+		if owned + add_qty > max_inventory_stack:
+			var tdef: Dictionary = get_ticket_def(tid_k)
+			return {
+				"ok": false,
+				"reason": "Túi đồ đã đầy (%s tối đa %d)" % [str(tdef.get("display_name", tid_k)), max_inventory_stack],
+			}
+		var tx_id: String = "%s:ticket:%s" % [tx_prefix, tid_k]
+		if _processed_tx_ids.has(tx_id):
+			return {"ok": false, "reason": "Giao dịch vé đã được xử lý"}
+
+	for tid_k2: String in needed_by_id.keys():
+		var add_qty2: int = int(needed_by_id[tid_k2])
+		_inventory[tid_k2] = get_ticket_count(tid_k2) + add_qty2
+		_register_tx_id("%s:ticket:%s" % [tx_prefix, tid_k2])
+
+	return {"ok": true, "source": source}
+
+
 # ==============================================================================
 # 5. ATOMIC PURCHASE & USE TRANSACTIONS
 # ==============================================================================
@@ -1136,7 +1168,12 @@ func has_claimable_starter_chest() -> bool:
 
 
 func has_any_shop_red_dot() -> bool:
-	return has_claimable_free_gift() or has_claimable_starter_chest()
+	var att_ready: bool = false
+	var root: Node = get_tree().get_root() if get_tree() != null else null
+	var att: Node = root.get_node_or_null("AttendanceManager") if root != null else null
+	if att != null and att.has_method("has_claimable_stamp"):
+		att_ready = bool(att.call("has_claimable_stamp"))
+	return has_claimable_free_gift() or has_claimable_starter_chest() or att_ready
 
 
 func purchase_buff_offer(offer_id: String, tx_id: String = "") -> Dictionary:

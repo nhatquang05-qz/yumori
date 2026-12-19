@@ -98,6 +98,7 @@ func create_default_data() -> Dictionary:
 			"quests": {},
 			"tutorial": {"step": 0, "skipped": false},
 			"buffs": {"gold_remaining_sec": 0.0, "gold_source": "", "heart_remaining_sec": 0.0, "heart_source": ""},
+			"attendance": {},
 			"shop": {"inventory": {}, "processed_tx_ids": [], "offers": {"starter_chest_claimed": false}},
 			"decor": [],
 		},

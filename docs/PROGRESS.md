@@ -832,3 +832,29 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
 ## Next Steps
 
 Visual/touch review of D5.5.1 & D5.5.2 on Android emulator or physical device, then proceed to production AdMob Android plugin integration.
+
+---
+
+## Phase D5.5.3 — Sổ dấu suối nóng (30-Day Cumulative Attendance Stamp Book) (2026-12-19)
+
+### Summary
+Implemented a cumulative 30-day Attendance Stamp Book (`Sổ dấu suối nóng`) integrated into Tiệm Tạp Hóa Tanuki (`Quà tặng` tab), with strict UTC day reset, rollback protection, atomic batch transactions, and responsive A2 UI.
+
+### Key Changes
+- **Assets & Config:**
+  - Imported 12 attendance PNGs (`calendar`, `chest_30`, `chest_open`, `claimed`, `gift_07`, `gift_14`, `gift_21`, `gift_28`, `lock`, `mascot`, `stamp`, `today`) into `assets/attendance/` with Godot `.import` files.
+  - Added `data/attendance_rewards.json` (exact 30-day totals: `3,600s` unbuffed base coins, `250` fixed hearts, `10` fixed gems, `5` tickets).
+  - Created typed preload registry `scripts/systems/attendance_asset_registry.gd`.
+  - Excluded unpacked `Yumori-D5.5.3-Attendance/*` folder from Android APK presets in `export_presets.cfg`.
+- **Backend & Save Integration:**
+  - Created `AttendanceManager` (`scripts/managers/attendance_manager.gd`) and registered autoload in `project.godot`.
+  - Wired `AttendanceManager` load/save in `scripts/managers/game_manager.gd` and default `"attendance": {}` section in `scripts/managers/save_manager.gd`.
+  - Added `ShopManager.grant_ticket_batch_no_save()` and updated `ShopManager.has_any_shop_red_dot()` + `ShopViewModel.build()` so Shop & Quà tặng red dots independently OR in `AttendanceManager.has_claimable_stamp()` without ever lighting for ad-only rewards.
+  - Enforced strict UTC day reset, monotonic `highest_seen_unix` + `last_claim_utc_date` anti-rollback guard, unbuffed base IPS for coin rewards, signal-isolated fixed hearts, and full atomic rollback on full inventory or save failure.
+- **UI (`yumori_ui/hud.gd`):**
+  - Added `AttendanceEntryCard` at top of Tiệm Tanuki → `Quà tặng` tab (accessible even without ads).
+  - Added `Sổ dấu suối nóng` modal with `mascot.png` header, 5×6 scrollable stamp grid (auto-scrolls to today), cell preview without out-of-order claiming, fixed bottom action bar inside Android safe area, 0.30s position/alpha `stamp.png` drop tween, Day 30 multi-item chest reward popup, in-place 1s countdown updates, and Android Back priority handling.
+- **Verification:**
+  - Targeted headless suite `tests/test_d553_attendance.gd`: **189 PASSED, 0 FAILED** (zero script errors).
+  - Quick OFF vs ON economy simulation `tools/economy_simulation/run_attendance_sim_d553.gd` (`B_REGULAR_FREE`, `D_ACTIVE_ADS`, 5 seeds, 30 days) → `docs/balance/D5.5.3/attendance_sim_comparison.csv` & `docs/balance/D5.5.3/ATTENDANCE_REPORT.md` (zero disruption to EXP1 / Mastery milestones).
+  - Live Android emulator/device smoke test: **NOT TESTED** in this pass (headless UI layout verified at `720×1280` and `720×1600` with safe area insets).

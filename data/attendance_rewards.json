@@ -1,0 +1,234 @@
+{
+  "version": "D5.5.3-proposal",
+  "reset": "UTC",
+  "mode": "cumulative",
+  "cycle_days": 30,
+  "assets": {
+    "calendar": "res://assets/attendance/calendar.png",
+    "claimed": "res://assets/attendance/claimed.png",
+    "lock": "res://assets/attendance/lock.png",
+    "today": "res://assets/attendance/today.png",
+    "gift_07": "res://assets/attendance/gift_07.png",
+    "gift_14": "res://assets/attendance/gift_14.png",
+    "gift_21": "res://assets/attendance/gift_21.png",
+    "gift_28": "res://assets/attendance/gift_28.png",
+    "chest_30": "res://assets/attendance/chest_30.png",
+    "chest_open": "res://assets/attendance/chest_open.png",
+    "stamp": "res://assets/attendance/stamp.png",
+    "mascot": "res://assets/attendance/mascot.png"
+  },
+  "days": [
+    {
+      "day": 1,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 2,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 3,
+      "icon": "reward_gems",
+      "rewards": {
+        "gems": 1
+      }
+    },
+    {
+      "day": 4,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 5,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 6,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 7,
+      "icon": "gift_07",
+      "rewards": {
+        "ticket_gold_15m": 1
+      }
+    },
+    {
+      "day": 8,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 9,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 10,
+      "icon": "reward_gems",
+      "rewards": {
+        "gems": 1
+      }
+    },
+    {
+      "day": 11,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 12,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 13,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 14,
+      "icon": "gift_14",
+      "rewards": {
+        "ticket_heart_15m": 1
+      }
+    },
+    {
+      "day": 15,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 16,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 17,
+      "icon": "reward_gems",
+      "rewards": {
+        "gems": 1
+      }
+    },
+    {
+      "day": 18,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 19,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 20,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 21,
+      "icon": "gift_21",
+      "rewards": {
+        "ticket_gold_1h": 1
+      }
+    },
+    {
+      "day": 22,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 23,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 24,
+      "icon": "reward_gems",
+      "rewards": {
+        "gems": 1
+      }
+    },
+    {
+      "day": 25,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 26,
+      "icon": "reward_gold",
+      "rewards": {
+        "coins_seconds": 300
+      }
+    },
+    {
+      "day": 27,
+      "icon": "reward_hearts",
+      "rewards": {
+        "hearts": 25
+      }
+    },
+    {
+      "day": 28,
+      "icon": "gift_28",
+      "rewards": {
+        "ticket_heart_1h": 1
+      }
+    },
+    {
+      "day": 29,
+      "icon": "reward_gems",
+      "rewards": {
+        "gems": 1
+      }
+    },
+    {
+      "day": 30,
+      "icon": "chest_30",
+      "rewards": {
+        "ticket_gold_3h": 1,
+        "gems": 5,
+        "coins_seconds": 600
+      }
+    }
+  ]
+}

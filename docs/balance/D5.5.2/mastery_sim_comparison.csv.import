@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://tt3yl0ifnkil"
+
+[deps]
+
+files=["res://docs/balance/D5.5.2/mastery_sim_comparison.mode.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.checkpoint.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.seeds.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.total.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.base.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.mastery.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.staff.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.first.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.first.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.all.translation"]
+
+source_file="res://docs/balance/D5.5.2/mastery_sim_comparison.csv"
+dest_files=["res://docs/balance/D5.5.2/mastery_sim_comparison.mode.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.checkpoint.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.seeds.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.total.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.base.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.hearts.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.mastery.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.staff.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.first.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.first.translation", "res://docs/balance/D5.5.2/mastery_sim_comparison.all.translation"]
+
+[params]
+
+compress=true
+delimiter=0

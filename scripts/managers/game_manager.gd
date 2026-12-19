@@ -61,6 +61,7 @@ func initialize_app() -> void:
 		"TutorialManager",
 		"BuffManager",
 		"ShopManager",
+		"AttendanceManager",
 	]:
 		var mgr: Node = root.get_node_or_null(mgr_name)
 		if mgr != null and mgr.has_method("load_from_save"):
@@ -113,6 +114,7 @@ func save_current_state() -> bool:
 		"TutorialManager": "tutorial",
 		"BuffManager": "buffs",
 		"ShopManager": "shop",
+		"AttendanceManager": "attendance",
 	}
 	for mgr_name: String in mapping.keys():
 		var mgr: Node = root.get_node_or_null(mgr_name)

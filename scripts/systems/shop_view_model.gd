@@ -182,14 +182,24 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 				if not td_x.is_empty():
 					inventory.append(_build_inventory_entry(sm, td_x, qty_x))
 
+	var att_vm: Dictionary = {}
+	var has_attendance: bool = false
+	var att_mgr: Node = root.get_node_or_null("AttendanceManager") if root != null else null
+	if att_mgr != null and att_mgr.has_method("get_view_model"):
+		att_vm = att_mgr.call("get_view_model") as Dictionary
+		has_attendance = bool(att_vm.get("can_claim_today", false))
+
 	return {
 		"backend_ready": backend_ready,
 		"preview_mode": not backend_ready,
 		"is_demo": is_demo,
 		"current_gems": cur_gems,
 		"has_free_gift": has_free_gift,
+		"has_attendance": has_attendance,
+		"has_gifts_red_dot": has_free_gift or has_attendance,
 		"has_starter_chest": has_starter_chest,
-		"has_shop_red_dot": has_free_gift or has_starter_chest,
+		"has_shop_red_dot": has_free_gift or has_starter_chest or has_attendance,
+		"attendance": att_vm,
 		"gifts": gifts,
 		"tickets": tickets,
 		"offers": offers,
