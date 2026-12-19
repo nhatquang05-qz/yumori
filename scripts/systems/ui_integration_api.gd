@@ -41,6 +41,7 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 		"resort_exp_required": int(rp.call("get_exp_required")) if rp else 100,
 		"has_offline_rewards": bool(off.call("has_pending_rewards")) if off else false,
 		"has_medal_reward": qm != null and qm.has_claimable_achievement(),
+		"has_vip_reward": not root.get_node("GameManager").vip.state.pending.is_empty(),
 		"has_weekly_reward": qm != null and qm.weekly.has_reward(),
 	}
 
@@ -136,6 +137,40 @@ static func get_staff_mastery_overview(root: Node) -> Dictionary:
 	}
 
 
+static func _vip_collection(root: Node) -> Dictionary:
+	var vip: RefCounted = root.get_node("GameManager").vip
+	var cards := {}
+	var served := 0
+	var shop := root.get_node("ShopManager")
+	for entry: Dictionary in vip.rules.guests:
+		var record: Dictionary = vip.state.records[entry.id]
+		var card := entry.duplicate()
+		card.merge(record)
+		card.gifts = []
+		served += int(record.served > 0)
+		var rewards: Array[String] = []
+		for key: String in entry.reward:
+			if key == "coins_seconds":
+				rewards.append("%d giây thu nhập xu" % entry.reward[key])
+			else:
+				rewards.append("%d %s" % [entry.reward[key], shop.get_ticket_def(key).display_name])
+		if not record.first_created:
+			rewards.append("%d đá quý lần đầu" % vip.rules.first_success_bonus_gems)
+		card.reward_text = "Quà · " + " + ".join(rewards)
+		cards[entry.id] = card
+	for id: String in vip.state.pending:
+		var gift: Dictionary = vip.state.pending[id]
+		var parts: Array[String] = []
+		if not gift.coins.is_empty():
+			parts.append(BigNumber.from_dict(gift.coins).format() + " xu")
+		for ticket: Dictionary in gift.tickets:
+			parts.append("%d %s" % [ticket.quantity, shop.get_ticket_def(ticket.ticket_id).display_name])
+		if gift.gems > 0:
+			parts.append("%d đá quý" % gift.gems)
+		cards[gift.vip].gifts.append({"id": id, "label": " + ".join(parts)})
+	return {"cards": cards.values(), "served": served}
+
+
 static func get_collection_view_model(root: Node) -> Dictionary:
 	var cm: Node = root.get_node_or_null("AnimalCollectionManager")
 	if cm == null:
@@ -144,6 +179,7 @@ static func get_collection_view_model(root: Node) -> Dictionary:
 		"discovered": int(cm.call("get_discovered_count")),
 		"total": int(cm.call("get_total_species_count")),
 		"entries": cm.call("get_all_collection_entries"),
+		"vip": _vip_collection(root),
 	}
 
 

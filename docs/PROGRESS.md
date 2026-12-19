@@ -955,3 +955,50 @@ Implemented on `dev` from `4f4b3bb` using the supplied D5.5.5 Weekly package. It
 The run spanned five UTC Mondays starting 2026-12-14, including partial first and last weeks. Daily completions by week were 9, 20, 18, 18 and 15. Each enabled run recorded three successful claims per week at 120 final points. All runs collected 30 stamps. Medal claims stayed at 12 for B and 13 for D. Direct weekly rewards totaled 25 gems, five heart tickets, five coin tickets and median coins of 1.504 billion for B or 2.344 billion for D. The ticket totals also include other grants and purchases. Ticket value enters earnings only upon use.
 
 Median coin earnings rose 8.1% for B and 5.9% for D, including reinvestment. Hearts rose 2.6% and 3.2%. Resort level stayed flat. D gained one median mastery rank and B gained one rank on seed 303 only. Keep the supplied values for now. Both profiles consistently cleared the final threshold, so these runs provide no evidence for increasing rewards. They model three daily sessions, calibrated service batches split across active facilities, simulated ads and immediate attempts to claim eligible rewards after spending. Missed sessions, real guest routing and player decisions to defer claims remain unmeasured.
+
+
+## D5.5.6 — Six VIP visitors (dev, base 17d69f1)
+
+The A2 demand timer is the only source of VIP candidates. After D1 plans a route, the journal reads its stops and checks the live registry and active BuildingData. The species pool, capacity, reservations, movement, service timers and animation sets are unchanged. All six species occur in GuestAnimationManifest. The capybara unlock uses hot_spring (main_onsen) level 5. Public onsen excludes private baths. Payment uses the actual branch service ID, including service_souvenir and service_souvenir_2.
+
+The separate RNG, minimum level, pity, daily cap, active cooldown and gifts come from data/vip_guests.json. The world binds the actual visit only around normal service settlement. Only a matching positive EconomyManager signal creates a package. A skipped request expires without a bonus. A live visit ends on world exit and a reload starts its departure cooldown. The saved journal has no world references. Failed writes keep the result in memory for retry. A process killed before any successful write cannot recover that unsaved result.
+
+Sổ khách has independent species and VIP tabs, a served counter, silhouettes, portraits, keepsakes and individual claims. A projected charm ignores pointer input and uses the camera's existing tap decision. Thanks are non-modal. Manual claims use the frozen base-income BigNumber or a ticket and the one-time gems. GameManager restores staged save data on failure alongside VIP, wallet and shop rollback.
+
+### Focused verification
+
+Godot 4.4.1 on Windows, isolated temporary saves. The ZIP was extracted outside the project. Only the 12 textures and JSON were taken from the package. The pre-existing untracked source folder under scripts/master_world was left untouched. Test scripts, sample logs and captures stayed outside the repo.
+
+- PASS — All 12 alpha textures loaded with lossless import mode 0. Old collection 20/20 and VIP 0/6. Level 2, tutorial, initial and forced arrivals, demo, locked species pool, unavailable facilities, missing targets, 14 misses then selection on eligible arrival 15. Registry RNG unchanged by selection.
+- PASS — Wrong guest, wrong service, rejected payment, duplicate callback, all six reroutes to second branches, public bath alias, world teardown. Hana at 8/s yielded 960 + 2 gems then 960 after a level change. Mugi yielded one unused 15-minute heart ticket + 2 gems. Lifetime bonus capped at 12. Injected temp-file failures during settlement and claims, retry without replay, full inventory, repeated claim, cache rollback, reload, pause, UTC cap and rollback passed.
+- PASS — Rendered 720×1280 and 720×1600. Checked silhouettes, Vietnamese text, completion marks, dot, camera pan/zoom, charm tap, Back, independent scroll restoration and non-blocking thanks. A controlled 180 s pair with no initial guests, seeded controller speeds/stay draws, global random stream reset each physics tick and audio disabled matched all 25 routes, speeds and caps (16) and all 181 one-second position/speed samples rounded to 0.01. Kaede waited in queue, crossed the bridge and bathed with the marker, then paid at 87.6 s. This controlled comparison is excluded from frequency estimates.
+- FAIL — Clean engine logs. Both sides of the controlled pair emitted two freed-lambda-capture errors. Some runs also reported resources in use at shutdown. The expanded natural run logged a navigation recovery for guest_51_penguin. No D1 changes were made to suppress these diagnostics.
+- NOT TESTED — Physical Android, device cutouts, real app suspension, every possible bridge contention pattern and long-run natural frequency. No full regression or APK export.
+
+### Natural arrivals
+
+Two 1,500 s headless A2 samples at 15 fixed FPS with normal initial population, tutorial complete, resort starting at level 3. Seed 101 was applied to spawner, planner, journey and VIP after world setup. Initial positions and per-controller randomization remain variable. The starter had default buildings and levels. The expanded resort had all facilities active at level 5. No forced arrivals. Counts are matching species and operational route / eligible rolls after gameplay gates / VIP arrivals / paid targets. Example routes came from a separate seeded D1 planner probe with concurrent soft reservations.
+
+| Visitor | Example route after reception | Starter, 131 arrivals | Expanded, 139 arrivals |
+|---|---|---|---|
+| Hana (rabbit) | main_onsen → private_bath_3 | 9 / 0 / 0 / 0 | 5 / 2 / 1 / 0 |
+| Mugi (cat) | tea_house_2 → massage_house_2 | 7 / 2 / 0 / 0 | 2 / 0 / 0 / 0 |
+| Kaede (shiba) | main_onsen → massage_house | 3 / 1 / 1 / 0 | 3 / 1 / 0 / 0 |
+| Akari (fox) | tea_house → food_stall_2 | 0 / 0 / 0 / 0 | 1 / 1 / 1 / 1 |
+| Yuzu (capybara) | food_stall → main_onsen_2 | 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 |
+| Nagi (penguin) | tea_house → souvenir_shop | 5 / 1 / 1 / 1 | 3 / 0 / 0 / 0 |
+
+Starter selected Kaede at 3.9 s, departed unpaid at 186.9 s. Nagi arrived at 967.2 s (180.3 s after cooldown), paid at 992.2 s and left at 1,151.8 s. Yuzu was locked. Akari was available but had no matching itinerary. Expanded selected Akari at 0.9 s, paid at 31.6 s and departed at 136.6 s. Hana arrived at 834.4 s (97.7 s after cooldown) and left unpaid at 966.8 s. Each sample had four eligible rolls, with hits on 1 and 4. One paid target per run is insufficient to infer sustained rates.
+
+### 30-day economy estimate
+
+The D5.5.5 batch simulator lacks guest routes. The enabled scenario assumes one success per eligible UTC day, rotating available visitors in JSON order and immediately claiming after spending. All enabled runs received 30 packages, including 10 heart tickets and 12 first-time gems. No extra service events were simulated. Each pair kept weekly, attendance, medals, spending and sessions enabled identically. All runs claimed 15 weekly chests and 30 stamps, with 12 medals for B and 13 for D. Medians over seeds 101, 202, 303, 404, 505 follow. Coins include reinvestment. Ticket counts cover all sources.
+
+| Profile | VIP | Coins earned (billions) | Hearts earned | Gems earned | Tickets in / used / left | Level | Mastery |
+|---|---|---:|---:|---:|---:|---:|---:|
+| B_REGULAR_FREE | Off | 163.036 | 75,455 | 366 | 21 / 21 / 0 | 32 | 15 |
+| B_REGULAR_FREE | On | 166.314 | 86,026 | 378 | 31 / 31 / 0 | 32 | 18 |
+| D_ACTIVE_ADS | Off | 364.582 | 232,237 | 831 | 51 / 51 / 0 | 32 | 35 |
+| D_ACTIVE_ADS | On | 366.116 | 242,554 | 843 | 61 / 61 / 0 | 32 | 35 |
+
+Median coins increased about 2.0% for B and 0.4% for D. Hearts increased 14.0% and 4.4%. B gained 3–4 mastery ranks by seed. D stayed flat. These figures depend on the assumed daily success and ticket use. Reward values remain as supplied.

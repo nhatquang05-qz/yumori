@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "min_resort_level": 3,
+  "roll_per_eligible_arrival": 0.12,
+  "pity_eligible_arrivals": 15,
+  "cooldown_active_seconds": 600,
+  "daily_max_success_utc": 2,
+  "max_active": 1,
+  "first_success_bonus_gems": 2,
+  "guests": [
+    {
+      "id": "vip_hana",
+      "name": "Hana",
+      "species_id": "rabbit",
+      "building_family": "main_onsen",
+      "charm_name": "Hoa anh đào",
+      "request": "Mình muốn ngâm mình dưới những cánh hoa rơi.",
+      "thanks": "Cánh hoa cuối cùng vừa đậu lên tai mình!",
+      "reward": {
+        "coins_seconds": 120
+      },
+      "portrait": "res://assets/vip/hana_portrait.png",
+      "charm": "res://assets/vip/hana_charm.png"
+    },
+    {
+      "id": "vip_mugi",
+      "name": "Mugi",
+      "species_id": "cat",
+      "building_family": "tea_house",
+      "charm_name": "Ấm trà ngọc",
+      "request": "Cho mình một ấm trà thơm bên hiên nhé.",
+      "thanks": "Mình sẽ nhớ mùi trà này suốt đường về.",
+      "reward": {
+        "ticket_heart_15m": 1
+      },
+      "portrait": "res://assets/vip/mugi_portrait.png",
+      "charm": "res://assets/vip/mugi_charm.png"
+    },
+    {
+      "id": "vip_kaede",
+      "name": "Kaede",
+      "species_id": "shiba",
+      "building_family": "main_onsen",
+      "charm_name": "Lá phong",
+      "request": "Đi bộ cả buổi rồi, mình muốn ngâm chân một lát.",
+      "thanks": "Chân nhẹ tênh rồi. Cảm ơn bạn nhé!",
+      "reward": {
+        "coins_seconds": 120
+      },
+      "portrait": "res://assets/vip/kaede_portrait.png",
+      "charm": "res://assets/vip/kaede_charm.png"
+    },
+    {
+      "id": "vip_akari",
+      "name": "Akari",
+      "species_id": "fox",
+      "building_family": "tea_house",
+      "charm_name": "Đèn lồng",
+      "request": "Một chén trà nóng trước lúc lên đèn nhé?",
+      "thanks": "Đèn vừa sáng thì trà cũng vừa nguội. Thật khéo!",
+      "reward": {
+        "coins_seconds": 120
+      },
+      "portrait": "res://assets/vip/akari_portrait.png",
+      "charm": "res://assets/vip/akari_charm.png"
+    },
+    {
+      "id": "vip_yuzu",
+      "name": "Yuzu",
+      "species_id": "capybara",
+      "building_family": "main_onsen",
+      "charm_name": "Khăn yuzu",
+      "request": "Mình đem theo một quả yuzu. Bể tắm ở đâu nhỉ?",
+      "thanks": "Thơm quá… cho mình ngồi thêm chút nữa nhé.",
+      "reward": {
+        "ticket_heart_15m": 1
+      },
+      "portrait": "res://assets/vip/yuzu_portrait.png",
+      "charm": "res://assets/vip/yuzu_charm.png"
+    },
+    {
+      "id": "vip_nagi",
+      "name": "Nagi",
+      "species_id": "penguin",
+      "building_family": "souvenir_shop",
+      "charm_name": "Vỏ sò vàng",
+      "request": "Mình muốn tìm một món quà mang về miền tuyết.",
+      "thanks": "Món này sẽ làm cả nhà bất ngờ đây!",
+      "reward": {
+        "coins_seconds": 120
+      },
+      "portrait": "res://assets/vip/nagi_portrait.png",
+      "charm": "res://assets/vip/nagi_charm.png"
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+extends RefCounted
+
+## GameManager owns the journal. Live identities never enter the save.
+signal changed
+signal thanked(message: String)
+
+var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vip_guests.json"))
+var state: Dictionary
+var active_id := ""
+var guest_id := ""
+var _visit := ""
+var _service := ""
+var served_this_visit := false
+var _claiming := false
+var _retry := 0.0
+var _thanks := ""
+var _rng := RandomNumberGenerator.new()
+var _root: Window
+var _paused := false
+var _focused := true
+
+
+func setup(root: Window) -> void:
+	_root = root
+	var events := root.get_node("EventBus")
+	events.app_paused.connect(func(value: bool) -> void: _paused = value)
+	events.app_focus_changed.connect(func(value: bool) -> void: _focused = value)
+	load_state({})
+
+
+func load_state(saved: Dictionary) -> void:
+	state = {"version": int(rules.version), "day": "", "today": 0, "pity": 0,
+		"cooldown": 0.0, "records": {}, "pending": {}, "serial": 0}
+	state.merge(saved.duplicate(true), true)
+	for entry: Dictionary in rules.guests:
+		if not state.records.has(entry.id):
+			state.records[entry.id] = {"met": false, "served": 0, "first_created": false}
+	_clear_live()
+	_retry = 0
+	_thanks = ""
+
+
+func export_state() -> Dictionary:
+	var saved := state.duplicate(true)
+	# A reload ends any live visit. Never recreate its transient guest or seats.
+	if not guest_id.is_empty():
+		saved.cooldown = rules.cooldown_active_seconds
+	return saved
+
+
+func advance_day(day: String) -> void:
+	if day > str(state.day):
+		state.day = day
+		state.today = 0
+
+
+func tick(seconds: float) -> void:
+	if _paused or not _focused:
+		return
+	if state.cooldown > 0:
+		state.cooldown = maxf(0.0, state.cooldown - seconds)
+	if _retry > 0:
+		_retry -= seconds
+		if _retry <= 0:
+			_persist()
+
+
+func _persist() -> void:
+	if not _root.get_node("GameManager").save_current_state():
+		_retry = 5.0
+
+
+func saved() -> void:
+	_retry = 0
+	if not _thanks.is_empty():
+		var message := _thanks
+		_thanks = ""
+		thanked.emit(message)
+		changed.emit()
+
+
+func _matches(family: String, bid: String, registry: FacilityRegistry3D) -> bool:
+	if not registry.is_facility_operational(bid):
+		return false
+	var actual := registry.get_facility(bid)
+	var buildings := _root.get_node("BuildingManager")
+	var base := buildings.get_building("main_onsen" if family == "hot_spring" else family) as BuildingData
+	var branch := buildings.get_building("main_onsen" if bid == "hot_spring" else bid) as BuildingData
+	return base != null and branch != null and branch.is_unlocked_and_active() \
+		and base.facility_type == actual.facility_type and branch.facility_type == base.facility_type \
+		and not actual.service_slots.is_empty() and not branch.service_point_id.is_empty() \
+		and branch.base_revenue > 0
+
+
+func consider(gid: String, species: String, registry: FacilityRegistry3D) -> Dictionary:
+	var gm := _root.get_node("GameManager")
+	if not gm.is_initialized or _paused or not _focused or _root.get_tree().paused \
+			or not guest_id.is_empty() or rules.max_active < 1 or state.cooldown > 0 or _retry > 0 \
+			or _root.get_node("ResortProgressionManager").resort_level < rules.min_resort_level \
+			or _root.get_node("TutorialManager").is_active():
+		return {}
+	advance_day(Time.get_date_string_from_system(true))
+	if state.today >= rules.daily_max_success_utc:
+		return {}
+	for entry: Dictionary in rules.guests:
+		if entry.species_id != species:
+			continue
+		for bid: String in registry.get_guest_itinerary(gid):
+			if not _matches(entry.building_family, bid, registry):
+				continue
+			state.pity += 1
+			if state.pity < rules.pity_eligible_arrivals and _rng.randf() >= rules.roll_per_eligible_arrival:
+				return {}
+			state.pity = 0
+			guest_id = gid
+			active_id = entry.id
+			state.records[active_id].met = true
+			_persist()
+			changed.emit()
+			return entry
+	return {}
+
+
+func entry_for(id: String) -> Dictionary:
+	for entry: Dictionary in rules.guests:
+		if entry.id == id:
+			return entry
+	return {}
+
+
+func bind_payment(gid: String, bid: String, sid: String, vid: String, registry: FacilityRegistry3D) -> void:
+	if gid != guest_id or active_id.is_empty() or served_this_visit:
+		return
+	unbind_payment()
+	if not _matches(entry_for(active_id).building_family, bid, registry):
+		return
+	_visit = vid
+	_service = sid
+	_root.get_node("EconomyManager").service_revenue_earned.connect(paid)
+
+
+func unbind_payment() -> void:
+	if not _visit.is_empty():
+		_root.get_node("EconomyManager").service_revenue_earned.disconnect(paid)
+	_visit = ""
+	_service = ""
+
+
+func paid(sid: String, amount: int, vid: String, _position: Vector3) -> void:
+	if served_this_visit or amount <= 0 or vid.is_empty() or vid != _visit or sid != _service:
+		return
+	unbind_payment()
+	served_this_visit = true
+	advance_day(Time.get_date_string_from_system(true))
+	var entry := entry_for(active_id)
+	var base: BigNumber = _root.get_node("EconomyManager").get_income_per_second_bn()
+	_create_gift(entry, base)
+	_thanks = entry.name + " · " + entry.thanks
+	_persist()
+
+
+func _create_gift(entry: Dictionary, income: BigNumber) -> void:
+	var record: Dictionary = state.records[entry.id]
+	state.serial += 1
+	state.today += 1
+	record.served += 1
+	var gift := {"vip": entry.id, "gems": 0, "coins": {}, "tickets": []}
+	if not record.first_created:
+		gift.gems = int(rules.first_success_bonus_gems)
+		record.first_created = true
+	for key: String in entry.reward:
+		if key == "coins_seconds":
+			gift.coins = income.mul_float(entry.reward[key]).to_dict()
+		else:
+			gift.tickets.append({"ticket_id": key, "quantity": int(entry.reward[key])})
+	state.pending["vip:%d" % int(state.serial)] = gift
+
+
+func _clear_live() -> void:
+	guest_id = ""
+	active_id = ""
+	served_this_visit = false
+	unbind_payment()
+
+
+func leave(gid: String) -> void:
+	if gid.is_empty() or gid != guest_id:
+		return
+	_clear_live()
+	state.cooldown = rules.cooldown_active_seconds
+	_persist()
+	changed.emit()
+
+
+func claim(id: String) -> String:
+	var gm := _root.get_node("GameManager")
+	if _claiming or not gm.is_initialized or not state.pending.has(id):
+		return "Quà đã nhận hoặc đang xử lý."
+	if _retry > 0:
+		return "Đang thử lưu lại tiến độ."
+	_claiming = true
+	var econ := _root.get_node("EconomyManager")
+	var shop := _root.get_node("ShopManager")
+	var wallet: Dictionary = econ.capture_transaction_snapshot()
+	var inventory: Dictionary = shop.capture_transaction_snapshot()
+	var before := state.duplicate(true)
+	var gift: Dictionary = state.pending[id]
+	var tickets: Array[Dictionary] = []
+	tickets.assign(gift.tickets)
+	var amounts := {}
+	if not gift.coins.is_empty():
+		amounts.coins = BigNumber.from_dict(gift.coins)
+	if gift.gems > 0:
+		amounts.gems = BigNumber.from_int(int(gift.gems))
+	var error := ""
+	if not tickets.is_empty():
+		var batch: Dictionary = shop.grant_ticket_batch_no_save(tickets, "vip", id)
+		if not batch.ok:
+			error = batch.reason
+	for currency: String in amounts:
+		if error.is_empty() and not econ.add_currency_bn_silent(currency, amounts[currency], "vip", id + ":" + currency):
+			error = "Không thể cộng quà. Hãy thử lại."
+	if error.is_empty():
+		state.pending.erase(id)
+		if not gm.save_current_state():
+			error = "Không thể lưu. Quà vẫn còn trong Sổ khách."
+	if not error.is_empty():
+		state = before
+		shop.restore_transaction_snapshot(inventory)
+		econ.restore_transaction_snapshot(wallet)
+	else:
+		econ.mark_clean_after_save()
+		for currency: String in amounts:
+			econ.emit_currency_committed(currency, amounts[currency], "vip")
+		shop.emit_batch_committed(not tickets.is_empty())
+		changed.emit()
+	_claiming = false
+	return error
+

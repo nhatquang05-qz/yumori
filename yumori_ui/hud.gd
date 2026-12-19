@@ -128,6 +128,9 @@ var quick_upgrade_vm: Dictionary = {}
 var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
 var quests_vm: Dictionary = {}
+var _vip_tab := false
+var _vip_scroll := 0
+var _vip_detail := ""
 var _weekly_tab := false
 var _weekly_detail := ""
 var _weekly_scroll := 0
@@ -858,7 +861,7 @@ func _apply_responsive_layout() -> void:
 	var ch: float = maxf(BASE_H, canvas.size.y)
 	var center_x: float = (cw - BASE_W) * 0.5
 	if is_instance_valid(_medal_banner):
-		_medal_banner.position = Vector2(center_x + 60, EDGE_PAD_TOP)
+		_position_notice(center_x)
 	var grid := _live_refs.get("medal_grid") as GridContainer
 	if is_instance_valid(grid):
 		grid.columns = 3 if _usable_rect_vp.size.x < 600 else 4
@@ -954,6 +957,9 @@ func _apply_responsive_layout() -> void:
 		var modal_bottom_limit: float = bottom_nav_y - 12.0
 		var avail_modal_h: float = maxf(MODAL_MIN_HEIGHT, modal_bottom_limit - modal_top_limit)
 		var modal_h: float = clampf(avail_modal_h, MODAL_MIN_HEIGHT, minf(MODAL_MAX_HEIGHT, ch - EDGE_PAD_TOP - EDGE_PAD_BOTTOM))
+		if not _vip_detail.is_empty():
+			modal_h = minf(modal_h, 390.0)
+			modal_w = minf(modal_w, 614.0)
 		var modal_x: float = (cw - modal_w) * 0.5
 		var modal_y: float = modal_top_limit + maxf(0.0, (avail_modal_h - modal_h) * 0.5)
 		modal_y = clampf(modal_y, EDGE_PAD_TOP, maxf(EDGE_PAD_TOP, ch - EDGE_PAD_BOTTOM - modal_h))
@@ -1001,6 +1007,9 @@ func bind_managers(root: Node) -> void:
 	if _signals_bound:
 		return
 	_signals_bound = true
+	var vip: RefCounted = root.get_node("GameManager").vip
+	vip.changed.connect(_on_any_0)
+	vip.thanked.connect(_vip_thanks)
 
 	_connect_sig(root, "EconomyManager", "currency_changed", _on_numeric_4)
 	_connect_sig(root, "EconomyManager", "currency_bn_changed", _on_numeric_4)
@@ -1220,6 +1229,8 @@ func _patch_top_bar_in_place() -> bool:
 
 	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
 	var medal_dot := _live_refs.get("medal_dot") as Control
+	if _live_refs.has("vip_dot"):
+		_live_refs.vip_dot.visible = bool(data.get("has_vip_reward", false))
 	if _live_refs.has("weekly_dot"):
 		_live_refs.weekly_dot.visible = bool(data.get("has_weekly_reward", false))
 	if is_instance_valid(medal_dot):
@@ -1379,6 +1390,8 @@ func show_page(n: int) -> void:
 		_mastery_preview_rank = 0
 		_mastery_just_promoted_rank = 0
 	selected_building_id = ""
+	if n != 3:
+		_vip_detail = ""
 	page = n
 	_sync_android_back_behavior()
 	_toast_text = ""
@@ -1420,7 +1433,11 @@ func _save_current_scroll() -> void:
 	if _scroll_restore_pending:
 		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
-		if page == 4 and _weekly_tab:
+		if page == 3 and not _vip_detail.is_empty():
+			return
+		if page == 3 and _vip_tab:
+			_vip_scroll = _active_scroll.scroll_vertical
+		elif page == 4 and _weekly_tab:
 			_weekly_scroll = _active_scroll.scroll_vertical
 		elif page == 10:
 			_shop_scroll_positions[shop_tab] = _active_scroll.scroll_vertical
@@ -2279,6 +2296,11 @@ func render(animate_open: bool = false) -> void:
 			_label(bdot, "!", 0, -2, 24, 24, 15, true)
 			bdot.visible = _has_unseen_build_red_dot()
 			_live_refs["build_dot"] = bdot
+		elif i == 2:
+			var vip_dot := _skin(bg, "rose", nx + 98, 4, 24, 24)
+			vip_dot.name = "VIPReadyDot"
+			vip_dot.visible = bool(data.get("has_vip_reward", false))
+			_live_refs.vip_dot = vip_dot
 		elif i == 3:
 			var dot := _skin(bg, "rose", nx + 98, 4, 24, 24)
 			dot.name = "WeeklyReadyDot"
@@ -3186,7 +3208,102 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 	_sync_shop_cooldown_timer()
 
 
+func _vip_thanks(message: String) -> void:
+	_medal_toasts.append({"thanks": message})
+	if _medal_toasts.size() == 1:
+		_show_next_medal()
+
+
+func open_vip_card(id: String) -> void:
+	_vip_detail = id
+	show_page(3)
+
+
+func _select_collection_tab(is_vip: bool) -> void:
+	_save_current_scroll()
+	_active_scroll = null
+	_vip_tab = is_vip
+	_toast_text = ""
+	_hud_structure_dirty = true
+	refresh(_bound_root)
+
+
+func _vip_art(path: String, side: float, met: bool = true) -> TextureRect:
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(side, side)
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture = load(path)
+	if not met:
+		art.modulate = Color("00000058")
+	return art
+
+
+func _claim_vip(id: String) -> void:
+	var error: String = _bound_root.get_node("GameManager").vip.claim(id)
+	_show_toast("Đã nhận quà VIP!" if error.is_empty() else error, error.is_empty())
+	schedule_refresh(true)
+
+
+func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
+	var detail := not _vip_detail.is_empty()
+	if not detail:
+		body.add_child(_make_flow_label("Đã phục vụ %d / %d VIP" % [vm.served, vm.cards.size()], 19, HORIZONTAL_ALIGNMENT_CENTER))
+	var sc := _make_scroll_in(body)
+	var stack := _make_scroll_list(sc, 12)
+	for card: Dictionary in vm.cards:
+		if detail and card.id != _vip_detail:
+			continue
+		var frame := _make_panel_container("cream", 18, 14, 12)
+		frame.name = card.id
+		stack.add_child(frame)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		frame.get_node("Margin").add_child(row)
+		row.add_child(_vip_art(card.portrait, 150 if detail else 106, card.met))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 6)
+		row.add_child(info)
+		var title := HBoxContainer.new()
+		info.add_child(title)
+		var name_label := _make_flow_label(card.name if card.met else "???", 23)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.add_child(name_label)
+		if card.served > 0:
+			title.add_child(_vip_art(card.charm, 34))
+			var stamp := _make_flow_label("Đã phục vụ ×%d" % card.served, 16, HORIZONTAL_ALIGNMENT_RIGHT, "386c2a")
+			stamp.custom_minimum_size.x = 150
+			title.add_child(stamp)
+		var message: String = card.request if card.met else "Chưa gặp"
+		info.add_child(_make_flow_label(message, 18, HORIZONTAL_ALIGNMENT_LEFT, "64432c", true))
+		if card.met:
+			info.add_child(_make_flow_label(card.reward_text, 16, HORIZONTAL_ALIGNMENT_LEFT, "865114", true))
+		for gift: Dictionary in card.gifts:
+			info.add_child(_make_styled_button("Nhận  ·  " + gift.label, "green", _claim_vip.bind(gift.id), true, 17, Vector2(0, 50)))
+	if not detail:
+		_scroll_restore_pending = true
+		call_deferred("_apply_restored_scroll", sc, _vip_scroll)
+
+
 func _render_page_3_collection(body: VBoxContainer) -> void:
+	if collection_vm.has("vip"):
+		if _vip_detail.is_empty():
+			var tabs := HBoxContainer.new()
+			body.add_child(tabs)
+			for is_vip: bool in [false, true]:
+				var title := "VIP" if is_vip else "Các loài"
+				if is_vip and data.get("has_vip_reward", false):
+					title += "  •"
+				var tab := _make_styled_button(title, "green" if is_vip == _vip_tab else "cream", _select_collection_tab.bind(is_vip), true, 19, Vector2(0, 52))
+				tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tabs.add_child(tab)
+		if _vip_tab or not _vip_detail.is_empty():
+			_render_vip(body, collection_vm.vip)
+			return
 	var disc: int = int(collection_vm.get("discovered", 0))
 	var tot: int = int(collection_vm.get("total", 20))
 	body.add_child(_make_flow_label("Đã khám phá: %d / %d loài" % [disc, tot], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
@@ -3538,20 +3655,31 @@ func _on_quest_completed(category: String, id: String) -> void:
 			return
 
 
+func _position_notice(center_x: float) -> void:
+	if _medal_banner.name == "VIPThanks":
+		_medal_banner.position = Vector2(center_x + 36, EDGE_PAD_TOP + TOP_HUD_HEIGHT + 90)
+	else:
+		_medal_banner.position = Vector2(center_x + 60, EDGE_PAD_TOP)
+
+
 func _show_next_medal() -> void:
 	var medal: Dictionary = _medal_toasts.front()
 	_medal_banner = _make_panel_container("cream", 18, 14, 8)
-	_medal_banner.name = "MedalUnlockToast"
+	var is_vip := medal.has("thanks")
+	_medal_banner.name = "VIPThanks" if is_vip else "MedalUnlockToast"
 	_medal_banner.z_index = 95
-	_medal_banner.size = Vector2(600, 84)
-	_medal_banner.position = Vector2((canvas.size.x - 600) * 0.5, EDGE_PAD_TOP)
+	_medal_banner.size = Vector2(540 if is_vip else 600, 84)
+	_position_notice((canvas.size.x - BASE_W) * 0.5)
 	_medal_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_medal_banner.get_node("Margin").mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_medal_banner.get_node("Margin").add_child(row)
-	row.add_child(_medal_art(medal, 68))
-	var label := _make_flow_label("Đã mở khóa • " + str(medal.title), 19, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true)
+	var message: String = medal.get("thanks", "")
+	if message.is_empty():
+		row.add_child(_medal_art(medal, 68))
+		message = "Đã mở khóa • " + str(medal.title)
+	var label := _make_flow_label(message, 19, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true)
 	label.size.x = 480
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)

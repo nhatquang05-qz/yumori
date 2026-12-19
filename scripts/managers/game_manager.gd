@@ -11,10 +11,12 @@ enum AppState {
 
 var app_state: AppState = AppState.BOOTING
 var is_initialized: bool = false
+var vip := preload("res://scripts/managers/vip_visitors.gd").new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	vip.setup(get_tree().root)
 
 
 func initialize_app() -> void:
@@ -67,6 +69,7 @@ func initialize_app() -> void:
 		if mgr != null and mgr.has_method("load_from_save"):
 			mgr.call("load_from_save", save_data)
 
+	vip.load_state(save_data.get("state", {}).get("vip", {}))
 	var off_mgr: Node = root.get_node_or_null("OfflineProgressManager")
 	if off_mgr != null and off_mgr.has_method("evaluate_offline_progress"):
 		off_mgr.call("evaluate_offline_progress")
@@ -107,6 +110,7 @@ func save_current_state() -> bool:
 
 	var state: Dictionary = SaveManager.get_section("state")
 	state["building_upgrade_actions"] = BuildingManager.upgrade_actions
+	state["vip"] = vip.export_state()
 	state["quests"] = QuestManager.export_save_data(true)
 	var mapping: Dictionary = {
 		"EconomyManager": "economy",
@@ -127,6 +131,7 @@ func save_current_state() -> bool:
 	SaveManager.set_section("state", state)
 
 	if SaveManager.save_game():
+		vip.saved()
 		return true
 	# Discard staged sections too, so a later writer cannot persist a rejected claim.
 	var staged := SaveManager.get_data()

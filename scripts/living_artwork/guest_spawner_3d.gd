@@ -29,6 +29,8 @@ var active_animals: Array[HybridAnimal3D] = []
 var active_controllers: Dictionary = {}  # guest_id -> AnimalBehaviorController3D
 var current_demand_score: float = 0.0
 var target_guest_budget: int = 8
+# Only the normal demand timer marks its synchronous guest_spawned event.
+var natural_arrival := false
 var total_spawned_count: int = 0
 var total_departed_count: int = 0
 var _last_spawn_slot_idx: int = -1
@@ -90,7 +92,9 @@ func _process(delta: float) -> void:
 		return
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
+		natural_arrival = true
 		spawn_arriving_guest()
+		natural_arrival = false
 		_schedule_next_spawn()
 
 

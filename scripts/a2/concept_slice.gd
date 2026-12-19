@@ -15,6 +15,9 @@ extends A1SampleSliceWorld
 
 var foliage: Array[MeshInstance3D] = []
 var visit_sequence: int = 0
+var _vip: RefCounted
+var _vip_marker: TextureRect
+var _vip_animal: HybridAnimal3D
 var visitors: Dictionary = {}
 var spatial_audio: WorldSpatialAudio3D = null
 var facility_registry: FacilityRegistry3D = null
@@ -169,6 +172,7 @@ func _ready() -> void:
 		guest_spawner.call("set_world_bridges", world_bridges)
 
 	if guest_spawner != null and guest_spawner.spawning_enabled:
+		_vip = get_node("/root/GameManager").vip
 		_wire_autonomous_guest_journey()
 
 	if populate_bath:
@@ -206,6 +210,9 @@ func _process(delta: float) -> void:
 	if get_tree() != null and get_tree().paused:
 		return
 	var dt: float = minf(delta, 0.05)
+	if _vip != null:
+		_vip.tick(delta)
+		_position_vip_marker()
 	_koi_time += dt
 	_update_tea2_pour_stream()
 	_update_swimming_koi()
@@ -226,6 +233,9 @@ func _make_guest(species: String) -> HybridAnimal3D:
 
 func _on_ground_tapped(world_pos: Vector3, _screen: Vector2) -> void:
 	if yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open")):
+		return
+	if is_instance_valid(_vip_marker) and _vip_marker.visible and _vip_marker.get_rect().grow(6).has_point(_screen):
+		yumori_ui.call("open_vip_card", _vip.active_id)
 		return
 	# Find closest interactive facility within tap radius and open its direct upgrade/unlock card
 	var best_bid: String = ""
@@ -2417,10 +2427,56 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 		var animal_s: HybridAnimal3D = ctrl.get_parent() as HybridAnimal3D
 		if facility_registry != null and animal_s != null:
 			facility_registry.plan_guest_itinerary(guest_id, animal_s.global_position, species_id, 1.05)
+			if guest_spawner.natural_arrival and guest_spawner.concept_art and yumori_ui != null and not yumori_ui.get("demo"):
+				var entry: Dictionary = _vip.consider(guest_id, species_id, facility_registry)
+				if not entry.is_empty():
+					_mark_vip(guest_id, animal_s, entry)
 		_plan_autonomous_step(guest_id, ctrl)
 
 
+func _mark_vip(gid: String, animal: HybridAnimal3D, entry: Dictionary) -> void:
+	_vip_animal = animal
+	animal.tree_exiting.connect(_release_vip.bind(gid), CONNECT_ONE_SHOT)
+	_vip_marker = TextureRect.new()
+	_vip_marker.name = "VIPCharm"
+	_vip_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vip_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vip_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_vip_marker.size = Vector2(42, 42)
+	_vip_marker.texture = load(entry.charm)
+	_ensure_reward_overlay_layer().add_child(_vip_marker)
+	_position_vip_marker()
+
+
+func _position_vip_marker() -> void:
+	if not is_instance_valid(_vip_marker) or not is_instance_valid(_vip_animal):
+		return
+	var sprite := _vip_animal.sprite_3d
+	var cam := camera_rig.camera
+	_vip_marker.visible = sprite.is_visible_in_tree() and not cam.is_position_behind(sprite.global_position)
+	if _vip_marker.visible:
+		var frame := sprite.sprite_frames.get_frame_texture(sprite.animation, 0)
+		var height := (frame.get_height() + sprite.offset.y) * sprite.pixel_size
+		var top := sprite.global_position + cam.global_basis.y * height
+		_vip_marker.position = cam.unproject_position(top) - Vector2(21, 45)
+
+
+func _hide_vip_marker(gid: String) -> void:
+	if _vip != null and gid == _vip.guest_id and is_instance_valid(_vip_marker):
+		_vip_marker.queue_free()
+		_vip_marker = null
+
+
+func _release_vip(gid: String) -> void:
+	if _vip == null or gid != _vip.guest_id:
+		return
+	_hide_vip_marker(gid)
+	_vip_animal = null
+	_vip.leave(gid)
+
+
 func _on_autonomous_guest_left(guest_id: String) -> void:
+	_release_vip(guest_id)
 	_cleanup_autonomous_visit(guest_id, false)
 	if facility_registry != null:
 		facility_registry.clear_guest_itinerary(guest_id)
@@ -2502,6 +2558,8 @@ func _plan_autonomous_step(guest_id: String, ctrl: AnimalBehaviorController3D) -
 			_guest_stage[guest_id] = 3
 			return _plan_autonomous_step(guest_id, ctrl)
 		3: # REST_OR_EXPLORE scenic spots (including across BOTH bridges!)
+			if _vip != null and not _vip.served_this_visit:
+				_hide_vip_marker(guest_id)
 			var scenic_pool: Array[String] = [
 				"scenic_east_garden", "rest_koi_bench", "scenic_fox_shrine",
 				"rest_west_sakura", "scenic_waterfall", "wander_a1_west", "wander_a1_east",
@@ -2923,7 +2981,13 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 			var facility := manager.call("get_building",bid) as BuildingData
 			if facility != null and not facility.service_point_id.is_empty():
 				sid = facility.service_point_id
+		# Bind only during the synchronous payment of the actual occupied leg.
+		var vip_leg: bool = _vip != null and guest_id == _vip.guest_id and plan.started_service
+		if vip_leg:
+			_vip.bind_payment(guest_id, bid, sid, vid, facility_registry)
 		_award_economy_revenue(sid, vid, pos_v)
+		if vip_leg:
+			_vip.unbind_payment()
 		if facility_registry != null and not bid.is_empty():
 			facility_registry.mark_service_completed(bid, guest_id)
 
