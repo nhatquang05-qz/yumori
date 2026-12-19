@@ -202,13 +202,19 @@ func get_day_reward_preview(day_num: int) -> Dictionary:
 	if dd.is_empty():
 		return {"valid": false, "day": day_num, "items": [], "summary_text": "", "quote_sig": ""}
 
+	var preview := preview_reward_bundle(dd.rewards, "d%d" % day_num)
+	preview.day = day_num
+	preview.icon = str(dd.get("icon", "reward_gold"))
+	return preview
+
+
+func preview_reward_bundle(rw: Dictionary, quote_id: String) -> Dictionary:
 	var econ: Node = _get_autoload("EconomyManager")
 	var sm: Node = _get_autoload("ShopManager")
 	var base_ips: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ != null and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
-	var rw: Dictionary = dd.get("rewards", {}) as Dictionary
 	var items: Array[Dictionary] = []
 	var summary_parts: PackedStringArray = []
-	var sig_parts: PackedStringArray = ["d%d" % day_num]
+	var sig_parts: PackedStringArray = [quote_id]
 	var all_valid: bool = true
 	var invalid_reason: String = ""
 
@@ -288,8 +294,6 @@ func get_day_reward_preview(day_num: int) -> Dictionary:
 	return {
 		"valid": all_valid,
 		"reason": invalid_reason,
-		"day": day_num,
-		"icon": str(dd.get("icon", "reward_gold")),
 		"items": items,
 		"summary_text": " · ".join(summary_parts),
 		"quote_sig": "|".join(sig_parts),
@@ -484,15 +488,21 @@ func claim_today(expected_quote_sig: String = "") -> Dictionary:
 		last_claim_utc_date = today_utc
 		highest_seen_unix = maxi(highest_seen_unix, int(st["now_unix"]))
 		_register_claim_tx(claim_id)
+		var quests := _get_autoload("QuestManager")
+		var old_week: Dictionary = quests.stage_weekly_stamp(today_utc)
 
 		# Atomic persistence check (roll back EVERYTHING if save fails for ANY reason!)
 		var save_ok: bool = false
 		if not force_save_failure_for_test:
 			save_ok = bool(gm.call("save_current_state"))
 		if not save_ok:
+			if not old_week.is_empty():
+				quests.weekly.state = old_week
 			mut_ok = false
 			save_failed = true
 			fail_reason = "Không thể lưu tiến độ Sổ dấu, vui lòng thử lại."
+		elif not old_week.is_empty():
+			quests.weekly_changed.emit()
 
 	if not mut_ok:
 		# Full atomic rollback across Economy, Shop, and Attendance

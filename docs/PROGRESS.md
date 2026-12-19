@@ -922,3 +922,36 @@ Both profiles reached resort level 32 and 28,068–28,438 completed services. Wi
 - **PASS** — Godot 4.4.1 `tests/test_achievements.gd` completed 104/104 checks, including texture loading, legacy progress and claimed flags, reload and duplicate reward prevention. Both intentional save failures exercised rollback and retry.
 - **PASS** — 128/128 desktop OpenGL layout checks across 16 Vietnamese names, four views (grid, detail, profile and unlock toast) and two sizes (720×1280 and 720×1600). Reviewed rendered screens and checked that titles fit without overlapping medal artwork.
 - **NOT TESTED** — physical Android, full regression and APK export.
+
+---
+
+## Phase D5.5.5 — Weekly activities and reward chests (2026-12-19)
+
+Implemented on `dev` from `4f4b3bb` using the supplied D5.5.5 Weekly package. Its local brief, test vectors and preview were kept outside the project. Only the nine PNGs under `assets/weekly/` and `data/weekly_quests.json` were copied into the game.
+
+- `scripts/systems/weekly_quests.gd` and `scripts/managers/quest_manager.gd` store progress, completed IDs, date keys and claimed chests in `state.quests.weekly`. All six tasks advance independently. The score is the sum of completed task points. A bulk upgrade counts once. A daily counts on completion even if its reward is never collected.
+- Weeks start Monday at 00:00 UTC. The shop clock and saved Monday prevent reopening old weeks. A new week discards unused points and unclaimed chests. Old saves start empty. `game_manager.gd` reconciles the clock after all managers load. Paid visits and successful upgrades follow the existing dirty/autosave path.
+- `attendance_manager.gd` stages a date-deduplicated stamp with its existing save and rolls it back on failure. Weekly previews reuse its unbuffed income and ticket validation. Each independent manual claim saves currency, tickets, transaction IDs and the claim flag together. A changed quote requires another confirmation. Weekly claims grant no quest XP or service stats.
+- `scripts/systems/ui_integration_api.gd` and `yumori_ui/hud.gd` add the Tuần tab, local deadline, countdown, reward dots, chest previews and six scrollable tasks. Progress can reach 120 while the bar caps at the last configured chest. Back closes the detail first.
+
+### Targeted checks on Godot 4.4.1
+
+- **PASS** — `tests/test_weekly_quests.gd`, 96 checks in headless and desktop OpenGL runs. All five supplied vectors matched. Coverage includes simultaneous thresholds, daily deduplication, real service and bulk upgrade events, stamp and reward rollback, immediate reload, stale quotes, ticket capacity, repeated and nested claims, year boundaries, resume, clock rollback and skipped weeks. The invalid temporary paths in rollback tests intentionally produce save errors.
+- **PASS** — all nine lossless imports matched the source RGBA buffers. Reviewed the task list and closed/open detail screens at 720×1280 and 720×1600 with simulated insets, refresh, scroll restoration, rollover and Back.
+- **PASS** — `test_quests.gd`, `test_achievements.gd` (104), `test_d553_attendance.gd` (189) and `test_d553_1_save_transactions.gd` (114). The attendance suites logged resource cleanup warnings on exit.
+- **NOT TESTED** — Android device or emulator, actual system Back and cutouts, full regression and export.
+
+### 30-day comparison
+
+`tools/economy_simulation/run_weekly_sim_d555.gd` reuses the attendance simulator session loop with the simulated UTC day, attendance, medal claims and hybrid spending enabled in both arms. Each profile ran seeds 101, 202, 303, 404 and 505 with weekly off and on. See [20 runs](balance/D5.5.5/runs.csv) and [100 weekly records](balance/D5.5.5/weeks.csv). Values below are medians across five seeds. Currency columns measure earnings, with final balances recorded separately in the run file.
+
+| Profile | Weekly | Daily completed | Chests | Coins (billions) | Hearts | Gems | Tickets in / used / left | Resort | Mastery ranks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| B_REGULAR_FREE | Off | 80 | 0 | 150.782 | 73,531 | 341 | 10 / 10 / 0 | 32 | 15 |
+| B_REGULAR_FREE | On | 80 | 15 | 163.036 | 75,455 | 366 | 21 / 21 / 0 | 32 | 15 |
+| D_ACTIVE_ADS | Off | 80 | 0 | 344.340 | 225,013 | 806 | 41 / 41 / 0 | 32 | 34 |
+| D_ACTIVE_ADS | On | 80 | 15 | 364.582 | 232,237 | 831 | 51 / 51 / 0 | 32 | 35 |
+
+The run spanned five UTC Mondays starting 2026-12-14, including partial first and last weeks. Daily completions by week were 9, 20, 18, 18 and 15. Each enabled run recorded three successful claims per week at 120 final points. All runs collected 30 stamps. Medal claims stayed at 12 for B and 13 for D. Direct weekly rewards totaled 25 gems, five heart tickets, five coin tickets and median coins of 1.504 billion for B or 2.344 billion for D. The ticket totals also include other grants and purchases. Ticket value enters earnings only upon use.
+
+Median coin earnings rose 8.1% for B and 5.9% for D, including reinvestment. Hearts rose 2.6% and 3.2%. Resort level stayed flat. D gained one median mastery rank and B gained one rank on seed 303 only. Keep the supplied values for now. Both profiles consistently cleared the final threshold, so these runs provide no evidence for increasing rewards. They model three daily sessions, calibrated service batches split across active facilities, simulated ads and immediate attempts to claim eligible rewards after spending. Missed sessions, real guest routing and player decisions to defer claims remain unmeasured.

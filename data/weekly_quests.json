@@ -1,0 +1,87 @@
+{
+  "phase": "D5.5.5",
+  "reset": "Monday 00:00 UTC",
+  "assets": {
+    "cypress_closed": "res://assets/weekly/cypress_closed.png",
+    "sakura_closed": "res://assets/weekly/sakura_closed.png",
+    "sunrise_closed": "res://assets/weekly/sunrise_closed.png",
+    "cypress_open": "res://assets/weekly/cypress_open.png",
+    "sakura_open": "res://assets/weekly/sakura_open.png",
+    "sunrise_open": "res://assets/weekly/sunrise_open.png",
+    "activity_leaf": "res://assets/weekly/activity_leaf.png",
+    "weekly_calendar": "res://assets/weekly/weekly_calendar.png",
+    "claimed": "res://assets/weekly/claimed.png"
+  },
+  "tasks": [
+    {
+      "id": "welcome",
+      "title": "Đón khách đầu tuần",
+      "event": "service_completed",
+      "target": 100,
+      "points": 15
+    },
+    {
+      "id": "daily",
+      "title": "Việc nhỏ mỗi ngày",
+      "event": "daily_completed",
+      "target": 3,
+      "points": 15
+    },
+    {
+      "id": "stamps",
+      "title": "Ghé thăm Yumori",
+      "event": "stamp_claimed",
+      "target": 2,
+      "points": 20
+    },
+    {
+      "id": "renovate",
+      "title": "Chăm chút khu nghỉ",
+      "event": "building_upgraded",
+      "target": 5,
+      "points": 15
+    },
+    {
+      "id": "busy",
+      "title": "Suối nóng nhộn nhịp",
+      "event": "service_completed",
+      "target": 600,
+      "points": 25
+    },
+    {
+      "id": "steady",
+      "title": "Một tuần thư thái",
+      "event": "daily_completed",
+      "target": 7,
+      "points": 30
+    }
+  ],
+  "chests": [
+    {
+      "id": "cypress",
+      "title": "Rương Gỗ",
+      "threshold": 30,
+      "reward": {
+        "coins_seconds": 900
+      }
+    },
+    {
+      "id": "sakura",
+      "title": "Rương Sakura",
+      "threshold": 60,
+      "reward": {
+        "coins_seconds": 900,
+        "ticket_heart_15m": 1
+      }
+    },
+    {
+      "id": "sunrise",
+      "title": "Rương Bình Minh",
+      "threshold": 90,
+      "reward": {
+        "gems": 5,
+        "ticket_gold_1h": 1
+      }
+    }
+  ]
+}

@@ -59,14 +59,17 @@ func _run() -> void:
 
 	_cfg = _load_json(PROFILES_PATH)
 	_base_start_unix = int(_cfg.get("base_start_unix_utc", 1797552000))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-
 	var seeds: Array = _cfg.get("seeds", [101, 202, 303, 404, 505]) as Array
 	var prof_by_id: Dictionary = {}
 	for raw_p: Variant in (_cfg.get("profiles", []) as Array):
 		var pd: Dictionary = raw_p as Dictionary
 		prof_by_id[str(pd.get("id", ""))] = pd
 
+	_run_comparison(prof_by_id, seeds)
+
+
+func _run_comparison(prof_by_id: Dictionary, seeds: Array) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	var rows: Array[String] = [
 		"profile_id,mode,checkpoint,seeds_n,hearts_earned_med,hearts_surplus_med,gems_earned_med,gems_balance_med,tickets_remaining_med,mastery_ranks_med,first_rank1_day_med,all_18_day_med"
 	]
@@ -105,7 +108,6 @@ func _reset_prod(first_session_unix: int) -> void:
 	_sm_staff.call("reset_to_defaults")
 	_sm_staff.call("load_mastery_config")
 	_col.call("reset_to_defaults")
-	_qm.call("reset_to_defaults", Time.get_date_string_from_unix_time(first_session_unix))
 	_off.set("last_active_unix", first_session_unix)
 	_off.set("last_save_unix", first_session_unix)
 	_off.set("pending_summary", {})
@@ -125,6 +127,7 @@ func _reset_prod(first_session_unix: int) -> void:
 	_shop.call("reset_heart_samples")
 	_att.call("load_config")
 	_att.call("load_from_save", {"state": {}})
+	_qm.call("reset_to_defaults", Time.get_date_string_from_unix_time(first_session_unix))
 
 
 func _simulate(prof: Dictionary, seed_val: int, max_days: int, attendance_enabled: bool) -> Dictionary:
@@ -159,9 +162,8 @@ func _simulate(prof: Dictionary, seed_val: int, max_days: int, attendance_enable
 	for day: int in range(1, max_days + 1):
 		var day_start_unix: int = _base_start_unix + (day - 1) * 86400
 		var day_key: String = Time.get_date_string_from_unix_time(day_start_unix)
-		_qm.set("current_day_key", "")
+		_shop.set("clock_override_unix", day_start_unix)
 		_qm.call("ensure_daily_quests", day_key)
-		_qm.set("current_day_key", str(_qm.call("get_today_day_key")))
 		var day_ads_used: Dictionary = {"gold": 0, "hearts": 0, "gems": 0, "ticket": 0}
 
 		for s_idx: int in range(sess_hours.size()):
@@ -278,8 +280,7 @@ func _simulate(prof: Dictionary, seed_val: int, max_days: int, attendance_enable
 				_econ.stats.total_guests_served += svc_count
 				var exp_per_svc: int = int((_rp.balance.config.get("resort_progression", {}) as Dictionary).get("exp_rewards", {}).get("service_completed", 5))
 				_rp.call("add_exp", svc_count * exp_per_svc)
-				var sample_sid: String = active_facs[rng.randi() % n_fac] if not active_facs.is_empty() else "service_reception"
-				_qm.call("notify_event", "service_completed", {"service_id": sample_sid, "amount": svc_count})
+				_record_services(active_facs, svc_count, rng, min_eff_coins)
 				var c_int_min: int = min_eff_coins.to_int_clamped()
 				if c_int_min > 0:
 					_qm.call("notify_event", "coins_earned", {"amount": c_int_min})
@@ -289,8 +290,9 @@ func _simulate(prof: Dictionary, seed_val: int, max_days: int, attendance_enable
 					for _vi: int in range(visits_min):
 						_col.call("record_animal_visit", SPECIES_LIST[rng.randi() % max_sp])
 
-				gems_earned += _claim_quests_and_collection_gems(day_key)
+				gems_earned += _claim_quests_and_collection_gems()
 				_spend_all()
+				_after_spending(day)
 
 				if first_rank1_day < 0 and int((_sm_staff.call("get_mastery_collection_progress") as Dictionary).get("earned", 0)) > 0:
 					first_rank1_day = day
@@ -422,9 +424,17 @@ func _get_active_service_ids() -> Array[String]:
 	return out
 
 
-func _claim_quests_and_collection_gems(sim_day_key: String) -> int:
+func _record_services(active: Array[String], count: int, rng: RandomNumberGenerator, _coins: BigNumber) -> void:
+	var sid := active[rng.randi() % active.size()] if not active.is_empty() else "service_reception"
+	_qm.notify_event("service_completed", {"service_id": sid, "amount": count})
+
+
+func _after_spending(_day: int) -> void:
+	pass
+
+
+func _claim_quests_and_collection_gems() -> int:
 	var g_add: int = 0
-	var today_key: String = str(_qm.call("get_today_day_key"))
 	for pair: Array in [
 		["daily", _qm.call("get_daily_quests") as Array],
 		["progression", _qm.call("get_progression_quests") as Array],
@@ -436,11 +446,7 @@ func _claim_quests_and_collection_gems(sim_day_key: String) -> int:
 				var qd: Dictionary = raw_q as Dictionary
 				if bool(qd.get("completed", false)) and not bool(qd.get("claimed", false)):
 					var g_pre: int = int(_econ.call("get_balance", "gems"))
-					if cat == "daily":
-						_qm.set("current_day_key", sim_day_key)
 					_qm.call("claim_reward", cat, str(qd.get("id", "")))
-					if cat == "daily":
-						_qm.set("current_day_key", today_key)
 					g_add += maxi(0, int(_econ.call("get_balance", "gems")) - g_pre)
 	for raw_e: Variant in (_col.call("get_all_collection_entries") as Array):
 		if raw_e is Dictionary:

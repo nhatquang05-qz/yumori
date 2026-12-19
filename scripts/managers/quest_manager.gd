@@ -10,6 +10,10 @@ signal quest_progress_updated(category: String, quest_id: String, progress: int,
 signal quest_completed(category: String, quest_id: String)
 signal quest_reward_claimed(category: String, quest_id: String, coins: int, gems: int)
 signal daily_quests_refreshed(day_key: String)
+signal weekly_changed()
+signal weekly_chest_claimed(week_key: String, chest_id: String, items: Array)
+
+var weekly := preload("res://scripts/systems/weekly_quests.gd").new()
 
 const QUESTS_CONFIG_PATH: String = "res://data/quests.json"
 
@@ -28,6 +32,17 @@ var _achievement_state: Dictionary = {}     # id -> {"progress": int, "completed
 
 func _ready() -> void:
 	load_config()
+	weekly.advance(weekly_now())
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	timer.timeout.connect(refresh_week)
+	add_child(timer)
+	timer.start()
+	_get_autoload("EventBus").app_paused.connect(func(paused: bool) -> void:
+		if not paused:
+			refresh_week()
+	)
 	ensure_daily_quests()
 	var staff := _get_autoload("StaffManager")
 	staff.staff_leveled_up.connect(func(_id: String, _level: int) -> void: sync_achievements("staff_leveled_up"))
@@ -66,6 +81,7 @@ func load_config(path: String = QUESTS_CONFIG_PATH) -> bool:
 
 
 func reset_to_defaults(day_key_override: String = "") -> void:
+	weekly.load_state({}, weekly_now())
 	featured_achievement_id = ""
 	_progression_state.clear()
 	_achievement_state.clear()
@@ -87,6 +103,10 @@ func _init_empty_states() -> void:
 
 
 func get_today_day_key(now_unix: int = -1) -> String:
+	if now_unix < 0:
+		var shop := _get_autoload("ShopManager")
+		if shop != null and shop.clock_override_unix >= 0:
+			now_unix = shop.clock_override_unix
 	var ts: int = now_unix if now_unix > 0 else int(Time.get_unix_time_from_system())
 	var dt: Dictionary = Time.get_datetime_dict_from_unix_time(ts)
 	return "%04d-%02d-%02d" % [int(dt["year"]), int(dt["month"]), int(dt["day"])]
@@ -122,9 +142,15 @@ func ensure_daily_quests(day_key_override: String = "") -> void:
 
 
 func notify_event(event_name: String, payload: Dictionary = {}) -> void:
+	refresh_week()
 	ensure_daily_quests()
 	var amount: int = maxi(1, int(payload.get("amount", 1)))
 	var service_id: String = str(payload.get("service_id", ""))
+	var changed := false
+	if event_name == "service_completed":
+		changed = weekly.record(event_name, amount)
+	elif event_name == "building_upgraded":
+		changed = weekly.record(event_name, 1)
 
 	# 1. Update Daily Quests
 	for dq: Dictionary in _active_dailies:
@@ -137,13 +163,19 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 		var target: int = maxi(1, int(dq.get("target", 1)))
 		var prog: int = mini(target, int(dq.get("progress", 0)) + amount)
 		dq["progress"] = prog
-		quest_progress_updated.emit("daily", str(dq["id"]), prog, target)
 		if prog >= target:
 			dq["completed"] = true
+			var key := "%s:%s" % [current_day_key, dq.id]
+			if current_day_key >= str(weekly.state.week_key):
+				changed = weekly.record("daily_completed", 1, key) or changed
+		quest_progress_updated.emit("daily", str(dq["id"]), prog, target)
+		if prog >= target:
 			quest_completed.emit("daily", str(dq["id"]))
 
 	_update_progression(event_name, amount, payload)
 	sync_achievements(event_name)
+	if changed:
+		weekly_changed.emit()
 
 
 func _update_progression(event_name: String, amount: int, payload: Dictionary) -> void:
@@ -320,6 +352,108 @@ func claim_reward(category: String, quest_id: String) -> bool:
 	return true
 
 
+func weekly_now() -> int:
+	return _get_autoload("ShopManager").get_effective_now_unix()
+
+
+func refresh_week() -> void:
+	if weekly.advance(weekly_now()):
+		weekly_changed.emit()
+
+
+func get_weekly_view() -> Dictionary:
+	refresh_week()
+	return weekly.view()
+
+
+# The stamp is staged before AttendanceManager saves, never on signal replay.
+func stage_weekly_stamp(day: String) -> Dictionary:
+	refresh_week()
+	if day < str(weekly.state.week_key):
+		return {}
+	var previous := weekly.state.duplicate(true)
+	if weekly.record("stamp_claimed", 1, "stamp:" + day):
+		return previous
+	return {}
+
+
+func preview_weekly_chest(id: String) -> Dictionary:
+	refresh_week()
+	for chest: Dictionary in weekly.config.chests:
+		if chest.id == id:
+			var tx := "weekly:%s:%s" % [weekly.state.week_key, id]
+			var preview: Dictionary = _get_autoload("AttendanceManager").preview_reward_bundle(chest.reward, tx)
+			for item: Dictionary in preview.items:
+				if item.kind == "coins_seconds":
+					# Compact display strings can be equal for different amounts.
+					var coins: BigNumber = item.amount_bn
+					preview.quote_sig += ":%s:%d" % [String.num(coins.mantissa, 17), coins.exponent]
+			preview.tx = tx
+			preview.available = weekly.available(chest, weekly.score())
+			return preview
+	return {}
+
+
+func claim_weekly_chest(id: String, week_key: String, quote: String) -> Dictionary:
+	var gm := _get_autoload("GameManager")
+	if _claim_in_flight or not gm.is_initialized:
+		return {"ok": false, "reason": "Vui lòng thử lại sau."}
+	var preview := preview_weekly_chest(id)
+	if week_key != weekly.state.week_key:
+		return {"ok": false, "reason": "Tuần đã kết thúc.", "expired": true}
+	if preview.is_empty() or not preview.available:
+		return {"ok": false, "reason": "Rương đã nhận hoặc chưa đủ điểm."}
+	if not preview.valid:
+		return {"ok": false, "reason": preview.reason}
+	if quote != preview.quote_sig:
+		return {"ok": false, "stale": true, "reason": "Quà đã thay đổi. Hãy kiểm tra và xác nhận lại."}
+
+	_claim_in_flight = true
+	var econ := _get_autoload("EconomyManager")
+	var shop := _get_autoload("ShopManager")
+	var wallet: Dictionary = econ.capture_transaction_snapshot()
+	var inventory: Dictionary = shop.capture_transaction_snapshot()
+	var tickets: Array[Dictionary] = []
+	var currencies := {}
+	for item: Dictionary in preview.items:
+		match item.kind:
+			"ticket":
+				tickets.append({"ticket_id": item.ticket_id, "quantity": item.quantity})
+			"coins_seconds":
+				currencies.coins = item.amount_bn
+			"gems":
+				currencies.gems = BigNumber.from_int(int(item.amount))
+	var reason := "weekly_" + id
+	var failure := ""
+	if not tickets.is_empty():
+		var batch: Dictionary = shop.grant_ticket_batch_no_save(tickets, "weekly", preview.tx)
+		if not batch.ok:
+			failure = batch.reason
+	for currency: String in currencies:
+		if failure.is_empty() and not econ.add_currency_bn_silent(currency, currencies[currency], reason, preview.tx + ":" + currency):
+			failure = "Không thể cộng phần thưởng. Hãy thử lại."
+	if failure.is_empty():
+		weekly.state.claimed[id] = true
+		if not gm.save_current_state():
+			failure = "Không thể lưu tiến độ. Hãy thử lại."
+	if not failure.is_empty():
+		weekly.state.claimed.erase(id)
+		shop.restore_transaction_snapshot(inventory)
+		econ.restore_transaction_snapshot(wallet)
+		_claim_in_flight = false
+		return {"ok": false, "reason": failure}
+
+	econ.mark_clean_after_save()
+	for currency: String in currencies:
+		econ.emit_currency_committed(currency, currencies[currency], reason)
+	shop.emit_batch_committed(not tickets.is_empty())
+	weekly_changed.emit()
+	weekly_chest_claimed.emit(week_key, id, preview.items)
+	_claim_in_flight = false
+	return {"ok": true, "items": preview.items}
+
+
+
 func get_daily_quests() -> Array[Dictionary]:
 	ensure_daily_quests()
 	var out: Array[Dictionary] = []
@@ -360,6 +494,7 @@ func export_save_data(for_commit: bool = false) -> Dictionary:
 		_reconcile_medals(medals, "")
 	return {
 		"day_key": current_day_key,
+		"weekly": weekly.state.duplicate(true),
 		"daily": _active_dailies.duplicate(true),
 		"progression": _progression_state.duplicate(true),
 		"achievements": medals,
@@ -378,6 +513,7 @@ func load_from_save(save_data: Dictionary) -> void:
 	_init_empty_states()
 	var state: Variant = save_data.get("state", {})
 	var q_raw: Variant = (state as Dictionary).get("quests", {}) if (state is Dictionary) else {}
+	weekly.load_state(q_raw.get("weekly", {}) if q_raw is Dictionary else {}, weekly_now())
 	if q_raw is Dictionary and not (q_raw as Dictionary).is_empty():
 		var qd: Dictionary = q_raw as Dictionary
 		current_day_key = str(qd.get("day_key", ""))

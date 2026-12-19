@@ -41,6 +41,7 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 		"resort_exp_required": int(rp.call("get_exp_required")) if rp else 100,
 		"has_offline_rewards": bool(off.call("has_pending_rewards")) if off else false,
 		"has_medal_reward": qm != null and qm.has_claimable_achievement(),
+		"has_weekly_reward": qm != null and qm.weekly.has_reward(),
 	}
 
 
@@ -155,6 +156,7 @@ static func get_quests_view_model(root: Node) -> Dictionary:
 		"daily": qm.call("get_daily_quests"),
 		"progression": qm.call("get_progression_quests"),
 		"achievements": qm.call("get_achievements"),
+		"weekly": qm.get_weekly_view(),
 		"featured_achievement_id": qm.featured_achievement_id,
 	}
 

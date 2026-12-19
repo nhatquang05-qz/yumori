@@ -72,6 +72,7 @@ func initialize_app() -> void:
 		off_mgr.call("evaluate_offline_progress")
 
 	is_initialized = true
+	QuestManager.refresh_week()
 	QuestManager.sync_achievements()
 	app_state = AppState.READY
 	EventBus.app_initialized.emit()

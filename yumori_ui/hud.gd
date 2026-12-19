@@ -128,6 +128,9 @@ var quick_upgrade_vm: Dictionary = {}
 var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
 var quests_vm: Dictionary = {}
+var _weekly_tab := false
+var _weekly_detail := ""
+var _weekly_scroll := 0
 var _medal_detail_id := ""
 var _medal_toasts: Array[Dictionary] = []
 var _medal_banner: PanelContainer
@@ -297,7 +300,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
-		if not _medal_detail_id.is_empty():
+		if not _weekly_detail.is_empty():
+			_open_weekly_chest("")
+		elif not _medal_detail_id.is_empty():
 			_open_medal("")
 		elif not _shop_popup_mode.is_empty():
 			_close_shop_popup()
@@ -651,7 +656,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if page < 0 and selected_building_id.is_empty():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not _medal_detail_id.is_empty():
+		if not _weekly_detail.is_empty():
+			_open_weekly_chest("")
+		elif not _medal_detail_id.is_empty():
 			_open_medal("")
 		elif not _attendance_reward_popup_data.is_empty():
 			_attendance_reward_popup_data.clear()
@@ -1013,6 +1020,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "QuestManager", "quest_completed", _on_quest_completed)
 	_connect_sig(root, "QuestManager", "quest_reward_claimed", _on_any_4)
 	_connect_sig(root, "QuestManager", "daily_quests_refreshed", _on_any_1)
+	_connect_sig(root, "QuestManager", "weekly_changed", _on_weekly_changed)
 	_connect_sig(root, "StaffManager", "staff_exp_changed", _on_any_3)
 	_connect_sig(root, "StaffManager", "staff_leveled_up", _on_any_2)
 	_connect_sig(root, "StaffManager", "staff_mastery_changed", _on_any_3)
@@ -1146,6 +1154,10 @@ func refresh(root: Node) -> void:
 			return
 		if page == 2 and _try_patch_page2_in_place():
 			return
+		if page == 4 and _patch_top_bar_in_place():
+			if _weekly_tab:
+				_patch_weekly_rows()
+			return
 		if page == 5 and _patch_top_bar_in_place():
 			_patch_medal_progress()
 			return
@@ -1208,6 +1220,8 @@ func _patch_top_bar_in_place() -> bool:
 
 	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
 	var medal_dot := _live_refs.get("medal_dot") as Control
+	if _live_refs.has("weekly_dot"):
+		_live_refs.weekly_dot.visible = bool(data.get("has_weekly_reward", false))
 	if is_instance_valid(medal_dot):
 		medal_dot.visible = bool(data.get("has_medal_reward", false))
 	if is_instance_valid(off_dot):
@@ -1347,6 +1361,7 @@ func _try_patch_page9_in_place() -> bool:
 
 
 func show_page(n: int) -> void:
+	_weekly_detail = ""
 	_medal_detail_id = ""
 	_failed_reward_id = ""
 	cancel_hold_upgrade(true)
@@ -1405,7 +1420,9 @@ func _save_current_scroll() -> void:
 	if _scroll_restore_pending:
 		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
-		if page == 10:
+		if page == 4 and _weekly_tab:
+			_weekly_scroll = _active_scroll.scroll_vertical
+		elif page == 10:
 			_shop_scroll_positions[shop_tab] = _active_scroll.scroll_vertical
 		else:
 			_scroll_positions[page] = _active_scroll.scroll_vertical
@@ -2262,6 +2279,11 @@ func render(animate_open: bool = false) -> void:
 			_label(bdot, "!", 0, -2, 24, 24, 15, true)
 			bdot.visible = _has_unseen_build_red_dot()
 			_live_refs["build_dot"] = bdot
+		elif i == 3:
+			var dot := _skin(bg, "rose", nx + 98, 4, 24, 24)
+			dot.name = "WeeklyReadyDot"
+			dot.visible = bool(data.get("has_weekly_reward", false))
+			_live_refs.weekly_dot = dot
 		elif i == 4:
 			var mdot := _skin(bg, "rose", nx + 98, 4, 24, 24)
 			mdot.name = "MapReadyDot"
@@ -2371,6 +2393,8 @@ func render(animate_open: bool = false) -> void:
 	header.add_child(title_box)
 
 	var close_action := show_page.bind(-1) if _medal_detail_id.is_empty() else _open_medal.bind("")
+	if not _weekly_detail.is_empty():
+		close_action = _open_weekly_chest.bind("")
 	var close_btn: Button = _make_styled_button("×", "rose", close_action, true, 26, Vector2(62, 62), true)
 	close_btn.name = "ModalCloseButton"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3216,7 +3240,228 @@ func _render_page_3_collection(body: VBoxContainer) -> void:
 	_sync_shop_cooldown_timer()
 
 
+func _select_quest_tab(week: bool) -> void:
+	_save_current_scroll()
+	_active_scroll = null
+	_weekly_tab = week
+	_open_weekly_chest("")
+
+
+func _open_weekly_chest(id: String) -> void:
+	_weekly_detail = id
+	_toast_text = ""
+	_hud_structure_dirty = true
+	refresh(_bound_root)
+
+
+func _on_weekly_changed() -> void:
+	var qm := _bound_root.get_node("QuestManager")
+	var before: Dictionary = quests_vm.get("weekly", {})
+	var rollover: bool = before.get("week_key", "") != qm.weekly.state.week_key
+	if rollover:
+		_weekly_detail = ""
+	var changed: bool = rollover or before.get("points", 0) != qm.weekly.score()
+	for chest: Dictionary in before.get("chests", []):
+		if chest.claimed != qm.weekly.state.claimed.has(chest.id):
+			changed = true
+	schedule_refresh(page == 4 and changed)
+
+
+func _weekly_art(key: String, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = load(quests_vm.weekly.assets[key])
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2.ONE * side
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
+func _tick_weekly() -> void:
+	if not _live_refs.has("week_timer"):
+		return
+	var qm := _bound_root.get_node("QuestManager")
+	qm.refresh_week()
+	var deadline := int(quests_vm.weekly.ends_at)
+	var left := maxi(0, deadline - int(qm.weekly_now()))
+	var local := Time.get_datetime_dict_from_unix_time(deadline + 60 * int(Time.get_time_zone_from_system().bias))
+	_live_refs.week_timer.text = "Còn %d ngày %02d:%02d:%02d\nĐặt lại %02d:%02d ngày %02d/%02d (giờ địa phương)" % [
+		floori(left / 86400.0), floori(left / 3600.0) % 24, floori(left / 60.0) % 60, left % 60,
+		local.hour, local.minute, local.day, local.month]
+
+
+func _render_weekly(body: VBoxContainer, vm: Dictionary) -> void:
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	body.add_child(header)
+	header.add_child(_weekly_art("weekly_calendar", 62))
+	var timer := _make_flow_label("", 17, HORIZONTAL_ALIGNMENT_LEFT, "573920")
+	timer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(timer)
+	_live_refs.week_timer = timer
+	header.add_child(_weekly_art("activity_leaf", 45))
+	var points := _make_flow_label("%d điểm" % vm.points, 21, HORIZONTAL_ALIGNMENT_CENTER, "356434")
+	points.custom_minimum_size.x = 112
+	header.add_child(points)
+	_tick_weekly()
+	_sync_shop_cooldown_timer()
+	for chest: Dictionary in vm.chests:
+		if chest.id == _weekly_detail:
+			_render_weekly_detail(body, chest, vm.week_key)
+			return
+
+	var track := Control.new()
+	track.custom_minimum_size.y = 150
+	body.add_child(track)
+	var bar := _make_a2_progress_bar(float(vm.points) / vm.limit, vm.points >= vm.limit)
+	bar.name = "WeeklyBar"
+	track.add_child(bar)
+	bar.anchor_right = 1
+	bar.offset_left = 32
+	bar.offset_right = -68
+	bar.offset_top = 65
+	bar.offset_bottom = 79
+	_label(track, "0", 0, 53, 32, 36, 18)
+	for chest: Dictionary in vm.chests:
+		var ratio := float(chest.threshold) / float(vm.limit)
+		var slot := Control.new()
+		track.add_child(slot)
+		slot.anchor_left = ratio
+		slot.offset_left = 32 - 100 * ratio - 62
+		slot.size = Vector2(124, 150)
+		var art := _weekly_chest_art(chest, 100)
+		slot.add_child(art)
+		art.position = Vector2(12, 0)
+		art.size = Vector2(100, 100)
+		if chest.available:
+			_skin(slot, "rose", 92, 4, 22, 22)
+		var caption := "%d điểm" % chest.threshold
+		if chest.available:
+			caption = "%d · Nhận" % chest.threshold
+		var button := _make_styled_button(caption, "green" if chest.available else "cream", _open_weekly_chest.bind(chest.id), true, 17, Vector2(124, 46))
+		slot.add_child(button)
+		button.position.y = 102
+		var tap := Button.new()
+		tap.name = "Chest_" + chest.id
+		tap.flat = true
+		tap.size = Vector2(124, 102)
+		tap.pressed.connect(_open_weekly_chest.bind(chest.id))
+		slot.add_child(tap)
+
+	body.add_child(_make_flow_label("Điểm và rương chưa nhận sẽ hết hạn khi sang tuần.", 17, HORIZONTAL_ALIGNMENT_CENTER, "805233"))
+	var sc := _make_scroll_in(body)
+	var list := _make_scroll_list(sc)
+	list.name = "WeeklyRows"
+	var conditions := {
+		"service_completed": "Phục vụ %d lượt khách",
+		"daily_completed": "Hoàn thành %d nhiệm vụ ngày",
+		"stamp_claimed": "Nhận dấu vào %d ngày khác nhau",
+		"building_upgraded": "Nâng cấp công trình %d lần",
+	}
+	for task: Dictionary in vm.tasks:
+		var card := _make_panel_container("paper", 16, 14, 12)
+		card.custom_minimum_size.y = 108
+		list.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.get_node("Margin").add_child(row)
+		var desc := VBoxContainer.new()
+		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(desc)
+		desc.add_child(_make_flow_label(task.title, 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+		desc.add_child(_make_flow_label(conditions[task.event] % task.target, 17, HORIZONTAL_ALIGNMENT_LEFT, "72502d", true))
+		var progress := _make_a2_progress_bar(0, task.completed)
+		desc.add_child(progress)
+		var number := _make_flow_label("", 17, HORIZONTAL_ALIGNMENT_CENTER)
+		number.custom_minimum_size.x = 100
+		row.add_child(number)
+		_live_refs[task.id] = [number, progress]
+		row.add_child(_weekly_art("claimed" if task.completed else "activity_leaf", 38))
+		var reward := _make_flow_label("+%d" % task.points, 19, HORIZONTAL_ALIGNMENT_CENTER, "356434")
+		reward.custom_minimum_size.x = 46
+		row.add_child(reward)
+	_patch_weekly_rows()
+	_scroll_restore_pending = true
+	call_deferred("_apply_restored_scroll", sc, _weekly_scroll)
+
+
+func _patch_weekly_rows() -> void:
+	for task: Dictionary in quests_vm.weekly.tasks:
+		if _live_refs.has(task.id):
+			var refs: Array = _live_refs[task.id]
+			refs[0].text = "%d / %d" % [task.progress, task.target]
+			refs[1].value = 100.0 * task.progress / task.target
+
+
+func _weekly_chest_art(chest: Dictionary, side: float) -> TextureRect:
+	var art := _weekly_art(chest.id + ("_open" if chest.claimed else "_closed"), side)
+	if chest.claimed:
+		var tick := _weekly_art("claimed", side * 0.36)
+		art.add_child(tick)
+		tick.position.x = side * 0.68
+	elif not chest.available:
+		art.self_modulate = Color(0.6, 0.6, 0.6, 0.9)
+	return art
+
+
+func _render_weekly_detail(body: VBoxContainer, chest: Dictionary, key: String) -> void:
+	var preview: Dictionary = _bound_root.get_node("QuestManager").preview_weekly_chest(chest.id)
+	var panel := _make_panel_container("paper", 22, 24, 16)
+	panel.name = "WeeklyDetail"
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 14)
+	panel.get_node("Margin").add_child(stack)
+	stack.add_child(_make_flow_label("%s · %d điểm" % [chest.title, chest.threshold], 24, HORIZONTAL_ALIGNMENT_CENTER))
+	stack.add_child(_weekly_chest_art(chest, 156))
+	for item: Dictionary in preview.items:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		stack.add_child(row)
+		row.add_child(_make_attendance_art_rect(item.icon_id, 50))
+		var label := _make_flow_label(item.label, 20, HORIZONTAL_ALIGNMENT_LEFT, "573920")
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+	var caption := "Đã nhận" if chest.claimed else ("Nhận" if chest.available else "Chưa đủ điểm")
+	if not preview.valid and chest.available:
+		var reason := _make_flow_label(preview.reason, 17, HORIZONTAL_ALIGNMENT_CENTER, "913c29", true)
+		reason.size.x = 480
+		stack.add_child(reason)
+	var claim := _make_styled_button(caption, "green", _claim_weekly.bind(chest.id, key, preview.quote_sig), chest.available and preview.valid, 21, Vector2(0, 60))
+	claim.name = "ClaimWeekly"
+	stack.add_child(claim)
+	stack.add_child(_make_styled_button("Quay lại", "cream", _open_weekly_chest.bind(""), true, 19, Vector2(0, 54)))
+
+
+func _claim_weekly(id: String, key: String, quote: String) -> void:
+	var result: Dictionary = _bound_root.get_node("QuestManager").claim_weekly_chest(id, key, quote)
+	if result.ok:
+		_bound_root.get_node("AudioManager").play_ui_sfx("ui_click")
+		_show_toast("Đã nhận quà tuần!", true)
+	else:
+		_show_toast(result.reason, false)
+	schedule_refresh(true)
+
+
+
 func _render_page_4_quests(body: VBoxContainer) -> void:
+	if quests_vm.has("weekly"):
+		var tabs := HBoxContainer.new()
+		body.add_child(tabs)
+		for is_week in [false, true]:
+			var tab := _make_styled_button("Tuần" if is_week else "Ngày & Tiến trình", "green" if _weekly_tab == is_week else "cream", _select_quest_tab.bind(is_week), true, 19, Vector2(0, 54))
+			tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tab.name = "WeeklyTab" if is_week else "RegularTab"
+			tabs.add_child(tab)
+			if is_week and data.get("has_weekly_reward", false):
+				_skin(tab, "rose", 14, 17, 20, 20)
+		if _weekly_tab:
+			_render_weekly(body, quests_vm.weekly)
+			return
 	var sc: ScrollContainer = _make_scroll_in(body)
 	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
@@ -3278,7 +3523,7 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 
 
 func _on_quest_progress(category: String, _id: String, _progress: int, _target: int) -> void:
-	schedule_refresh(page == 4 and category != "achievement")
+	schedule_refresh(page == 4 and not _weekly_tab and category != "achievement")
 
 
 func _on_quest_completed(category: String, id: String) -> void:
@@ -5071,7 +5316,7 @@ func _on_shop_ad_not_earned(_reward_id: String, reason: String) -> void:
 
 func _sync_shop_cooldown_timer() -> void:
 	var need_att_tick: bool = (page == 10 and _attendance_popup_open and _attendance_countdown_lbl != null and is_instance_valid(_attendance_countdown_lbl))
-	var need_timer: bool = need_att_tick or (page == 10 and shop_tab == 0 and (not _shop_cooldown_labels.is_empty() or not _shop_reset_labels.is_empty()))
+	var need_timer: bool = (page == 4 and _weekly_tab) or need_att_tick or (page == 10 and shop_tab == 0 and (not _shop_cooldown_labels.is_empty() or not _shop_reset_labels.is_empty()))
 	if need_timer:
 		if _shop_cd_timer == null:
 			_shop_cd_timer = Timer.new()
@@ -5087,6 +5332,9 @@ func _sync_shop_cooldown_timer() -> void:
 
 
 func _on_shop_cooldown_tick() -> void:
+	if page == 4 and _weekly_tab:
+		_tick_weekly()
+		return
 	## Updates gift cooldown, daily reset & attendance countdown labels in-place (max 1/sec, zero rebuilds!).
 	if page != 10:
 		_sync_shop_cooldown_timer()
