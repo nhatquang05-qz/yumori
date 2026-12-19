@@ -911,3 +911,14 @@ Both profiles reached resort level 32 and 28,068–28,438 completed services. Wi
 - **PASS** — `tests/test_quests.gd` daily/progression claims and reload, and `tests/test_d553_1_save_transactions.gd` 114/114. Deliberately invalid temporary paths produce expected save errors. The latter suite also logged a Godot resource cleanup warning on exit.
 - **PASS** — desktop OpenGL A2 renders at 720×1280 and 720×1600, simulated safe insets, pointer selection, headless scroll and Back checks, and 540×1200 three-column layout.
 - **NOT TESTED** — physical Android touch, system Back, cutouts and system bars, Android emulator and full regression. No APK build or release.
+
+---
+
+## Phase D5.5.4.1 — Achievement cleanup and Vietnamese titles (2026-12-19)
+
+- Compared against `dev` at `1bd3cbe`. Only the eight original achievement titles changed in `data/quests.json`. A full JSON comparison confirmed that the other eight medals and all remaining fields stayed identical. No changes to scripts, scenes, rewards, progression or the save format.
+- All 16 extracted PNGs matched the official files by name and SHA-256. No source, scene or runtime configuration referenced the nested package. Moved the entire tracked directory `Yumori-D5.5.3-Attendance/assets/attendance/Yumori-D5.5.4-Achievements/` outside the repository and verified all 19 files at the destination. The 16 official textures and 16 import files under `assets/achievements/` are unchanged.
+- Proposed `/Yumori-D5.*/` for root-level unpacked folders in `.gitignore`. Verified the pattern separately and left the file unchanged. Existing tracked files remain tracked.
+- **PASS** — Godot 4.4.1 `tests/test_achievements.gd` completed 104/104 checks, including texture loading, legacy progress and claimed flags, reload and duplicate reward prevention. Both intentional save failures exercised rollback and retry.
+- **PASS** — 128/128 desktop OpenGL layout checks across 16 Vietnamese names, four views (grid, detail, profile and unlock toast) and two sizes (720×1280 and 720×1600). Reviewed rendered screens and checked that titles fit without overlapping medal artwork.
+- **NOT TESTED** — physical Android, full regression and APK export.
