@@ -249,6 +249,13 @@ var _unlock_toast_timer: SceneTreeTimer = null
 var _unlock_toast_active_key: String = ""
 var _unlock_toast_count_shown: int = 0
 
+# D5.5.2 Staff Mastery UX state
+var staff_mastery_overview: Dictionary = {}
+var _mastery_popup_staff_id: String = ""
+var _mastery_preview_rank: int = 0
+var _mastery_just_promoted_rank: int = 0
+var _mastery_popup_overlay: Control = null
+
 
 func _ready() -> void:
 	canvas = Control.new()
@@ -629,7 +636,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if page < 0 and selected_building_id.is_empty():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not _shop_popup_mode.is_empty():
+		if not _mastery_popup_staff_id.is_empty():
+			_close_mastery_popup()
+		elif not _shop_popup_mode.is_empty():
 			_close_shop_popup()
 		elif not selected_building_id.is_empty():
 			close_facility_card()
@@ -971,6 +980,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "QuestManager", "daily_quests_refreshed", _on_any_1)
 	_connect_sig(root, "StaffManager", "staff_exp_changed", _on_any_3)
 	_connect_sig(root, "StaffManager", "staff_leveled_up", _on_any_2)
+	_connect_sig(root, "StaffManager", "staff_mastery_changed", _on_any_3)
 	_connect_sig(root, "SettingsManager", "settings_changed", _on_settings_changed)
 	_connect_sig(root, "TutorialManager", "tutorial_step_changed", _on_any_2)
 	_connect_sig(root, "TutorialManager", "tutorial_step_fallback_ready", _on_any_1)
@@ -1079,6 +1089,7 @@ func refresh(root: Node) -> void:
 				next_goal_vm = UIIntegrationAPI.get_next_expansion_goal(root)
 			2:
 				staff_vm = UIIntegrationAPI.get_staff_view_model(root)
+				staff_mastery_overview = UIIntegrationAPI.get_staff_mastery_overview(root)
 			3:
 				collection_vm = UIIntegrationAPI.get_collection_view_model(root)
 			4, 5:
@@ -1096,6 +1107,8 @@ func refresh(root: Node) -> void:
 		if base_only and _try_patch_base_hud_in_place():
 			return
 		if page == 1 and build_subtab == 0 and _try_patch_page1_in_place():
+			return
+		if page == 2 and _try_patch_page2_in_place():
 			return
 		if page == 7 and _patch_top_bar_in_place():
 			return
@@ -1302,6 +1315,10 @@ func show_page(n: int) -> void:
 		_shop_popup_mode = ""
 		_shop_popup_ticket_id = ""
 		_shop_reward_popup_data.clear()
+	if page == 2 and n != 2:
+		_mastery_popup_staff_id = ""
+		_mastery_preview_rank = 0
+		_mastery_just_promoted_rank = 0
 	selected_building_id = ""
 	page = n
 	_sync_android_back_behavior()
@@ -1441,6 +1458,23 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 			"staff_upgrade":
 				ok = sm != null and bool(sm.call("upgrade_staff", id))
 				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ tim hoặc đã tối đa"
+			"staff_open_mastery":
+				_open_mastery_popup(id)
+				ok = not _mastery_popup_staff_id.is_empty()
+			"staff_promote_mastery":
+				if sm != null and sm.has_method("promote_mastery"):
+					var exp_r: int = int(extra) if extra != null else 0
+					var p_res: Dictionary = sm.call("promote_mastery", id, exp_r) as Dictionary
+					ok = bool(p_res.get("ok", false))
+					if ok:
+						var nr: int = int(p_res.get("new_rank", exp_r + 1))
+						_mastery_just_promoted_rank = nr
+						_mastery_preview_rank = mini(nr + 1, int(sm.call("get_max_mastery_rank")))
+						msg = "Đã đạt bậc %d · %s!" % [nr, str(p_res.get("new_rank_label", ""))]
+						if am_act != null and am_act.has_method("play_gameplay_sfx"):
+							am_act.call("play_gameplay_sfx", "sfx_upgrade")
+					else:
+						msg = str(p_res.get("reason", "Chưa thể đào tạo tay nghề"))
 			"collection_claim":
 				ok = cm != null and bool(cm.call("claim_discovery_reward", id))
 				msg = "Đã nhận thưởng khám phá!" if ok else "Đã nhận hoặc chưa khám phá"
@@ -2275,6 +2309,9 @@ func render(animate_open: bool = false) -> void:
 	if page == 10 and not _shop_popup_mode.is_empty():
 		_render_shop_sub_popup(_modal_layer)
 		_apply_responsive_layout()
+	elif page == 2 and not _mastery_popup_staff_id.is_empty():
+		_render_mastery_detail_popup(_modal_layer)
+		_apply_responsive_layout()
 	if animate_open:
 		_animate_modal_open()
 
@@ -2871,6 +2908,21 @@ func _render_page_1_decor_subtab(body: VBoxContainer) -> void:
 
 
 func _render_page_2_staff(body: VBoxContainer) -> void:
+	# D5.5.2 Mastery collection progress header (0..42 ranks, no extra rewards/achievements)
+	var earned_r: int = int(staff_mastery_overview.get("earned", 0))
+	var total_r: int = int(staff_mastery_overview.get("total", 42))
+	var hdr_pc: PanelContainer = _make_panel_container("cream", 14, 12, 6)
+	hdr_pc.name = "MasteryCollectionHeader"
+	hdr_pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(hdr_pc)
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 8)
+	hdr_pc.get_node("Margin").add_child(hdr_row)
+	hdr_row.add_child(_make_mastery_art_rect("rank_06_sun", 28.0))
+	var hdr_lbl: Label = _make_flow_label("Sổ tay nghề: %d / %d bậc" % [earned_r, total_r], 15, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
+	hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.add_child(hdr_lbl)
+
 	var sc: ScrollContainer = _make_scroll_in(body)
 	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
@@ -2879,15 +2931,30 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		return
 
 	var sm_mgr: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
+	var page2_refs: Dictionary = {}
+	_live_refs["page2_staff"] = page2_refs
 	for s: Dictionary in staff_vm:
 		var sid: String = str(s.get("staff_id", ""))
+		var lvl: int = int(s.get("level", 1))
+		var m_rank: int = int(s.get("mastery_rank", 0))
+		var m_req: int = int(s.get("mastery_required_level", 20))
+		var m_unlocked: bool = bool(s.get("mastery_unlocked", false))
+		var m_cfg_ok: bool = bool(s.get("mastery_config_valid", false))
+		var m_role_lbl: String = str(s.get("mastery_role_label", ""))
+		var m_role_ico: String = str(s.get("mastery_role_icon", ""))
+		var m_rank_lbl: String = str(s.get("mastery_rank_label", "Chưa đào tạo"))
+		var m_rank_ico: String = str(s.get("mastery_rank_icon", ""))
+		var m_bonus_pct: float = float(s.get("mastery_bonus_pct", 0.0))
+
 		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
+		card.name = "StaffCard_" + sid
 		list.add_child(card)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 10)
 		card.get_node("Margin").add_child(row)
 
+		# Portrait (clean, never overlapped by badge!)
 		var av: PanelContainer = _make_panel_container("cream", 14, 4, 4)
 		av.custom_minimum_size = Vector2(82, 82)
 		av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2899,33 +2966,71 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		info.add_theme_constant_override("separation", 4)
 		row.add_child(info)
+
+		# Name + Profession badge (50px, beside name, never overlapping portrait)
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		info.add_child(name_row)
+		if not m_role_ico.is_empty():
+			var role_tr: TextureRect = _make_mastery_art_rect(m_role_ico, 48.0)
+			role_tr.name = "StaffRoleBadge_" + sid
+			name_row.add_child(role_tr)
+		var name_vb := VBoxContainer.new()
+		name_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_vb.add_theme_constant_override("separation", 2)
+		name_row.add_child(name_vb)
+		name_vb.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), lvl], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 		var assigned_b: String = str(s.get("assigned_building", ""))
 		var is_mill_staff: bool = (assigned_b == "watermill" or sid == "staff_otter_mill")
-		info.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), int(s.get("level", 1))], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
-		info.add_child(_make_flow_label("Phụ trách: %s" % ("Cối nước (Cảnh quan)" if is_mill_staff else assigned_b.capitalize()), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+		var role_sub: String = ("Nghề: %s · Nguồn nước Onsen" % m_role_lbl) if (is_mill_staff and not m_role_lbl.is_empty()) else (("Nghề: %s" % m_role_lbl) if not m_role_lbl.is_empty() else "Phụ trách: %s" % assigned_b.capitalize())
+		name_vb.add_child(_make_flow_label(role_sub, 13, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
+
 		if is_mill_staff:
-			var stat_lbl: Label = _make_flow_label("Cối nước không sinh doanh thu", 14, HORIZONTAL_ALIGNMENT_LEFT, "7a5538", true)
+			var stat_lbl: Label = _make_flow_label("Cối nước không sinh doanh thu", 13, HORIZONTAL_ALIGNMENT_LEFT, "7a5538", true)
 			stat_lbl.name = "StaffStats_" + sid
 			info.add_child(stat_lbl)
-			var mill_btn: Button = _make_styled_button("Cảnh quan", "cream", Callable(), false, 15, Vector2(148, 68))
-			mill_btn.name = "StaffUpgradeBtn_" + sid
-			mill_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(mill_btn)
 		else:
 			var rev_pct_f: float = float(s.get("revenue_bonus", 0.0)) * 100.0
 			var rev_str: String = ("%.1f" % rev_pct_f).rstrip("0").rstrip(".")
-			var stat_lbl: Label = _make_flow_label("Xu +%s%% • Phục vụ %d/100" % [rev_str, roundi(float(s.get("service_score", 0)) * 100)], 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
+			var stat_lbl: Label = _make_flow_label("Xu +%s%% • Phục vụ %d/100" % [rev_str, roundi(float(s.get("service_score", 0)) * 100)], 13, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
 			stat_lbl.name = "StaffStats_" + sid
 			info.add_child(stat_lbl)
 
-			var upg_cost: int = int(s.get("upgrade_cost", 0))
+		# Mastery rank status row
+		var m_row := HBoxContainer.new()
+		m_row.add_theme_constant_override("separation", 8)
+		info.add_child(m_row)
+		if m_unlocked:
+			if m_rank > 0 and not m_rank_ico.is_empty():
+				var med_tr: TextureRect = _make_mastery_art_rect(m_rank_ico, 56.0)
+				med_tr.name = "StaffRankMedal_" + sid
+				m_row.add_child(med_tr)
+				var b_str: String = ("%.0f" % m_bonus_pct) if is_equal_approx(m_bonus_pct, roundf(m_bonus_pct)) else ("%.1f" % m_bonus_pct)
+				m_row.add_child(_make_flow_label("Bậc %d · %s (+%s%% xu dịch vụ)" % [m_rank, m_rank_lbl, b_str], 13, HORIZONTAL_ALIGNMENT_LEFT, "2c6e3b", true))
+			else:
+				m_row.add_child(_make_flow_label("Tay nghề: Chưa đào tạo", 13, HORIZONTAL_ALIGNMENT_LEFT, "8a5a32", true))
+		else:
+			m_row.add_child(_make_mastery_art_rect("ui_keys", 22.0))
+			m_row.add_child(_make_flow_label("Mở tay nghề ở cấp %d" % m_req, 13, HORIZONTAL_ALIGNMENT_LEFT, "8a5a32", true))
+
+		# Right action button: before Lv20 -> normal Heart upgrade; at Lv20 -> "Tay nghề" detail modal
+		var upg_cost: int = int(s.get("upgrade_cost", 0))
+		if m_unlocked:
+			var m_btn: Button = _make_styled_button("Tay nghề", "gold", dispatch_action.bind("staff_open_mastery", sid), m_cfg_ok, 15, Vector2(138, 68))
+			m_btn.name = "StaffMasteryBtn_" + sid
+			m_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(m_btn)
+			page2_refs[sid] = {"btn": m_btn, "mode": "mastery", "lvl": lvl, "rank": m_rank}
+		else:
 			var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
 			var b_txt: String = "Tối đa" if upg_cost <= 0 else ("Nâng\n%s tim" % fmt_num(upg_cost))
-			var sb: Button = _make_styled_button(b_txt, "green", _on_upgrade_button_pressed.bind("staff_upgrade", sid), can_up, 15, Vector2(148, 68))
+			var sb: Button = _make_styled_button(b_txt, "green", _on_upgrade_button_pressed.bind("staff_upgrade", sid), can_up, 15, Vector2(138, 68))
 			sb.name = "StaffUpgradeBtn_" + sid
 			sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(sb)
 			_register_hold_upgrade_button(sb, "staff_upgrade", sid, "x1", null, true)
+			page2_refs[sid] = {"btn": sb, "mode": "upgrade", "lvl": lvl, "rank": m_rank}
 
 	_restore_scroll(sc)
 	_sync_shop_cooldown_timer()
@@ -5435,3 +5540,314 @@ func _show_unlock_toast(msg: String, target_type: String, target_id: String, ded
 				_unlock_toast_panel = null
 				_unlock_toast_active_key = ""
 		)
+
+
+# ==============================================================================
+# D5.5.2 — STAFF MASTERY UX (SỔ TAY NGHỀ)
+# ==============================================================================
+
+func _make_mastery_art_rect(icon_id: String, size_px: float) -> TextureRect:
+	var tr := TextureRect.new()
+	var sm_m: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
+	var fpath: String = str(sm_m.call("get_mastery_asset_path", icon_id)) if (sm_m != null and sm_m.has_method("get_mastery_asset_path")) else ""
+	tr.texture = StaffMasteryAssetRegistry.get_texture(icon_id, fpath)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tr.custom_minimum_size = Vector2(size_px, size_px)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+func _try_patch_page2_in_place() -> bool:
+	if not _patch_top_bar_in_place():
+		return false
+	if not _mastery_popup_staff_id.is_empty():
+		# Patch hearts & confirm state in-place inside Mastery Detail popup
+		var sm_m: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
+		if sm_m == null or not sm_m.has_method("get_mastery_quote"):
+			return false
+		var q: Dictionary = sm_m.call("get_mastery_quote", _mastery_popup_staff_id) as Dictionary
+		var h_lbl: Label = _live_refs.get("mastery_hearts_lbl", null) as Label
+		var m_btn: Button = _live_refs.get("mastery_confirm_btn", null) as Button
+		if is_instance_valid(h_lbl):
+			h_lbl.text = str(q.get("hearts_balance_str", "0"))
+		if is_instance_valid(m_btn):
+			var want_en: bool = bool(q.get("can_promote", false)) and _mastery_preview_rank == int(q.get("next_rank", 0))
+			if want_en != (not m_btn.disabled):
+				return false
+		return true
+
+	var p2_refs: Dictionary = _live_refs.get("page2_staff", {}) as Dictionary
+	if p2_refs.size() != staff_vm.size():
+		return false
+	var sm_mgr: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
+	for s: Dictionary in staff_vm:
+		var sid: String = str(s.get("staff_id", ""))
+		var rec: Dictionary = p2_refs.get(sid, {}) as Dictionary
+		if rec.is_empty():
+			return false
+		if int(s.get("level", 1)) != int(rec.get("lvl", 0)) or int(s.get("mastery_rank", 0)) != int(rec.get("rank", -1)):
+			return false
+		if str(rec.get("mode", "")) == "upgrade":
+			var btn: Button = rec.get("btn", null) as Button
+			if not is_instance_valid(btn):
+				return false
+			var can_up: bool = sm_mgr != null and bool(sm_mgr.call("can_upgrade_staff", sid))
+			if can_up != (not btn.disabled):
+				btn.disabled = not can_up
+	return true
+
+
+func _open_mastery_popup(staff_id: String) -> void:
+	if staff_id.is_empty():
+		return
+	_save_current_scroll()
+	_mastery_popup_staff_id = staff_id
+	_mastery_just_promoted_rank = 0
+	var sm_m: Node = _bound_root.get_node_or_null("StaffManager") if _bound_root != null else null
+	if sm_m != null and sm_m.has_method("get_mastery_quote"):
+		var q: Dictionary = sm_m.call("get_mastery_quote", staff_id) as Dictionary
+		var nr: int = int(q.get("next_rank", 0))
+		_mastery_preview_rank = nr if nr > 0 else int(q.get("current_rank", 1))
+	else:
+		_mastery_preview_rank = 1
+	_hud_structure_dirty = true
+	if _bound_root != null and not demo:
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func _close_mastery_popup() -> void:
+	_mastery_popup_staff_id = ""
+	_mastery_preview_rank = 0
+	_mastery_just_promoted_rank = 0
+	_hud_structure_dirty = true
+	if _bound_root != null and not demo:
+		refresh(_bound_root)
+	else:
+		render(false)
+
+
+func _select_mastery_preview_rank(rk: int) -> void:
+	_mastery_preview_rank = rk
+	_mastery_just_promoted_rank = 0
+	_hud_structure_dirty = true
+	render(false)
+
+
+func _render_mastery_detail_popup(parent_layer: Control) -> void:
+	if _mastery_popup_staff_id.is_empty() or _bound_root == null:
+		return
+	var sm_m: Node = _bound_root.get_node_or_null("StaffManager")
+	if sm_m == null or not sm_m.has_method("get_mastery_quote"):
+		return
+	var q: Dictionary = sm_m.call("get_mastery_quote", _mastery_popup_staff_id) as Dictionary
+	var staff_d: Dictionary = sm_m.call("get_staff", _mastery_popup_staff_id) as Dictionary
+	var ranks_list: Array = sm_m.call("get_mastery_ranks") as Array
+	if not bool(q.get("valid", false)):
+		return
+
+	var overlay := Control.new()
+	overlay.name = "MasteryPopupOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent_layer.add_child(overlay)
+	_mastery_popup_overlay = overlay
+
+	var shade := ColorRect.new()
+	_put(overlay, shade, -2000, -2000, 4720, 5280)
+	shade.color = Color("1e120baa")
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hit(overlay, -2000, -2000, 4720, 5280, _close_mastery_popup, true)
+
+	var pw: float = minf(660.0, BASE_W - 36.0)
+	var pc := PanelContainer.new()
+	pc.name = "MasteryDetailPopup"
+	pc.add_theme_stylebox_override("panel", _make_box_style("panel", 20))
+	pc.custom_minimum_size = Vector2(pw, 0)
+	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(pc)
+
+	var mc := MarginContainer.new()
+	mc.add_theme_constant_override("margin_left", 18)
+	mc.add_theme_constant_override("margin_right", 18)
+	mc.add_theme_constant_override("margin_top", 16)
+	mc.add_theme_constant_override("margin_bottom", 16)
+	pc.add_child(mc)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	mc.add_child(vb)
+
+	# 1. Header: Portrait + Role Badge + Name + Close button
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 10)
+	vb.add_child(hdr)
+
+	var av: PanelContainer = _make_panel_container("cream", 14, 4, 4)
+	av.custom_minimum_size = Vector2(72, 72)
+	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	av.get_node("Margin").add_child(_make_icon_rect(str(STAFF_ICONS.get(_mastery_popup_staff_id, "friends")), 62.0))
+	hdr.add_child(av)
+
+	var role_ico: String = str(q.get("role_icon", ""))
+	if not role_ico.is_empty():
+		hdr.add_child(_make_mastery_art_rect(role_ico, 52.0))
+
+	var hvb := VBoxContainer.new()
+	hvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hvb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hvb.add_theme_constant_override("separation", 2)
+	hdr.add_child(hvb)
+	hvb.add_child(_make_flow_label(str(staff_d.get("display_name", _mastery_popup_staff_id)), 19, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+	hvb.add_child(_make_flow_label("Chuyên môn: %s" % str(q.get("role_label", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, "7a502d", true))
+
+	var close_btn: Button = _make_styled_button("Đóng", "cream", _close_mastery_popup, true, 14, Vector2(82, 42))
+	close_btn.name = "MasteryCloseBtn"
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hdr.add_child(close_btn)
+
+	# 2. Scope & Bonus summary card
+	var cur_rank: int = int(q.get("current_rank", 0))
+	var next_rank: int = int(q.get("next_rank", 0))
+	var is_max: bool = bool(q.get("is_max_rank", false))
+	var cur_pct: float = float(q.get("current_bonus_pct", 0.0))
+	var next_pct: float = float(q.get("next_bonus_pct", cur_pct))
+	var scopes: Array = q.get("scope_labels", []) as Array
+
+	var sum_pc: PanelContainer = _make_panel_container("paper", 14, 12, 10)
+	vb.add_child(sum_pc)
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 4)
+	sum_pc.get_node("Margin").add_child(svb)
+	svb.add_child(_make_flow_label("Dịch vụ áp dụng: %s" % (", ".join(scopes) if not scopes.is_empty() else "—"), 14, HORIZONTAL_ALIGNMENT_LEFT, "5c3a22", true))
+	var bonus_txt: String = ("Thưởng xu dịch vụ: +%.0f%% (Tối đa)" % cur_pct) if is_max else ("Thưởng xu dịch vụ: +%.0f%% → +%.0f%%" % [cur_pct, next_pct])
+	svb.add_child(_make_flow_label(bonus_txt, 15, HORIZONTAL_ALIGNMENT_LEFT, "2c6e3b", true))
+
+	var bal_row := HBoxContainer.new()
+	bal_row.add_theme_constant_override("separation", 6)
+	svb.add_child(bal_row)
+	bal_row.add_child(_make_flow_label("Tim đang có:", 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+	bal_row.add_child(_make_mastery_art_rect("ui_heart", 22.0))
+	var bal_lbl: Label = _make_flow_label(str(q.get("hearts_balance_str", "0")), 15, HORIZONTAL_ALIGNMENT_LEFT, "b83b56", false)
+	bal_row.add_child(bal_lbl)
+	_live_refs["mastery_hearts_lbl"] = bal_lbl
+
+	# 3. 6 Rank Medals in 3x2 grid (tap to preview; achieved=full color, next=gold border, future=dimmed)
+	var grid := GridContainer.new()
+	grid.name = "MasteryRankGrid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(grid)
+
+	if _mastery_preview_rank <= 0:
+		_mastery_preview_rank = next_rank if next_rank > 0 else cur_rank
+	var preview_def: Dictionary = {}
+
+	for raw_rk: Variant in ranks_list:
+		var rkd: Dictionary = raw_rk as Dictionary
+		var rnum: int = int(rkd.get("rank", 1))
+		var rlbl: String = str(rkd.get("label", ""))
+		var rico: String = str(rkd.get("icon", ""))
+		var rpct: float = float(rkd.get("total_service_bonus_pct", 0.0))
+		if rnum == _mastery_preview_rank:
+			preview_def = rkd
+
+		var is_achieved: bool = rnum <= cur_rank
+		var is_next: bool = (not is_max) and rnum == next_rank
+		var is_selected: bool = rnum == _mastery_preview_rank
+
+		var cell := PanelContainer.new()
+		cell.name = "MasteryRankCell_%d" % rnum
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color("fff9ec") if is_achieved else (Color("fff3d4") if is_next else Color("efe3ce"))
+		csb.border_color = Color("d9982b") if (is_next or is_selected) else (Color("6da868") if is_achieved else Color("c7b296"))
+		csb.set_border_width_all(3 if (is_next or is_selected) else 1)
+		csb.set_corner_radius_all(14)
+		cell.add_theme_stylebox_override("panel", csb)
+		grid.add_child(cell)
+
+		var cm := MarginContainer.new()
+		cm.add_theme_constant_override("margin_left", 6)
+		cm.add_theme_constant_override("margin_right", 6)
+		cm.add_theme_constant_override("margin_top", 6)
+		cm.add_theme_constant_override("margin_bottom", 6)
+		cell.add_child(cm)
+
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 3)
+		cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cm.add_child(cvb)
+
+		var medal: TextureRect = _make_mastery_art_rect(rico, 60.0)
+		medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if not is_achieved and not is_next:
+			medal.modulate = Color(0.55, 0.50, 0.45, 0.70)
+		cvb.add_child(medal)
+		if rnum == _mastery_just_promoted_rank and not bool(settings_vm.get("reduced_motion", false)) and get_tree() != null:
+			medal.pivot_offset = Vector2(30, 30)
+			medal.scale = Vector2(0.75, 0.75)
+			var tw_m: Tween = create_tween()
+			tw_m.tween_property(medal, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+		cvb.add_child(_make_flow_label("Bậc %d · %s" % [rnum, rlbl], 13, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a" if (is_achieved or is_next) else "8c765c", false))
+		cvb.add_child(_make_flow_label("+%.0f%% xu dịch vụ" % rpct, 12, HORIZONTAL_ALIGNMENT_CENTER, "2c6e3b" if is_achieved else "7a5538", false))
+
+		var tap := Button.new()
+		tap.flat = true
+		tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tap.pressed.connect(_select_mastery_preview_rank.bind(rnum))
+		cell.add_child(tap)
+
+	# 4. Selected preview info + Single-tap Promote confirmation (never hold-to-buy!)
+	if is_max:
+		var max_pc: PanelContainer = _make_panel_container("cream", 14, 12, 10)
+		vb.add_child(max_pc)
+		max_pc.get_node("Margin").add_child(_make_flow_label("Đã đạt Thái dương (+%.0f%% xu dịch vụ)" % cur_pct, 16, HORIZONTAL_ALIGNMENT_CENTER, "2c6e3b", true))
+	else:
+		var pv_num: int = int(preview_def.get("rank", next_rank))
+		var pv_lbl: String = str(preview_def.get("label", q.get("next_rank_label", "")))
+		var pv_cost: int = int(preview_def.get("cost_hearts", q.get("cost_hearts", 0)))
+		var pv_pct: float = float(preview_def.get("total_service_bonus_pct", next_pct))
+		var is_pv_next: bool = (pv_num == next_rank)
+
+		var foot_pc: PanelContainer = _make_panel_container("cream", 14, 12, 10)
+		vb.add_child(foot_pc)
+		var fvb := VBoxContainer.new()
+		fvb.add_theme_constant_override("separation", 6)
+		foot_pc.get_node("Margin").add_child(fvb)
+
+		var cost_row := HBoxContainer.new()
+		cost_row.add_theme_constant_override("separation", 6)
+		fvb.add_child(cost_row)
+		var pv_title: Label = _make_flow_label("Bậc %d · %s (+%.0f%% xu dịch vụ)" % [pv_num, pv_lbl, pv_pct], 15, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true)
+		pv_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cost_row.add_child(pv_title)
+		cost_row.add_child(_make_mastery_art_rect("ui_heart", 22.0))
+		cost_row.add_child(_make_flow_label(fmt_num(pv_cost), 15, HORIZONTAL_ALIGNMENT_RIGHT, "b83b56", false))
+
+		var can_buy_now: bool = is_pv_next and bool(q.get("can_promote", false))
+		var hint_txt: String = ""
+		if pv_num <= cur_rank:
+			hint_txt = "Bậc này đã hoàn thành."
+		elif not is_pv_next:
+			hint_txt = "Cần đạt bậc %d trước khi đào tạo bậc này." % next_rank
+		elif not bool(q.get("can_promote", false)):
+			hint_txt = str(q.get("reason", "Chưa đủ tim"))
+		if not hint_txt.is_empty():
+			fvb.add_child(_make_flow_label(hint_txt, 13, HORIZONTAL_ALIGNMENT_LEFT, "b33b2e" if (is_pv_next and not can_buy_now) else "7a5538", true))
+
+		var confirm_btn: Button = _make_styled_button("Đào tạo bậc %d" % next_rank, "green", dispatch_action.bind("staff_promote_mastery", _mastery_popup_staff_id, cur_rank), can_buy_now, 16, Vector2(0, 52))
+		confirm_btn.name = "MasteryConfirmBtn"
+		confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fvb.add_child(confirm_btn)
+		_live_refs["mastery_confirm_btn"] = confirm_btn
+
+	# Center popup cleanly inside canvas
+	pc.position = Vector2((BASE_W - pw) * 0.5, 170.0)

@@ -1,0 +1,120 @@
+{
+  "version": "D5.5.2-proposal",
+  "required_level": 20,
+  "bonus_basis": "service_coins_only",
+  "roles": [
+    {
+      "staff_id": "staff_bear_reception",
+      "label": "Đón khách",
+      "icon": "role_bell",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_cat_tea",
+      "label": "Trà đạo",
+      "icon": "role_matcha",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_shiba_chef",
+      "label": "Ẩm thực",
+      "icon": "role_ramen",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_rabbit_inn",
+      "label": "Lưu trú",
+      "icon": "role_bedding",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_panda_masseur",
+      "label": "Trị liệu",
+      "icon": "role_stones",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_tanuki_shop",
+      "label": "Thương mại",
+      "icon": "role_sakura_bag",
+      "scope": "building.staff_id"
+    },
+    {
+      "staff_id": "staff_otter_mill",
+      "label": "Thủy lợi",
+      "icon": "role_waterwheel",
+      "scope": [
+        "main_onsen",
+        "main_onsen_2",
+        "private_bath",
+        "private_bath_2",
+        "private_bath_3"
+      ]
+    }
+  ],
+  "ranks": [
+    {
+      "rank": 1,
+      "label": "Mầm non",
+      "icon": "rank_01_sprout",
+      "cost_hearts": 500,
+      "total_service_bonus_pct": 2
+    },
+    {
+      "rank": 2,
+      "label": "Trúc bạc",
+      "icon": "rank_02_bamboo",
+      "cost_hearts": 1500,
+      "total_service_bonus_pct": 4
+    },
+    {
+      "rank": 3,
+      "label": "Anh đào",
+      "icon": "rank_03_sakura",
+      "cost_hearts": 3500,
+      "total_service_bonus_pct": 6
+    },
+    {
+      "rank": 4,
+      "label": "Sóng ngọc",
+      "icon": "rank_04_wave",
+      "cost_hearts": 7000,
+      "total_service_bonus_pct": 8
+    },
+    {
+      "rank": 5,
+      "label": "Hạc tím",
+      "icon": "rank_05_crane",
+      "cost_hearts": 12500,
+      "total_service_bonus_pct": 10
+    },
+    {
+      "rank": 6,
+      "label": "Thái dương",
+      "icon": "rank_06_sun",
+      "cost_hearts": 20000,
+      "total_service_bonus_pct": 12
+    }
+  ],
+  "ui": [
+    "ui_heart",
+    "ui_keys"
+  ],
+  "paths": {
+    "role_bell": "res://assets/staff_mastery/role_bell.png",
+    "role_matcha": "res://assets/staff_mastery/role_matcha.png",
+    "role_ramen": "res://assets/staff_mastery/role_ramen.png",
+    "role_bedding": "res://assets/staff_mastery/role_bedding.png",
+    "role_stones": "res://assets/staff_mastery/role_stones.png",
+    "role_sakura_bag": "res://assets/staff_mastery/role_sakura_bag.png",
+    "role_waterwheel": "res://assets/staff_mastery/role_waterwheel.png",
+    "ui_heart": "res://assets/staff_mastery/ui_heart.png",
+    "ui_keys": "res://assets/staff_mastery/ui_keys.png",
+    "rank_01_sprout": "res://assets/staff_mastery/rank_01_sprout.png",
+    "rank_02_bamboo": "res://assets/staff_mastery/rank_02_bamboo.png",
+    "rank_03_sakura": "res://assets/staff_mastery/rank_03_sakura.png",
+    "rank_04_wave": "res://assets/staff_mastery/rank_04_wave.png",
+    "rank_05_crane": "res://assets/staff_mastery/rank_05_crane.png",
+    "rank_06_sun": "res://assets/staff_mastery/rank_06_sun.png"
+  }
+}

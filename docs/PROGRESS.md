@@ -810,6 +810,25 @@ The wider stream bends removed the visible fold below the bridge. The bear is pa
   - Executed in Godot 4.4.1 headless → **8 / 8 PASS (`fails=0`, `EXIT 0`)** covering all 6 buildings & `zone_northeast` at threshold `-1 / exact / +1`, missing zone / building / coins, zero double-charge, legacy save keeping owned `reception_2` (Lv 42→43) & `CONSTRUCTING` `guest_house_2` & `zone_northeast`, Red Dot filtering & clear, Toast single-fire dedupe, Next Goal scroll, and responsive layout at `720×1280` & `720×1600`.
   - **Live Emulator / Physical Device Run:** **NOT TESTED** in this pass.
 
+## Phase D5.5.2 — Sổ tay nghề (Staff Mastery) — Completed (2026-12-19)
+
+- **Assets & Config Imported (`assets/staff_mastery/`, `data/staff_mastery.json`, `scripts/systems/staff_mastery_asset_registry.gd`, `export_presets.cfg`):**
+  - Imported 15 Concept A2 PNGs (7 profession badges, 6 rank medals, `ui_heart`, `ui_keys`) with `.import` metadata and typed preload registry (`StaffMasteryAssetRegistry`) for Android APK bundling.
+  - Added `Yumori-D5.5.2-Staff/*` to `exclude_filter` in both Android export presets so the unpacked source folder is never bundled.
+- **StaffManager Mastery Engine & Save Safety (`scripts/managers/staff_manager.gd`):**
+  - Extended existing `_staff` entries with `mastery_rank` (default `0`, clamped `0..6`), `export_save_data()`, `load_from_save()`, `reset_to_defaults()`, and `get_staff()` view model.
+  - Added `load_mastery_config()` (fail-safe: missing/corrupt config locks training without overwriting saved `mastery_rank`), `get_mastery_quote(staff_id)`, `promote_mastery(staff_id, expected_rank)` (re-entry lock, unique `tx_id`, exact Heart deduction via `EconomyManager.spend_currency_bn`, atomic save), `staff_mastery_changed` signal, and `get_mastery_collection_progress()` (`0..42`).
+  - Added `get_service_mastery_bonus_pct(service_point_id)` applying strictly 1 specialty per paid service completion: `building.staff_id` for 6 professions (including secondary branches), and explicit water scope (`main_onsen`, `main_onsen_2`, `private_bath`, `private_bath_2`, `private_bath_3`) for `staff_otter_mill` while keeping `watermill` at `0` revenue. Preserved `get_revenue_bonus()` (idle) and `get_speed_bonus()` (`0.0`) untouched.
+- **Economy Integration (`scripts/managers/economy_manager.gd`, `scripts/systems/ui_integration_api.gd`):**
+  - Applied `R × (1 + total_service_bonus_pct / 100) × gold_buff_mult` in BigNumber inside `record_service_completed()` while computing `satisfaction_for()` strictly from unbuffed base `R` (zero heart inflation, zero idle/offline/ticket/ad/speed mutation).
+- **Đội ngũ Mastery UX (`yumori_ui/hud.gd`):**
+  - Updated `_render_page_2_staff` with `Sổ tay nghề: X / 42 bậc` header, 48px profession badge beside name (never overlapping portrait), 56px rank medal when rank ≥ 1, `ui_keys` + `"Mở tay nghề ở cấp 20"` before Lv20 (allowing Otter to level 1→20), `"Tay nghề"` button at Lv20, and `_try_patch_page2_in_place()`.
+  - Built A2 Mastery Detail modal (`_render_mastery_detail_popup`) with 3×2 rank medal grid (achieved full color, next gold border, future dimmed, tap-to-preview), single-tap promotion (no hold-to-buy), shortfall messaging, 0.28s pop animation + SFX, and Android Back closing detail popup before Page 2.
+- **Verification & Simulation:**
+  - **Targeted Tests (`tests/test_d552_staff_mastery.gd`):** **7 / 7 PASS (`fails=0`, `EXIT 0`)** — 15 textures, 7 staff × 6 ranks = 42, Lv19/locked/shortfall-1/exact/stale/over-max, corrupt config safety, legacy save & restart, all 7 professions + branches + Otter scope + watermill=0, exact `R×(1+pct)×buff` & BigNumber precision & unchanged hearts/idle/speed, UI Page 2 + Android Back + `720×1280` / `720×1600`.
+  - **30/45-Day Simulation (`tools/economy_simulation/run_mastery_sim_d552.gd`, `docs/balance/D5.5.2/`):** **PASS (`EXIT 0`)** — absorbs `89.5%` heart surplus for Regular Free (`10/42` ranks, Rank 1 Day 26), `89.9%` for Casual Free by Day 45 (`10/42` ranks, Rank 1 Day 39), `95.5%` for Active Ads (`33/42` ranks, Rank 1 Day 9), and `70.1%` for Power Player (`42/42` ranks, `7/7` maxed) with `0.0%` coin inflation for Free players and identical 18-building unlock days.
+  - **Live Emulator / Physical Device APK Run:** **NOT TESTED** in this pass (headless verification only).
+
 ## Next Steps
 
-Visual review of D5.5.1 Unlock Cards / Next Goal / Unlock Toast on Android device or emulator, then proceed to production AdMob Android plugin integration or Phase-E Heart Sinks.
+Visual/touch review of D5.5.1 & D5.5.2 on Android emulator or physical device, then proceed to production AdMob Android plugin integration.

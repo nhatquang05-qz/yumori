@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://csi8s8pt8wbym"
+
+[deps]
+
+files=["res://docs/balance/D5.4.7/baseline_corrected.strategy.translation", "res://docs/balance/D5.4.7/baseline_corrected.checkpoint.translation", "res://docs/balance/D5.4.7/baseline_corrected.seeds.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.coins.translation", "res://docs/balance/D5.4.7/baseline_corrected.balance.translation", "res://docs/balance/D5.4.7/baseline_corrected.base.translation", "res://docs/balance/D5.4.7/baseline_corrected.eff.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.resort.translation", "res://docs/balance/D5.4.7/baseline_corrected.buildings.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.zones.translation", "res://docs/balance/D5.4.7/baseline_corrected.guests.translation", "res://docs/balance/D5.4.7/baseline_corrected.ads.translation", "res://docs/balance/D5.4.7/baseline_corrected.tickets.translation", "res://docs/balance/D5.4.7/baseline_corrected.buff.translation"]
+
+source_file="res://docs/balance/D5.4.7/baseline_corrected.csv"
+dest_files=["res://docs/balance/D5.4.7/baseline_corrected.strategy.translation", "res://docs/balance/D5.4.7/baseline_corrected.checkpoint.translation", "res://docs/balance/D5.4.7/baseline_corrected.seeds.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.coins.translation", "res://docs/balance/D5.4.7/baseline_corrected.balance.translation", "res://docs/balance/D5.4.7/baseline_corrected.base.translation", "res://docs/balance/D5.4.7/baseline_corrected.eff.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.hearts.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.gems.translation", "res://docs/balance/D5.4.7/baseline_corrected.resort.translation", "res://docs/balance/D5.4.7/baseline_corrected.buildings.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.total.translation", "res://docs/balance/D5.4.7/baseline_corrected.zones.translation", "res://docs/balance/D5.4.7/baseline_corrected.guests.translation", "res://docs/balance/D5.4.7/baseline_corrected.ads.translation", "res://docs/balance/D5.4.7/baseline_corrected.tickets.translation", "res://docs/balance/D5.4.7/baseline_corrected.buff.translation"]
+
+[params]
+
+compress=true
+delimiter=0

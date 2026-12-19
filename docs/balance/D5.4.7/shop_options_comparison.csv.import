@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ff8t3mossfte"
+
+[deps]
+
+files=["res://docs/balance/D5.4.7/shop_options_comparison.profile.translation", "res://docs/balance/D5.4.7/shop_options_comparison.checkpoint.translation", "res://docs/balance/D5.4.7/shop_options_comparison.seeds.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.base.translation", "res://docs/balance/D5.4.7/shop_options_comparison.hearts.translation", "res://docs/balance/D5.4.7/shop_options_comparison.hearts.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.buildings.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.ads.translation", "res://docs/balance/D5.4.7/shop_options_comparison.tickets.translation", "res://docs/balance/D5.4.7/shop_options_comparison.buff.translation"]
+
+source_file="res://docs/balance/D5.4.7/shop_options_comparison.csv"
+dest_files=["res://docs/balance/D5.4.7/shop_options_comparison.profile.translation", "res://docs/balance/D5.4.7/shop_options_comparison.checkpoint.translation", "res://docs/balance/D5.4.7/shop_options_comparison.seeds.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.base.translation", "res://docs/balance/D5.4.7/shop_options_comparison.hearts.translation", "res://docs/balance/D5.4.7/shop_options_comparison.hearts.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.gems.translation", "res://docs/balance/D5.4.7/shop_options_comparison.buildings.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.total.translation", "res://docs/balance/D5.4.7/shop_options_comparison.ads.translation", "res://docs/balance/D5.4.7/shop_options_comparison.tickets.translation", "res://docs/balance/D5.4.7/shop_options_comparison.buff.translation"]
+
+[params]
+
+compress=true
+delimiter=0

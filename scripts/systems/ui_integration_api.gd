@@ -120,6 +120,19 @@ static func get_staff_view_model(root: Node) -> Array[Dictionary]:
 	return sm.call("get_all_staff") if sm else []
 
 
+static func get_staff_mastery_overview(root: Node) -> Dictionary:
+	var sm: Node = root.get_node_or_null("StaffManager")
+	if sm == null or not sm.has_method("get_mastery_collection_progress"):
+		return {"earned": 0, "total": 42, "config_valid": false, "ranks": []}
+	var prog: Dictionary = sm.call("get_mastery_collection_progress") as Dictionary
+	return {
+		"earned": int(prog.get("earned", 0)),
+		"total": int(prog.get("total", 42)),
+		"config_valid": bool(sm.call("is_mastery_config_valid")),
+		"ranks": sm.call("get_mastery_ranks"),
+	}
+
+
 static func get_collection_view_model(root: Node) -> Dictionary:
 	var cm: Node = root.get_node_or_null("AnimalCollectionManager")
 	if cm == null:

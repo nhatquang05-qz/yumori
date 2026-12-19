@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cfk5n6ffct3qm"
+
+[deps]
+
+files=["res://docs/balance/D5.4.7/progression_experiments.profile.translation", "res://docs/balance/D5.4.7/progression_experiments.checkpoint.translation", "res://docs/balance/D5.4.7/progression_experiments.seeds.translation", "res://docs/balance/D5.4.7/progression_experiments.total.translation", "res://docs/balance/D5.4.7/progression_experiments.base.translation", "res://docs/balance/D5.4.7/progression_experiments.resort.translation", "res://docs/balance/D5.4.7/progression_experiments.guests.translation", "res://docs/balance/D5.4.7/progression_experiments.zones.translation", "res://docs/balance/D5.4.7/progression_experiments.buildings.translation", "res://docs/balance/D5.4.7/progression_experiments.total.translation", "res://docs/balance/D5.4.7/progression_experiments.staff.translation", "res://docs/balance/D5.4.7/progression_experiments.all.translation"]
+
+source_file="res://docs/balance/D5.4.7/progression_experiments.csv"
+dest_files=["res://docs/balance/D5.4.7/progression_experiments.profile.translation", "res://docs/balance/D5.4.7/progression_experiments.checkpoint.translation", "res://docs/balance/D5.4.7/progression_experiments.seeds.translation", "res://docs/balance/D5.4.7/progression_experiments.total.translation", "res://docs/balance/D5.4.7/progression_experiments.base.translation", "res://docs/balance/D5.4.7/progression_experiments.resort.translation", "res://docs/balance/D5.4.7/progression_experiments.guests.translation", "res://docs/balance/D5.4.7/progression_experiments.zones.translation", "res://docs/balance/D5.4.7/progression_experiments.buildings.translation", "res://docs/balance/D5.4.7/progression_experiments.total.translation", "res://docs/balance/D5.4.7/progression_experiments.staff.translation", "res://docs/balance/D5.4.7/progression_experiments.all.translation"]
+
+[params]
+
+compress=true
+delimiter=0

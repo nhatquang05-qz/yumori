@@ -347,10 +347,14 @@ func record_service_completed(service_id: String, visit_id: String, world_pos: V
 		return 0
 
 	var base_revenue_bn: BigNumber = get_service_revenue_bn(service_id)
-	var bm_buff: Node = get_tree().get_root().get_node_or_null("BuffManager") if get_tree() != null else null
+	var root_n: Window = get_tree().get_root() if get_tree() != null else null
+	var bm_buff: Node = root_n.get_node_or_null("BuffManager") if root_n != null else null
+	var sm_staff: Node = root_n.get_node_or_null("StaffManager") if root_n != null else null
+	var mastery_pct: float = float(sm_staff.call("get_service_mastery_bonus_pct", service_id)) if (sm_staff != null and sm_staff.has_method("get_service_mastery_bonus_pct")) else 0.0
 	var gold_mult: float = float(bm_buff.call("get_gold_multiplier")) if (bm_buff != null and bm_buff.has_method("get_gold_multiplier")) else 1.0
 	var heart_mult: float = float(bm_buff.call("get_heart_multiplier")) if (bm_buff != null and bm_buff.has_method("get_heart_multiplier")) else 1.0
-	var revenue_bn: BigNumber = base_revenue_bn.mul_float(gold_mult) if gold_mult > 1.0 else base_revenue_bn
+	var total_coin_mult: float = (1.0 + maxf(0.0, mastery_pct) / 100.0) * gold_mult
+	var revenue_bn: BigNumber = base_revenue_bn.mul_float(total_coin_mult) if total_coin_mult > 1.0 else base_revenue_bn
 	var revenue_int: int = revenue_bn.to_int_clamped()
 	if revenue_bn.is_positive():
 		if not add_currency_bn(CURRENCY_COINS, revenue_bn, service_id, tx_id):

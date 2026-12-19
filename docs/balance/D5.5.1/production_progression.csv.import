@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://chbm0sxy15k0h"
+
+[deps]
+
+files=["res://docs/balance/D5.5.1/production_progression.checkpoint.translation", "res://docs/balance/D5.5.1/production_progression.seeds.translation", "res://docs/balance/D5.5.1/production_progression.total.translation", "res://docs/balance/D5.5.1/production_progression.base.translation", "res://docs/balance/D5.5.1/production_progression.resort.translation", "res://docs/balance/D5.5.1/production_progression.guests.translation", "res://docs/balance/D5.5.1/production_progression.zones.translation", "res://docs/balance/D5.5.1/production_progression.buildings.translation", "res://docs/balance/D5.5.1/production_progression.total.translation", "res://docs/balance/D5.5.1/production_progression.staff.translation", "res://docs/balance/D5.5.1/production_progression.all.translation", "res://docs/balance/D5.5.1/production_progression.buff.translation"]
+
+source_file="res://docs/balance/D5.5.1/production_progression.csv"
+dest_files=["res://docs/balance/D5.5.1/production_progression.checkpoint.translation", "res://docs/balance/D5.5.1/production_progression.seeds.translation", "res://docs/balance/D5.5.1/production_progression.total.translation", "res://docs/balance/D5.5.1/production_progression.base.translation", "res://docs/balance/D5.5.1/production_progression.resort.translation", "res://docs/balance/D5.5.1/production_progression.guests.translation", "res://docs/balance/D5.5.1/production_progression.zones.translation", "res://docs/balance/D5.5.1/production_progression.buildings.translation", "res://docs/balance/D5.5.1/production_progression.total.translation", "res://docs/balance/D5.5.1/production_progression.staff.translation", "res://docs/balance/D5.5.1/production_progression.all.translation", "res://docs/balance/D5.5.1/production_progression.buff.translation"]
+
+[params]
+
+compress=true
+delimiter=0
