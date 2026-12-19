@@ -123,27 +123,43 @@ func get_fame_score() -> int:
 
 
 func add_exp(amount: int) -> void:
+	var before := resort_level
+	if add_exp_silent(amount):
+		emit_exp_committed(before, amount)
+
+
+func add_exp_silent(amount: int) -> bool:
 	if amount <= 0 or resort_level >= max_resort_level:
-		return
+		return false
 	resort_exp += amount
 	var req: int = get_exp_required()
 	while resort_level < max_resort_level and req > 0 and resort_exp >= req:
 		resort_exp -= req
 		resort_level += 1
-		resort_level_up.emit(resort_level)
-		var qm: Node = _get_autoload("QuestManager")
-		if qm != null and qm.has_method("notify_event"):
-			qm.call("notify_event", "resort_level_up", {"level": resort_level})
 		req = get_exp_required()
 	if resort_level >= max_resort_level:
 		resort_exp = 0
+	return true
+
+
+func emit_exp_committed(before: int, amount: int, notify_quests: bool = true) -> void:
+	for level: int in range(before + 1, resort_level + 1):
+		resort_level_up.emit(level)
+		if notify_quests:
+			var qm: Node = _get_autoload("QuestManager")
+			if qm != null:
+				qm.call("notify_event", "resort_level_up", {"level": level})
 	resort_exp_changed.emit(resort_exp, get_exp_required(), amount)
 
 
-func grant_event_exp(event_key: String, _context_id: String = "") -> int:
+func get_event_exp(event_key: String) -> int:
 	var rp: Dictionary = balance.config.get("resort_progression", {}) as Dictionary
 	var rewards: Dictionary = rp.get("exp_rewards", {}) as Dictionary
-	var amt: int = maxi(0, int(rewards.get(event_key, 0)))
+	return maxi(0, int(rewards.get(event_key, 0)))
+
+
+func grant_event_exp(event_key: String, _context_id: String = "") -> int:
+	var amt := get_event_exp(event_key)
 	if amt > 0:
 		add_exp(amt)
 	return amt

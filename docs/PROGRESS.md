@@ -880,3 +880,34 @@ Hardened immediate persistence and full atomic rollback for both **Staff Mastery
 - **Verification:**
   - `tests/test_d553_1_save_transactions.gd`: **114 PASSED, 0 FAILED** (immediate reload after promote, forced & real disk save failure rollbacks for Mastery, Day 1 coins incl. `_session_earned_bn`, Day 30 chest, reload + retry, duplicate tx guard, zero signals on failure, uninitialized `GameManager` guard).
   - `tests/test_d553_attendance.gd`: **189 PASSED, 0 FAILED**.
+
+---
+
+## Phase D5.5.4 — Bộ sưu tập 16 huy chương (2026-12-19)
+
+### Gameplay and saves
+
+- Compared against `dev` at `1c4495b`. `data/quests.json` remains the only runtime definition source. The first eight IDs retain their original English titles, objectives and rewards. The eight additions grant up to 130 one-time gems. No income or speed modifiers were added.
+- `QuestManager` reconciles absolute progress after all managers load and on relevant events. Service counts and revenue come from completed services. One successful bulk upgrade still counts as one purchase. The upgrade counter starts from the old medal progress when absent. Completion persists independently of claiming. Load reconciliation grants no currency and queues no unlock notifications.
+- The resort cap is 50, with 18 buildings, 9 zones, 20 species in the guest manifest and 7 distinct staff eligible for level 20. Mastery starts at 0 and reaches 6 per staff member, giving 42 ranks. Attendance starts at cycle 1 and counts 30 × (cycle − 1) + valid stamps. No unreachable target was found. Completing the other 15 medals unlocks Linh hồn Yumori and its profile title before any claims.
+- Quest claims stage wallet changes and XP, including level-dependent quest and medal changes, before saving. Re-entry stays blocked through notification delivery. Failed currency or disk writes restore the wallet, XP, quest flags, progress and staged save cache. Attendance and mastery saves include the updated medal flags before their success signals.
+- A2 displays a scrollable four-column collection, three columns on narrow screens, progress details, pending dots, claimed ticks, three-second queued unlocks and one optional `featured_achievement_id` in the quest save section. Back returns to the previous grid position.
+
+### Day 30 gem impact
+
+Compared claims for the new eight disabled and enabled using a temporary copy of the D5.5.3 simulator, both with attendance on, initialized game saves, completed-service revenue tracked up to the old targets, and seeds 101, 202, 303, 404 and 505. Values below are median gross gems earned, including the simulator's starting balance. Players claim eligible rewards and follow the existing spending profiles.
+
+| Profile | New milestones reached in every seed | Without | With | Added |
+| --- | --- | ---: | ---: | ---: |
+| B_REGULAR_FREE | Resort 30, 18 active buildings, 7 staff at 20, 30 stamps | 275 | 320 | 45 |
+| D_ACTIVE_ADS | Same four plus 21 mastery ranks | 725 | 785 | 60 |
+
+Both profiles reached resort level 32 and 28,068–28,438 completed services. With claims enabled they reached 14–15 and 34 mastery ranks respectively. Neither qualified for 50,000 services, 42 ranks or the final title in 30 days. These are simulated outcomes with 30 valid stamps.
+
+### Targeted verification on Godot 4.4.1
+
+- **PASS** — 16 unique PNGs and lossless import files. All ID mappings matched the supplied reference and all 16 imported RGBA buffers matched their source pixels. The preview, prompt and reference JSON stayed outside game assets.
+- **PASS** — `tests/test_achievements.gd` 104 checks, including legacy claims, thresholds, day 30 → 31, unclaimed completion, pin/unpin and reload, nested and repeated taps, second-currency rejection, disk failure, retry, trophy dot and toast queue.
+- **PASS** — `tests/test_quests.gd` daily/progression claims and reload, and `tests/test_d553_1_save_transactions.gd` 114/114. Deliberately invalid temporary paths produce expected save errors. The latter suite also logged a Godot resource cleanup warning on exit.
+- **PASS** — desktop OpenGL A2 renders at 720×1280 and 720×1600, simulated safe insets, pointer selection, headless scroll and Back checks, and 540×1200 three-column layout.
+- **NOT TESTED** — physical Android touch, system Back, cutouts and system bars, Android emulator and full regression. No APK build or release.

@@ -72,6 +72,7 @@ func initialize_app() -> void:
 		off_mgr.call("evaluate_offline_progress")
 
 	is_initialized = true
+	QuestManager.sync_achievements()
 	app_state = AppState.READY
 	EventBus.app_initialized.emit()
 
@@ -92,6 +93,7 @@ func save_current_state() -> bool:
 		return false
 
 	var root: Window = get_tree().get_root()
+	var previous := SaveManager.get_data().duplicate(true)
 	var settings: Dictionary = SaveManager.get_section("settings")
 	settings["audio"] = AudioManager.export_settings()
 	var set_mgr: Node = root.get_node_or_null("SettingsManager")
@@ -103,6 +105,8 @@ func save_current_state() -> bool:
 	SaveManager.set_section("settings", settings)
 
 	var state: Dictionary = SaveManager.get_section("state")
+	state["building_upgrade_actions"] = BuildingManager.upgrade_actions
+	state["quests"] = QuestManager.export_save_data(true)
 	var mapping: Dictionary = {
 		"EconomyManager": "economy",
 		"BuildingManager": "buildings",
@@ -110,7 +114,6 @@ func save_current_state() -> bool:
 		"OfflineProgressManager": "offline",
 		"AnimalCollectionManager": "collection",
 		"StaffManager": "staff",
-		"QuestManager": "quests",
 		"TutorialManager": "tutorial",
 		"BuffManager": "buffs",
 		"ShopManager": "shop",
@@ -122,7 +125,13 @@ func save_current_state() -> bool:
 			state[str(mapping[mgr_name])] = mgr.call("export_save_data")
 	SaveManager.set_section("state", state)
 
-	return SaveManager.save_game()
+	if SaveManager.save_game():
+		return true
+	# Discard staged sections too, so a later writer cannot persist a rejected claim.
+	var staged := SaveManager.get_data()
+	staged.clear()
+	staged.merge(previous)
+	return false
 
 
 func _notification(what: int) -> void:

@@ -134,6 +134,8 @@
 	"achievements": [
 		{
 			"id": "ach_guests_100",
+			"icon": "res://assets/achievements/paw_bronze.png",
+			"goal": "Phục vụ 100 lượt khách",
 			"title": "Hospitality Novice (100 Guests)",
 			"event": "service_completed",
 			"target": 100,
@@ -142,6 +144,8 @@
 		},
 		{
 			"id": "ach_guests_500",
+			"icon": "res://assets/achievements/paw_silver.png",
+			"goal": "Phục vụ 500 lượt khách",
 			"title": "Beloved Resort (500 Guests)",
 			"event": "service_completed",
 			"target": 500,
@@ -150,6 +154,8 @@
 		},
 		{
 			"id": "ach_guests_1000",
+			"icon": "res://assets/achievements/paw_gold.png",
+			"goal": "Phục vụ 1.000 lượt khách",
 			"title": "Legendary Onsen (1,000 Guests)",
 			"event": "service_completed",
 			"target": 1000,
@@ -158,6 +164,8 @@
 		},
 		{
 			"id": "ach_revenue_1000",
+			"icon": "res://assets/achievements/first_coin.png",
+			"goal": "Doanh thu 1.000 xu",
 			"title": "First Thousand Coins",
 			"event": "coins_earned",
 			"target": 1000,
@@ -166,6 +174,8 @@
 		},
 		{
 			"id": "ach_revenue_10000",
+			"icon": "res://assets/achievements/coin_fortune.png",
+			"goal": "Doanh thu 10.000 xu",
 			"title": "Prosperous Resort (10,000 Coins)",
 			"event": "coins_earned",
 			"target": 10000,
@@ -174,6 +184,8 @@
 		},
 		{
 			"id": "ach_species_20",
+			"icon": "res://assets/achievements/animal_friend.png",
+			"goal": "Gặp 20 loài",
 			"title": "Complete Animal Encyclopedia (20 Species)",
 			"event": "animal_discovered",
 			"mode": "absolute",
@@ -184,6 +196,8 @@
 		},
 		{
 			"id": "ach_upgrades_10",
+			"icon": "res://assets/achievements/renovator.png",
+			"goal": "Nâng cấp 10 lần",
 			"title": "Master Renovator (10 Upgrades)",
 			"event": "building_upgraded",
 			"target": 10,
@@ -192,6 +206,8 @@
 		},
 		{
 			"id": "ach_all_zones",
+			"icon": "res://assets/achievements/mountain_explorer.png",
+			"goal": "Mở 9 khu",
 			"title": "Full Mountain Sanctuary (All 9 Zones)",
 			"event": "zone_unlocked",
 			"mode": "absolute",
@@ -199,6 +215,87 @@
 			"target": 9,
 			"reward_coins": 2000,
 			"reward_gems": 25
+		},
+		{
+			"id": "ach_ryokan_owner",
+			"icon": "res://assets/achievements/ryokan_owner.png",
+			"title": "Chủ nhân Ryokan",
+			"goal": "Resort cấp 30",
+			"event": "resort_level_up",
+			"target": 30,
+			"reward_coins": 0,
+			"reward_gems": 10
+		},
+		{
+			"id": "ach_onsen_paradise",
+			"icon": "res://assets/achievements/onsen_paradise.png",
+			"title": "Thiên đường Onsen",
+			"goal": "Phục vụ 50.000 lượt khách",
+			"event": "service_completed",
+			"target": 50000,
+			"reward_coins": 0,
+			"reward_gems": 15
+		},
+		{
+			"id": "ach_perfect_village",
+			"icon": "res://assets/achievements/perfect_village.png",
+			"title": "Ngôi làng hoàn mỹ",
+			"goal": "18 công trình hoạt động",
+			"event": "building_constructed",
+			"target": 18,
+			"reward_coins": 0,
+			"reward_gems": 15
+		},
+		{
+			"id": "ach_elite_staff",
+			"icon": "res://assets/achievements/elite_staff.png",
+			"title": "Đội ngũ tinh nhuệ",
+			"goal": "7 nhân viên cấp 20 trở lên",
+			"event": "staff_leveled_up",
+			"min_level": 20,
+			"target": 7,
+			"reward_coins": 0,
+			"reward_gems": 10
+		},
+		{
+			"id": "ach_master_crane",
+			"icon": "res://assets/achievements/master_crane.png",
+			"title": "Nghệ nhân Yumori",
+			"goal": "Tổng 21 bậc thông thạo",
+			"event": "staff_mastery_changed",
+			"target": 21,
+			"reward_coins": 0,
+			"reward_gems": 15
+		},
+		{
+			"id": "ach_legendary_sun",
+			"icon": "res://assets/achievements/legendary_sun.png",
+			"title": "Huyền thoại Yumori",
+			"goal": "Tổng 42 bậc thông thạo",
+			"event": "staff_mastery_changed",
+			"target": 42,
+			"reward_coins": 0,
+			"reward_gems": 25
+		},
+		{
+			"id": "ach_loyal_friend",
+			"icon": "res://assets/achievements/loyal_friend.png",
+			"title": "Người bạn thân thiết",
+			"goal": "Điểm danh cộng dồn 30 ngày",
+			"event": "stamp_claimed",
+			"target": 30,
+			"reward_coins": 0,
+			"reward_gems": 10
+		},
+		{
+			"id": "ach_yumori_spirit",
+			"icon": "res://assets/achievements/yumori_spirit.png",
+			"title": "Linh hồn Yumori",
+			"goal": "Hoàn thành 15 huy chương còn lại",
+			"event": "other_achievements",
+			"target": 15,
+			"reward_coins": 0,
+			"reward_gems": 30
 		}
 	]
 }

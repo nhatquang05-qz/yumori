@@ -467,6 +467,14 @@ func get_all_staff() -> Array[Dictionary]:
 	return out
 
 
+func count_staff_at_level(min_level: int) -> int:
+	var count := 0
+	for member: Dictionary in _staff.values():
+		if member.get("unlocked", false) and int(member.get("level", 1)) >= min_level:
+			count += 1
+	return count
+
+
 func get_revenue_bonus(staff_id: String) -> float:
 	if not _staff.has(staff_id):
 		return 0.0

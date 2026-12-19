@@ -19,6 +19,13 @@ func _run() -> void:
 		_finish()
 		return
 
+	var save := root.get_node("SaveManager")
+	save.save_dir_path = "user://test_quests_%d" % Time.get_ticks_usec()
+	save.save_file_path = save.save_dir_path + "/quests.json"
+	save.backup_file_path = save.save_dir_path + "/quests.bak"
+	save.temp_file_path = save.save_dir_path + "/quests.tmp"
+	root.get_node("GameManager").initialize_app()
+	root.get_node("AudioManager").set("_tearing_down", true) # No audio playback in this headless suite.
 	econ.reset_to_new_game_defaults()
 	rp.reset_to_defaults() # zone_east is locked -> massage_house is locked!
 	qm.reset_to_defaults("2026-12-17")
@@ -35,6 +42,16 @@ func _run() -> void:
 	_assert(qm.claim_reward("progression", "prog_first_guest"), "Failed to claim prog_first_guest.")
 	_assert(econ.get_balance("coins") == coins_pre + 50, "prog_first_guest coins mismatch.")
 	_assert(not qm.claim_reward("progression", "prog_first_guest"), "Duplicate progression quest claim succeeded!")
+
+	var daily: Dictionary = dailies.front()
+	var ids: Array = daily.get("filter_service_ids", [])
+	qm.notify_event(daily.event, {"amount": daily.target, "service_id": "" if ids.is_empty() else ids.front()})
+	_assert(qm.claim_reward("daily", daily.id), "Daily claim failed")
+	var gm := root.get_node("GameManager")
+	gm.is_initialized = false
+	gm.initialize_app()
+	_assert(not qm.claim_reward("daily", daily.id), "Daily claimed twice after reload")
+	_assert(not qm.claim_reward("progression", "prog_first_guest"), "Progression claimed twice after reload")
 
 	# Daily reset on next day key
 	qm.ensure_daily_quests("2026-12-18")

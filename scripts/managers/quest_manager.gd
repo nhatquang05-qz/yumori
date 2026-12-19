@@ -1,7 +1,7 @@
 extends Node
 
 ## Event-Driven Daily Quests, Progression Quests & Achievements Manager (Phase 3.8).
-## - Zero per-frame polling: updates strictly via notify_event()
+## - Daily/progression events and absolute medal snapshots, no per-frame polling.
 ## - Generates 3 daily quests filtered ONLY to currently unlocked buildings/zones
 ## - Consistent UTC day-key reset (YYYY-MM-DD)
 ## - Every reward is strictly one-time claimable with unique transaction ID
@@ -18,6 +18,9 @@ var _progression_defs: Array[Dictionary] = []
 var _achievement_defs: Array[Dictionary] = []
 
 var current_day_key: String = ""
+var featured_achievement_id: String = ""
+var _claim_in_flight := false
+var _pending_changes: Array[Array] = []
 var _active_dailies: Array[Dictionary] = [] # [{def fields..., "progress": int, "completed": bool, "claimed": bool}]
 var _progression_state: Dictionary = {}     # id -> {"progress": int, "completed": bool, "claimed": bool}
 var _achievement_state: Dictionary = {}     # id -> {"progress": int, "completed": bool, "claimed": bool}
@@ -26,6 +29,11 @@ var _achievement_state: Dictionary = {}     # id -> {"progress": int, "completed
 func _ready() -> void:
 	load_config()
 	ensure_daily_quests()
+	var staff := _get_autoload("StaffManager")
+	staff.staff_leveled_up.connect(func(_id: String, _level: int) -> void: sync_achievements("staff_leveled_up"))
+	staff.staff_mastery_changed.connect(func(_id: String, _rank: int, _bonus: float) -> void: sync_achievements("staff_mastery_changed"))
+	var attendance := _get_autoload("AttendanceManager")
+	attendance.stamp_claimed.connect(func(_cycle: int, _day: int, _items: Array, _tx: String) -> void: sync_achievements("stamp_claimed"))
 
 
 func load_config(path: String = QUESTS_CONFIG_PATH) -> bool:
@@ -58,6 +66,7 @@ func load_config(path: String = QUESTS_CONFIG_PATH) -> bool:
 
 
 func reset_to_defaults(day_key_override: String = "") -> void:
+	featured_achievement_id = ""
 	_progression_state.clear()
 	_achievement_state.clear()
 	_active_dailies.clear()
@@ -133,7 +142,11 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 			dq["completed"] = true
 			quest_completed.emit("daily", str(dq["id"]))
 
-	# 2. Update Progression Quests
+	_update_progression(event_name, amount, payload)
+	sync_achievements(event_name)
+
+
+func _update_progression(event_name: String, amount: int, payload: Dictionary) -> void:
 	for pq: Dictionary in _progression_defs:
 		var qid: String = str(pq.get("id", ""))
 		var st: Dictionary = _progression_state.get(qid, {"progress": 0, "completed": false, "claimed": false})
@@ -144,29 +157,105 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 		if new_prog != int(st["progress"]):
 			st["progress"] = new_prog
 			_progression_state[qid] = st
-			quest_progress_updated.emit("progression", qid, new_prog, target)
-			if new_prog >= target:
-				st["completed"] = true
-				quest_completed.emit("progression", qid)
+			st["completed"] = new_prog >= target
+			_publish_progress("progression", qid, new_prog, target)
 
-	# 3. Update Achievements
-	for ach: Dictionary in _achievement_defs:
-		var aid: String = str(ach.get("id", ""))
-		var st: Dictionary = _achievement_state.get(aid, {"progress": 0, "completed": false, "claimed": false})
-		if bool(st.get("completed", false)) or str(ach.get("event", "")) != event_name:
+
+func _publish_progress(category: String, id: String, value: int, target: int) -> void:
+	if _claim_in_flight:
+		_pending_changes.append([category, id, value, target])
+		return
+	quest_progress_updated.emit(category, id, value, target)
+	if value >= target:
+		quest_completed.emit(category, id)
+
+
+func _medal_value(def: Dictionary) -> int:
+	match def.event:
+		"service_completed":
+			return _get_autoload("EconomyManager").stats.total_guests_served
+		"coins_earned":
+			return _get_autoload("EconomyManager").stats.total_revenue_coins
+		"animal_discovered":
+			return _get_autoload("AnimalCollectionManager").get_discovered_count()
+		"building_upgraded":
+			return _get_autoload("BuildingManager").upgrade_actions
+		"building_constructed":
+			return _get_autoload("BuildingManager").get_active_building_count()
+		"zone_unlocked":
+			return _get_autoload("ResortProgressionManager").get_unlocked_zone_count()
+		"resort_level_up":
+			return _get_autoload("ResortProgressionManager").resort_level
+		"staff_leveled_up":
+			return _get_autoload("StaffManager").count_staff_at_level(int(def.min_level))
+		"staff_mastery_changed":
+			return _get_autoload("StaffManager").get_mastery_collection_progress().earned
+		"stamp_claimed":
+			return _get_autoload("AttendanceManager").get_total_stamps()
+	return 0
+
+
+# Empty event means post-load reconciliation. Never grant rewards or replay unlocks here.
+func sync_achievements(event_name: String = "") -> void:
+	_reconcile_medals(_achievement_state, event_name)
+
+
+func _reconcile_medals(states: Dictionary, event_name: String) -> void:
+	var meta: Dictionary = {}
+	var completed := 0
+	for def: Dictionary in _achievement_defs:
+		if def.event == "other_achievements":
+			meta = def
 			continue
-		var target: int = maxi(1, int(ach.get("target", 1)))
-		var new_prog: int = _compute_next_progress(ach, int(st["progress"]), amount, payload, target)
-		if new_prog != int(st["progress"]):
-			st["progress"] = new_prog
-			_achievement_state[aid] = st
-			quest_progress_updated.emit("achievement", aid, new_prog, target)
-			if new_prog >= target:
-				st["completed"] = true
-				quest_completed.emit("achievement", aid)
+		var st: Dictionary = states[def.id]
+		if not st.completed and (event_name.is_empty() or event_name == def.event):
+			_advance_medal(st, def, _medal_value(def), not event_name.is_empty())
+		if st.completed:
+			completed += 1
+	if not meta.is_empty():
+		_advance_medal(states[meta.id], meta, completed, not event_name.is_empty())
+
+
+func _advance_medal(st: Dictionary, def: Dictionary, value: int, announce: bool) -> void:
+	var target := int(def.target)
+	var progress := maxi(int(st.progress), mini(value, target))
+	if st.completed or (progress == int(st.progress) and progress < target):
+		return
+	st.progress = progress
+	st.completed = progress >= target
+	if announce:
+		_publish_progress("achievement", def.id, progress, target)
+
+
+func has_claimable_achievement() -> bool:
+	for st: Dictionary in _achievement_state.values():
+		if st.completed and not st.claimed:
+			return true
+	return false
+
+
+func get_unlocked_title() -> String:
+	for def: Dictionary in _achievement_defs:
+		if def.event == "other_achievements" and _achievement_state[def.id].completed:
+			return def.title
+	return ""
+
+
+func set_featured_achievement(id: String) -> bool:
+	if _claim_in_flight or (not id.is_empty() and not _achievement_state.get(id, {}).get("completed", false)):
+		return false
+	var old := featured_achievement_id
+	featured_achievement_id = id
+	if not _get_autoload("GameManager").save_current_state():
+		featured_achievement_id = old
+		return false
+	return true
 
 
 func claim_reward(category: String, quest_id: String) -> bool:
+	var gm := _get_autoload("GameManager")
+	if _claim_in_flight or gm == null or not gm.is_initialized:
+		return false
 	var entry: Dictionary = _find_entry(category, quest_id)
 	if entry.is_empty():
 		return false
@@ -176,9 +265,16 @@ func claim_reward(category: String, quest_id: String) -> bool:
 	var coins: int = maxi(0, int(entry.get("reward_coins", 0)))
 	var gems: int = maxi(0, int(entry.get("reward_gems", 0)))
 	var econ: Node = _get_autoload("EconomyManager")
-	if econ == null:
+	var rp := _get_autoload("ResortProgressionManager")
+	if econ == null or rp == null:
 		return false
 
+	_claim_in_flight = true
+	var wallet: Dictionary = econ.capture_transaction_snapshot()
+	var quests := export_save_data()
+	var level := int(rp.resort_level)
+	var xp := int(rp.resort_exp)
+	var reason := "quest_%s" % quest_id
 	var tx_prefix: String = "%s:%s:%s" % [category, quest_id, current_day_key if category == "daily" else "once"]
 	entry["claimed"] = true
 	if category == "progression":
@@ -186,16 +282,41 @@ func claim_reward(category: String, quest_id: String) -> bool:
 	elif category == "achievement":
 		_achievement_state[quest_id]["claimed"] = true
 
+	var ok := true
 	if coins > 0:
-		econ.call("add_currency", "coins", coins, "quest_%s" % quest_id, "qcoins:%s" % tx_prefix)
+		ok = econ.add_currency_bn_silent("coins", BigNumber.from_int(coins), reason, "qcoins:" + tx_prefix)
+	if ok and gems > 0:
+		ok = econ.add_currency_bn_silent("gems", BigNumber.from_int(gems), reason, "qgems:" + tx_prefix)
+	var amount := int(rp.get_event_exp("quest_completed"))
+	var xp_changed: bool = ok and rp.add_exp_silent(amount)
+	if rp.resort_level > level:
+		_update_progression("resort_level_up", 1, {"level": rp.resort_level})
+		sync_achievements("resort_level_up")
+	if not ok or not gm.save_current_state():
+		econ.restore_transaction_snapshot(wallet)
+		rp.resort_level = level
+		rp.resort_exp = xp
+		_active_dailies = quests.daily
+		_progression_state = quests.progression
+		_achievement_state = quests.achievements
+		_pending_changes.clear()
+		_claim_in_flight = false
+		return false
+
+	econ.mark_clean_after_save()
+	if coins > 0:
+		econ.emit_currency_committed("coins", BigNumber.from_int(coins), reason)
 	if gems > 0:
-		econ.call("add_currency", "gems", gems, "quest_%s" % quest_id, "qgems:%s" % tx_prefix)
-
-	var rp: Node = _get_autoload("ResortProgressionManager")
-	if rp != null and rp.has_method("grant_event_exp"):
-		rp.call("grant_event_exp", "quest_completed", quest_id)
-
+		econ.emit_currency_committed("gems", BigNumber.from_int(gems), reason)
+	if xp_changed:
+		rp.emit_exp_committed(level, amount, false)
+	for change: Array in _pending_changes:
+		quest_progress_updated.emit(change[0], change[1], change[2], change[3])
+		if change[2] >= change[3]:
+			quest_completed.emit(change[0], change[1])
+	_pending_changes.clear()
 	quest_reward_claimed.emit(category, quest_id, coins, gems)
+	_claim_in_flight = false
 	return true
 
 
@@ -231,18 +352,29 @@ func get_achievements() -> Array[Dictionary]:
 	return out
 
 
-func export_save_data() -> Dictionary:
+func export_save_data(for_commit: bool = false) -> Dictionary:
+	var medals := _achievement_state.duplicate(true)
+	if for_commit:
+		# Mastery and attendance save before publishing their events. Project only
+		# onto the disk copy so a failed transaction cannot unlock a live medal.
+		_reconcile_medals(medals, "")
 	return {
 		"day_key": current_day_key,
 		"daily": _active_dailies.duplicate(true),
 		"progression": _progression_state.duplicate(true),
-		"achievements": _achievement_state.duplicate(true),
+		"achievements": medals,
+		"featured_achievement_id": featured_achievement_id,
 	}
 
 
 func load_from_save(save_data: Dictionary) -> void:
 	if _daily_pool.is_empty():
 		load_config()
+	featured_achievement_id = ""
+	_achievement_state.clear()
+	_progression_state.clear()
+	_active_dailies.clear()
+	current_day_key = ""
 	_init_empty_states()
 	var state: Variant = save_data.get("state", {})
 	var q_raw: Variant = (state as Dictionary).get("quests", {}) if (state is Dictionary) else {}
@@ -264,7 +396,12 @@ func load_from_save(save_data: Dictionary) -> void:
 		if a_map is Dictionary:
 			for k: Variant in (a_map as Dictionary).keys():
 				if _achievement_state.has(str(k)) and (a_map as Dictionary)[k] is Dictionary:
-					_achievement_state[str(k)] = ((a_map as Dictionary)[k] as Dictionary).duplicate(true)
+					var st: Dictionary = _achievement_state[str(k)]
+					st.merge(a_map[k], true)
+					st.completed = bool(st.completed) or bool(st.claimed)
+		var featured := str(qd.get("featured_achievement_id", ""))
+		if _achievement_state.get(featured, {}).get("completed", false):
+			featured_achievement_id = featured
 	ensure_daily_quests()
 
 

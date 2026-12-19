@@ -20,6 +20,7 @@ var _buildings: Dictionary = {}        # building_id -> BuildingData
 var _building_order: Array[String] = [] # Stable display order matching buildings.json
 var _by_service_point: Dictionary = {} # service_point_id -> BuildingData
 var _tx_seq: int = 0
+var upgrade_actions: int = 0
 
 
 func _ready() -> void:
@@ -77,6 +78,7 @@ func _process(delta: float) -> void:
 
 
 func load_database(path: String = BUILDINGS_CONFIG_PATH) -> bool:
+	upgrade_actions = 0
 	_buildings.clear()
 	_building_order.clear()
 	_by_service_point.clear()
@@ -440,6 +442,7 @@ func upgrade_bulk(building_id: String, count_or_mode: Variant = 1) -> int:
 		return 0
 
 	bd.current_level = target_level
+	upgrade_actions += 1 # One successful purchase, including bulk, as in the original quest.
 	bd.timer_remaining_sec = 0.0
 	bd.timer_total_sec = 0.0
 	bd.state = BuildingData.State.ACTIVE
@@ -635,6 +638,13 @@ func load_from_save(save_data: Dictionary) -> void:
 		apply_balance_version(target_ver)
 	var state: Variant = save_data.get("state", {})
 	var b_raw: Variant = (state as Dictionary).get("buildings", {}) if (state is Dictionary) else {}
+	if state is Dictionary:
+		var old: Variant = state.get("quests", {})
+		if old is Dictionary:
+			old = old.get("achievements", {})
+		if old is Dictionary:
+			old = old.get("ach_upgrades_10", {})
+		upgrade_actions = maxi(0, int(state.get("building_upgrade_actions", old.get("progress", 0) if old is Dictionary else 0)))
 	if b_raw is Dictionary:
 		for bid: Variant in (b_raw as Dictionary).keys():
 			var bd: BuildingData = get_building(str(bid))

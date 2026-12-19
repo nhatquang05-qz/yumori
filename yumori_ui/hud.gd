@@ -128,6 +128,10 @@ var quick_upgrade_vm: Dictionary = {}
 var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
 var quests_vm: Dictionary = {}
+var _medal_detail_id := ""
+var _medal_toasts: Array[Dictionary] = []
+var _medal_banner: PanelContainer
+var _failed_reward_id := ""
 var offline_vm: Dictionary = {}
 var zones_vm: Array[Dictionary] = []
 var settings_vm: Dictionary = {}
@@ -293,7 +297,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		cancel_hold_upgrade(true)
 		_flush_pending_volume_commits()
-		if not _shop_popup_mode.is_empty():
+		if not _medal_detail_id.is_empty():
+			_open_medal("")
+		elif not _shop_popup_mode.is_empty():
 			_close_shop_popup()
 		elif not selected_building_id.is_empty():
 			close_facility_card()
@@ -645,7 +651,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if page < 0 and selected_building_id.is_empty():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not _attendance_reward_popup_data.is_empty():
+		if not _medal_detail_id.is_empty():
+			_open_medal("")
+		elif not _attendance_reward_popup_data.is_empty():
 			_attendance_reward_popup_data.clear()
 			_hud_structure_dirty = true
 			if not demo and _bound_root != null:
@@ -842,6 +850,11 @@ func _apply_responsive_layout() -> void:
 	var cw: float = maxf(BASE_W, canvas.size.x)
 	var ch: float = maxf(BASE_H, canvas.size.y)
 	var center_x: float = (cw - BASE_W) * 0.5
+	if is_instance_valid(_medal_banner):
+		_medal_banner.position = Vector2(center_x + 60, EDGE_PAD_TOP)
+	var grid := _live_refs.get("medal_grid") as GridContainer
+	if is_instance_valid(grid):
+		grid.columns = 3 if _usable_rect_vp.size.x < 600 else 4
 
 	# 1. Top HUD anchored to top of usable safe area
 	if _top_group != null and is_instance_valid(_top_group):
@@ -996,8 +1009,8 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "OfflineProgressManager", "offline_rewards_claimed", _on_any_3)
 	_connect_sig(root, "AnimalCollectionManager", "animal_discovered", _on_any_3)
 	_connect_sig(root, "AnimalCollectionManager", "collection_updated", _on_any_0)
-	_connect_sig(root, "QuestManager", "quest_progress_updated", _on_any_4)
-	_connect_sig(root, "QuestManager", "quest_completed", _on_any_2)
+	_connect_sig(root, "QuestManager", "quest_progress_updated", _on_quest_progress)
+	_connect_sig(root, "QuestManager", "quest_completed", _on_quest_completed)
 	_connect_sig(root, "QuestManager", "quest_reward_claimed", _on_any_4)
 	_connect_sig(root, "QuestManager", "daily_quests_refreshed", _on_any_1)
 	_connect_sig(root, "StaffManager", "staff_exp_changed", _on_any_3)
@@ -1133,6 +1146,9 @@ func refresh(root: Node) -> void:
 			return
 		if page == 2 and _try_patch_page2_in_place():
 			return
+		if page == 5 and _patch_top_bar_in_place():
+			_patch_medal_progress()
+			return
 		if page == 7 and _patch_top_bar_in_place():
 			return
 		if page == 9 and _try_patch_page9_in_place():
@@ -1191,6 +1207,9 @@ func _patch_top_bar_in_place() -> bool:
 	ips_lbl.add_theme_color_override("font_color", Color("2c6e3b") if ips_gold_buff else Color("4a2b18"))
 
 	var off_dot: Control = _live_refs.get("offline_dot", null) as Control
+	var medal_dot := _live_refs.get("medal_dot") as Control
+	if is_instance_valid(medal_dot):
+		medal_dot.visible = bool(data.get("has_medal_reward", false))
 	if is_instance_valid(off_dot):
 		off_dot.visible = bool(data.get("has_offline_rewards", false))
 	var shop_dot: Control = _live_refs.get("shop_dot", null) as Control
@@ -1328,6 +1347,8 @@ func _try_patch_page9_in_place() -> bool:
 
 
 func show_page(n: int) -> void:
+	_medal_detail_id = ""
+	_failed_reward_id = ""
 	cancel_hold_upgrade(true)
 	var p_prev: int = page
 	if p_prev == 7 and n != 7:
@@ -1424,13 +1445,14 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 		return false
 	_action_in_flight = true
 	requested.emit(action, id)
+	var quest_claim := action in ["quest_daily_claim", "quest_prog_claim", "achievement_claim"]
 	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	var is_purchase_action: bool = action in [
 		"building_upgrade", "building_upgrade_bulk", "quick_upgrade", "staff_upgrade", "building_construct", "zone_unlock",
 		"setting_master", "setting_music", "setting_ambience", "setting_sfx", "setting_ui", "setting_muted",
 		"setting_quiet_mode", "setting_sound_toggle",
 	]
-	if not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
+	if not quest_claim and not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
 		am_act.call("play_ui_sfx", "ui_click")
 
 	var ok: bool = false
@@ -1509,7 +1531,10 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				msg = "Đã nhận thưởng tiến trình!" if ok else "Chưa hoàn thành hoặc đã nhận"
 			"achievement_claim":
 				ok = qm != null and bool(qm.call("claim_reward", "achievement", id))
-				msg = "Đã nhận thưởng thành tựu!" if ok else "Chưa đạt hoặc đã nhận"
+				msg = "Đã nhận thưởng huy chương!" if ok else "Không thể nhận thưởng. Hãy thử lại."
+			"achievement_feature":
+				ok = qm != null and qm.set_featured_achievement(id)
+				msg = ("Đã bỏ ghim" if id.is_empty() else "Đã ghim vào hồ sơ") if ok else "Không thể lưu. Hãy thử lại."
 			"offline_claim":
 				if off != null and off.has_method("claim_offline_rewards_bn"):
 					var paid_bn: BigNumber = off.call("claim_offline_rewards_bn", false) as BigNumber
@@ -1777,7 +1802,11 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 					else:
 						msg = str(res_att.get("reason", "Không thể nhận dấu hôm nay"))
 
-	if not msg.is_empty() and not _hold_silent_dispatch:
+	if quest_claim:
+		_failed_reward_id = "" if ok else id
+		if ok and am_act != null:
+			am_act.call("play_ui_sfx", "ui_click")
+	if not msg.is_empty() and not _hold_silent_dispatch and (not quest_claim or ok):
 		_show_toast(msg, ok)
 
 	action_feedback.emit(action, id, ok, msg)
@@ -2099,6 +2128,8 @@ func render(animate_open: bool = false) -> void:
 	_last_rendered_tut_fallback = bool(tutorial_vm.get("step_fallback_ready", false))
 
 	for c: Node in canvas.get_children():
+		if c == _medal_banner:
+			continue
 		canvas.remove_child(c)
 		c.queue_free()
 
@@ -2183,6 +2214,11 @@ func render(animate_open: bool = false) -> void:
 			_label(dot, "!", 0, -2, 24, 24, 15, true)
 			dot.visible = bool(data.get("has_offline_rewards", false))
 			_live_refs["offline_dot"] = dot
+		elif i == 1:
+			var reward_dot := _skin(slot, "rose", 64, 4, 24, 24)
+			reward_dot.name = "MedalRewardDot"
+			reward_dot.visible = bool(data.get("has_medal_reward", false))
+			_live_refs["medal_dot"] = reward_dot
 		_hit(slot, 0, 0, 90, 90, show_page.bind(side_pages[i]))
 
 	var shop_visible: bool = ShopViewModel.is_shop_accessible(_bound_root, demo, shop_preview_override)
@@ -2331,9 +2367,11 @@ func render(animate_open: bool = false) -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	title_box.get_node("Margin").add_child(title_lbl)
+	_live_refs["modal_title"] = title_lbl
 	header.add_child(title_box)
 
-	var close_btn: Button = _make_styled_button("×", "rose", show_page.bind(-1), true, 26, Vector2(62, 62), true)
+	var close_action := show_page.bind(-1) if _medal_detail_id.is_empty() else _open_medal.bind("")
+	var close_btn: Button = _make_styled_button("×", "rose", close_action, true, 26, Vector2(62, 62), true)
 	close_btn.name = "ModalCloseButton"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(close_btn)
@@ -2587,6 +2625,24 @@ func _render_page_0_profile(body: VBoxContainer) -> void:
 	var ips_s: String = str(profile_data.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
 	svb.add_child(_make_flow_label("Tổng doanh thu: %s xu  •  +%s" % [rev_s, ips_s], 18, HORIZONTAL_ALIGNMENT_CENTER, "386c2a", true))
 	vb.add_child(stats_card)
+	var title := str(profile_data.get("unlocked_title", ""))
+	if not title.is_empty():
+		vb.add_child(_make_flow_label("Danh hiệu • " + title, 22, HORIZONTAL_ALIGNMENT_CENTER, "96571e"))
+	var medal: Dictionary = profile_data.get("featured_achievement", {})
+	var featured_row := HBoxContainer.new()
+	featured_row.name = "FeaturedMedal"
+	featured_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	featured_row.add_theme_constant_override("separation", 12)
+	vb.add_child(featured_row)
+	if not medal.is_empty():
+		featured_row.add_child(_medal_art(medal, 90))
+		var medal_name := _make_flow_label(medal.title, 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true)
+		medal_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		featured_row.add_child(medal_name)
+		featured_row.add_child(_make_styled_button("Bỏ ghim", "cream", dispatch_action.bind("achievement_feature", ""), true, 17, Vector2(108, 58)))
+	var choose := _make_styled_button("Chọn huy chương" if medal.is_empty() else "Đổi", "gold", show_page.bind(5), true, 18, Vector2(250 if medal.is_empty() else 88, 58))
+	choose.name = "ChooseMedal"
+	featured_row.add_child(choose)
 
 	var map_btn: Button = _make_styled_button("Mở bản đồ khu vực", "green", show_page.bind(9), true, 20, Vector2(320, 68), false)
 	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3210,6 +3266,8 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 		var claimed: bool = bool(q.get("claimed", false))
 		var act_code: String = "quest_daily_claim" if cat == "daily" else "quest_prog_claim"
 		var b_lbl: String = "Đã nhận" if claimed else ("Nhận" if done else "%d%%" % int(round(100.0 * float(prog) / float(targ))))
+		if _failed_reward_id == qid and done and not claimed:
+			b_lbl = "Thử lại"
 		var b_skin: String = "green" if (done and not claimed) else "gold"
 		var qb: Button = _make_styled_button(b_lbl, b_skin, dispatch_action.bind(act_code, qid), done and not claimed, 16, Vector2(138, 60))
 		qb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3219,47 +3277,181 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 	_sync_shop_cooldown_timer()
 
 
-func _render_page_5_achievements(body: VBoxContainer) -> void:
-	var sc: ScrollContainer = _make_scroll_in(body)
-	var list: VBoxContainer = _make_scroll_list(sc, 10)
+func _on_quest_progress(category: String, _id: String, _progress: int, _target: int) -> void:
+	schedule_refresh(page == 4 and category != "achievement")
 
-	var achs: Array = quests_vm.get("achievements", [])
-	if achs.is_empty():
-		list.add_child(_make_flow_label("Chưa có thành tựu nào", 20, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
+
+func _on_quest_completed(category: String, id: String) -> void:
+	schedule_refresh(true)
+	if category != "achievement" or not _bound_root.get_node("GameManager").is_initialized:
+		return
+	for medal: Dictionary in _bound_root.get_node("QuestManager").get_achievements():
+		if medal.id == id:
+			_medal_toasts.append(medal)
+			if _medal_toasts.size() == 1:
+				_show_next_medal()
+			return
+
+
+func _show_next_medal() -> void:
+	var medal: Dictionary = _medal_toasts.front()
+	_medal_banner = _make_panel_container("cream", 18, 14, 8)
+	_medal_banner.name = "MedalUnlockToast"
+	_medal_banner.z_index = 95
+	_medal_banner.size = Vector2(600, 84)
+	_medal_banner.position = Vector2((canvas.size.x - 600) * 0.5, EDGE_PAD_TOP)
+	_medal_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_medal_banner.get_node("Margin").mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_medal_banner.get_node("Margin").add_child(row)
+	row.add_child(_medal_art(medal, 68))
+	var label := _make_flow_label("Đã mở khóa • " + str(medal.title), 19, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true)
+	label.size.x = 480
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	canvas.add_child(_medal_banner)
+	await get_tree().create_timer(3.0).timeout
+	_medal_banner.queue_free()
+	_medal_banner = null
+	_medal_toasts.pop_front()
+	if not _medal_toasts.is_empty():
+		_show_next_medal()
+
+
+func _medal_art(medal: Dictionary, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.name = "MedalArt"
+	art.texture = load(str(medal.icon)) as Texture2D
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2.ONE * side
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not medal.completed:
+		art.self_modulate = Color(0.46, 0.46, 0.46, 0.8)
+	return art
+
+
+func _open_medal(id: String) -> void:
+	_medal_detail_id = id
+	_failed_reward_id = ""
+	_toast_text = ""
+	render(false)
+
+
+func _render_page_5_achievements(body: VBoxContainer) -> void:
+	var medals: Array = quests_vm.get("achievements", [])
+	var count := 0
+	var detail: Dictionary = {}
+	for medal: Dictionary in medals:
+		if medal.completed:
+			count += 1
+		if medal.id == _medal_detail_id:
+			detail = medal
+	_live_refs.modal_title.text = "Huy chương • %d/%d" % [count, medals.size()]
+	if not detail.is_empty():
+		_render_medal_detail(body, detail)
 		return
 
-	for a_v: Variant in achs:
-		var a: Dictionary = a_v as Dictionary
-		var aid: String = str(a.get("id", ""))
-		var card: PanelContainer = _make_panel_container("paper", 16, 12, 10)
-		list.add_child(card)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.get_node("Margin").add_child(row)
-
-		row.add_child(_make_icon_rect("trophy", 68.0))
-
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		info.add_theme_constant_override("separation", 4)
-		row.add_child(info)
-		info.add_child(_make_flow_label(str(a.get("title", aid)), 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
-		var prog: int = int(a.get("progress", 0))
-		var targ: int = maxi(1, int(a.get("target", 1)))
-		info.add_child(_make_flow_label("%s / %s  •  +%s xu +%d gem" % [fmt_num(prog), fmt_num(targ), fmt_num(int(a.get("reward_coins", 0))), int(a.get("reward_gems", 0))], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
-
-		var done: bool = bool(a.get("completed", false))
-		var claimed: bool = bool(a.get("claimed", false))
-		var b_lbl: String = "Đã nhận" if claimed else ("Nhận" if done else "%d%%" % int(round(100.0 * float(prog) / float(targ))))
-		var b_skin: String = "green" if (done and not claimed) else "gold"
-		var ab: Button = _make_styled_button(b_lbl, b_skin, dispatch_action.bind("achievement_claim", aid), done and not claimed, 16, Vector2(138, 60))
-		ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(ab)
-
+	var sc := _make_scroll_in(body)
+	var grid := GridContainer.new()
+	grid.name = "MedalGrid"
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 14)
+	_live_refs.medal_grid = grid
+	_make_scroll_list(sc).add_child(grid)
+	for medal: Dictionary in medals:
+		var card := _make_panel_container("paper" if medal.completed else "muted", 18, 6, 12)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size.y = 222
+		grid.add_child(card)
+		var stack := VBoxContainer.new()
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		stack.add_theme_constant_override("separation", 8)
+		card.get_node("Margin").add_child(stack)
+		var art := _medal_art(medal, 116)
+		stack.add_child(art)
+		if medal.completed:
+			var badge := Panel.new()
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.position = Vector2(93, 0)
+			badge.size = Vector2(26, 26)
+			badge.name = "ClaimedTick" if medal.claimed else "ClaimDot"
+			badge.add_theme_stylebox_override("panel", _make_box_style("green" if medal.claimed else "rose", 13))
+			art.add_child(badge)
+			if medal.claimed:
+				var tick := Line2D.new()
+				tick.points = PackedVector2Array([Vector2(6, 13), Vector2(11, 18), Vector2(20, 7)])
+				tick.default_color = Color("29511b")
+				tick.width = 3.5
+				badge.add_child(tick)
+		var name_label := _make_flow_label(medal.title, 15, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", true)
+		name_label.size.x = 120
+		name_label.custom_minimum_size.y = 68
+		stack.add_child(name_label)
+		var tap := Button.new()
+		tap.name = medal.id
+		tap.flat = true
+		tap.mouse_filter = Control.MOUSE_FILTER_PASS
+		tap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tap.pressed.connect(_open_medal.bind(medal.id))
+		card.add_child(tap)
 	_restore_scroll(sc)
-	_sync_shop_cooldown_timer()
+
+
+func _render_medal_detail(body: VBoxContainer, medal: Dictionary) -> void:
+	var panel := _make_panel_container("paper", 22, 32, 20)
+	panel.name = "MedalDetail"
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 16)
+	panel.get_node("Margin").add_child(stack)
+	stack.add_child(_medal_art(medal, 206))
+	# Give wrapping labels a width before the first minimum-size pass of the modal.
+	var title := _make_flow_label(medal.title, 25, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", true)
+	title.size.x = 560
+	stack.add_child(title)
+	var goal := _make_flow_label(medal.goal, 20, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true)
+	goal.size.x = 560
+	stack.add_child(goal)
+	_live_refs.medal_bar = _make_a2_progress_bar(0, medal.completed)
+	_live_refs.medal_bar.custom_minimum_size.y = 18
+	stack.add_child(_live_refs.medal_bar)
+	_live_refs.medal_value = _make_flow_label("", 19, HORIZONTAL_ALIGNMENT_CENTER)
+	stack.add_child(_live_refs.medal_value)
+	_patch_medal_progress()
+	var reward := "%d đá quý" % medal.reward_gems
+	if medal.reward_coins > 0:
+		reward = "%d xu • " % medal.reward_coins + reward
+	stack.add_child(_make_flow_label("Thưởng • " + reward, 21, HORIZONTAL_ALIGNMENT_CENTER, "96571e"))
+	var caption := "Đã nhận" if medal.claimed else ("Nhận thưởng" if medal.completed else "Chưa đạt")
+	if _failed_reward_id == medal.id and medal.completed and not medal.claimed:
+		caption = "Chưa nhận được • Thử lại"
+	var claim := _make_styled_button(caption, "green", dispatch_action.bind("achievement_claim", medal.id), medal.completed and not medal.claimed, 20, Vector2(0, 64))
+	claim.name = "ClaimMedal"
+	stack.add_child(claim)
+	if medal.completed:
+		var pinned: bool = quests_vm.get("featured_achievement_id", "") == medal.id
+		var feature := _make_styled_button("Bỏ ghim" if pinned else "Ghim vào hồ sơ", "gold", dispatch_action.bind("achievement_feature", "" if pinned else medal.id), true, 19, Vector2(0, 58))
+		feature.name = "PinMedal"
+		stack.add_child(feature)
+	stack.add_child(_make_styled_button("Về bộ sưu tập", "cream", _open_medal.bind(""), true, 18, Vector2(0, 54)))
+
+
+func _patch_medal_progress() -> void:
+	if _medal_detail_id.is_empty():
+		return
+	for medal: Dictionary in quests_vm.get("achievements", []):
+		if medal.id == _medal_detail_id:
+			_live_refs.medal_bar.value = 100.0 * float(medal.progress) / float(medal.target)
+			_live_refs.medal_value.text = "%d / %d" % [medal.progress, medal.target]
+			return
 
 
 func _render_page_6_offline(body: VBoxContainer) -> void:

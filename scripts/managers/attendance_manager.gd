@@ -117,6 +117,10 @@ func get_cycle_days() -> int:
 	return _cycle_days
 
 
+func get_total_stamps() -> int:
+	return (cycle_id - 1) * _cycle_days + claimed_count
+
+
 func get_now_unix() -> int:
 	var sm: Node = _get_autoload("ShopManager")
 	if sm != null and sm.has_method("get_effective_now_unix"):

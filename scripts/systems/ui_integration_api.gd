@@ -7,6 +7,7 @@ extends RefCounted
 
 
 static func get_hud_view_model(root: Node) -> Dictionary:
+	var qm := root.get_node_or_null("QuestManager")
 	var econ: Node = root.get_node_or_null("EconomyManager")
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
 	var off: Node = root.get_node_or_null("OfflineProgressManager")
@@ -39,6 +40,7 @@ static func get_hud_view_model(root: Node) -> Dictionary:
 		"resort_exp": int(rp.get("resort_exp")) if rp else 0,
 		"resort_exp_required": int(rp.call("get_exp_required")) if rp else 100,
 		"has_offline_rewards": bool(off.call("has_pending_rewards")) if off else false,
+		"has_medal_reward": qm != null and qm.has_claimable_achievement(),
 	}
 
 
@@ -153,10 +155,18 @@ static func get_quests_view_model(root: Node) -> Dictionary:
 		"daily": qm.call("get_daily_quests"),
 		"progression": qm.call("get_progression_quests"),
 		"achievements": qm.call("get_achievements"),
+		"featured_achievement_id": qm.featured_achievement_id,
 	}
 
 
 static func get_resort_profile_view_model(root: Node) -> Dictionary:
+	var qm := root.get_node_or_null("QuestManager")
+	var featured: Dictionary = {}
+	if qm != null and not qm.featured_achievement_id.is_empty():
+		for medal: Dictionary in qm.get_achievements():
+			if medal.id == qm.featured_achievement_id and medal.completed:
+				featured = medal
+				break
 	var rp: Node = root.get_node_or_null("ResortProgressionManager")
 	var econ: Node = root.get_node_or_null("EconomyManager")
 	var bm: Node = root.get_node_or_null("BuildingManager")
@@ -168,6 +178,8 @@ static func get_resort_profile_view_model(root: Node) -> Dictionary:
 		"resort_exp": int(rp.get("resort_exp")) if rp else 0,
 		"exp_required": int(rp.call("get_exp_required")) if rp else 100,
 		"fame_score": int(rp.call("get_fame_score")) if rp else 0,
+		"featured_achievement": featured,
+		"unlocked_title": qm.get_unlocked_title() if qm else "",
 		"zones_unlocked": int(rp.call("get_unlocked_zone_count")) if rp else 0,
 		"zones_total": int(rp.call("get_total_zone_count")) if rp else 9,
 		"buildings_active": int(bm.call("get_active_building_count")) if bm else 0,
