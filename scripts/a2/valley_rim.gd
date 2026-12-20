@@ -137,7 +137,15 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 						planes[plane] = true
 						var dz := (plane-roundi(at.z*1000.0))*0.001
 						center += Vector3(0,dz*sqrt(0.5),dz)
-						clusters[key].append(Transform3D(Basis.from_scale(Vector3(width,width,1)),center))
+						# Keep the sightline to the koi pond and its bench clear.
+						# Only trim foreground foliage, preserving spacing and RNG.
+						var size := 1.0
+						if side in [SOUTH,EAST] and at.z>37.5 and absf(at.x-15.3)<3.6+width*0.5:
+							var room := (at.z-38.0)*sqrt(0.5)-at.y
+							size = clampf(room/h,0.0,1.0)
+						if size>0.18:
+							center.y -= h*0.46*(1.0-size)
+							clusters[key].append(Transform3D(Basis.from_scale(Vector3(width*size,width*size,1)),center))
 						color = color.darkened(0.37)
 					spacing = width * _rng.randf_range(0.94,1.82)
 				row.append(at)

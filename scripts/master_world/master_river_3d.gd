@@ -295,6 +295,7 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 		var tex := ConceptArt.texture(path)
 		aspects[path] = float(tex.get_height()) / tex.get_width()
 	var facing := Basis(Vector3.UP, PI / 4.0)
+	var eddies: Array[Vector4] = []
 	var last_foam := -10.0
 	for side in [-1.0, 1.0]:
 		var previous := Vector3.ZERO
@@ -359,6 +360,9 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 					batches[plant].append(Transform3D(facing * Basis.from_scale(Vector3(size,h,1)), base + Vector3.UP * h * 0.5))
 				if not low_shelf and bend < -0.055 and clearance > 2.8 and absf(sample.dist - last_foam) > 6.0:
 					last_foam = sample.dist
+					var spot := to_global(pos-normal*0.54)
+					var axis := (global_basis * (sample.tangent as Vector3)).normalized()
+					eddies.append(Vector4(spot.x,spot.z,axis.x,axis.z))
 					_bank_props_root.add_child(_create_rock_collision_foam(pos + sample.tangent * 0.42 - normal * 0.58 + Vector3.UP * 0.04))
 			remaining -= length
 			previous = edge
@@ -382,6 +386,12 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 		var foot := Vector3(axle.x, 0.24, axle.z) + facing * Vector3(0.43, 0, 0.79)
 		batches["terrain/moss_rock"].append(Transform3D(facing.scaled(Vector3.ONE * 0.62), foot))
 
+	var water := river_mesh_instance.material_override as ShaderMaterial
+	if water and not eddies.is_empty():
+		water.set_shader_parameter("eddy_a",eddies.front())
+		if eddies.size()>1:
+			var middle := eddies.size() >> 1
+			water.set_shader_parameter("eddy_b",eddies[middle])
 	for key: String in batches:
 		var material := StandardMaterial3D.new()
 		material.albedo_texture = ConceptArt.texture(key)

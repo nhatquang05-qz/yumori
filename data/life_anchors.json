@@ -1,0 +1,12 @@
+{
+  "base":"b34c9ed",
+  "space":"layout UV metres, hints only, resolve against live nodes",
+  "scenic":{"rest_koi_bench":["watch","tea"],"rest_west_sakura":["photo","tea"],"scenic_east_garden":["watch","photo"],"scenic_waterfall":["photo","watch"],"scenic_fox_shrine":["watch"]},
+  "staff_candidates":{"food_stall":"wipe","food_stall_2":"wipe","tea_house":"water","tea_house_2":"wipe","souvenir_shop":"sweep","souvenir_shop_2":"sweep"},
+  "props_width_m":{"broom":0.61,"watering_can":0.47,"camera":0.34,"matcha":0.23,"cloth":0.26,"dango":0.46,"grill":0.79,"kettle":0.4,"bucket":0.48,"hydrangea":0.86,"bench":1.78,"stool":0.44},
+  "pivots_top_left":{"broom":[0.72,0.27],"watering_can":[0.61,0.17],"camera":[0.5,0.62],"matcha":[0.5,0.75],"cloth":[0.5,0.52],"perch":[0.66,0.92],"rise":[0.64,0.71],"glide":[0.6,0.53],"dive":[0.55,0.33],"koi_left":[0.61,0.34],"koi_right":[0.39,0.34]},
+  "wings_width_m":{"butterfly":0.27,"butterfly_fold":0.113,"dragonfly":0.31,"dragonfly_fold":0.21,"perch":0.43,"rise":0.45,"glide":0.54,"dive":0.46},
+  "limits_high_low":{"sparrow":[2,1],"butterfly":[4,2],"dragonfly":[3,1],"petal":[14,5],"maple":[5,2],"quiet_actions":[3,1],"smoke_emitters":[2,1]},
+  "dragonfly_hint":[[16,36],[6.2,-7.5],[-10.8,27.8]],
+  "roof_candidates":[["guest_house","reception_2"],["food_stall","food_stall_2"]]
+}

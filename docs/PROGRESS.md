@@ -1278,3 +1278,22 @@ Kiểm tra Godot 4.4.1 Windows GL Compatibility, dùng hồ sơ tạm và công 
 - PASS — Sửa nhấp nháy ở chân đèn cầu ngang do hai bề mặt trùng độ sâu. Dịch đèn 6 cm về phía camera theo trục nhìn, giữ ảnh chiếu tại nắp trụ. Đo lại 300 khung với khách được ẩn riêng cho phép đo, kéo theo bước pixel và dừng ở zoom 11, 16 và 21,5 cả ngày lẫn đêm. Sau căn chỉnh, kênh xanh lá tại hai chân đèn lệch tối đa 1/255 giữa hai khung liên tiếp. Đã xem riêng lúc khách qua cầu.
 - Ảnh `Downloads/Yumori-A2.5-Night.png` ghép bản 8068acd bên trái và A2.5 bên phải, cùng góc, zoom 21,5 và bốn khách tắm. Độ sáng trung bình theo luma 8-bit của vùng khách và hồ (144,628)–(575,759) tăng khoảng 21%, vùng rừng phía Bắc giảm khoảng 3%. Tại hồ, ẩn HUD khi đo 60 khung sau khởi động, trung vị lệnh vẽ 231 → 243. Số đo chỉ đại diện cho cảnh và máy thử.
 - Không còn lỗi đã tái hiện trong phạm vi trên. NOT TESTED — thiết bị Android, export và hồi quy toàn bộ. Chỉ thay đổi local, dừng ở A2.5.
+
+### A2.9 · Khoảnh khắc bên suối
+
+- Từ dev b34c9ed. Giải nén ngoài repo, giữ nguyên thư mục nguồn người dùng và thêm .gdignore. Nhập 24 PNG RGBA với mipmap, JSON, module, shader include và test. Preset all_resources và data/*.json đã bao gồm tài nguyên động.
+- `scripts/a2/life/moments.gd` nối trực tiếp tín hiệu FSM trong concept_slice, dùng quiet_actions với tối đa 3/1 hoạt động. Năm vị trí nhân viên đủ gần bàn hoặc sân. Bỏ đầu bếp chính đứng ngoài bàn, ghế và xô thừa. Hai loại actor báo work_started trước khi làm việc. Thêm một bếp cá có khói, dango, ấm và chậu hoa ở trà chính. Không thay đổi lượt khách, thời gian, thưởng hoặc animation phục vụ.
+- PASS GL 4.4.1 Windows, hồ sơ riêng. Dùng khách thử và chuyển trạng thái có kiểm soát ở ghế koi, thấy watch, tea và chat cách nhau 1,25 m. Một người rời thì số overlay còn 0. Ngắt lau bàn quầy mì bằng sequence phục vụ thử, visit nhận ngay và đạo cụ ẩn cùng khung. Chưa đo tần suất tự nhiên dài hạn.
+
+### A2.7 · Nước và suối khoáng
+
+- `life/baths.gd`, bath_rings, concept_bath, main_onsen_pool_3d và concept_slice dùng hai bộ vòng độc lập tại thời điểm xuống nước và rời ghế. Giới hạn 4/2, hết sau 1,65 giây. Chưa thêm vòng cho bồn riêng vì bồn có mask và đường nước VIP riêng. Năm emitter hơi hồ và bồn giữ số hạt, dùng hai dải opacity theo tuổi hạt, LOW một dải. Hai điểm bọt theo đá thực trong master_river_3d và concept_stream, giữ impacts của thác và cối xay.
+- Thay một trong hai cá, neo hai tranh theo đầu và hướng bơi. Chuyển ghế có sẵn sát rest_koi_bench vì hoa sau ghế che cá. Dời một cây trang trí và thu gọn một số tán tiền cảnh phía nam trong valley_rim để thấy hồ, giữ nguyên công thức tách độ sâu b34c9ed, địa hình, va chạm và nav.
+- PASS GL Windows, bốn khách thử vào hồ chính kể cả sprite VIP Hana, không lan vòng sang hồ phụ. Bốn lần ra có cường độ 0,45 rồi reset. LOW giới hạn 2 và giảm chuyển động xóa vòng ở hồ phụ bằng kích hoạt thử. Xem hồ chính, bồn, cầu, thác và koi. Chưa chạy trọn tuyến VIP tự nhiên.
+
+### A2.6 · Gió, lá trôi và động vật
+
+- `scripts/a2/life/wildlife.gd`, `valley_motion.gd` và concept_slice dùng chung thời gian mô phỏng với gió. Đồng bộ 49 material qua life_wind.gdshaderinc cho nền, cây, rèm và suối. Hai MultiMesh lấy điểm rơi từ 12 cây anh đào và 5 cây phong. LOW giữ hiệu ứng cánh hoa cũ trên nước. Hai cặp điểm đậu ở mái nhà trọ phía bắc và lễ tân, cùng hai quầy mì.
+- PASS Godot 4.4.1 headless tests/test_valley_life.gd với 7 hành động, hủy, hồi chiêu, giới hạn vòng, mốc 1,65 giây, 1.800 bước, 4 tư thế và ban đêm. GL Compatibility Windows chuyển HIGH → LOW thấy 14+5 → 5+2 lá, 4+3 → 2+1 bướm và chuồn chuồn, 2 → 1 chim. Lần cuối ghi nhận lá trôi trong 72 khung. Giảm chuyển động ẩn cả ba nhóm và khói. Đêm ẩn chim và côn trùng ban ngày, giữ 6 cụm đom đóm. Pan qua hồ, cầu, quầy, mái và rìa. Pause dừng chuyển động, reload không nhân đôi.
+- Chạy lại thử nghiệm nhân viên A2.9 sau khi sửa tra cứu đạo cụ theo pivot khi Godot đổi tên node. Phục vụ ngắt lau bàn ngay, ba quầy tiếp theo nhận việc. Có cảnh báo WANDERING state_timeout của khách trong phiên thử nhân viên, chưa xác định nguyên nhân. Phiên kiểm tra đổi chế độ và reload không có cảnh báo.
+- Trung vị draw calls trước và sau là 247 và 245 tại hồ chính ban đêm, zoom 21,5, 720×1280, ẩn HUD, 18 khách, 60 khung sau 35 khung làm nóng. Khách di chuyển nên không kết luận tăng hiệu năng. Chưa thử điện thoại Android, export hay hồi quy toàn bộ.

@@ -11,6 +11,7 @@ uniform int current_frame = 0;
 uniform bool clean_staff_alpha = false;
 uniform bool curtain_sway = false;
 uniform float alpha_scissor : hint_range(0.1, 0.9) = 0.45;
+#include "res://shaders/master_world/life_wind.gdshaderinc"
 uniform float sim_time = 0.0;
 uniform float wind_gust : hint_range(0.0, 2.5) = 1.0;
 
@@ -18,7 +19,12 @@ void vertex() {
 	// Pin top curtain rod (UV.y == 0) and bend bottom hem smoothly in 3D without blurring texture!
 	if (curtain_sway) {
 		float w = UV.y * UV.y;
-		float wave = sin(sim_time * 1.35 + UV.x * 3.8) + 0.22 * sin(sim_time * 2.4 + UV.x * 2.1);
+		float t = sim_time*1.35;
+		if (life_gain>=0.0) {
+			t = life_phase(sim_time,MODEL_MATRIX[3].xz);
+			w *= life_gain;
+		}
+		float wave = sin(t + UV.x * 3.8) + 0.22 * sin(t * 1.71 + UV.x * 2.1);
 		VERTEX.x += 0.028 * wind_gust * w * wave;
 		VERTEX.z += 0.014 * wind_gust * w * cos(sim_time * 1.15 + UV.x * 3.0);
 	}

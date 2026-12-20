@@ -15,6 +15,9 @@ extends A1SampleSliceWorld
 @onready var bridge_east: MasterBridge3D = get_node_or_null("WaterSystem/Bridges/Bridge_East_Wood") as MasterBridge3D
 
 @onready var _valley_settings := get_node("/root/SettingsManager")
+var _wildlife := preload("res://scripts/a2/life/wildlife.gd").new()
+var _baths := preload("res://scripts/a2/life/baths.gd").new()
+var _moments := preload("res://scripts/a2/life/moments.gd").new()
 var _night_garden := preload("res://scripts/a2/night_garden.gd").new()
 var _light_mask := preload("res://scripts/a2/valley_light_mask.gd").new()
 var _light_materials: Array[ShaderMaterial] = []
@@ -38,8 +41,6 @@ var tub_water_debug_overlay: PrivateTubWaterDebugOverlay = null
 
 var _koi_entries: Array[Dictionary] = []
 var _koi_time: float = 0.0
-var _petal_particles: CPUParticles3D = null
-var _maple_particles: CPUParticles3D = null
 var _nav_carve_circles: Array[Dictionary] = [] # { pos: Vector3, radius: float }
 var _landmark_nodes: Dictionary = {}           # key -> Node3D
 var _facility_nodes: Dictionary = {}           # building_id -> { root, plot_vis, built_vis, pos, type, soak_pos }
@@ -152,12 +153,15 @@ func _ready() -> void:
 	# The A1 setup forces a daylight preset. Restore this world's clock.
 	env_3d.set_time_normalized(start_time)
 	_register_all_facilities_in_registry()
+	_moments.setup(self)
+	_baths.setup(self)
+	main_onsen.surface_contact.connect(func(pos: Vector3, entering: bool): _baths.touch(true,pos,entering))
 	_setup_valley_lighting()
+	_wildlife.setup(self)
 	_valley_settings.settings_changed.connect(_update_valley_effects)
 	_update_valley_effects()
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
-	_setup_falling_nature_particles()
 	_setup_production_integrations()
 	var wallet := get_node_or_null("/root/EconomyManager")
 	if wallet != null and wallet.has_signal("service_paid_at"):
@@ -233,6 +237,9 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if _vip != null:
 		_vip.tick(delta)
+	_wildlife.tick(dt)
+	_baths.advance(delta)
+	_moments.tick(delta)
 	_koi_time += dt
 	_update_tea2_pour_stream()
 	_update_dining_guests(dt)
@@ -426,6 +433,9 @@ func _update_valley_effects(_key: String = "", _value: Variant = null) -> void:
 	var settings := _valley_settings
 	var strength := 0.18 if settings.reduced_motion else (0.55 if settings.graphics_quality == "LOW" else 1.0)
 	_rim.water.set_shader_parameter("motion",strength)
+	_wildlife.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
+	_baths.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
+	_moments.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
 	_night_garden.sync_fireflies(env_3d.night_factor,settings)
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("leaf_motion",not settings.reduced_motion and settings.graphics_quality != "LOW")
@@ -441,12 +451,16 @@ func _cache_painted_lighting() -> void:
 		for obj: GeometryInstance3D in root_node.find_children("*","GeometryInstance3D",true,false):
 			var mat := obj.material_override as ShaderMaterial
 			if mat != null:
+				if mat.shader in [preload("res://shaders/master_world/master_staff_noren.gdshader"),preload("res://shaders/living_artwork/living_vegetation_25d.gdshader")]:
+					_wildlife.wind_materials.append(mat)
 				if mat.shader != null and mat.shader in [
 					preload("res://shaders/master_world/concept_bath.gdshader"),
 					preload("res://shaders/master_world/concept_tub_water.gdshader"),
 					preload("res://shaders/master_world/concept_koi_pond.gdshader")]:
-					if mat.shader == preload("res://shaders/master_world/concept_bath.gdshader") and main_onsen.is_ancestor_of(obj):
-						mat.set_shader_parameter("main_pool",1.0)
+					if mat.shader == preload("res://shaders/master_world/concept_bath.gdshader"):
+						_baths.register(obj,main_onsen.is_ancestor_of(obj))
+						if main_onsen.is_ancestor_of(obj):
+							mat.set_shader_parameter("main_pool",1.0)
 					_light_materials.append(mat)
 				continue
 			var tex: Texture2D
@@ -510,6 +524,8 @@ func _setup_valley_lighting() -> void:
 
 
 func _sync_ground_light(night: float, warmth: float) -> void:
+	_wildlife.motion.night = night
+	_moments.night = night
 	_night_garden.sync(night,warmth,_valley_settings)
 	_rim.sync_forest_light(night)
 	for mat in _light_materials:
@@ -1020,7 +1036,7 @@ func _build_valley_edges(garden: Node3D) -> void:
 			["gold",-22,5,10.42],["sakura",-22,6,18.23],["azalea",-21,3,20.43],
 			["bamboo",21,5,-28.62],["maple",23,6,-15.78],["bamboo",22,6,-4.74],
 			["gold",21.6,5,11.31],["maple",22,5,24.79],["sakura",-17,7,36.12],
-			["azalea",6,2.7,36.12],["azalea",-4,2.3,37.65],["sakura",17,6,39.44],
+			["azalea",6,2.7,36.12],["azalea",-4,2.3,37.65],["sakura",21.2,5.4,39.44],
 			["bamboo",13.9,3.7,-23.84],["azalea",14,2,-21.53],
 			["maple",8.35,4.3,22.84]]:
 		var key: String = "a22/edge_" + item[0]
@@ -1058,6 +1074,7 @@ func _build_valley_edges(garden: Node3D) -> void:
 
 
 func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
+	_wildlife.trees[0].append({"base":trunk_pos,"height":2.85*scale_f})
 	_light_mask.tree(trunk_pos,2.95*scale_f)
 	ConceptArt.card(parent, "nature/sakura_trunk", 5.2 * scale_f, trunk_pos)
 	ConceptArt.card(parent, "nature/sakura_branch", 2.55 * scale_f, trunk_pos + Vector3(1.05, 2.58, 0.05) * scale_f)
@@ -1079,6 +1096,7 @@ func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_
 
 
 func _add_maple_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
+	_wildlife.trees[1].append({"base":trunk_pos,"height":2.3*scale_f})
 	_light_mask.tree(trunk_pos,2.45*scale_f)
 	ConceptArt.card(parent, "building/maple_trunk", 4.4 * scale_f, trunk_pos)
 	foliage.append(ConceptArt.cloth_or_foliage(parent, "building/maple_canopy", Vector2(4.9, 3.6) * scale_f, trunk_pos + Vector3(0.0, 2.25, 0.08) * scale_f))
@@ -1427,6 +1445,7 @@ func _update_dining_guests(dt: float) -> void:
 
 
 func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, visit_id: String, slot_idx: int, dur: float, animal: HybridAnimal3D) -> void:
+	_moments.stop("staff/"+bid)
 	var actor: FacilityStaffActor3D = facility_staff_actors.get(bid, null) as FacilityStaffActor3D
 	if not is_instance_valid(actor) and bid not in DINING_BRANCHES:
 		return
@@ -2242,6 +2261,7 @@ func _build_koi_pond_and_bench() -> void:
 	fg_mat.shader = preload("res://shaders/master_world/concept_koi_pond.gdshader")
 	fg_mat.set_shader_parameter("pond_tex", pond_tex)
 	fg_mat.set_shader_parameter("layer_mode", 1)
+	fg_mat.render_priority = 2
 	pond_fg.material_override = fg_mat
 
 	# Two smoothly curving Koi strictly centered inside the measured water interior (z in +0.16..+1.26, x in -1.02..+0.68)!
@@ -2255,6 +2275,7 @@ func _build_koi_pond_and_bench() -> void:
 		koi.name = "SwimmingKoi_%d" % (ki + 1)
 		koi.rotation.x = -PI * 0.5
 		koi.modulate = Color(0.95, 0.99, 0.98, 0.97) # Clear natural underwater visibility beneath water glaze
+		koi.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		koi.render_priority = 1
 		_koi_entries.append({
 			"node": koi,
@@ -2265,7 +2286,7 @@ func _build_koi_pond_and_bench() -> void:
 			"phase": float(cfg["phase"]),
 		})
 
-	ConceptArt.card(vis, "village/bench", 2.35, Vector3(-0.2, 0.0, 2.25))
+	ConceptArt.card(vis, "village/bench", 2.35, Vector3(-3.32, 0.0, -0.19))
 	ConceptArt.card(vis, "village/stone_lantern", 1.35, Vector3(-1.95, 0.0, -0.95))
 	ConceptArt.blocker(vis, "KoiPondWaterCollision", Vector3(0.0, 0.4, 0.0), Vector3(3.6, 0.8, 2.2))
 	_register_uv_obstacle(_land("koi").x, _land("koi").y, 2.05)
@@ -2381,12 +2402,20 @@ func _update_swimming_koi() -> void:
 		var spd: float = float(entry["speed"])
 		var ph: float = float(entry["phase"])
 		var a: float = _koi_time * spd + ph
+		var special: bool = koi == _koi_entries[0].node
+		if special:
+			a += 0.069*sin(_koi_time*1.45)
+			rx *= 0.72
+			rz *= 0.62
 		var pt2 := Vector2(center.x + cos(a) * rx, center.z + sin(a) * rz + sin(a * 2.0) * (rz * 0.14))
 		pt2 = _clamp_point_inside_koi_water(pt2, Vector2(center.x, center.z))
 		var dx: float = -sin(a) * rx * spd
 		var dz: float = (cos(a) * rz + cos(a * 2.0) * (rz * 0.28)) * spd
 		koi.position = Vector3(pt2.x, center.y, pt2.y)
 		var heading: float = atan2(dx, -dz)
+		if special:
+			_baths.koi_pose(koi,_koi_time,-heading)
+			continue
 		koi.rotation.y = heading + sin(_koi_time * 5.2 + ph) * 0.08
 
 
@@ -2417,6 +2446,9 @@ func _clear_vip_water(gid: String) -> void:
 
 func _remove_tub_bather(gid: String) -> void:
 	_clear_vip_water(gid)
+	var bather: Dictionary = _active_tub_bathers.get(gid,{})
+	if bather.get("settled",false) and bather.building_id=="main_onsen_2":
+		_baths.touch(false,bather.base_pos,false)
 	_active_tub_bathers.erase(gid)
 
 
@@ -2498,32 +2530,6 @@ func _setup_waterfall_and_mill_effects() -> void:
 		"WatermillPaddleFoam", "water/foam", wheel + Vector3.UP * 0.12,
 		Vector3(0.45, 0.10, 0.45), 6, 1.4, Vector3(0.0, 0.22, 0.0), Vector3(-0.08, -0.05, 0.04), Vector2(0.75, 0.75), 0.45
 	))
-
-
-func _setup_falling_nature_particles() -> void:
-	if effects_root == null:
-		return
-	_petal_particles = _make_a2_particle_emitter(
-		"SakuraPetalsParticles", "building/sakura_petal", _on_ground(_site("private_bath_3"), 4.8),
-		Vector3(0.85, 0.55, 0.72), 18, 5.2, Vector3(0.08, -0.78, 0.06), Vector3(0.01, -0.04, 0.01), Vector2(0.24, 0.24), 0.88
-	)
-	_petal_particles.spread = 9.0
-	_petal_particles.angle_min = -180.0
-	_petal_particles.angle_max = 180.0
-	_petal_particles.angular_velocity_min = -45.0
-	_petal_particles.angular_velocity_max = 45.0
-	effects_root.add_child(_petal_particles)
-
-	_maple_particles = _make_a2_particle_emitter(
-		"MapleLeavesParticles", "garden/maple_leaf", _on_ground(_site("private_bath_2"), 4.6),
-		Vector3(0.84, 0.55, 0.72), 9, 5.0, Vector3(0.1, -0.78, 0.06), Vector3(0.01, -0.04, 0.01), Vector2(0.32, 0.32), 0.85
-	)
-	_maple_particles.spread = 9.0
-	_maple_particles.angle_min = -180.0
-	_maple_particles.angle_max = 180.0
-	_maple_particles.angular_velocity_min = -35.0
-	_maple_particles.angular_velocity_max = 35.0
-	effects_root.add_child(_maple_particles)
 
 
 func _make_a2_steam_particles(pname: String, local_pos: Vector3, count: int, sz: float) -> CPUParticles3D:
@@ -3035,6 +3041,7 @@ func _clear_vip_visuals() -> void:
 
 
 func _on_autonomous_guest_left(guest_id: String) -> void:
+	_moments.forget("guest/"+guest_id)
 	_release_vip(guest_id)
 	_cleanup_autonomous_visit(guest_id, false)
 	if facility_registry != null:
@@ -3047,6 +3054,7 @@ func _on_autonomous_guest_left(guest_id: String) -> void:
 
 
 func _hook_autonomous_controller(ctrl: AnimalBehaviorController3D) -> void:
+	_moments.hook(ctrl)
 	ctrl.allow_long_routes = true
 	ctrl.journey_planner = Callable(self, "_plan_autonomous_step")
 	if not ctrl.destination_commanded.is_connected(_on_destination_commanded):
@@ -3367,6 +3375,8 @@ func _begin_facility_service(
 				var a_b := a_o as HybridAnimal3D
 				var c_b := c_o as AnimalBehaviorController3D
 				if bid == "main_onsen_2":
+					if not bather_rec.settled:
+						_baths.touch(false,a_b.global_position,true)
 					a_b.set_waterline_submersion(true, 0.29)
 				elif a_b.contact_shadow != null:
 					a_b.contact_shadow.visible = false
@@ -3888,7 +3898,3 @@ func apply_wind_state(speed: float, strength: float, direction: Vector3) -> void
 			var rate := wind_manager.wind_speed_scale if mesh.is_in_group(&"sakura_canopies") else speed
 			mat.set_shader_parameter("wind_speed", rate)
 			mat.set_shader_parameter("wind_strength", strength)
-	if _petal_particles != null:
-		_petal_particles.emitting = strength > 0.01
-	if _maple_particles != null:
-		_maple_particles.emitting = strength > 0.01

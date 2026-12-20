@@ -22,6 +22,7 @@ uniform float layer_strength_scale : hint_range(0.0, 2.0) = 1.0;
 uniform float root_anchor_uv_y : hint_range(0.0, 1.0) = 0.76;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.42;
 uniform vec3 tint_color : source_color = vec3(1.0, 1.0, 1.0);
+#include "res://shaders/master_world/life_wind.gdshaderinc"
 uniform float sim_time = 0.0;
 
 void vertex() {
@@ -48,6 +49,10 @@ void vertex() {
 		// Peaceful ~7-10s sway cycle (40% of previous speed, zero frantic gusts)
 		float t = sim_time * (0.54 * max(wind_speed, 0.05)) + random_phase + layer_phase_offset;
 
+		if (life_gain>=0.0) {
+			t = life_phase(sim_time,MODEL_MATRIX[3].xz);
+			eff_strength *= life_gain;
+		}
 		// 1. Gentle cohesive breeze sway (unified wind direction, soft secondary wave, no rubbery distortion)
 		float sway_x = sin(t + branch_phase + UV.y * 0.65)
 			+ 0.18 * sin(t * 1.55 + branch_phase - UV.x * 1.1);

@@ -10,6 +10,7 @@ extends Node3D
 ##  - Entry/exit access markers & StaticBody3D perimeter collision
 
 signal bath_entered(guest_id: String, animal: HybridAnimal3D)
+signal surface_contact(world_pos: Vector3, entering: bool)
 signal bath_left(guest_id: String)
 
 const POOL_TEX_PATH: String = "res://assets/master_world/onsen/pool.png"
@@ -176,6 +177,8 @@ func enter_bath(guest_id: String, animal: HybridAnimal3D) -> bool:
 			entry_dict["ripple"] = ripple
 			entry_dict["collar"] = collar
 		entry_dict["base_pos"] = settled_animal.global_position
+		if not entry_dict.settled:
+			surface_contact.emit(settled_animal.global_position,true)
 		entry_dict["settled"] = true
 		var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 		if am != null and am.has_method("play_service_event_sfx"):
@@ -219,6 +222,8 @@ func leave_bath(guest_id: String, animal: HybridAnimal3D, on_exited: Callable = 
 		var raw_collar: Variant = info.get("collar")
 		if raw_collar != null and is_instance_valid(raw_collar):
 			(raw_collar as MeshInstance3D).queue_free()
+		if info.settled:
+			surface_contact.emit(info.base_pos,false)
 		_occupied_seats.erase(seat_idx)
 		bath_left.emit(guest_id)
 

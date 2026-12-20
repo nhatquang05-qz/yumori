@@ -6,6 +6,8 @@ extends Node3D
 ## genuinely walk across kitchen/pavilion floors from Entry -> Prep -> Cook -> Pass -> Clear,
 ## carry hand-anchored props, face workstations, and NEVER teleport or sit frozen between two halves of a sprite.
 
+signal work_started
+
 signal route_blocked
 
 signal arrived_at_target(tag: StringName, feet_world: Vector3)
@@ -100,6 +102,7 @@ func setup_species(p_species_id: String, asset_registry: AssetRegistry, animal_d
 
 
 func walk_along_path(world_waypoints: Array[Vector3], tag: StringName) -> void:
+	work_started.emit()
 	_work_token += 1
 	_work_timer = 0.0
 	_work_callback = Callable()

@@ -11,6 +11,8 @@ extends Node3D
 ##  - Visit-bound multi-step sequences with per-frame callbacks & cancellation tokens (never creates revenue/orders!)
 ##  - Optional local visual-only maintenance schedule for Watermill landmark (B6).
 
+signal work_started
+
 signal action_changed(role_id: String, action_name: String)
 
 var role_id: String = ""
@@ -163,6 +165,7 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 
 
 func start_sequence(visit_id: String, guest_id: String, steps: Array[Dictionary]) -> int:
+	work_started.emit()
 	## Starts a visit-bound multi-step staff animation sequence and invalidates any previous callbacks.
 	cancel_sequence(false)
 	if steps.is_empty() or sprite_3d == null:
