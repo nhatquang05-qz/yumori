@@ -5,7 +5,13 @@ signal changed
 signal live_cleared
 signal thanked(message: String)
 
+enum Bond { NEW, REGULAR, FRIEND, CLOSE }
+
 var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vip_guests.json"))
+var friendship: Dictionary = _load_friendship()
+var arrival_tier := Bond.NEW
+# The existing save retry blocks further arrivals, so only one increment can be pending.
+var _unsaved_guest := ""
 var state: Dictionary
 var active_id := ""
 var guest_id := ""
@@ -21,6 +27,49 @@ var _rng := RandomNumberGenerator.new()
 var _root: Window
 var _paused := false
 var _focused := true
+
+
+func _load_friendship() -> Dictionary:
+	const PATH := "res://data/vip_friendship.json"
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(PATH)) != OK or not json.data is Dictionary:
+		return {}
+	var config: Dictionary = json.data
+	if not config.get("tiers") is Array or config.tiers.size() != Bond.size() or not config.get("guests") is Dictionary:
+		return {}
+	var previous := -1
+	for tier in config.tiers:
+		if not tier is Dictionary or not tier.get("label") is String or tier.label.is_empty():
+			return {}
+		if typeof(tier.get("min_served")) not in [TYPE_FLOAT, TYPE_INT]:
+			return {}
+		var minimum := int(tier.min_served)
+		if minimum != tier.min_served or minimum <= previous or (previous == -1 and minimum != 0):
+			return {}
+		previous = minimum
+	# Keep incomplete entries out of the journal without affecting the other guests.
+	for id in config.guests.keys():
+		var entry = config.guests[id]
+		for field in ["note", "title", "letter", "postcard", "ps", "greeting"]:
+			if not entry is Dictionary or not entry.get(field) is String or entry[field].is_empty():
+				config.guests.erase(id)
+				break
+	return config
+
+
+func journal_served(id: String) -> int:
+	return maxi(0, int(state.records[id].served) - int(id == _unsaved_guest))
+
+
+func tier_for(count: int) -> int:
+	var level := Bond.NEW
+	if not friendship.is_empty():
+		for i in friendship.tiers.size():
+			if count >= friendship.tiers[i].min_served:
+				level = i
+	return level
 
 
 func setup(root: Window) -> void:
@@ -41,6 +90,7 @@ func load_state(saved: Dictionary) -> void:
 	_clear_live()
 	_retry = 0
 	_thanks = ""
+	_unsaved_guest = ""
 
 
 func export_state() -> Dictionary:
@@ -77,6 +127,13 @@ func saved() -> void:
 	_retry = 0
 	if not _thanks.is_empty():
 		var message := _thanks
+		var id := _unsaved_guest
+		_unsaved_guest = ""
+		if not friendship.is_empty() and friendship.guests.has(id):
+			var count := journal_served(id)
+			var level := tier_for(count)
+			if level > tier_for(count - 1):
+				message += "\n" + friendship.tiers[level].label + " · Xem Kỷ niệm trong Sổ khách"
 		_thanks = ""
 		thanked.emit(message)
 		changed.emit()
@@ -117,6 +174,7 @@ func consider(gid: String, species: String, registry: FacilityRegistry3D) -> Dic
 			state.pity = 0
 			guest_id = gid
 			active_id = entry.id
+			arrival_tier = tier_for(journal_served(active_id))
 			state.records[active_id].met = true
 			_persist()
 			changed.emit()
@@ -157,6 +215,7 @@ func paid(sid: String, amount: int, vid: String, _position: Vector3) -> void:
 	advance_day(Time.get_date_string_from_system(true))
 	var entry := entry_for(active_id)
 	var base: BigNumber = _root.get_node("EconomyManager").get_income_per_second_bn()
+	_unsaved_guest = active_id
 	_create_gift(entry, base)
 	_thanks = entry.name + " · " + entry.thanks
 	_persist()
@@ -187,6 +246,7 @@ func greet(gid: String) -> void:
 
 
 func _clear_live() -> void:
+	arrival_tier = Bond.NEW
 	greeted = false
 	service_status = ""
 	if not guest_id.is_empty():

@@ -137,10 +137,35 @@ static func get_staff_mastery_overview(root: Node) -> Dictionary:
 	}
 
 
+static func _vip_friendship(vip: RefCounted, card: Dictionary) -> Dictionary:
+	var config: Dictionary = vip.friendship
+	if not card.met or config.is_empty() or not config.guests.has(card.id):
+		return {}
+	var text: Dictionary = config.guests[card.id]
+	var tiers: Array = config.tiers
+	var level: int = vip.tier_for(card.served)
+	var memory := {"label": tiers[level].label, "goals": []}
+	for i in range(level + 1, tiers.size()):
+		memory.goals.append({"label": tiers[i].label, "remaining": int(tiers[i].min_served) - card.served,
+			"content": ["", "lời nhắn", "bưu thiếp", "tái bút"][i]})
+	if level >= vip.Bond.REGULAR:
+		memory.note = text.note
+	if level >= vip.Bond.FRIEND:
+		memory.title = text.title
+		memory.letter = text.letter
+		memory.postcard = text.postcard
+	if level >= vip.Bond.CLOSE:
+		memory.ps = text.ps
+	if card.get("greeted", false) and vip.arrival_tier >= vip.Bond.CLOSE:
+		card.greeting = text.greeting
+	return memory
+
+
 static func _vip_collection(root: Node) -> Dictionary:
 	var vip: RefCounted = root.get_node("GameManager").vip
 	var cards := {}
 	var served := 0
+	var postcards := 0
 	var shop := root.get_node("ShopManager")
 	for entry: Dictionary in vip.rules.guests:
 		var record: Dictionary = vip.state.records[entry.id]
@@ -151,7 +176,10 @@ static func _vip_collection(root: Node) -> Dictionary:
 			card.greeted = vip.greeted
 			card.status = "Đã hài lòng" if vip.served_this_visit else vip.service_status
 		card.gifts = []
-		served += int(record.served > 0)
+		card.served = vip.journal_served(entry.id)
+		card.memory = _vip_friendship(vip, card)
+		served += int(card.served > 0)
+		postcards += int(card.memory.has("postcard"))
 		var rewards: Array[String] = []
 		for key: String in entry.reward:
 			if key == "coins_seconds":
@@ -172,7 +200,7 @@ static func _vip_collection(root: Node) -> Dictionary:
 		if gift.gems > 0:
 			parts.append("%d đá quý" % gift.gems)
 		cards[gift.vip].gifts.append({"id": id, "label": " + ".join(parts)})
-	return {"cards": cards.values(), "served": served}
+	return {"cards": cards.values(), "served": served, "postcards": postcards}
 
 
 static func get_collection_view_model(root: Node) -> Dictionary:

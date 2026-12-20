@@ -1094,3 +1094,22 @@ Godot 4.4.1 Windows headless, isolated APPDATA and saves, fixed 60 FPS, verbose 
 - PASS — Final managed exits had empty stderr and no freed captures, tween warnings, leaked instances or orphan names. Git diff whitespace check passed.
 - FAIL — No outstanding failures in the targeted checks.
 - NOT TESTED — Physical Android, visual review on a rendered device, natural selection of each of the other five VIPs, full regression and APK export.
+
+## D5.5.8 — VIP friendship and postcards (dev, base c43efa3)
+
+### Changes
+
+- Added data/vip_friendship.json and six original 615×410 PNGs in assets/vip/postcards/ with Godot lossless import sidecars. Verified the seven source hashes against the extracted archive. The HTML, overview, prompt and archive remain outside the repository.
+- scripts/managers/vip_visitors.gd reads the optional tier table and guest text once. The visit remembers its initial tier for greetings. Until GameManager confirms the existing save, the journal excludes the one pending increment, even after departure. A newly earned tier joins the existing thanks once. No second save, persistent friendship fields or change to gift creation.
+- scripts/systems/ui_integration_api.gd derives unlocked text, next goals and postcard totals from individual records by ID. yumori_ui/hud.gd adds Kỷ niệm to met guests and a scrollable reader with on-demand aspect-preserving art. Close and Back restore the VIP list or marker card. No changes to the camera, world, animation, managed shutdown or medal rules.
+
+### Targeted verification
+
+Windows desktop, Godot 4.4.1, isolated APPDATA, verbose logs and external probes. Final headless runs passed 695/695 checks at 720×1280 including transactions and 368/368 at 720×1600 for data and UI. The two suites overlap.
+
+- PASS — All six IDs unseen and met at 0, 1, 2, 3, 4, 5 and 6. Verified Mới gặp, Khách quen, Bạn thân and Tri kỷ, note retention, letter, image, PS, remaining goals and both counters through 0/6–6/6. Reloaded a legacy-format fixture with Hana at 3, Mugi at 8 and one pending ticket gift. No new gifts or load announcements. Checked missing configuration and missing art with the gift still claimable. Species count stayed at 20 and the 16 medal entries matched before and after the matrix.
+- PASS — For each guest compared 0→1, 2→3 and 4→5 against the VIP manager from c43efa3. Matched records including first_created, pending gift payloads, daily count, pity, cooldown, balances and ticket inventory. Tested wrong facility/service, zero payment, duplicate callbacks, repeated greetings and claims, reload, unchanged in-visit greeting and the next visit’s special line. Hana 5→6 produced ordinary thanks only.
+- PASS — Four intentional temporary-file errors covered payment retry, failure through departure and claim rollback. No premature tier, duplicate notice or extra increment. Managed shutdown logs had no unexpected errors, freed captures, orphan names or leaks.
+- PASS — Both simulated safe areas, list scroll restoration, close and Back, marker → memory → card → world, guest departure while reading, and the D5.5.7 discovery input probe. Reviewed OpenGL desktop captures of the list, Hana letter and active card at 720×1280. Verified 3:2 layout for all six images at both sizes.
+- FAIL — No outstanding failures in the executed game checks.
+- NOT TESTED — Interactive Preview.html controls. Browser policy blocked file:// navigation. Inspected the HTML source and exercised the thresholds in Godot. No physical Android, full regression, long benchmark, APK export or release.

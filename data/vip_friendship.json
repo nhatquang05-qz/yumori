@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "source": "state.vip.records[id].served",
+  "tiers": [
+    {
+      "min_served": 0,
+      "label": "Mới gặp"
+    },
+    {
+      "min_served": 1,
+      "label": "Khách quen"
+    },
+    {
+      "min_served": 3,
+      "label": "Bạn thân"
+    },
+    {
+      "min_served": 5,
+      "label": "Tri kỷ"
+    }
+  ],
+  "guests": {
+    "vip_hana": {
+      "title": "Cánh hoa trên tai",
+      "note": "Mình nhặt được một cánh hoa còn nguyên vẹn.",
+      "letter": "Mỗi lần ghé suối, mình lại đếm xem có bao nhiêu cánh hoa rơi. Hôm nay mình bỏ đếm để dành hai tay hứng một cánh tặng bạn.",
+      "ps": "Cánh hoa ấy mình ép vào đây rồi. Bạn mở thiếp nhẹ tay nhé!",
+      "greeting": "Hôm nay mình chừa cho bạn một chỗ dưới tán anh đào đấy!",
+      "postcard": "res://assets/vip/postcards/hana.png"
+    },
+    "vip_mugi": {
+      "title": "Mưa bên hiên trà",
+      "note": "Chỗ ngồi cạnh hiên nghe tiếng mưa rõ nhất.",
+      "letter": "Mưa rơi lộp bộp trên lá tre. Mình rót thêm một chén trà, để ngay bên cạnh. Hay là bạn nghỉ tay một lát, ngồi đây với mình?",
+      "ps": "Chiếc bánh mochi hồng là của bạn. Mình đã cố lắm mới để dành được đấy.",
+      "greeting": "Meo, hôm nay vẫn hai chén như mọi khi nhé?",
+      "postcard": "res://assets/vip/postcards/mugi.png"
+    },
+    "vip_kaede": {
+      "title": "Chiếc lá chạy đua",
+      "note": "Có một chiếc lá phong cứ chạy trước mình.",
+      "letter": "Mình với chiếc lá đỏ thi xem ai qua cầu trước. Gió vừa thổi, nó vượt lên rồi đáp ngay trên mũi mình. Bạn đoán ai thắng?",
+      "ps": "Mình tính là hòa. Lần tới bạn làm trọng tài nhé!",
+      "greeting": "Bạn đến rồi! Đi một vòng qua cầu với mình đi!",
+      "postcard": "res://assets/vip/postcards/kaede.png"
+    },
+    "vip_akari": {
+      "title": "Lối về dưới đèn",
+      "note": "Từ trà quán có thể nhìn thấy ngọn đèn đầu phố.",
+      "letter": "Hôm ấy mình mải uống trà đến tận lúc lên đèn. Ra đến cửa, mình thấy bạn vẫn để một ngọn đèn sáng bên lối về.",
+      "ps": "Bây giờ đến lượt mình cầm đèn. Cứ thong thả, mình đợi bạn.",
+      "greeting": "Đèn đã thắp rồi. Tối nay mình đi cùng nhau nhé?",
+      "postcard": "res://assets/vip/postcards/akari.png"
+    },
+    "vip_yuzu": {
+      "title": "Quả yuzu đi lạc",
+      "note": "Quả yuzu trên đầu mình suýt rơi xuống nước.",
+      "letter": "Mình chợp mắt một chút, mở mắt ra đã thấy một quả yuzu trôi ngang mũi. Sờ lên đầu thì quả của mình vẫn còn nguyên!",
+      "ps": "Bạn thả thêm quả ấy vào suối phải không? Thơm lắm.",
+      "greeting": "Hôm nay mình mang hai quả. Một quả cho bạn đấy.",
+      "postcard": "res://assets/vip/postcards/yuzu.png"
+    },
+    "vip_nagi": {
+      "title": "Tiếng biển trong tuyết",
+      "note": "Mình tìm thấy một vỏ sò giữa trời tuyết.",
+      "letter": "Ở quầy lưu niệm, mình áp vỏ sò vào tai. Cứ tưởng sẽ nghe tiếng biển quê nhà, vậy mà lại nghe tiếng suối chảy sau cầu.",
+      "ps": "Về nhà rồi, mỗi lần nhớ bạn mình chỉ cần áp vỏ sò lên tai.",
+      "greeting": "Bạn nghe thử xem, trong này có cả tiếng suối Yumori đấy!",
+      "postcard": "res://assets/vip/postcards/nagi.png"
+    }
+  }
+}

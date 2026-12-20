@@ -131,6 +131,9 @@ var quests_vm: Dictionary = {}
 var _vip_tab := false
 var _vip_scroll := 0
 var _vip_detail := ""
+var _vip_memory := ""
+var _vip_memory_scroll := 0
+var _vip_detail_scroll := 0
 var _vip_arrival: PanelContainer
 var _weekly_tab := false
 var _weekly_detail := ""
@@ -679,6 +682,8 @@ func consume_back() -> bool:
 		_close_shop_popup()
 	elif page == 2 and not _mastery_popup_staff_id.is_empty():
 		_close_mastery_popup()
+	elif page == 3 and not _vip_memory.is_empty():
+		_open_vip_memory("")
 	elif page == 4 and not _weekly_detail.is_empty():
 		_open_weekly_chest("")
 	elif page == 5 and not _medal_detail_id.is_empty():
@@ -951,8 +956,8 @@ func _apply_responsive_layout() -> void:
 		var modal_bottom_limit: float = bottom_nav_y - 12.0
 		var avail_modal_h: float = maxf(MODAL_MIN_HEIGHT, modal_bottom_limit - modal_top_limit)
 		var modal_h: float = clampf(avail_modal_h, MODAL_MIN_HEIGHT, minf(MODAL_MAX_HEIGHT, ch - EDGE_PAD_TOP - EDGE_PAD_BOTTOM))
-		if not _vip_detail.is_empty():
-			modal_h = minf(modal_h, 390.0)
+		if not _vip_detail.is_empty() and _vip_memory.is_empty():
+			modal_h = minf(modal_h, 490.0)
 			modal_w = minf(modal_w, 614.0)
 		var modal_x: float = (cw - modal_w) * 0.5
 		var modal_y: float = modal_top_limit + maxf(0.0, (avail_modal_h - modal_h) * 0.5)
@@ -1386,6 +1391,7 @@ func show_page(n: int) -> void:
 	selected_building_id = ""
 	if n != 3:
 		_vip_detail = ""
+		_vip_memory = ""
 	page = n
 	_toast_text = ""
 
@@ -1426,9 +1432,11 @@ func _save_current_scroll() -> void:
 	if _scroll_restore_pending:
 		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
-		if page == 3 and not _vip_detail.is_empty():
-			return
-		if page == 3 and _vip_tab:
+		if page == 3 and not _vip_memory.is_empty():
+			_vip_memory_scroll = _active_scroll.scroll_vertical
+		elif page == 3 and not _vip_detail.is_empty():
+			_vip_detail_scroll = _active_scroll.scroll_vertical
+		elif page == 3 and _vip_tab:
 			_vip_scroll = _active_scroll.scroll_vertical
 		elif page == 4 and _weekly_tab:
 			_weekly_scroll = _active_scroll.scroll_vertical
@@ -2410,6 +2418,8 @@ func render(animate_open: bool = false) -> void:
 	var close_action := show_page.bind(-1) if _medal_detail_id.is_empty() else _open_medal.bind("")
 	if not _weekly_detail.is_empty():
 		close_action = _open_weekly_chest.bind("")
+	if page == 3 and not _vip_memory.is_empty():
+		close_action = _open_vip_memory.bind("")
 	var close_btn: Button = _make_styled_button("×", "rose", close_action, true, 26, Vector2(62, 62), true)
 	close_btn.name = "ModalCloseButton"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3264,6 +3274,7 @@ func _vip_thanks(message: String) -> void:
 
 
 func open_vip_card(id: String) -> void:
+	_vip_detail_scroll = 0
 	_vip_detail = id
 	show_page(3)
 
@@ -3296,10 +3307,55 @@ func _claim_vip(id: String) -> void:
 	schedule_refresh(true)
 
 
+func _open_vip_memory(id: String) -> void:
+	_save_current_scroll()
+	_active_scroll = null
+	_vip_memory = id
+	_vip_memory_scroll = 0
+	_hud_structure_dirty = true
+	refresh(_bound_root)
+
+
+func _render_vip_memory(body: VBoxContainer, card: Dictionary) -> void:
+	_live_refs.modal_title.text = "Kỷ niệm · " + card.name
+	var sc := _make_scroll_in(body)
+	var stack := _make_scroll_list(sc, 14)
+	var memory: Dictionary = card.memory
+	stack.add_child(_make_flow_label("%s  ·  Đã phục vụ %d lần" % [memory.label, card.served], 20, HORIZONTAL_ALIGNMENT_CENTER, "386c2a"))
+	if memory.has("note"):
+		var note := _make_panel_container("cream", 18, 18, 14)
+		stack.add_child(note)
+		note.get_node("Margin").add_child(_make_flow_label("“%s”" % memory.note, 20, HORIZONTAL_ALIGNMENT_CENTER, "865114", true))
+	if memory.has("postcard"):
+		var paper := _make_panel_container("paper", 18, 16, 18)
+		stack.add_child(paper)
+		var letter := VBoxContainer.new()
+		letter.add_theme_constant_override("separation", 14)
+		paper.get_node("Margin").add_child(letter)
+		if ResourceLoader.exists(memory.postcard):
+			var art := TextureRect.new()
+			art.name = "VIPPostcard"
+			art.texture = load(memory.postcard)
+			art.expand_mode = TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			letter.add_child(art)
+		letter.add_child(_make_flow_label(memory.title, 25, HORIZONTAL_ALIGNMENT_CENTER, "90412d", true))
+		letter.add_child(_make_flow_label(memory.letter, 21, HORIZONTAL_ALIGNMENT_LEFT, "503429", true))
+		if memory.has("ps"):
+			letter.add_child(_make_flow_label("Tái bút · " + memory.ps, 20, HORIZONTAL_ALIGNMENT_LEFT, "865114", true))
+	for goal: Dictionary in memory.goals:
+		var line := "%s · Còn %d lần để mở %s" % [goal.label, goal.remaining, goal.content]
+		stack.add_child(_make_flow_label(line, 19, HORIZONTAL_ALIGNMENT_CENTER, "64432c", true))
+	_scroll_restore_pending = true
+	call_deferred("_apply_restored_scroll", sc, _vip_memory_scroll)
+
+
 func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 	var detail := not _vip_detail.is_empty()
 	if not detail:
-		body.add_child(_make_flow_label("Đã phục vụ %d / %d VIP" % [vm.served, vm.cards.size()], 19, HORIZONTAL_ALIGNMENT_CENTER))
+		var summary := "Đã phục vụ %d / %d VIP     ·     Bưu thiếp %d / %d" % [vm.served, vm.cards.size(), vm.postcards, vm.cards.size()]
+		body.add_child(_make_flow_label(summary, 19, HORIZONTAL_ALIGNMENT_CENTER))
 	var sc := _make_scroll_in(body)
 	var stack := _make_scroll_list(sc, 12)
 	for card: Dictionary in vm.cards:
@@ -3312,7 +3368,12 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 		row.add_theme_constant_override("separation", 14)
 		frame.get_node("Margin").add_child(row)
 		var portrait := _vip_art(card.portrait, 150 if detail else 106, card.met)
-		row.add_child(portrait)
+		var side := VBoxContainer.new()
+		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(side)
+		side.add_child(portrait)
+		if not card.memory.is_empty():
+			side.add_child(_make_styled_button("Kỷ niệm", "cream", _open_vip_memory.bind(card.id), true, 17, Vector2(110, 50)))
 		if card.get("greeted", false):
 			var variant := GuestAnimationManifest.get_vip_variant(card.id, card.species_id)
 			if not variant.is_empty():
@@ -3327,11 +3388,17 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 		var name_label := _make_flow_label(card.name if card.met else "???", 23)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.add_child(name_label)
-		if card.served > 0:
+		if card.met and card.served > 0:
 			title.add_child(_vip_art(card.charm, 34))
 			var stamp := _make_flow_label("Đã phục vụ ×%d" % card.served, 16, HORIZONTAL_ALIGNMENT_RIGHT, "386c2a")
 			stamp.custom_minimum_size.x = 150
 			title.add_child(stamp)
+		if not card.memory.is_empty():
+			var progress: String = card.memory.label
+			if not card.memory.goals.is_empty():
+				var goal: Dictionary = card.memory.goals.front()
+				progress += "  ·  Còn %d lần đến %s" % [goal.remaining, goal.label]
+			info.add_child(_make_flow_label(progress, 17, HORIZONTAL_ALIGNMENT_LEFT, "90412d", true))
 		if not card.get("live_guest", "").is_empty():
 			var presence := "Đang ghé thăm"
 			if not card.status.is_empty():
@@ -3355,13 +3422,18 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 			info.add_child(_make_flow_label(card.reward_text, 16, HORIZONTAL_ALIGNMENT_LEFT, "865114", true))
 		for gift: Dictionary in card.gifts:
 			info.add_child(_make_styled_button("Nhận  ·  " + gift.label, "green", _claim_vip.bind(gift.id), true, 17, Vector2(0, 50)))
-	if not detail:
-		_scroll_restore_pending = true
-		call_deferred("_apply_restored_scroll", sc, _vip_scroll)
+	_scroll_restore_pending = true
+	call_deferred("_apply_restored_scroll", sc, _vip_detail_scroll if detail else _vip_scroll)
 
 
 func _render_page_3_collection(body: VBoxContainer) -> void:
 	if collection_vm.has("vip"):
+		if not _vip_memory.is_empty():
+			for card: Dictionary in collection_vm.vip.cards:
+				if card.id == _vip_memory and not card.memory.is_empty():
+					_render_vip_memory(body, card)
+					return
+			_vip_memory = ""
 		if _vip_detail.is_empty():
 			var tabs := HBoxContainer.new()
 			body.add_child(tabs)
