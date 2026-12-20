@@ -731,6 +731,8 @@ func _step_movement(dt: float) -> void:
 		_corner_nudge_cooldown = maxf(0.0, _corner_nudge_cooldown - dt)
 	if _nav_agent != null and _is_nav_map_ready(nav_map):
 		var want_path_dist: float = 0.56 if (_active_bridge == null and not _yielding_for_bridge) else 1.15
+		if is_instance_valid(_step_preview) and _step_preview.on_preview_lane(_animal.position):
+			want_path_dist = 0.88
 		if not is_equal_approx(_current_path_desired_dist, want_path_dist):
 			_current_path_desired_dist = want_path_dist
 			_nav_agent.path_desired_distance = want_path_dist
@@ -817,7 +819,9 @@ func _step_movement(dt: float) -> void:
 	next_world.y = _animal.position.y
 
 	# Clamp XZ softly onto valid NavigationMesh (skip while actively traversing bridge deck safe corridor!)
-	if not on_bridge_span and _is_nav_map_ready(nav_map):
+	# A nearest-point query from below the baked ramp pulls feet downhill.
+	var on_steps: bool = is_instance_valid(_step_preview) and _step_preview.on_preview_lane(next_world)
+	if not on_steps and not on_bridge_span and _is_nav_map_ready(nav_map):
 		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
 		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.25:
 			next_world.x = clamped.x
@@ -836,7 +840,7 @@ func _step_movement(dt: float) -> void:
 
 	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
 	var target_y: float = _sample_walkable_elevation(next_world)
-	if _active_bridge != null and _active_bridge.concept_art:
+	if on_steps or (_active_bridge != null and _active_bridge.concept_art):
 		next_world.y = target_y
 	else:
 		next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
@@ -1046,8 +1050,11 @@ func _release_bridge_lease() -> void:
 	_bridge_timeout_grace_sec = 0.0
 
 
+@onready var _step_preview := get_tree().get_first_node_in_group("north_step_preview")
+
+
 func _sample_walkable_elevation(world_pos: Vector3) -> float:
-	var best_y: float = 0.0
+	var best_y: float = _step_preview.preview_walk_height(world_pos) if is_instance_valid(_step_preview) else 0.0
 	for node: Variant in _get_world_bridges():
 		if not is_instance_valid(node):
 			continue

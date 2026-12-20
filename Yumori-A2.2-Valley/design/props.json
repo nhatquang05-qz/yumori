@@ -1,0 +1,242 @@
+[
+  {
+    "id": "bank_moss_pair",
+    "group": "bank",
+    "width_m_trial": 1.12,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_moss_pair.png"
+  },
+  {
+    "id": "bank_slate",
+    "group": "bank",
+    "width_m_trial": 1.38,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_slate.png"
+  },
+  {
+    "id": "bank_root_rock",
+    "group": "bank",
+    "width_m_trial": 1.6,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_root_rock.png"
+  },
+  {
+    "id": "bank_pebbles",
+    "group": "bank",
+    "width_m_trial": 1.17,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_pebbles.png"
+  },
+  {
+    "id": "bank_iris",
+    "group": "bank",
+    "width_m_trial": 0.82,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_iris.png"
+  },
+  {
+    "id": "bank_buttercup",
+    "group": "bank",
+    "width_m_trial": 0.68,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_buttercup.png"
+  },
+  {
+    "id": "bank_driftwood",
+    "group": "bank",
+    "width_m_trial": 1.08,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_driftwood.png"
+  },
+  {
+    "id": "bank_stumps",
+    "group": "bank",
+    "width_m_trial": 1.12,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/bank_stumps.png"
+  },
+  {
+    "id": "edge_pine",
+    "group": "edge",
+    "width_m_trial": 4.6,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_pine.png"
+  },
+  {
+    "id": "edge_bamboo",
+    "group": "edge",
+    "width_m_trial": 3.5,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_bamboo.png"
+  },
+  {
+    "id": "edge_azalea",
+    "group": "edge",
+    "width_m_trial": 2.9,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_azalea.png"
+  },
+  {
+    "id": "edge_gold",
+    "group": "edge",
+    "width_m_trial": 5.2,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_gold.png"
+  },
+  {
+    "id": "edge_sakura",
+    "group": "edge",
+    "width_m_trial": 5.1,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_sakura.png"
+  },
+  {
+    "id": "edge_cedars",
+    "group": "edge",
+    "width_m_trial": 6.5,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_cedars.png"
+  },
+  {
+    "id": "edge_maple",
+    "group": "edge",
+    "width_m_trial": 4.2,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_maple.png"
+  },
+  {
+    "id": "edge_cliff",
+    "group": "edge",
+    "width_m_trial": 5.7,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/edge_cliff.png"
+  },
+  {
+    "id": "onsen_lantern",
+    "group": "onsen",
+    "width_m_trial": 0.85,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_lantern.png"
+  },
+  {
+    "id": "onsen_towels",
+    "group": "onsen",
+    "width_m_trial": 1.26,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_towels.png"
+  },
+  {
+    "id": "onsen_wash",
+    "group": "onsen",
+    "width_m_trial": 0.8,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_wash.png"
+  },
+  {
+    "id": "onsen_spout",
+    "group": "onsen",
+    "width_m_trial": 0.85,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_spout.png"
+  },
+  {
+    "id": "onsen_screen",
+    "group": "onsen",
+    "width_m_trial": 1.95,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_screen.png"
+  },
+  {
+    "id": "onsen_firewood",
+    "group": "onsen",
+    "width_m_trial": 1.65,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_firewood.png"
+  },
+  {
+    "id": "onsen_geta",
+    "group": "onsen",
+    "width_m_trial": 1.22,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_geta.png"
+  },
+  {
+    "id": "onsen_yuzu",
+    "group": "onsen",
+    "width_m_trial": 0.87,
+    "pivot": [
+      0.5,
+      1
+    ],
+    "texture_path": "res://assets/concept_a/a22/onsen_yuzu.png"
+  }
+]

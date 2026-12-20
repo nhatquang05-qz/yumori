@@ -124,6 +124,10 @@ func _setup_bath_staff() -> void:
 			_facility_nodes[bid].built_vis.add_child(actor)
 
 
+# Local test landing only. Keep disabled until the whole court supports elevation.
+@export var preview_north_steps := false
+
+
 func _ready() -> void:
 	_journey_rng.randomize()
 
@@ -131,6 +135,10 @@ func _ready() -> void:
 	facility_registry.name = "FacilityRegistry3D"
 	add_child(facility_registry)
 
+	if preview_north_steps:
+		add_to_group("north_step_preview")
+	river_3d.profile = _layout.river if _layout.river[0].size() == 4 else []
+	river_3d.river_waypoints = _stream_waypoints()
 	_build_landscape()
 	super._ready()
 	_register_all_facilities_in_registry()
@@ -381,17 +389,18 @@ func _enter_tree() -> void:
 
 
 func _stream_waypoints() -> PackedVector3Array:
-	# Keep spline sampling and the bridge cuts uniform even along long straight reaches.
 	var points := PackedVector3Array()
-	var prev := _uv(_layout.river[0])
-	points.append(_world(prev, 0.04))
-	for i in range(1, _layout.river.size()):
-		var next := _uv(_layout.river[i])
-		var steps := ceili(prev.distance_to(next) / 1.5)
-		for j in range(1, steps + 1):
-			points.append(_world(prev.lerp(next, float(j) / steps), 0.04))
-		prev = next
+	for control: Array in _layout.river:
+		points.append(_world(_uv(control), 0.04))
 	return points
+
+
+func _bank_distance(u: float, v: float) -> float:
+	var p := _uv_to_world(u, v, 0.04)
+	var nearest := INF
+	for sample in river_3d.get_dense_river_samples():
+		nearest = minf(nearest, p.distance_to(sample.world_pos) - sample.width * 0.5)
+	return nearest
 
 
 func _sync_ground_light(_phase: String) -> void:
@@ -416,11 +425,14 @@ func _setup_terrain() -> void:
 		_terrain_shader_mat.shader = load(terrain_shader) as Shader
 		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(woodland_texture))
 		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(moss_ochre_texture))
+		_terrain_shader_mat.set_shader_parameter("preview_steps", preview_north_steps)
 		_terrain_shader_mat.set_shader_parameter("layout_mask", _build_slice_layout_mask())
 		_terrain_shader_mat.set_shader_parameter("mask_world_extent", 68.0)
 		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.09)
 		_terrain_shader_mat.set_shader_parameter("wind_strength", 1.0)
 		terrain_mesh.material_override = _terrain_shader_mat
+		if preview_north_steps:
+			_preview_landing()
 
 	if terrain_body.get_child_count() == 0:
 		var col := CollisionShape3D.new()
@@ -496,7 +508,7 @@ func _build_slice_layout_mask() -> ImageTexture:
 func _exclude_footprint(source: NavigationMeshSourceGeometryData3D, center: Vector2, half: Vector2) -> void:
 	# Village axes follow the facade. Chamfer corners so guests turn around the
 	# building without clipping its side or cutting across the counter.
-	var cut := minf(0.48, half.y * 0.35)
+	var cut := minf(half.x * 0.5, minf(0.48, half.y * 0.35))
 	var x := half.x
 	var z := half.y
 	var points := PackedVector3Array()
@@ -505,6 +517,72 @@ func _exclude_footprint(source: NavigationMeshSourceGeometryData3D, center: Vect
 		Vector2(x - cut, z), Vector2(-x + cut, z), Vector2(-x, z - cut), Vector2(-x, -z + cut)]:
 		points.append(_world(center + offset))
 	source.add_projected_obstruction(points, -0.5, 2.5, true)
+
+
+func on_preview_lane(p: Vector3) -> bool:
+	var uv := Vector2(p.x-p.z, p.x+p.z) * sqrt(0.5)
+	return absf(uv.x+11.0) < 1.16 and uv.y > -15.75 and uv.y < -9.65
+
+
+func preview_walk_height(p: Vector3) -> float:
+	var uv := Vector2(p.x-p.z, p.x+p.z) * sqrt(0.5)
+	if absf(uv.x+11.0) > 1.4:
+		return 0.0
+	return _landing_height(uv.y)
+
+
+func _landing_height(v: float) -> float:
+	return 0.6 * clampf(minf((-10.44-v)/1.6, (v+15.0)/1.8), 0.0, 1.0)
+
+
+func _landing_strip(left: float, right: float, back: float, front: float, y0: float, y1: float) -> PackedVector3Array:
+	var nw := _uv_to_world(left,back,y0)
+	var ne := _uv_to_world(right,back,y0)
+	var se := _uv_to_world(right,front,y1)
+	var sw := _uv_to_world(left,front,y1)
+	return PackedVector3Array([nw,ne,se,nw,se,sw])
+
+
+func _preview_navigation(source: NavigationMeshSourceGeometryData3D) -> void:
+	for rect: Vector4 in [Vector4(-24,23,-37,-15), Vector4(-24,23,-10.44,40),
+			Vector4(-24,-12.4,-15,-10.44), Vector4(-9.6,23,-15,-10.44)]:
+		source.add_faces(_landing_strip(rect.x,rect.y,rect.z,rect.w,0,0), Transform3D.IDENTITY)
+	var breaks := [-15.0,-13.2,-12.04,-10.44]
+	for i in 3:
+		var a: float = breaks[i]
+		var b: float = breaks[i+1]
+		source.add_faces(_landing_strip(-12.4,-9.6,a,b,_landing_height(a),_landing_height(b)), Transform3D.IDENTITY)
+	for x in [-12.4,-9.6]:
+		_exclude_footprint(source,Vector2(x,-12.72),Vector2(0.24,2.12))
+
+
+func _preview_landing() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var levels := [-15.0,-13.2,-12.04,-11.64,-11.24,-10.84,-10.44]
+	for i in 6:
+		var a: float = levels[i]
+		var b: float = levels[i+1]
+		var y := _landing_height(a)
+		var end := _landing_height(b)
+		var top := end if i == 0 else y
+		for p in _landing_strip(-12.4,-9.6,a,b,y,top):
+			st.set_color(Color.WHITE)
+			st.add_vertex(p)
+		if i >= 2:
+			for p in _landing_strip(-12.4,-9.6,b,b,top,end):
+				st.set_color(Color("a37959") if p.y < top else Color("f3cc92"))
+				st.add_vertex(p)
+		for x in [-12.4,-9.6]:
+			for p in [Vector3(x,0,a),Vector3(x,y,a),Vector3(x,top,b),
+					Vector3(x,0,a),Vector3(x,top,b),Vector3(x,0,b)]:
+				st.set_color(Color("886952"))
+				st.add_vertex(_uv_to_world(p.x,p.z,p.y))
+	st.set_material(_terrain_shader_mat)
+	st.generate_normals()
+	var landing := MeshInstance3D.new()
+	landing.mesh = st.commit()
+	add_child(landing)
 
 
 func _bake_slice_navigation() -> void:
@@ -522,7 +600,10 @@ func _bake_slice_navigation() -> void:
 	var ne := _uv_to_world(23, -37)
 	var se := _uv_to_world(23, 40)
 	var sw := _uv_to_world(-24, 40)
-	source.add_faces(PackedVector3Array([nw, ne, se, nw, se, sw]), Transform3D.IDENTITY)
+	if preview_north_steps:
+		_preview_navigation(source)
+	else:
+		source.add_faces(PackedVector3Array([nw, ne, se, nw, se, sw]), Transform3D.IDENTITY)
 
 	var bridge_centers: Array[Vector3] = []
 	for br: MasterBridge3D in [bridge_wood, bridge_east]:
@@ -535,8 +616,8 @@ func _bake_slice_navigation() -> void:
 
 	if river_3d != null:
 		if not is_instance_valid(river_3d.river_collision_body):
-			river_3d.build_shoreline_rocks_and_collision(bridge_centers, 2.8, true, $Buildings/Watermill_A1/WatermillWheelHinge)
-		for wp: PackedVector3Array in river_3d.get_water_exclusion_polygons(bridge_centers, 1.20, 0.72):
+			river_3d.build_shoreline_rocks_and_collision(bridge_centers, bridge_wood.deck_width * 0.5, true, $Buildings/Watermill_A1/WatermillWheelHinge)
+		for wp: PackedVector3Array in river_3d.get_water_exclusion_polygons(bridge_centers, bridge_wood.deck_width * 0.5, 0.72):
 			source.add_projected_obstruction(wp, -0.5, 2.5, true)
 
 	# Projected cuts are applied after agent erosion, so include clearance here.
@@ -608,28 +689,9 @@ func _build_landscape() -> void:
 			_add_maple_tree(garden, spot, 0.82, 0.65)
 		else:
 			_add_sakura_tree(garden, spot, 0.78, 0.65)
-	for id: String in _layout.sites:
-		if id in NORTH_COURTS:
-			continue
-		var spec: Dictionary = _layout.sites[id]
-		var uv := _site(id)
-		var edge := _uv(spec.size).x * 0.5 + 0.42
-		for sign_x in [-1, 1]:
-			var at := Vector3(uv.x + edge * sign_x, 0, uv.y - 0.85 + 0.52 * sin(uv.x + sign_x))
-			if absf(at.x - _uv(_layout.river[0]).x) < 1.55 and at.z < 5.0:
-				continue
-			_register_uv_obstacle(at.x, at.z, 0.93)
-			ConceptArt.card(garden, "terrain/moss_rock", 1.42, at)
-			ConceptArt.card(garden, "terrain/azalea", 1.22, at + Vector3(0.12,0,0.66))
-			var patch := ConceptArt.card(garden, "terrain/grass_patch", 2.5, at + Vector3(0,0.02,0.1), Vector2(0.5,0.5))
-			patch.rotation.x = -PI * 0.5
-		if id != "watermill":
-			var door := _site(id, "entry")
-			var stone := ConceptArt.card(garden, "terrain/steps", 1.65, Vector3(door.x,0.025,door.y), Vector2(0.5,0.5))
-			stone.rotation.x = -PI * 0.5
 	var top := _uv(_layout.river[0])
 	var cliff := Vector3(top.x, 0, top.y)
-	ConceptArt.card(garden, "water/falls_rocks_static", 5.8, cliff)
+	ConceptArt.card(garden, "water/falls_rocks_static", 5.8, cliff).shaded = true
 	ConceptArt.blocker(garden, "WaterfallRocksCollision", cliff + Vector3.UP, Vector3(4,2,2.2))
 	_register_uv_obstacle(top.x, top.y, 2.25)
 	var falls := ConceptArt.card(garden, "water/falls_sheet", 4.2, cliff + Vector3(0,0.09,0.4))
@@ -696,6 +758,29 @@ func _build_landscape() -> void:
 	_build_koi_pond_and_bench()
 	_build_east_and_west_garden_benches()
 	_build_south_entrance_and_plaza()
+	_add_valley_details(garden)
+
+
+func _add_valley_details(garden: Node3D) -> void:
+	# Standalone scenery. Keep the queue lanes and the moving props unobstructed.
+	for item: Array in [
+			["towels",-6.9,0.48,1.26], ["wash",-5.85,0.4,0.8],
+			["geta",-17.92,-28.44,1.22], ["yuzu",2.18,30.64,0.87],
+			["firewood",18.15,-6.65,1.65], ["lantern",3.28,-11.62,0.85],
+			["lantern",-4.75,34.1,0.85], ["lantern",6.32,25.8,0.85],
+			["spout",1.13,-4.65,0.85]]:
+		var at := Vector3(item[1],0,item[2])
+		var prop := ConceptArt.card(garden,"a22/onsen_"+item[0],item[3],at,Vector2(0.5,1))
+		ConceptPropsCatalog.add_contact_shadow(prop,item[3])
+		if item[0] == "lantern":
+			prop.shaded = false
+		if item[0] in ["firewood","towels","lantern"]:
+			_register_uv_obstacle(at.x,at.z,item[3]*0.34+0.22)
+	var jet := _make_a2_particle_emitter("BambooJet","water/falls_spray",
+		Vector3(0.97,0.56,-4.55),Vector3.ONE*0.016,12,0.43,
+		Vector3(-0.72,-0.1,0.28),Vector3(0,-5.7,0),Vector2(0.14,0.21),0.74)
+	jet.spread = 3.0
+	garden.add_child(jet)
 
 
 # Static distant layers share one draw per texture. No extra actors, particles or navigation.
@@ -822,23 +907,31 @@ func _build_valley_edges(garden: Node3D) -> void:
 			Vector3(23,2,-8), Vector3(22,2.8,9), Vector3(-23,3,-14),
 			Vector3(-15,3,-33), Vector3(3,2,-34.75), Vector3(12,3,-33.82)]
 	}
-	for id: String in _layout.sites:
-		if id in NORTH_COURTS:
-			continue
-		var center := _site(id)
-		var half := _uv(_layout.sites[id].size).x * 0.5
-		for side in [-1, 1]:
-			var u: float = center.x + side * (half + 0.58)
-			var v := center.y - 1.52
-			if absf(u - _uv(_layout.river[0]).x) < 1.8 and v < 5:
-				continue
-			layers["terrain/azalea"].append(Vector3(u, rng.randf_range(1.55, 2.35), v))
+	# Near clusters follow the measured pan limits. Keep the western outlet open.
+	for item: Array in [
+			["cliff",-13,8,-36.91],["cedars",-8,9,-39.73],["pine",0,6,-36.85],
+			["cliff",5,6,-37.82],["cedars",4,9,-39.13],["pine",9,7,-39.35],["cedars",11,8,-38.55],["cliff",16,7,-36.93],
+			["sakura",-22,6,-25.37],["azalea",-21,3,-22.71],["sakura",-24,7,-6.13],
+			["gold",-22,5,10.42],["sakura",-22,6,18.23],["azalea",-21,3,20.43],
+			["bamboo",21,5,-28.62],["maple",23,6,-15.78],["bamboo",22,6,-4.74],
+			["gold",23,5,11.31],["maple",22,5,24.79],["sakura",-17,7,36.12],
+			["azalea",6,2.7,36.12],["azalea",-4,2.3,37.65],["sakura",17,6,39.44],
+			["azalea",-7,2.4,30.55],["bamboo",13.9,3.7,-23.84],["azalea",14,2,-21.53],
+			["azalea",9,2.4,14.81],["gold",-12,4.2,10.31],["maple",10,4.3,22.84]]:
+		var key: String = "a22/edge_" + item[0]
+		if not layers.has(key):
+			layers[key] = []
+		if _bank_distance(item[1],item[3]) > item[2]*0.26:
+			layers[key].append(Vector3(item[1],item[2]*rng.randf_range(0.95,1.07),item[3]))
+	_build_outer_ridges(garden,rng)
 	# Broad painted boulders only block the ground at their base.
 	for rock: Vector3 in layers["terrain/moss_rock"]:
 		_register_uv_obstacle(rock.x, rock.z, rock.y * 0.23 + 0.32)
 	for key: String in layers:
 		var texture := ConceptArt.texture(key)
 		var aspect := float(texture.get_height()) / texture.get_width()
+		if layers[key].is_empty():
+			continue
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = texture
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -852,11 +945,71 @@ func _build_valley_edges(garden: Node3D) -> void:
 		for i in batch.instance_count:
 			var p: Vector3 = layers[key][i]
 			var size := Vector3(p.y, p.y * aspect, 1)
-			batch.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(size), Vector3(p.x, size.y * 0.44, p.z)))
+			batch.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(size), Vector3(p.x, size.y * (0.5 if key.begins_with("a22/") else 0.44), p.z)))
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = batch
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		garden.add_child(group)
+
+
+func _build_outer_ridges(garden: Node3D, rng: RandomNumberGenerator) -> void:
+	var hill := SphereMesh.new()
+	hill.radial_segments = 16
+	hill.rings = 7
+	var moss := StandardMaterial3D.new()
+	moss.albedo_texture = ConceptArt.texture("terrain/sand")
+	moss.albedo_color = Color("83a060")
+	hill.material = moss
+	var cards := {}
+	for region in 4:
+		var hills := MultiMesh.new()
+		hills.transform_format = MultiMesh.TRANSFORM_3D
+		hills.mesh = hill
+		var forms: Array[Transform3D] = []
+		var clusters := {}
+		for i in 23:
+			var side := -1 if region % 2 == 0 else 1
+			var x := rng.randf_range(-35,35) if region < 2 else side*rng.randf_range(27,37)
+			var z := side*rng.randf_range(44,72) if region < 2 else rng.randf_range(-42,42)
+			if (region == 1 and absf(x)<9) or (region == 2 and absf(z-30)<5):
+				continue
+			var at := Vector3(x,-0.7,z)
+			var size := rng.randf_range(9,17)
+			forms.append(Transform3D(Basis.from_scale(Vector3(size,3.4,size*0.76)),at))
+			var species: Array = [["cedars","cliff","pine"],["gold","azalea","sakura"],
+				["sakura","cedars","cliff"],["bamboo","maple","pine"]][region]
+			var key: String = species[i%3]
+			if not cards.has(key):
+				var mat := StandardMaterial3D.new()
+				mat.albedo_texture = ConceptArt.texture("a22/edge_"+key)
+				mat.albedo_color = Color("dfdfce")
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.36
+				var quad := QuadMesh.new()
+				quad.material = mat
+				quad.size = Vector2(1.0,float(mat.albedo_texture.get_height())/mat.albedo_texture.get_width())
+				cards[key] = quad
+			if not clusters.has(key):
+				clusters[key] = []
+			var width := rng.randf_range(6.5,10.8)
+			var center := Vector3(x,0.73+cards[key].size.y*width*0.5,z+1.25)
+			clusters[key].append(Transform3D(Basis.from_scale(Vector3.ONE*width),center))
+		_place_batch(garden,hills,forms)
+		for key in clusters:
+			var trees := MultiMesh.new()
+			trees.transform_format = MultiMesh.TRANSFORM_3D
+			trees.mesh = cards[key]
+			_place_batch(garden,trees,clusters[key])
+
+
+func _place_batch(parent: Node3D, batch: MultiMesh, forms: Array) -> void:
+	batch.instance_count = forms.size()
+	for i in forms.size():
+		batch.set_instance_transform(i,forms[i])
+	var group := MultiMeshInstance3D.new()
+	group.multimesh = batch
+	group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(group)
 
 
 func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
@@ -1035,7 +1188,10 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	# Set the screens behind the cedar rim and towel handoff.
 	var left_z := -1.57
 	ConceptArt.card(vis, "garden/bamboo_fence", 1.95, Vector3(-2.05, 0.0, left_z))
-	ConceptArt.card(vis, "garden/bamboo_fence", 1.95, Vector3(2.05, 0.0, left_z))
+	if bid == "private_bath_2":
+		ConceptArt.card(vis,"a22/onsen_screen",1.95,Vector3(2.05,0,left_z),Vector2(0.5,1))
+	else:
+		ConceptArt.card(vis, "garden/bamboo_fence", 1.95, Vector3(2.05, 0.0, left_z))
 	ConceptArt.cloth_or_foliage(vis, "building/noren_onsen", Vector2(0.54, 0.65), Vector3(-2.05, 0.88, left_z + 0.09), true)
 
 	# 2-Layer Composite Cedar Tub:
@@ -2272,6 +2428,9 @@ func _setup_waterfall_and_mill_effects() -> void:
 	var foam := _uv(_layout.river[0]) + Vector2(0, 0.62)
 	var axle := $Buildings/Watermill_A1/WatermillWheelHinge as Node3D
 	var wheel := Vector3(axle.global_position.x, 0.0, axle.global_position.z)
+	var stream := river_3d.river_mesh_instance.material_override as ShaderMaterial
+	var impact := _world(foam)
+	stream.set_shader_parameter("impacts", Vector4(impact.x, impact.z, wheel.x, wheel.z))
 	var plunge := river_3d.get_node_or_null("WaterfallPlungeFoam") as Node3D
 	if plunge != null:
 		plunge.position = _world(foam, 0.18)

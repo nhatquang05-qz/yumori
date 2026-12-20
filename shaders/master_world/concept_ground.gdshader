@@ -4,6 +4,7 @@ uniform sampler2D woodland_texture : source_color, filter_linear_mipmap;
 uniform sampler2D moss_ochre_texture : source_color, filter_linear_mipmap;
 uniform sampler2D layout_mask : filter_linear;
 uniform float mask_world_extent = 32.0;
+uniform bool preview_steps = false;
 uniform float night = 0.0;
 uniform float world_uv_scale = 0.09;
 varying vec2 world_xz;
@@ -64,6 +65,7 @@ void fragment() {
 		vec3 field = texture(woodland_texture, field_uv).rgb;
 		float light = 0.5 + 0.25*sin(village.x*0.31+village.y*0.21) + 0.25*sin(village.y*0.48);
 		vec3 meadow = field * mix(vec3(0.51,0.67,0.65),vec3(0.96,0.96,0.92),light);
+		meadow = mix(meadow,vec3(0.83,0.77,0.62),0.32*smoothstep(5.0,26.0,rim));
 		grass = mix(grass, meadow, smoothstep(0.0,6.0,rim));
 	}
 	vec3 sand = texture(moss_ochre_texture, tile).rgb;
@@ -81,13 +83,26 @@ void fragment() {
 		// Flush tread and riser detailing at the openings, keeping foot contact at y=0.
 		float stairs = min(abs(village.x + 11.0), abs(village.x + 3.1));
 		float run = min(abs(village.y + 22.32), abs(village.y + 11.24));
-		if (stairs < 1.38 && run < 0.93) {
+		if (stairs < 1.38 && run < 0.93 && !(preview_steps && village.x < -8.0 && village.y > -16.0)) {
 			float step_uv = fract((village.y + 0.05) * 2.7);
 			slabs = mix(slabs, sand * vec3(0.96,1.01,1.11), 0.74);
 			slabs *= 1.0 - 0.31 * smoothstep(0.68,0.82,step_uv) + 0.11 * (1.0-smoothstep(0.0,0.15,step_uv));
 		}
 		surface = mix(surface, slabs, plaza * (1.0-mask.b));
 	}
+	if (preview_steps && abs(village.x+11.0)<1.41 && village.y > -15.01 && village.y < -10.43) {
+		float lip = fract((village.y+12.04)*2.5);
+		surface = paving(village,sand)*COLOR.rgb;
+		if (village.y > -12.04) {
+			surface *= 0.88+0.22*smoothstep(0.83,0.98,lip);
+		}
+	}
 	vec3 dusk = mix(vec3(0.23, 0.29, 0.51), vec3(0.75, 0.57, 0.45), mask.g);
-	ALBEDO = surface * mix(vec3(1.0), dusk, night);
+	// Soft pools beneath fixed lanterns, without additional lights.
+	float lamp = min(distance(village,vec2(3.28,-11.62)),distance(village,vec2(-4.75,34.1)));
+	lamp = min(lamp,distance(village,vec2(6.32,25.8)));
+	lamp = min(lamp,distance(village,vec2(-16.0,-27.95)));
+	lamp = min(lamp,distance(village,vec2(0.0,31.35)));
+	float warmth = 1.0-smoothstep(0.0,2.35,lamp);
+	ALBEDO = surface * mix(vec3(1.0), dusk, night) + vec3(1.0,0.56,0.16)*warmth*(0.04+night*0.36);
 }

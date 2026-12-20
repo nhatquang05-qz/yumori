@@ -8,7 +8,7 @@ extends Node3D
 ##  3. Waterfall plunge basin foam & splash mist at river head
 ##  4. Non-walkable StaticBody3D river collision & NavigationMesh exclusion polygons
 ##  5. Terrain layout mask riverbank channel data
-## Bridges cross perpendicular to the river at exact (+0.707, 0, +0.707) tangents!
+## A2 bridge stations retain the original profile tangents.
 
 const RIVER_SHADER_PATH: String = "res://shaders/master_world/master_river_flow.gdshader"
 const BANK_TEX_PATH: String = "res://yumori_expansion/art/bank.png"
@@ -56,7 +56,54 @@ func get_width_at_fraction(t: float) -> float:
 	return clampf(river_width + basin_boost + downstream_widen + organic_var, 2.2, 4.6)
 
 
+var profile: Array = []
+var _samples: Array[Dictionary] = []
+
+
+func _exit_tree() -> void:
+	_samples.clear()
+
+
+func _sample_profile() -> void:
+	# Resample each original span separately to preserve exact bridge stations.
+	var distance := 0.0
+	var phase := 0.0
+	for i in range(profile.size() - 1):
+		var a := maxi(0, i - 1)
+		var b := mini(profile.size() - 1, i + 2)
+		var curve := Curve3D.new()
+		curve.bake_interval = 0.04
+		for j in 49:
+			curve.add_point(_catmull_rom(river_waypoints[a], river_waypoints[i],
+				river_waypoints[i+1], river_waypoints[b], j / 48.0))
+		var length := curve.get_baked_length()
+		var count := maxi(1, roundi(length / 0.25))
+		for j in range(count + int(i == profile.size() - 2)):
+			var t := float(j) / count
+			var pos := curve.sample_baked(length * t)
+			var width := cubic_interpolate(profile[i][2], profile[i+1][2], profile[a][2], profile[b][2], t)
+			var flow := cubic_interpolate(profile[i][3], profile[i+1][3], profile[a][3], profile[b][3], t)
+			var tangent := curve.sample_baked(length*t + 0.02) - curve.sample_baked(length*t - 0.02)
+			if j == 0:
+				pos = river_waypoints[i]
+				tangent = river_waypoints[i+1] - river_waypoints[a]
+			tangent = tangent.normalized()
+			if not _samples.is_empty():
+				var ds := pos.distance_to(_samples.back().pos)
+				distance += ds
+				phase += ds / maxf(0.1, (flow + _samples.back().flow) * 0.5)
+			_samples.append({"pos":pos, "world_pos":to_global(pos), "tangent":tangent,
+				"right":tangent.cross(Vector3.UP), "width":width, "dist":distance,
+				"phase":phase, "flow":flow})
+	for sample in _samples:
+		sample.t = sample.dist / distance
+
+
 func get_dense_river_samples(subdivisions: int = 6) -> Array[Dictionary]:
+	if not profile.is_empty():
+		if _samples.is_empty():
+			_sample_profile()
+		return _samples
 	## Single source of truth for river centerline, tangent, right vector, and natural width.
 	var out: Array[Dictionary] = []
 	if river_waypoints.size() < 2:
@@ -87,6 +134,7 @@ func get_dense_river_samples(subdivisions: int = 6) -> Array[Dictionary]:
 
 
 func build_river_mesh() -> void:
+	_samples.clear()
 	var samples: Array[Dictionary] = get_dense_river_samples(10)
 	var count: int = samples.size()
 	if count < 2:
@@ -115,7 +163,8 @@ func build_river_mesh() -> void:
 	for i: int in range(count - 1):
 		var v0: float = float(samples[i]["dist"]) * 0.16
 		var v1: float = float(samples[i + 1]["dist"]) * 0.16
-		_add_quad(st_water, left_w[i], right_w[i], right_w[i + 1], left_w[i + 1], v0, v1)
+		_add_quad(st_water, left_w[i], right_w[i], right_w[i + 1], left_w[i + 1], v0, v1,
+			_current(samples[i]), _current(samples[i+1]))
 
 	river_mesh_instance.mesh = st_water.commit()
 	river_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -125,7 +174,6 @@ func build_river_mesh() -> void:
 			mat.shader = preload("res://shaders/master_world/concept_stream.gdshader")
 			mat.set_shader_parameter("bed", ConceptArt.texture("terrain/stream_bed"))
 			mat.set_shader_parameter("glints", ConceptArt.texture("terrain/stream_glints"))
-			mat.set_shader_parameter("uv_length", float(samples.back()["dist"]) * 0.16)
 		else:
 			mat.shader = load(RIVER_SHADER_PATH) as Shader
 		mat.render_priority = -2 if concept_art else 0
@@ -157,9 +205,9 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 	if continuous_banks:
 		_build_concept_banks(bridge_centers, mill_axle)
 
-	for i: int in range(1, samples.size() - 2):
+	for i: int in range(samples.size() - 1):
 		var s: Dictionary = samples[i]
-		var wp: Vector3 = s["world_pos"]
+		var wp: Vector3 = (s.world_pos + samples[i+1].world_pos) * 0.5
 		if not extended and (absf(wp.x) > 21.0 or absf(wp.z) > 20.0):
 			continue
 
@@ -176,7 +224,7 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 		var p0: Vector3 = s["pos"]
 		var p1: Vector3 = s_next["pos"]
 		var seg_len: float = p0.distance_to(p1)
-		if seg_len > 0.2:
+		if seg_len > 0.001:
 			var col := CollisionShape3D.new()
 			var box := BoxShape3D.new()
 			box.size = Vector3(float(s["width"]) * 0.88, 1.4, seg_len + 0.1)
@@ -240,12 +288,20 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 214
 	var batches := {"terrain/moss_rock": [], "water/falls_rocks_static": [], "water/bank_fern": [], "terrain/azalea": []}
+	var aspects := {}
+	for kind in ["moss_pair", "slate", "root_rock", "pebbles", "iris", "buttercup", "driftwood", "stumps"]:
+		var path: String = "a22/bank_" + kind
+		batches[path] = []
+		var tex := ConceptArt.texture(path)
+		aspects[path] = float(tex.get_height()) / tex.get_width()
 	var facing := Basis(Vector3.UP, PI / 4.0)
+	var last_foam := -10.0
 	for side in [-1.0, 1.0]:
 		var previous := Vector3.ZERO
 		var remaining := 0.27
 		var recent_depths: Array[float] = []
-		var index := 0
+		var prev_dir: Vector3 = samples[0].tangent
+		var quiet_until := -1.0
 		for sample in samples:
 			var normal: Vector3 = sample.right * side
 			var edge: Vector3 = sample.pos + normal * sample.width * 0.5
@@ -265,31 +321,45 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 				var width := rng.randf_range(0.98, 1.78)
 				if clearance < 2.45:
 					width *= 0.74
-				remaining += width * rng.randf_range(0.41, 0.53)
+				if sample.dist > quiet_until + 3.0 and rng.randf() < 0.22:
+					quiet_until = sample.dist + rng.randf_range(1.1, 2.45)
+				var low_shelf: bool = sample.dist < quiet_until
+				remaining += width * rng.randf_range(0.48, 0.66)
 				if clearance < 1.55:
 					continue
 				var pos := anchor + normal * rng.randf_range(-0.15, 0.22)
 				# Separate overlapping parallel cards, including where the river runs
 				# horizontally. The first stone also starts forward of the falls.
 				pos = _separate_bank_card(pos, facing.z, recent_depths)
-				var key := "water/falls_rocks_static" if rng.randf() < 0.26 else "terrain/moss_rock"
+				var bend := (sample.tangent as Vector3).dot(normal) - prev_dir.dot(normal)
+				prev_dir = sample.tangent
+				var key := "terrain/moss_rock"
+				if low_shelf:
+					key = "a22/bank_pebbles"
+				elif bend < -0.055:
+					key = "a22/bank_root_rock" if rng.randf() < 0.65 else "water/falls_rocks_static"
+				elif bend > 0.04:
+					key = "a22/bank_pebbles"
+				elif rng.randf() < 0.74:
+					key = ["a22/bank_slate","a22/bank_moss_pair","a22/bank_pebbles","a22/bank_driftwood","a22/bank_stumps"][rng.randi_range(0,4)]
 				var height := width * rng.randf_range(0.85, 1.15)
 				var flip := -1.0 if rng.randf() < 0.5 else 1.0
 				# Keep the diagonal bridge deck clear even on the wider lower reach.
 				if deck_distance < 1.04:
 					continue
-				height *= smoothstep(0.65, 1.86, deck_distance)
+				height = width * aspects[key] if aspects.has(key) else height * smoothstep(0.65, 1.86, deck_distance)
 				var basis := facing * Basis.from_scale(Vector3(width * flip, height, flip))
-				batches[key].append(Transform3D(basis, pos + Vector3.UP * height * 0.43))
-				if clearance > 2.8 and rng.randf() < 0.29:
-					var plant := "terrain/azalea" if rng.randf() < 0.43 else "water/bank_fern"
+				batches[key].append(Transform3D(basis, pos + Vector3.UP * height * (0.5 if aspects.has(key) else 0.43)))
+				if not low_shelf and clearance > 2.8 and rng.randf() < 0.29:
+					var plant := "a22/bank_iris" if bend > 0.04 else ("a22/bank_buttercup" if rng.randf() < 0.55 else "water/bank_fern")
 					var size := rng.randf_range(0.65, 1.09)
 					var base := pos + normal * 0.49 + facing.z * 0.24
 					base = _separate_bank_card(base, facing.z, recent_depths)
-					batches[plant].append(Transform3D(facing.scaled(Vector3.ONE * size), base + Vector3.UP * size * 0.37))
-				if index % 15 == 4 and clearance > 2.8:
-					_bank_props_root.add_child(_create_rock_collision_foam(pos - normal * 0.58 + Vector3.UP * 0.04))
-				index += 1
+					var h: float = size * aspects.get(plant, 1.0)
+					batches[plant].append(Transform3D(facing * Basis.from_scale(Vector3(size,h,1)), base + Vector3.UP * h * 0.5))
+				if not low_shelf and bend < -0.055 and clearance > 2.8 and absf(sample.dist - last_foam) > 6.0:
+					last_foam = sample.dist
+					_bank_props_root.add_child(_create_rock_collision_foam(pos + sample.tangent * 0.42 - normal * 0.58 + Vector3.UP * 0.04))
 			remaining -= length
 			previous = edge
 
@@ -346,7 +416,7 @@ func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clea
 	for s: Dictionary in samples:
 		var p: Vector3 = s["pos"]
 		var r: Vector3 = s["right"]
-		var hw: float = float(s["width"]) * 0.58
+		var hw: float = maxf(float(s.width) * 0.58, float(s.width) * 0.5 + bank_margin)
 		left_pts.append(global_transform * (p - r * hw))
 		right_pts.append(global_transform * (p + r * hw))
 
@@ -363,13 +433,17 @@ func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clea
 	return polys
 
 
-func _add_quad(st: SurfaceTool, l0: Vector3, r0: Vector3, r1: Vector3, l1: Vector3, v0: float, v1: float) -> void:
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.add_vertex(l0)
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.add_vertex(r1)
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v0)); st.add_vertex(r0)
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.add_vertex(l0)
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v1)); st.add_vertex(l1)
-	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.add_vertex(r1)
+func _current(sample: Dictionary) -> Vector2:
+	return Vector2(sample.get("phase", sample.dist), sample.get("flow", 1.0))
+
+
+func _add_quad(st: SurfaceTool, l0: Vector3, r0: Vector3, r1: Vector3, l1: Vector3, v0: float, v1: float, current0: Vector2, current1: Vector2) -> void:
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.set_uv2(current0); st.add_vertex(l0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.set_uv2(current1); st.add_vertex(r1)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v0)); st.set_uv2(current0); st.add_vertex(r0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v0)); st.set_uv2(current0); st.add_vertex(l0)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(0.0, v1)); st.set_uv2(current1); st.add_vertex(l1)
+	st.set_normal(Vector3.UP); st.set_uv(Vector2(1.0, v1)); st.set_uv2(current1); st.add_vertex(r1)
 
 
 func _create_rock_collision_foam(local_pos: Vector3) -> CPUParticles3D:

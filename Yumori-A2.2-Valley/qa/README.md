@@ -1,0 +1,5 @@
+# Phạm vi xác minh gói
+
+- Asset đã kiểm bằng Godot 4.8 headless trong project tạm. Muốn chạy lại, chép nội dung art/, design/props.json và qa/assets_check.gd vào gốc project trống. Chạy godot --headless --import rồi godot --headless --quit-after 2 -s assets_check.gd. 24 texture đọc được, viền trong suốt tối thiểu 2 px. Không phải kiểm thử game Godot 4.4.1.
+- Từ thư mục giải nén, chạy node qa/check-stream.cjs D:/Project/yumori/data/world_layout_a21.json để kiểm hình học trước tích hợp. Dùng 40 khoảng mỗi đoạn, đo khoảng cách tới mẫu trừ nửa bề rộng. Base a1f628a, 70 marker, gần nhất 1,70 m (exit guest_house_2), hai tâm cầu đi qua đúng tim suối. Khoảng cách từ tim các lane lấy mẫu đến nước còn ít nhất 1,475 m. Chưa trừ bề rộng đường, đá bờ, margin nav hay bán kính tác nhân.
+- Kiểm tra hình chữ nhật size cho thấy mép nước ăn vào khung cối khoảng 0,33 m và cách khung nhà trọ 2 khoảng 0,89 m. Kiểm trực quan bánh xe, cửa và vùng sửa. Khung size không phải collider. Script không kiểm navmesh, alpha khi render, che khuất hay vật cản thật. Không dùng kết quả tĩnh để kết luận gameplay đạt.
