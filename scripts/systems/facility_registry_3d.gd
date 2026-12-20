@@ -13,6 +13,7 @@ extends Node
 ##  - Full development-only diagnostics tracking why facilities were selected or rejected.
 
 signal facility_utilization_changed(instance_id: String, occupied: int, capacity: int)
+signal queue_advanced(instance_id: String, guest_id: String)
 signal facility_slot_freed(instance_id: String, promoted_guest_id: String)
 
 ## D1 Smart Guest Distribution & Predictive Scheduling Tunable Parameters
@@ -545,11 +546,27 @@ func release_guest(guest_id: String) -> void:
 	var promoted: String = ""
 	if freed_service_slot:
 		promoted = _promote_next_in_queue(iid)
+	# Preserve arrival order when Q1 leaves or is promoted. Never reserve the same slot twice.
+	var moved: Array[String] = []
+	var indices := q_res.keys()
+	indices.sort()
+	for idx in indices.size():
+		var old: int = indices[idx]
+		if old == idx:
+			continue
+		var waiting: String = q_res[old]
+		q_res.erase(old)
+		q_res[idx] = waiting
+		_guest_booking[waiting].slot_idx = idx
+		_guest_booking[waiting].target_pos = f.queue_positions[idx]
+		moved.append(waiting)
 	if occ.is_empty() and res.is_empty():
 		f["empty_since_sec"] = _sim_clock_sec
 	facility_utilization_changed.emit(iid, occ.size() + res.size(), (f["service_slots"] as Array).size())
 	if not promoted.is_empty():
 		facility_slot_freed.emit(iid, promoted)
+	for waiting in moved:
+		queue_advanced.emit(iid, waiting)
 
 
 func _promote_next_in_queue(instance_id: String) -> String:

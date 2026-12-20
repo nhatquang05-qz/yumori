@@ -57,6 +57,8 @@ var _separation_vec: Vector3 = Vector3.ZERO
 var _target_pos: Vector3 = Vector3.ZERO
 
 var _ai_tick_accum: float = 0.0
+var allow_long_routes := false
+var _measure_route := false
 var _path_wait_frames: int = 0
 var _stuck_timer: float = 0.0
 var _last_progress_pos: Vector3 = Vector3.ZERO
@@ -732,6 +734,15 @@ func _step_movement(dt: float) -> void:
 			_current_path_desired_dist = want_path_dist
 			_nav_agent.path_desired_distance = want_path_dist
 		next_pos = _nav_agent.get_next_path_position()
+		# The two river crossings can make even a nearby destination a long walk.
+		# Size only the movement watchdog once per command, never the service clock.
+		if _measure_route and fsm.state_duration_sec > 0.0:
+			_measure_route = false
+			var route := _nav_agent.get_current_navigation_path()
+			var length := 0.0
+			for i in range(1, route.size()):
+				length += route[i - 1].distance_to(route[i])
+			fsm.state_duration_sec = maxf(fsm.state_duration_sec, length / _move_speed * 1.25 + 4.0)
 
 	# Gentle riverbank corner recovery: if slow-progressing off-bridge, briefly steer through previous waypoint i-1.
 	if _active_bridge != null or _yielding_for_bridge:
@@ -1266,6 +1277,7 @@ func _set_nav_target(world_target: Vector3) -> void:
 	if _nav_agent != null:
 		_nav_agent.target_position = _target_pos
 		_path_wait_frames = 1
+		_measure_route = allow_long_routes
 
 
 func _is_nav_map_ready(nav_map: RID) -> bool:

@@ -27,6 +27,9 @@ signal camera_interacted(kind: String)
 @export_group("Isometric Angle")
 @export var isometric_pitch_deg: float = -35.264
 @export var isometric_yaw_deg: float = 45.0
+## Optional A2 camera travel limits, independent of the padded terrain footprint.
+@export var playable_uv := Rect2()
+var _portrait_scale := 1.0
 @export var camera_distance: float = 35.0
 
 var camera: Camera3D = null
@@ -55,18 +58,36 @@ func _ready() -> void:
 		ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)
 	)
 	_ensure_camera()
+	_portrait_scale = _viewport_scale()
 	var vp: Viewport = get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
 		vp.size_changed.connect(_on_viewport_size_changed)
 	var eff_max: float = get_effective_max_ortho_size()
-	var eff_min: float = minf(min_ortho_size, eff_max)
-	_target_ortho_size = clampf(default_ortho_size, eff_min, eff_max)
+	var eff_min: float = minf(min_ortho_size * _portrait_scale, eff_max)
+	_target_ortho_size = clampf(default_ortho_size * _portrait_scale, eff_min, eff_max)
 	camera.size = _target_ortho_size
 	_target_rig_pos = _clamp_rig_position_for_size(position, _target_ortho_size)
 	position = _clamp_rig_position_for_size(_target_rig_pos, camera.size)
 
 
+func _viewport_scale(size := Vector2.ZERO) -> float:
+	if not playable_uv.has_area() or camera == null or camera.keep_aspect != Camera3D.KEEP_HEIGHT:
+		return 1.0
+	var vp := size if size.x > 0 else _get_viewport_size()
+	return maxf(1.0, (9.0 / 16.0) * vp.y / maxf(vp.x, 1.0))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_on_viewport_size_changed()
+
+
 func _on_viewport_size_changed() -> void:
+	var scale_now := _viewport_scale()
+	var factor := scale_now / _portrait_scale
+	_portrait_scale = scale_now
+	camera.size *= factor
+	_target_ortho_size *= factor
 	recalculate_bounds(true)
 
 
@@ -74,7 +95,7 @@ func recalculate_bounds(clamp_immediately: bool = true) -> void:
 	if camera == null:
 		return
 	var eff_max: float = get_effective_max_ortho_size()
-	var eff_min: float = minf(min_ortho_size, eff_max)
+	var eff_min: float = minf(min_ortho_size * _portrait_scale, eff_max)
 	_target_ortho_size = clampf(_target_ortho_size, eff_min, eff_max)
 	if clamp_immediately:
 		camera.size = clampf(camera.size, eff_min, eff_max)
@@ -91,7 +112,7 @@ func _process(delta: float) -> void:
 	var zoom_alpha: float = 1.0 - exp(-zoom_smoothing * dt)
 
 	var eff_max: float = get_effective_max_ortho_size()
-	var eff_min: float = minf(min_ortho_size, eff_max)
+	var eff_min: float = minf(min_ortho_size * _portrait_scale, eff_max)
 	_target_ortho_size = clampf(_target_ortho_size, eff_min, eff_max)
 	camera.size = clampf(lerpf(camera.size, _target_ortho_size, zoom_alpha), eff_min, eff_max)
 
@@ -177,7 +198,7 @@ func focus_world_position(world_pos: Vector3, instant: bool = false, duration: f
 func zoom_to_size(new_size: float, immediate: bool = false) -> void:
 	cancel_timed_focus()
 	var eff_max: float = get_effective_max_ortho_size()
-	var eff_min: float = minf(min_ortho_size, eff_max)
+	var eff_min: float = minf(min_ortho_size * _portrait_scale, eff_max)
 	_target_ortho_size = clampf(new_size, eff_min, eff_max)
 	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos, _target_ortho_size)
 	if immediate and camera != null:
@@ -287,7 +308,7 @@ func get_ground_half_extents_for_size(ortho_size: float, vp_size: Vector2 = Vect
 func get_effective_max_ortho_size(vp_size: Vector2 = Vector2.ZERO) -> float:
 	if not use_footprint_bounds:
 		return max_ortho_size
-	var limit: float = max_ortho_size
+	var limit: float = max_ortho_size * _viewport_scale(vp_size)
 	if rendered_world_bounds_xz.size.x > 0.0 and rendered_world_bounds_xz.size.y > 0.0:
 		var unit_ext: Vector2 = get_ground_half_extents_for_size(1.0, vp_size)
 		var max_by_x: float = (rendered_world_bounds_xz.size.x * 0.5) / maxf(unit_ext.x, 0.0001)
@@ -506,6 +527,8 @@ func _clamp_rig_position_for_size(pos: Vector3, ortho_size: float) -> Vector3:
 		var v_min: float = rendered_world_bounds_uv.position.y + half_uv.y
 		var v_max: float = rendered_world_bounds_uv.end.y - half_uv.y
 		var uv: Vector2 = _world_to_camera_uv(out)
+		if playable_uv.has_area():
+			uv = uv.clamp(playable_uv.position, playable_uv.end)
 		uv.x = rendered_world_bounds_uv.get_center().x if u_min > u_max else clampf(uv.x, u_min, u_max)
 		uv.y = rendered_world_bounds_uv.get_center().y if v_min > v_max else clampf(uv.y, v_min, v_max)
 		out = _camera_uv_to_world(uv)

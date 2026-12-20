@@ -135,7 +135,7 @@ func build_river_mesh() -> void:
 	_build_waterfall_plunge_mist()
 
 
-func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearance_radius: float = 3.6) -> void:
+func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearance_radius: float = 3.6, extended: bool = false) -> void:
 	## Places hand-painted riverbank stones & builds StaticBody3D water barrier strictly away from bridges.
 	if _bank_props_root != null and is_instance_valid(_bank_props_root):
 		_bank_props_root.queue_free()
@@ -156,7 +156,7 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 	for i: int in range(1, samples.size() - 2):
 		var s: Dictionary = samples[i]
 		var wp: Vector3 = s["world_pos"]
-		if absf(wp.x) > 21.0 or absf(wp.z) > 20.0:
+		if not extended and (absf(wp.x) > 21.0 or absf(wp.z) > 20.0):
 			continue
 
 		var near_bridge: bool = false
@@ -187,10 +187,14 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 			var r_vec: Vector3 = s["right"]
 			var hw: float = float(s["width"]) * 0.5 + 0.42
 			var side: float = -1.0 if ((i / 3) % 2 == 0) else 1.0
+			if extended and sin(i * 0.43) < 0.0:
+				side *= -1.0
 			var rock_pos: Vector3 = (s["pos"] as Vector3) + r_vec * (side * hw)
 			var sp := Sprite3D.new()
 			sp.texture = bank_tex if (bank_tex != null and (i % 6 == 0)) else rock_tex
 			sp.pixel_size = 0.0052 if sp.texture == bank_tex else 0.0038
+			if extended:
+				sp.pixel_size = (1.35 + 0.42 * sin(i * 1.72)) / sp.texture.get_width()
 			sp.position = Vector3(rock_pos.x, 0.36, rock_pos.z)
 			sp.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 			sp.flip_h = side > 0.0
