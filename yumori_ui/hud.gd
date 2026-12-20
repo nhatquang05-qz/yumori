@@ -885,11 +885,10 @@ func _apply_responsive_layout() -> void:
 	var top_bottom_y: float = EDGE_PAD_TOP + TOP_HUD_HEIGHT
 	var bottom_nav_y: float = ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT
 	var quick_y: float = bottom_nav_y - BOTTOM_STACK_GAP - QUICK_BAR_HEIGHT
-	var quick_expanded: bool = (_quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible and not quick_folded)
 	var tut_vis_now: bool = (_tutorial_group != null and is_instance_valid(_tutorial_group) and _tutorial_group.visible)
 	var stack_top_y: float = bottom_nav_y
 	if tut_vis_now:
-		var tut_anchor: float = quick_y if quick_expanded else bottom_nav_y
+		var tut_anchor: float = bottom_nav_y - 26.0
 		stack_top_y = maxf(top_bottom_y + 8.0, tut_anchor - BOTTOM_STACK_GAP - TUTORIAL_BANNER_HEIGHT)
 	elif _quick_group != null and is_instance_valid(_quick_group) and _quick_group.visible:
 		stack_top_y = quick_y
@@ -926,9 +925,9 @@ func _apply_responsive_layout() -> void:
 		_quick_group.position = Vector2(center_x, quick_y)
 		_quick_group.size = Vector2(BASE_W, QUICK_BAR_HEIGHT)
 
-	# 5. Tutorial banner stacked above quick upgrade (or above bottom nav when quick bar is hidden/folded)
+	# Keep the tutorial banner clear of the navigation arrow.
 	if _tutorial_group != null and is_instance_valid(_tutorial_group):
-		var tut_anchor_bottom: float = quick_y if quick_expanded else bottom_nav_y
+		var tut_anchor_bottom: float = bottom_nav_y - 26.0
 		var tut_y: float = maxf(top_bottom_y + 8.0, tut_anchor_bottom - BOTTOM_STACK_GAP - TUTORIAL_BANNER_HEIGHT)
 		_tutorial_group.position = Vector2(center_x, tut_y)
 		_tutorial_group.size = Vector2(BASE_W, TUTORIAL_BANNER_HEIGHT)
@@ -1149,6 +1148,7 @@ func refresh(root: Node) -> void:
 				if _vip_album_open:
 					collection_vm = UIIntegrationAPI.get_collection_view_model(root)
 			1:
+				tutorial_vm = UIIntegrationAPI.get_tutorial_view_model(root)
 				buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
 				next_goal_vm = UIIntegrationAPI.get_next_expansion_goal(root)
 			2:
@@ -1256,10 +1256,14 @@ func _patch_top_bar_in_place() -> bool:
 	return true
 
 
+func _show_quick_bar() -> bool:
+	return page < 0 and selected_building_id.is_empty() and (demo or bool(tutorial_vm.get("completed", true))) and bool(quick_upgrade_vm.get("valid", false))
+
+
 func _try_patch_base_hud_in_place() -> bool:
 	if not _patch_top_bar_in_place():
 		return false
-	var show_quick: bool = bool(quick_upgrade_vm.get("valid", false))
+	var show_quick := _show_quick_bar()
 	var q_bid: String = str(quick_upgrade_vm.get("building_id", ""))
 	var q_afford: bool = bool(quick_upgrade_vm.get("can_afford", false))
 	var q_sig: String = str(quick_upgrade_vm.get("quote_signature", ""))
@@ -1275,6 +1279,8 @@ func _try_patch_base_hud_in_place() -> bool:
 
 
 func _try_patch_page1_in_place() -> bool:
+	if int(tutorial_vm.get("step", -1)) != _last_rendered_tut_step:
+		return false
 	if not _patch_top_bar_in_place():
 		return false
 	_patch_expansion_red_dots_in_place()
@@ -2177,7 +2183,7 @@ func render(animate_open: bool = false) -> void:
 	_hold_layout_pending_frame = Engine.get_process_frames() + 2
 	_last_rendered_page = page
 	_last_rendered_selected_bid = selected_building_id
-	_last_rendered_quick_valid = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
+	_last_rendered_quick_valid = _show_quick_bar()
 	_last_rendered_quick_folded = quick_folded
 	_last_rendered_quick_bid = str(quick_upgrade_vm.get("building_id", ""))
 	_last_rendered_quick_afford = bool(quick_upgrade_vm.get("can_afford", false))
@@ -2340,7 +2346,7 @@ func render(animate_open: bool = false) -> void:
 		_hit(bg, nx, 0, 135, 137, show_page.bind(nav_pages[i]))
 
 	# --- 4. PERSISTENT SMART QUICK UPGRADE GROUP (stacked above BottomNavGroup) ---
-	var show_quick: bool = (page < 0 and selected_building_id.is_empty() and bool(quick_upgrade_vm.get("valid", false)))
+	var show_quick: bool = _show_quick_bar()
 	if show_quick:
 		_quick_group = _make_hud_group("QuickUpgradeGroup")
 		if not quick_folded:
@@ -2756,6 +2762,11 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if build_subtab == 1 else "gold", _set_build_subtab.bind(1), true, 16, Vector2(0, 44))
 	b_tab1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab1)
+	var guide := "" if demo or tutorial_vm.get("completed", true) else str(tutorial_vm.get("step_name", ""))
+	if guide == "GUIDE_DECOR" and build_subtab == 0:
+		_light_tutorial_button(b_tab1)
+	elif guide == "UPGRADE_BUILDING" and build_subtab != 0:
+		_light_tutorial_button(b_tab0)
 	var b_tab2: Button = _make_styled_button("Khu vực", "gold", show_page.bind(9), true, 16, Vector2(0, 44))
 	b_tab2.name = "OpenZonesTabBtn"
 	b_tab2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2937,6 +2948,9 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		act_btn2.name = "BuildingActionBtn_" + bid
 		act_btn2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(act_btn2)
+		if guide == "UPGRADE_BUILDING" and st_str == "ACTIVE" and btn_enabled:
+			_light_tutorial_button(act_btn2)
+			guide = ""
 		page1_btns[bid] = {"btn": act_btn2, "state": st_str, "sub_lbl": sub_lbl}
 		if btn_action in REPEATABLE_UPGRADE_ACTIONS:
 			_register_hold_upgrade_button(act_btn2, btn_action, bid, str(btn_extra), btn_extra, true)
@@ -4690,6 +4704,33 @@ func _add_toggle_row(list: VBoxContainer, title: String, btn_text: String, actio
 	row.add_child(_make_styled_button(btn_text, "gold", dispatch_action.bind(action, action), true, 16, Vector2(158, 52)))
 
 
+func _light_tutorial_button(target: Control, radius: int = 15) -> void:
+	var glow := Panel.new()
+	glow.name = "TutorialNavHighlightRing" if radius > 50 else "TutorialButtonGlow"
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("ffe26820")
+	style.border_color = Color("fff69b")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(radius)
+	style.shadow_color = Color("ffad00ee")
+	style.shadow_size = 12
+	glow.add_theme_stylebox_override("panel", style)
+	target.add_child(glow)
+	# StyleBoxFlat shadows fill the center too. Keep them behind text and icons.
+	glow.show_behind_parent = true
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.offset_left = -3.0
+	glow.offset_top = -3.0
+	glow.offset_right = 3.0
+	glow.offset_bottom = 3.0
+	if not settings_vm.get("reduced_motion", false):
+		var pulse := glow.create_tween().set_loops()
+		pulse.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pulse.tween_property(glow, "modulate:a", 0.62, 0.65)
+		pulse.tween_property(glow, "modulate:a", 1.0, 0.65)
+
+
 func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> void:
 	## Bear Receptionist guided first-time banner positioned inside TutorialBannerGroup (never overlaps Quick Upgrade or bottom bar!).
 	var tut: Node = _bound_root.get_node_or_null("TutorialManager") if _bound_root != null else null
@@ -4701,16 +4742,9 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 
 	if hl_nav >= 0 and hl_nav < 5 and nav_parent != null:
 		var hx: float = 15.0 + 139.0 * float(hl_nav)
-		# Non-blocking golden highlight ring around target bottom-nav button (follows responsive BottomNavGroup)
-		var ring_outline := Panel.new()
-		ring_outline.name = "TutorialNavHighlightRing"
-		var rsb := StyleBoxFlat.new()
-		rsb.bg_color = Color(0, 0, 0, 0)
-		rsb.border_color = Color("f4b942")
-		rsb.set_border_width_all(4)
-		rsb.set_corner_radius_all(68)
-		ring_outline.add_theme_stylebox_override("panel", rsb)
-		_put(nav_parent, ring_outline, hx - 3.0, -3.0, 141.0, 143.0)
+		var focus := _put(nav_parent, Control.new(), hx - 3.0, -3.0, 141.0, 143.0)
+		nav_parent.move_child(focus, 0)
+		_light_tutorial_button(focus, 68)
 
 		var arrow_pill: Control = _skin(nav_parent, "gold", hx + 36.0, -26.0, 62.0, 24.0)
 		arrow_pill.name = "TutorialNavArrow"
@@ -4785,6 +4819,8 @@ func _render_guided_tutorial_banner(p: Control, nav_parent: Control = null) -> v
 		var next_btn: Button = _make_styled_button("Tiếp tục", "green", dispatch_action.bind("tutorial_next", "next"), true, 15, Vector2(138, 42))
 		next_btn.name = "TutorialNextButton"
 		brow.add_child(next_btn)
+		if hl_nav < 0:
+			_light_tutorial_button(next_btn)
 	elif can_skip_step:
 		var skip_step_btn: Button = _make_styled_button("Qua bước này", "cream", dispatch_action.bind("tutorial_skip_step", "skip_step"), true, 14, Vector2(148, 42))
 		skip_step_btn.name = "TutorialSkipStepButton"
