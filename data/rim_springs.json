@@ -1,0 +1,8 @@
+{
+ "base":"1617518","space":"layout UV in metres","fields":["u","v","sampled_rim_y_m","trial_full_width_m"],
+ "springs":[
+  {"id":"cedar","name":"Khe tuyết tùng","region":"north","file":"res://audio/ambience/springs/cedar.ogg","max_db":-10,"path":[[-11.24,-42,3.92,0.36],[-11.29,-41,3.2,0.51],[-10.79,-40,2.13,0.70],[-10.03,-39,2.02,0.52],[-9.74,-38,1.39,0.42]]},
+  {"id":"pebbles","name":"Lạch hoa anh đào","region":"west","file":"res://audio/ambience/springs/pebbles.ogg","max_db":-12,"path":[[-29,10.17,2.23,0.47],[-28,10.35,1.99,0.60],[-27,11.67,1.30,0.78],[-26,13.58,0.95,0.65],[-25,14.46,0.55,0.39]]},
+  {"id":"bamboo","name":"Mạch nước rừng tre","region":"east","file":"res://audio/ambience/springs/bamboo.ogg","max_db":-13,"path":[[27,8.51,2.05,0.29],[26,9.76,1.24,0.44],[25,11.43,0.56,0.55],[24,12.34,0.18,0.35]]}
+ ]
+}

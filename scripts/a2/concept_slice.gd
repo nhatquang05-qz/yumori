@@ -14,6 +14,7 @@ extends A1SampleSliceWorld
 
 @onready var bridge_east: MasterBridge3D = get_node_or_null("WaterSystem/Bridges/Bridge_East_Wood") as MasterBridge3D
 
+var _rim := preload("res://scripts/a2/valley_rim.gd").new()
 var foliage: Array[MeshInstance3D] = []
 var visit_sequence: int = 0
 var _vip: RefCounted
@@ -140,6 +141,8 @@ func _ready() -> void:
 	_register_all_facilities_in_registry()
 	env_3d.time_phase_changed.connect(_sync_ground_light)
 	_sync_ground_light("")
+	get_node("/root/SettingsManager").settings_changed.connect(_spring_effects)
+	_spring_effects()
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
 	_setup_falling_nature_particles()
@@ -407,7 +410,19 @@ func _bank_distance(u: float, v: float) -> float:
 	return nearest
 
 
+func _spring_effects(_key: String = "", _value: Variant = null) -> void:
+	var settings := get_node("/root/SettingsManager")
+	var strength := 0.18 if settings.reduced_motion else (0.55 if settings.graphics_quality == "LOW" else 1.0)
+	_rim.water.set_shader_parameter("motion",strength)
+
+
 func _sync_ground_light(_phase: String) -> void:
+	_rim.water.set_shader_parameter("night",env_3d.night_factor)
+	var channels := get_node_or_null("Vegetation/RimSprings")
+	if channels != null:
+		for stream in channels.get_children():
+			for rock: Sprite3D in stream.get_children():
+				rock.modulate = Color.WHITE.lerp(Color(0.38,0.44,0.66),env_3d.night_factor)
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("night", env_3d.night_factor)
 	if river_3d != null and river_3d.river_mesh_instance != null:
@@ -435,7 +450,7 @@ func _setup_terrain() -> void:
 		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.09)
 		_terrain_shader_mat.set_shader_parameter("wind_strength", 1.0)
 		terrain_mesh.material_override = _terrain_shader_mat
-		preload("res://scripts/a2/valley_rim.gd").new().build($Vegetation, _ground, _terrain_shader_mat)
+		_rim.build($Vegetation, _ground, _terrain_shader_mat)
 
 
 func _build_slice_layout_mask() -> ImageTexture:
@@ -922,12 +937,12 @@ func _build_valley_edges(garden: Node3D) -> void:
 	}
 	# Near clusters follow the measured pan limits. Keep the western outlet open.
 	for item: Array in [
-			["cliff",-13,8,-36.91],["cedars",-8,9,-39.73],["pine",0,6,-36.85],
+			["cliff",-16.4,8,-36.91],["cedars",-6.5,9,-39.73],["pine",0,6,-36.85],
 			["cliff",5,6,-37.82],["cedars",4,9,-39.13],["pine",9,7,-39.35],["cedars",11,8,-38.55],["cliff",16,7,-36.93],
 			["sakura",-22,6,-25.37],["azalea",-21,3,-22.71],["sakura",-24,7,-6.13],
 			["gold",-22,5,10.42],["sakura",-22,6,18.23],["azalea",-21,3,20.43],
 			["bamboo",21,5,-28.62],["maple",23,6,-15.78],["bamboo",22,6,-4.74],
-			["gold",23,5,11.31],["maple",22,5,24.79],["sakura",-17,7,36.12],
+			["gold",21.6,5,11.31],["maple",22,5,24.79],["sakura",-17,7,36.12],
 			["azalea",6,2.7,36.12],["azalea",-4,2.3,37.65],["sakura",17,6,39.44],
 			["bamboo",13.9,3.7,-23.84],["azalea",14,2,-21.53],
 			["maple",8.35,4.3,22.84]]:
@@ -2736,6 +2751,10 @@ func _setup_production_integrations() -> void:
 	spatial_audio.name = "WorldSpatialAudio3D"
 	add_child(spatial_audio)
 	spatial_audio.setup(self)
+	var brooks := preload("res://scripts/a2/rim_spring_audio.gd").new()
+	brooks.name = "RimSpringAudio"
+	spatial_audio.add_child(brooks)
+	brooks.setup(camera_rig,$Vegetation,_rim.springs.values())
 
 	if camera_rig != null and not camera_rig.camera_interacted.is_connected(_on_camera_interacted):
 		camera_rig.camera_interacted.connect(_on_camera_interacted)

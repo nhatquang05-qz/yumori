@@ -1227,3 +1227,28 @@ Kiểm tra bằng Godot 4.4.1 Windows GL Compatibility. Khởi động trực ti
 - PASS — Bốn khách qua hai cầu theo cả hai chiều, mỗi khách hoàn tất một lượt. Bốn đầu cầu có |Y| < 0,000001 m. Trục cối quay từ 0,264 tới 0,660 rad trong lượt đo.
 - PASS — Chạm bằng InputEventScreenTouch ở 720×1280 và 720×1600. HUD chọn đúng cả hai nhà trọ, private_bath và private_bath_3 trên mỗi kích thước. Nâng guest_house từ cấp 5 lên 6 trong save tạm, lưu và nạp lại đúng cấp, Y cửa vẫn 1,32 m.
 - Ảnh ghép ngoài repo ở `Downloads/Yumori-A2.2.3-R2-Godot.png`. Theo thứ tự đọc là khách đang đi ở bậc dưới và bậc trên, rìa cây và hồ nhìn về chân kè. Cả bốn ảnh dùng camera chơi 720×1280, size 21,5. Nhật ký ở `%TEMP%/yumoriA22check/R2`. Chưa kiểm trên Android thật hoặc chạy hồi quy toàn bộ.
+
+### A2.3 · Ba mạch nước ngoài rìa
+
+Nhánh dev từ 1617518. Giữ nguyên UV trong `data/rim_springs.json`. Mỗi khe lấy Y từ tam giác sườn R2 tại các mốc, hạ mặt nước 0,035 m rồi tạo lòng, bậc rơi và hõm cục bộ. Không cộng thêm Y của sân. Cắt bớt cây che khuất sau khi tính transform để giữ chuỗi số ngẫu nhiên của rừng. Dời ba cụm trang trí có sẵn dọc trục U, giữ nguyên V. Vách Bắc từ (−13 / −36,91) tới (−16,4 / −36,91), tuyết tùng từ (−8 / −39,73) tới (−6,5 / −39,73), cây lá vàng phía Đông từ (23 / 11,31) tới (21,6 / 11,31).
+
+| Khe | Y mặt nước tại các mốc từ nguồn xuống chân dốc (m) | Loop từ 0 | Mức gần |
+| --- | --- | ---: | ---: |
+| Bắc · Tuyết tùng | 3,888 → 3,163 → 2,101 → 1,984 → 1,350 | 19 s | −10 dB |
+| Tây · Hoa anh đào | 2,199 → 1,953 → 1,267 → 0,920 → 0,511 | 23 s | −12 dB |
+| Đông · Rừng tre | 2,018 → 1,204 → 0,526 → 0,141 | 17 s | −13 dB |
+
+- `valley_rim.gd` và `rim_spring.gd` chia nhỏ tam giác gần dòng, tạo hai bậc đá phiến phía Bắc, lạch nông có hoa và cánh trôi phía Tây, tia mảnh cạnh diên vĩ phía Đông. Shader dùng chiều dài 3D, đáy neo theo thế giới, hai lớp gợn, vệt bọt và vòng nước tại chân bậc. Dùng sim_time, night, giảm chuyển động và chất lượng đồ họa của game.
+- `rim_spring_audio.gd` dùng tối đa hai player trên bus Ambience, một nguồn chính và một nguồn đang tắt. Đo từ tâm nhìn tới đoạn UV gần nhất mỗi 0,125 s. Giữ mức gần tới 3 m, giảm dần về 0 ở 11 m, chuyển trong 0,9 s. Dùng chung công tắc Suối và thác. Ba OGG mono 44,1 kHz và JSON khớp gói gốc. Thư mục gói người dùng đặt sẵn trong repo được giữ lại với .gdignore và mục loại trừ trong .gitignore. Không import MP3 hoặc tài liệu.
+
+Kiểm tra Godot 4.4.1 Windows GL Compatibility, dùng hồ sơ tạm và công cụ ngoài repo trong `%TEMP%/yumoriA22check/A23`.
+
+- PASS hình học — Mẫu dọc tim và ở 60% bán kính hai bên đều trên lòng, không có đoạn tăng Y. Mép ngoài lồng vào đất tại bờ. Khoảng cách nhỏ nhất từ đỉnh lưới nước tới vùng đi bộ lần lượt 0,957 / 0,905 / 0,922 m. Sai số UV sau biến đổi dưới 0,000005 m. Không thêm collider hoặc vùng dẫn đường.
+- PASS hình ảnh — Đã kéo bằng InputEventScreenDrag ở 720×1280 và 720×1600 tới UV (−10,7 / −40), (−26 / 11,4), (25 / 10,4). Góc và mức zoom mặc định. Hai khung cách nhau 14 bước mô phỏng có chuyển động trên cả ba dòng. Lấy năm điểm mỗi mặt cắt, nhận diện màu nước ở 82/97, 72/97 và 41/73 mặt cắt sau khi kéo trên cả hai kích thước. Đã xem khe tre ban đêm. Ảnh ghép cắt từ ba khung 720×1280 ở `Downloads/Yumori-A2.3-Springs-Godot.png`.
+- PASS âm thanh — Nghe bản thu bus Master và thử phát sát cuối mỗi loop, cả ba đều chạy tiếp qua điểm nối. Khe tre gần −13 dB, ở 7 m còn −19 dB, giữa làng không còn nguồn khe hoạt động. Tắt và bật Ambience, đổi âm lượng, tắt và bật Suối và thác, tạm dừng game và mô phỏng thông báo Home/resume. Sau tháo world còn 0 player của khe, vào lại có 2 player dùng luân phiên và 1 nguồn phát khi ở gần.
+- PASS R2 — 70/70 đích ở save mới và 70/70 ở bản sao save đủ 18 công trình. Sai số ngang cuối lớn nhất dưới 0,002 m. Cao độ sân hồ, bồn và trọ vẫn là 0 / 0,60 / 1,32 m. Bốn lượt đi hai chiều qua hai cầu thành công, cả bốn đầu cầu có |Y| dưới 0,000001 m. Cối vẫn quay. Không đổi sông chính 35 điểm, camera, kinh tế, tốc độ hoặc save. D5.6 tiếp tục hoãn.
+- Phạm vi kiểm tra giới hạn ở desktop. Chưa chạy trên Android thật hoặc chạy hồi quy toàn bộ.
+
+### A2.3 · Bỏ viền nâu đen ở ba khe nước
+
+Đã gỡ màu nâu ở đỉnh lưới và lớp sỏi tối trong shader nền. Cỏ sườn đồi giữ màu tới mép nước. Hình học, đá trang trí, chuyển động nước và âm thanh giữ nguyên. Đã render cả ba khe ở 720×1280 và 720×1600 trên Windows, kiểm tra thêm khe tre ban đêm. Ảnh ghép mới ở `Downloads/Yumori-A2.3-Green-Banks.png`.

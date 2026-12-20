@@ -17,10 +17,19 @@ const TREES := [
 
 var _rng := RandomNumberGenerator.new()
 var _cards := {}
+var springs := {}
+var water := ShaderMaterial.new()
 
 
 func _init() -> void:
 	_rng.seed = 22032
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rim_springs.json"))
+	for data: Dictionary in layout.springs:
+		var side: int = {"north": NORTH, "west": WEST, "east": EAST}[data.region]
+		springs[side] = preload("res://scripts/a2/rim_spring.gd").new(data)
+	water.shader = preload("res://shaders/master_world/rim_spring.gdshader")
+	water.set_shader_parameter("bed",ConceptArt.texture("terrain/stream_bed"))
+	water.set_shader_parameter("glints",ConceptArt.texture("terrain/stream_glints"))
 
 
 func _position(side: int, t: float, d: float) -> Vector2:
@@ -80,7 +89,11 @@ func _species(side: int, d: float, previous: String) -> String:
 
 
 func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
+	var channels := Node3D.new()
+	channels.name = "RimSprings"
+	parent.add_child(channels)
 	for side in 4:
+		var spring = springs.get(side)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var clusters := {}
@@ -110,24 +123,33 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 					if side == SOUTH and depth < 6:
 						width *= 0.62
 					var h := _card(key).size.y*width
-					if not clusters.has(key):
-						clusters[key] = []
-					# Sink transparent padding into the hillside. Shade the adjoining triangles.
-					clusters[key].append(Transform3D(Basis.from_scale(Vector3(width,width,1)),at+Vector3.UP*h*0.46))
-					color = color.darkened(0.37)
+					# Keep every RNG draw, even for cards inside a sightline.
+					if spring == null or not spring.covers(at,width,h):
+						if not clusters.has(key):
+							clusters[key] = []
+						clusters[key].append(Transform3D(Basis.from_scale(Vector3(width,width,1)),at+Vector3.UP*h*0.46))
+						color = color.darkened(0.37)
 					spacing = width * _rng.randf_range(0.94,1.82)
 				row.append(at)
 				colors.append(color)
 				if i > 0 and not last_row.is_empty():
 					var points := [last_row[i-1],last_row[i],at,row[i-1]]
 					var palette := [last_colors[i-1],last_colors[i],color,colors[i-1]]
-					for k in [0,1,2,0,2,3]:
-						var point: Vector3 = points[k]
-						st.set_color(palette[k])
-						st.set_uv(Vector2(3.0, maxf(absf(point.x+0.5)-23.5,absf(point.z-1.5)-38.5)))
-						st.add_vertex(point)
+					for j in [1,2]:
+						if spring != null and spring.collect(points[0],points[j],points[j+1],
+								palette[0],palette[j],palette[j+1]):
+							continue
+						for k in [0,j,j+1]:
+							var point: Vector3 = points[k]
+							st.set_color(palette[k])
+							st.set_uv(Vector2(3.0, maxf(absf(point.x+0.5)-23.5,absf(point.z-1.5)-38.5)))
+							st.add_vertex(point)
 			last_row = row
 			last_colors = colors
+		if spring != null:
+			spring.sculpt(st)
+			spring.build_water(channels,water)
+		st.index()
 		st.generate_normals()
 		st.set_material(earth)
 		var slope := MeshInstance3D.new()
