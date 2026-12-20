@@ -268,11 +268,11 @@ func _test_ui() -> void:
 		var detail := hud.find_child("MedalDetail", true, false) as Control
 		print("Detail ", detail.get_global_rect(), " safe ", safe, " progress ", hud._live_refs.medal_value.text)
 		_assert(Rect2(safe).encloses(detail.get_global_rect()) and hud._live_refs.medal_value.text == "15 / 15", "detail inside safe area")
-		hud._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		for i in 4:
 			await process_frame
 		_assert(hud.page == 5 and hud._medal_detail_id == "" and hud._active_scroll.scroll_vertical == offset, "Back and restore scroll")
-	hud._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_assert(hud.page == -1, "Back closes page")
 	# Reproduce a pair of live unlocks with no pre-existing pending rewards.
 	qm.reset_to_defaults()
@@ -323,9 +323,8 @@ func _assert(cond: bool, msg: String) -> void:
 func _finish() -> void:
 	if _failures.is_empty():
 		print("D5.5.4 PASS ", checks)
-		quit(0)
 	else:
 		printerr("ACHIEVEMENTS FAILED (%d):" % _failures.size())
 		for m: String in _failures:
 			printerr("  - %s" % m)
-		quit(1)
+	gm.request_shutdown(int(not _failures.is_empty()))

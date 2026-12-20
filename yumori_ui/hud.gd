@@ -276,6 +276,7 @@ var _mastery_popup_overlay: Control = null
 
 
 func _ready() -> void:
+	add_to_group(&"yumori_hud")
 	canvas = Control.new()
 	canvas.name = "YumoriUICanvas"
 	canvas.theme = THEME_RES
@@ -299,19 +300,6 @@ func _notification(what: int) -> void:
 		_flush_pending_volume_commits()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		call_deferred("fit")
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		cancel_hold_upgrade(true)
-		_flush_pending_volume_commits()
-		if not _weekly_detail.is_empty():
-			_open_weekly_chest("")
-		elif not _medal_detail_id.is_empty():
-			_open_medal("")
-		elif not _shop_popup_mode.is_empty():
-			_close_shop_popup()
-		elif not selected_building_id.is_empty():
-			close_facility_card()
-		elif page >= 0:
-			show_page(-1)
 
 
 func get_hold_timing_config() -> Dictionary:
@@ -655,43 +643,49 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if page < 0 and selected_building_id.is_empty():
+	if not is_popup_open():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not _weekly_detail.is_empty():
-			_open_weekly_chest("")
-		elif not _medal_detail_id.is_empty():
-			_open_medal("")
-		elif not _attendance_reward_popup_data.is_empty():
-			_attendance_reward_popup_data.clear()
-			_hud_structure_dirty = true
-			if not demo and _bound_root != null:
-				refresh(_bound_root)
-			else:
-				render(false)
-		elif _attendance_popup_open:
-			_close_attendance_popup()
-		elif not _mastery_popup_staff_id.is_empty():
-			_close_mastery_popup()
-		elif not _shop_popup_mode.is_empty():
-			_close_shop_popup()
-		elif not selected_building_id.is_empty():
-			close_facility_card()
-		else:
-			show_page(-1)
-		get_viewport().set_input_as_handled()
+		if consume_back():
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
 
 
 func is_popup_open() -> bool:
-	return page >= 0 or not selected_building_id.is_empty()
+	return page >= 0 or not selected_building_id.is_empty() or _shop_popup_mode == "buff_info"
 
 
-func _sync_android_back_behavior() -> void:
-	if get_tree() != null:
-		get_tree().set_quit_on_go_back(not is_popup_open())
+func consume_back() -> bool:
+	# Match the visible overlay order in render(). GameManager owns OS Back.
+	if not is_popup_open():
+		return false
+	cancel_hold_upgrade(true)
+	if not selected_building_id.is_empty():
+		close_facility_card()
+	elif page == 10 and _attendance_popup_open:
+		if _attendance_reward_popup_data.is_empty():
+			_close_attendance_popup()
+		else:
+			_attendance_reward_popup_data.clear()
+			_hud_structure_dirty = true
+			if not demo and _bound_root != null:
+				refresh(_bound_root)
+			else:
+				render(false)
+	elif (page == 10 or page < 0) and not _shop_popup_mode.is_empty():
+		_close_shop_popup()
+	elif page == 2 and not _mastery_popup_staff_id.is_empty():
+		_close_mastery_popup()
+	elif page == 4 and not _weekly_detail.is_empty():
+		_open_weekly_chest("")
+	elif page == 5 and not _medal_detail_id.is_empty():
+		_open_medal("")
+	else:
+		# A VIP card opens directly from its world marker, like a facility card.
+		show_page(-1)
+	return true
 
 
 func open_facility_card(building_id: String) -> void:
@@ -702,7 +696,6 @@ func open_facility_card(building_id: String) -> void:
 	cancel_hold_upgrade(true)
 	page = -1
 	selected_building_id = building_id
-	_sync_android_back_behavior()
 	_toast_text = ""
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	if changed and am != null and am.has_method("play_ui_sfx"):
@@ -719,7 +712,6 @@ func close_facility_card() -> void:
 		return
 	cancel_hold_upgrade(true)
 	selected_building_id = ""
-	_sync_android_back_behavior()
 	_selected_building_vm.clear()
 	_toast_text = ""
 	var am: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
@@ -1392,7 +1384,6 @@ func show_page(n: int) -> void:
 	if n != 3:
 		_vip_detail = ""
 	page = n
-	_sync_android_back_behavior()
 	_toast_text = ""
 
 	# D5.5.1: Opening Build (1) or Map/Zones (9) acknowledges currently affordable expansion red dots

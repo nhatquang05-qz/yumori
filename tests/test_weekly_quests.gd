@@ -47,7 +47,7 @@ func _run() -> void:
 	await _ui()
 	gm.is_initialized = false
 	print("Weekly checks %d, failed %d" % [checks, failed])
-	quit(int(failed > 0))
+	gm.request_shutdown(int(failed > 0))
 
 
 func _vectors() -> void:
@@ -254,7 +254,7 @@ func _ui() -> void:
 			hud.find_child("ClaimWeekly", true, false).pressed.emit()
 			await _frames()
 		check(hud.find_child("ClaimWeekly", true, false).disabled, "open after commit")
-		hud._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		await _frames()
 		check(hud.page == 4 and hud._active_scroll.scroll_vertical == offset, "back to same list")
 	hud.find_child("Chest_sunrise", true, false).pressed.emit()
@@ -265,14 +265,14 @@ func _ui() -> void:
 	hud.find_child("Chest_cypress", true, false).pressed.emit()
 	await _frames()
 	check(hud.find_child("ClaimWeekly", true, false).disabled, "locked preview")
-	hud._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	var list := hud.find_child("WeeklyRows", true, false)
 	qm.notify_event("service_completed")
 	await _frames()
 	check(is_instance_valid(list) and hud._live_refs.welcome[0].text == "1 / 100", "incremental update")
 	hud.find_child("RegularTab", true, false).pressed.emit()
 	check(not hud._weekly_tab and hud._active_scroll != null, "regular quests still available")
-	hud._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(hud.page == -1, "back exits")
 	hud.queue_free()
 	# Allow the last panel-close sound to finish before tearing down the audio server.

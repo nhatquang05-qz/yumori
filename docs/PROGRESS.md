@@ -1056,3 +1056,21 @@ Godot 4.4.1 on Windows with isolated APPDATA and saves, verbose logging enabled.
 - PASS — Verified all 162 SHA-256 hashes after moving the packages. The six official manifests still resolve to 60 distinct 1024×256 RGBA sheets with 240 nonempty cells and transparent pixels, pivot (128, 241) and 60 lossless alpha-border imports. No changes under `assets/vip/` or `data/`.
 - FAIL — A diagnostic script calling `SceneTree.quit()` directly bypasses the window-close drain. An early probe retained the day music pair. The final forced-quit probe reported an orphan `Ambience` StringName. The game uses the managed close path. Logs remain enabled.
 - NOT TESTED — Physical Android, long-run throughput benchmarking, full regression and APK export.
+
+## D5.5.6.3 — Android Back and safe shutdown (dev, base 6a42395)
+
+### Changes
+
+- `scripts/managers/game_manager.gd` owns OS Back and window close. Both automatic quit flags stay off. Back synchronously asks the visible HUD to consume one layer and returns immediately on success. An unconsumed Back or window close calls `request_shutdown()`. The guard precedes the save and prevents repeat saves during audio shutdown. Pause, await `AudioManager.finish_shutdown()`, then quit with the requested exit code. Reviewed `scripts/managers/audio_manager.gd` and retained its 500 ms timeout and warning. Background and resume notifications remain separate.
+- `yumori_ui/hud.gd` shares `consume_back()` with keyboard cancel. The HUD no longer toggles engine quit flags while processing notifications. Shop overlays, attendance rewards, mastery, weekly chests and medals return to their underlying layer. VIP detail opened from the world marker returns to the world, matching its close button.
+- `tests/test_achievements.gd`, `tests/test_weekly_quests.gd` and `tests/test_ui_integration.gd` propagate Back from the root and use managed shutdown with test exit codes. The UI test locates ModalRoot under the actual modal layer and still checks NinePatchRect. It prevents test data from being saved into restored paths. The only runtime SceneTree quit call is in GameManager. Other direct quit calls belong to separate test, simulation and legacy check scripts. Those runners can still bypass audio draining.
+- `docs/PROGRESS.md` records the focused verification. No gameplay or save format changes.
+
+### Focused verification
+
+Godot 4.4.1 on Windows, isolated APPDATA and saves, verbose logs enabled.
+
+- PASS — Simulated Back for shop chest and shop, VIP card, medal detail and list, weekly chest and quests, settings and building card. Zero saves and zero audio shutdowns while closing these layers. Simulated application pause/resume paused and resumed audio. World unload and re-entry kept audio available with four spatial voices.
+- PASS — Repeated Back from the world during music fade, another shutdown request, close and pause yielded one successful save and one audio shutdown. A fresh process loaded the saved 37% music volume. Native Windows WM_CLOSE during fade with pending settings also saved once, drained once and exited with code 0. No leaked instances, audio resources, orphan names or timeout warnings in the final probes.
+- PASS — Medals 104/104 and weekly quests 96/96. Four intentional temporary-file failures from save rollback tests remained visible. The UI integration assertions passed using an external copy that omitted deletion of test files. Initial direct test exits retained audio resources. All three managed reruns finished without resource warnings.
+- NOT TESTED — Physical Android, device Back gestures, real Home/background/resume, full regression and APK export.

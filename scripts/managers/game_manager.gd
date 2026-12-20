@@ -18,6 +18,8 @@ var vip := preload("res://scripts/managers/vip_visitors.gd").new()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
+	# Never let the engine quit after the HUD consumes a Back notification.
+	get_tree().set_quit_on_go_back(false)
 	vip.setup(get_tree().root)
 
 
@@ -95,6 +97,13 @@ func set_paused(paused: bool) -> void:
 
 
 func save_current_state() -> bool:
+	# Ignore late settings commits and lifecycle saves during the audio drain.
+	if _closing:
+		return false
+	return _save_current_state()
+
+
+func _save_current_state() -> bool:
 	if not is_initialized:
 		return false
 
@@ -154,12 +163,21 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			EventBus.app_focus_changed.emit(true)
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			save_current_state()
-		NOTIFICATION_WM_CLOSE_REQUEST:
 			if _closing:
 				return
-			_closing = true
-			save_current_state()
-			get_tree().paused = true
-			await AudioManager.finish_shutdown()
-			get_tree().quit()
+			for hud in get_tree().get_nodes_in_group(&"yumori_hud"):
+				if not hud.is_queued_for_deletion() and hud.visible and hud.consume_back():
+					return
+			request_shutdown()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			request_shutdown()
+
+
+func request_shutdown(exit_code: int = 0) -> void:
+	if _closing:
+		return
+	_closing = true
+	_save_current_state()
+	get_tree().paused = true
+	await AudioManager.finish_shutdown()
+	get_tree().quit(exit_code)

@@ -73,7 +73,7 @@ func _run() -> void:
 		ui.call("show_page", p_idx)
 		_assert(int(ui.get("page")) == p_idx and bool(ui.call("is_popup_open")), "Failed to open page %d." % p_idx)
 		_assert(world.camera_rig._is_ui_modal_blocking(), "HybridCamera3D must block pan/zoom while page %d is open." % p_idx)
-	var modal: Control = ui.canvas.get_node_or_null("ModalRoot") as Control
+	var modal: Control = ui._modal_layer.get_node_or_null("ModalRoot") as Control
 	var has_ninepatch: bool = false
 	if modal != null:
 		for ch: Node in modal.get_children():
@@ -83,8 +83,10 @@ func _run() -> void:
 	_assert(has_ninepatch, "Modal panel must use NinePatchRect to preserve flower corners.")
 
 	# Android Back closes open popup cleanly
-	ui.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_assert(int(ui.get("page")) == -1 and not world.camera_rig._is_ui_modal_blocking(), "Android Back did not close popup.")
+
+	_assert(not is_quit_on_go_back() and not gm._closing, "Closing the last popup must consume Back.")
 
 	# 3. Stable requested(action, id) + insufficient coins + valid upgrade
 	var req_log: Array[String] = []
@@ -170,9 +172,11 @@ func _assert(cond: bool, msg: String) -> void:
 func _finish() -> void:
 	if _failures.is_empty():
 		print("ALL OFFICIAL YUMORI UI INTEGRATION CHECKS PASSED.")
-		quit(0)
 	else:
 		printerr("UI INTEGRATION FAILED (%d):" % _failures.size())
 		for m: String in _failures:
 			printerr("  - %s" % m)
-		quit(1)
+	# The original save paths may already be restored. Never write test state there.
+	var gm := get_root().get_node("GameManager")
+	gm.is_initialized = false
+	gm.request_shutdown(int(not _failures.is_empty()))
