@@ -526,18 +526,30 @@ func _spout_impact() -> Vector3:
 	return Vector3(offset.x * pool_width, 0.094, offset.y * pool_width)
 
 
+func _right_spout_impact() -> Vector3:
+	return Vector3(0.202 * pool_width, 0.094, -0.012 * pool_width)
+
+
 func _build_spout_ripples() -> void:
-	## Continuous concentric contact ripples right under the bamboo water spout (upper-left pool interior).
 	var spout_root := Node3D.new()
 	spout_root.name = "BambooSpoutRipples"
 	spout_root.rotation_degrees = Vector3(0.0, isometric_yaw_deg, 0.0)
 	add_child(spout_root)
 	_spout_ripples.clear()
+	_add_contact_rings(spout_root, _spout_impact(), 1.0)
+	if concept_art:
+		_add_contact_rings(spout_root, _right_spout_impact(), 0.65)
+
+
+func _add_contact_rings(parent: Node3D, impact: Vector3, size: float) -> void:
+	var contact := Node3D.new()
+	contact.position = impact
+	contact.scale = Vector3.ONE * size
+	parent.add_child(contact)
 	for i: int in range(2):
 		var sr: MeshInstance3D = _create_ripple_ring()
 		sr.name = "SpoutRipple_%d" % i
-		sr.position = _spout_impact()
-		spout_root.add_child(sr)
+		contact.add_child(sr)
 		_spout_ripples.append(sr)
 
 
@@ -620,7 +632,26 @@ func _build_concept_pool() -> void:
 	ConceptArt.card(layers, "onsen/bath_spout_bamboo", pool_width * 0.70, tip, Vector2(0.615, 0.66))
 	# The opening is at (920, 394) on the 1536 x 1024 bamboo canvas.
 	var lip := tip + Vector3(-0.0113, 0.127, 0.004) * pool_width
-	var impact := _spout_impact()
+	_add_pour(layers, lip, _spout_impact())
+
+	# Keep the smaller spout on the opposite rim in the same local frame as the water.
+	var base := Vector3(0.287 * pool_width, 0.115, -0.124 * pool_width)
+	var spout := ConceptArt.card(layers, "a22/onsen_spout", 0.118 * pool_width, base, Vector2(0.5, 1.0))
+	var mouth := Vector2(0.34, 0.32)
+	var delta_px := (mouth - Vector2(0.5, 1.0)) * spout.texture.get_size()
+	var outlet := base + Vector3(delta_px.x, -delta_px.y, 2.0) * spout.pixel_size
+	_add_pour(layers, outlet, _right_spout_impact())
+	# Charming floating yuzu citrus & bathhouse towel/bucket/basket accents on the stone rim
+	for yz: Vector3 in [Vector3(-1.35, 0.12, 0.45), Vector3(1.15, 0.12, -0.25), Vector3(0.25, 0.12, 0.72)]:
+		var yuzu := ConceptArt.card(layers, "garden/yuzu", 0.34, yz, Vector2(0.5, 0.5))
+		yuzu.name = "FloatingYuzu"
+	ConceptArt.card(layers, "garden/bucket", 0.66, Vector3(-2.45, 0.08, 1.15))
+	ConceptArt.card(layers, "garden/towel", 0.56, Vector3(-2.85, 0.12, 1.28))
+	var basket := ConceptArt.card(layers, "building/basket", 0.72, Vector3(3.72, 0.0, -0.68))
+	ConceptPropsCatalog.add_contact_shadow(basket, 0.72)
+
+
+func _add_pour(layers: Node3D, lip: Vector3, impact: Vector3) -> void:
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in range(17):
@@ -647,10 +678,3 @@ func _build_concept_pool() -> void:
 	pour.material_override = flow
 	var splash := ConceptArt.card(layers, "water/foam", 0.52, impact + Vector3.UP * 0.012, Vector2(0.5,0.5))
 	splash.rotation.x = -PI * 0.5
-	# Charming floating yuzu citrus & bathhouse towel/bucket/basket accents on the stone rim
-	for yz: Vector3 in [Vector3(-1.35, 0.12, 0.45), Vector3(1.15, 0.12, -0.25), Vector3(0.25, 0.12, 0.72)]:
-		var yuzu := ConceptArt.card(layers, "garden/yuzu", 0.34, yz, Vector2(0.5, 0.5))
-		yuzu.name = "FloatingYuzu"
-	ConceptArt.card(layers, "garden/bucket", 0.66, Vector3(-2.45, 0.08, 1.15))
-	ConceptArt.card(layers, "garden/towel", 0.56, Vector3(-2.85, 0.12, 1.28))
-	ConceptArt.card(layers, "building/basket", 0.72, Vector3(2.55, 0.08, -0.88))

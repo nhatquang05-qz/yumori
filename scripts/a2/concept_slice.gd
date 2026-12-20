@@ -875,8 +875,7 @@ func _add_valley_details(garden: Node3D) -> void:
 			["towels",-6.9,0.48,1.26], ["wash",-5.85,0.4,0.8],
 			["geta",-17.92,-28.44,1.22], ["yuzu",2.18,30.64,0.87],
 			["firewood",18.15,-6.65,1.65], ["lantern",3.28,-11.62,0.85],
-			["lantern",-4.75,34.1,0.85], ["lantern",6.32,25.8,0.85],
-			["spout",1.13,-4.65,0.85]]:
+			["lantern",-4.75,34.1,0.85], ["lantern",6.32,25.8,0.85]]:
 		var at := Vector3(item[1],_ground.height(Vector2(item[1],item[2])),item[2])
 		var prop := ConceptArt.card(garden,"a22/onsen_"+item[0],item[3],at,Vector2(0.5,1))
 		ConceptPropsCatalog.add_contact_shadow(prop,item[3])
@@ -884,11 +883,6 @@ func _add_valley_details(garden: Node3D) -> void:
 			prop.shaded = false
 		if item[0] in ["firewood","towels","lantern","wash","geta","yuzu"]:
 			_register_uv_obstacle(at.x,at.z,item[3]*0.34+0.39)
-	var jet := _make_a2_particle_emitter("BambooJet","water/falls_spray",
-		Vector3(0.97,0.56,-4.55),Vector3.ONE*0.016,12,0.43,
-		Vector3(-0.72,-0.1,0.28),Vector3(0,-5.7,0),Vector2(0.14,0.21),0.74)
-	jet.spread = 3.0
-	garden.add_child(jet)
 
 
 func _build_north_courts(garden: Node3D) -> void:
