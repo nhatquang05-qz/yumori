@@ -247,7 +247,8 @@ func _process(delta: float) -> void:
 	_koi_time += dt
 	_update_tea2_pour_stream()
 	_update_dining_guests(dt)
-	_update_swimming_koi()
+	if _wildlife.pond_in_view:
+		_update_swimming_koi()
 	_update_tub_bather_bob()
 	if _vip_marker != null:
 		_position_vip_marker()
@@ -578,8 +579,10 @@ func _setup_terrain() -> void:
 func _build_slice_layout_mask() -> ImageTexture:
 	const RES: int = 1024
 	const EXT: float = 68.0
-	var img: Image = Image.create(RES, RES, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	# Build the live walkways even on a cache hit. Only the immutable RGBA
+	# strokes are cached, never navigation, lighting or save state.
+	var circles: Array[Array] = []
+	var lines: Array[Array] = []
 
 	var segs: Array[Array] = []
 	for lane: Array in _layout.lanes.values():
@@ -603,28 +606,28 @@ func _build_slice_layout_mask() -> ImageTexture:
 			for q in _queue(id):
 				segs.append([last, q, 0.84])
 				last = q
-			_paint_circle(img, RES, EXT, Vector2(entry.x, entry.z), 1.94, 0, 0.9)
+			circles.append([Vector2(entry.x, entry.z), 1.94, 0, 0.9])
 		var center := _world(_site(id))
-		_paint_circle(img, RES, EXT, Vector2(center.x, center.z), _uv(_layout.sites[id].size).x * 0.84, 1, 0.95)
+		circles.append([Vector2(center.x, center.z), _uv(_layout.sites[id].size).x * 0.84, 1, 0.95])
 		if id != "watermill":
-			_paint_seg(img, RES, EXT, Vector2(center.x, center.z), Vector2(entry.x, entry.z), 3.25, 1)
+			lines.append([Vector2(center.x, center.z), Vector2(entry.x, entry.z), 3.25, 1])
 	for seg: Array in segs:
 		var a: Vector3 = seg[0]
 		var b: Vector3 = seg[1]
-		_paint_seg(img, RES, EXT, Vector2(a.x, a.z), Vector2(b.x, b.z), float(seg[2]), 0)
+		lines.append([Vector2(a.x, a.z), Vector2(b.x, b.z), float(seg[2]), 0])
 	_walkway_segments = segs
 
 	# Spacious welcoming Reception Forecourt
 	var rec_plaza: Vector3 = _world(_site("reception", "entry"))
-	_paint_circle(img, RES, EXT, Vector2(rec_plaza.x, rec_plaza.z), 3.0, 0, 0.92)
+	circles.append([Vector2(rec_plaza.x, rec_plaza.z), 3.0, 0, 0.92])
 	# Central Plaza hub
 	var center_plaza: Vector3 = _world(_site("main_onsen", "exit"))
-	_paint_circle(img, RES, EXT, Vector2(center_plaza.x, center_plaza.z), 2.5, 0, 0.85)
+	circles.append([Vector2(center_plaza.x, center_plaza.z), 2.5, 0, 0.85])
 
 	if ramen_kitchen != null:
-		_paint_circle(img, RES, EXT, Vector2(ramen_kitchen.global_position.x, ramen_kitchen.global_position.z), 3.4, 1, 0.95)
+		circles.append([Vector2(ramen_kitchen.global_position.x, ramen_kitchen.global_position.z), 3.4, 1, 0.95])
 	if tea_pavilion != null:
-		_paint_circle(img, RES, EXT, Vector2(tea_pavilion.global_position.x, tea_pavilion.global_position.z), 3.2, 1, 0.92)
+		circles.append([Vector2(tea_pavilion.global_position.x, tea_pavilion.global_position.z), 3.2, 1, 0.92])
 
 	if river_3d != null:
 		var samples: Array[Dictionary] = river_3d.get_dense_river_samples(6)
@@ -632,8 +635,31 @@ func _build_slice_layout_mask() -> ImageTexture:
 			var p0: Vector3 = samples[i]["world_pos"]
 			var p1: Vector3 = samples[i + 1]["world_pos"]
 			var w: float = float(samples[i]["width"]) * 0.5 + 0.23
-			_paint_seg(img, RES, EXT, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), w, 2)
+			lines.append([Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), w, 2])
 
+	const CACHE := "user://valley_layout_v1.rgba"
+	var key := hash([RES, EXT, Color(0, 0, 0, 0), circles, lines])
+	if FileAccess.file_exists(CACHE):
+		var cached := FileAccess.open(CACHE, FileAccess.READ)
+		if cached and cached.get_length() == RES * RES * 4 + 8 and cached.get_32() == key:
+			var checksum := cached.get_32()
+			var bytes := cached.get_buffer(RES * RES * 4)
+			if bytes.size() == RES * RES * 4 and hash(bytes) == checksum:
+				return ImageTexture.create_from_image(Image.create_from_data(RES, RES, false, Image.FORMAT_RGBA8, bytes))
+
+	var img := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	# Per-channel max is independent of stroke order.
+	for c in circles:
+		_paint_circle(img, RES, EXT, c[0], c[1], c[2], c[3])
+	for line in lines:
+		_paint_seg(img, RES, EXT, line[0], line[1], line[2], line[3])
+	var output := FileAccess.open(CACHE, FileAccess.WRITE)
+	if output:
+		var pixels := img.get_data()
+		output.store_32(key)
+		output.store_32(hash(pixels))
+		output.store_buffer(pixels)
 	return ImageTexture.create_from_image(img)
 
 
@@ -966,24 +992,8 @@ func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: Rand
 
 
 func _build_market_edges(garden: Node3D) -> void:
-	# Flanking plinths sit outside the centre entrance and within the reserved
-	# stall footprints. A dark channel separates the paving from the outer lip.
 	var stone := SurfaceTool.new()
 	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for id in ["food_stall","food_stall_2","souvenir_shop","souvenir_shop_2",
-			"tea_house","tea_house_2","massage_house_2","reception"]:
-		var uv := _site(id)
-		var half := _uv(_layout.sites[id].size).x * 0.5
-		for side: float in [-1.0,1.0]:
-			var x := uv.x+side*half
-			# A low, inset footing follows each side of the veranda.
-			for j in 5:
-				var at := Vector3(x,0,uv.y-1.40+j*0.59)
-				_coping(stone,at+Vector3(-side*0.10,0,0),0.27,0.57,0.105)
-				_coping(stone,at+Vector3(side*0.2,0,0),0.12,0.57,0.065)
-				_coping(stone,at+Vector3(side*0.09,0,0),0.116,0.59,0.018,Color("655749"))
-			for j in 2:
-				_coping(stone,Vector3(x-side*(0.32+j*0.63),0,uv.y+1.48),0.61,0.40,0.092)
 	# Reuse the three existing clusters on planted beds, off the main lanes.
 	for bed in [Vector3(-9.0,2.4,13.10),Vector3(8.45,2.0,14.75),Vector3(-7,2.2,30.55)]:
 		var middle := Vector3(bed.x,0,bed.z)
@@ -997,6 +1007,26 @@ func _build_market_edges(garden: Node3D) -> void:
 		var key := "a22/edge_gold" if bed.x == -9 else "a22/edge_azalea"
 		ConceptArt.card(garden,key,4.2 if bed.x == -9 else 2.4,middle+Vector3.UP*0.17,Vector2(0.5,1))
 		_light_mask.contact(Vector2(bed.x,bed.z+0.20),bed.y+0.95,1.74)
+	_add_stonework(garden, stone, "MarketStonework")
+
+
+func _add_plot_border(plot: Node3D, half: float) -> void:
+	# Plot-local so the edging disappears together with the construction sign.
+	var stone := SurfaceTool.new()
+	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		var x := side * half
+		for j in 5:
+			var at := Vector3(x, 0, -1.40 + j * 0.59)
+			_coping(stone, at + Vector3(-side * 0.10, 0, 0), 0.27, 0.57, 0.105)
+			_coping(stone, at + Vector3(side * 0.2, 0, 0), 0.12, 0.57, 0.065)
+			_coping(stone, at + Vector3(side * 0.09, 0, 0), 0.116, 0.59, 0.018, Color("655749"))
+		for j in 2:
+			_coping(stone, Vector3(x - side * (0.32 + j * 0.63), 0, 1.48), 0.61, 0.40, 0.092)
+	_add_stonework(plot, stone, "PlotBorder")
+
+
+func _add_stonework(parent: Node3D, stone: SurfaceTool, label: String) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = ConceptArt.texture("terrain/sand")
@@ -1004,9 +1034,9 @@ func _build_market_edges(garden: Node3D) -> void:
 	stone.set_material(mat)
 	stone.generate_normals()
 	var plinths := MeshInstance3D.new()
-	plinths.name = "MarketStonework"
+	plinths.name = label
 	plinths.mesh = stone.commit()
-	garden.add_child(plinths)
+	parent.add_child(plinths)
 
 
 func _coping(st: SurfaceTool, at: Vector3, width: float, depth: float, h: float, tint := Color("dbc6b0")) -> void:
@@ -1168,7 +1198,7 @@ func _is_building_active_in_manager(building_id: String, default_active: bool) -
 	var bd: BuildingData = bm.call("get_building", building_id) as BuildingData
 	if bd == null:
 		return default_active
-	return bd.state == BuildingData.State.ACTIVE
+	return bd.is_unlocked_and_active()
 
 
 func _register_facility_visual(
@@ -1186,6 +1216,8 @@ func _register_facility_visual(
 		built_vis.visible = active_now
 	if plot_vis != null:
 		plot_vis.visible = not active_now
+		if bid in ["food_stall_2", "souvenir_shop_2", "tea_house_2", "massage_house_2"]:
+			_add_plot_border(plot_vis, _uv(_layout.sites[bid].size).x * 0.5)
 	if ftype == "souvenir":
 		for i in 2:
 			var spot := Marker3D.new()
@@ -2026,9 +2058,9 @@ func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	var pool := ConceptArt.card(vis, "onsen/bath_surface", 5.2, Vector3(0.0, 0.06, 0.0), Vector2(0.5, 0.5))
+	var pool := ConceptArt.card(vis, "onsen/bath_surface", 5.2, Vector3(0.0, 0.06, 0.0), Vector2(0.5, 0.53))
 	pool.rotation.x = -PI * 0.5
-	pool.scale.y = 1.42
+	pool.scale.y = 1.31
 	var bath := ShaderMaterial.new()
 	bath.shader = preload("res://shaders/master_world/concept_bath.gdshader")
 	bath.set_shader_parameter("paint",pool.texture)
@@ -2820,7 +2852,7 @@ func _on_building_constructed(building_id: String) -> void:
 
 
 func _on_building_state_changed(building_id: String, new_state: String) -> void:
-	_sync_facility_visual_and_registry(building_id, new_state == "ACTIVE")
+	_sync_facility_visual_and_registry(building_id, new_state in ["ACTIVE", "UPGRADING"])
 
 
 func _sync_facility_visual_and_registry(building_id: String, is_active: bool) -> void:
@@ -2830,6 +2862,7 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 		var info: Dictionary = _facility_nodes[building_id]
 		var built_vis: Node3D = info.get("built_vis", null) as Node3D
 		var plot_vis: Node3D = info.get("plot_vis", null) as Node3D
+		var changed := (built_vis != null and built_vis.visible != is_active) or (plot_vis != null and plot_vis.visible == is_active)
 		if built_vis != null:
 			built_vis.visible = is_active
 			if is_active and built_vis is ReceptionBooth3D:
@@ -2838,8 +2871,10 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 					(clerk_sp as Node3D).visible = true
 		if plot_vis != null:
 			plot_vis.visible = not is_active
-		_refresh_light_mask()
-		_queue_nav_rebake()
+		if changed:
+			_refresh_light_mask()
+		if plot_vis != null and changed:
+			_queue_nav_rebake()
 	if facility_registry != null:
 		facility_registry.set_facility_unlocked(building_id, is_active)
 		facility_registry.set_facility_staff_available(building_id, is_active)

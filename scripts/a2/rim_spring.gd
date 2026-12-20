@@ -11,12 +11,14 @@ var bounds: Rect2
 var _faces: Array = []
 var _cuts := {}
 var _drops := PackedVector2Array()
+var _cut_limit := 0.0
 
 
 func _init(data: Dictionary) -> void:
 	spec = data
 	for p: Array in data.path:
 		points.append(Vector2(p[0], p[1]))
+		_cut_limit = maxf(_cut_limit, p[3] * 0.61)
 	bounds = Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		bounds = bounds.expand(p)
@@ -24,6 +26,7 @@ func _init(data: Dictionary) -> void:
 	match data.id:
 		"cedar": _drops = PackedVector2Array([Vector2(0.50,0.79), Vector2(1.58,1.87)])
 		"bamboo": _drops = PackedVector2Array([Vector2(1.28,1.47)])
+	_cut_limit = maxf(0.20, (_cut_limit + 0.18 * _drops.size()) * 1.103) + 0.61
 
 
 func covers(at: Vector3, width: float, height: float) -> bool:
@@ -103,6 +106,11 @@ func _cut(p: Vector2) -> Vector2:
 	if _cuts.has(p):
 		return _cuts[p]
 	var hit := _closest(p)
+	# Beyond max half-width + waterfall widening + bank blend the original
+	# plane is unchanged. Avoid evaluating the full profile for those samples.
+	if hit.y > _cut_limit:
+		_cuts[p] = Vector2.ZERO
+		return Vector2.ZERO
 	var profile := _profile(hit.x)
 	var radius := maxf(profile.x,0.20)
 	var height := _level(hit.x) - 0.092 - profile.y*0.31

@@ -616,13 +616,13 @@ func _build_concept_pool() -> void:
 	add_child(layers)
 	# Each canvas has independent margins. Put the stone arcs on their respective shores.
 	var back := ConceptArt.card(layers, "onsen/bath_rim_back", pool_width, Vector3(0, 0.09, 0), Vector2(0.5, 0.58))
-	var water := ConceptArt.card(layers, "onsen/bath_surface", pool_width * 1.04, Vector3(0, 0.08, 0), Vector2(0.5, 0.53))
+	var water := ConceptArt.card(layers, "onsen/bath_surface", pool_width * 0.98, Vector3(0, 0.08, 0), Vector2(0.5, 0.542))
 	var front := ConceptArt.card(layers, "onsen/bath_rim_front", pool_width, Vector3(0, 0.14, 0), Vector2(0.5, 0.53))
 	for layer in [back, water, front]:
 		layer.rotation.x = -PI * 0.5
 	back.scale.y = 0.88
 	front.scale.y = 0.94
-	water.scale.y = 1.48
+	water.scale.y = 1.42
 	var bath := ShaderMaterial.new()
 	bath.shader = preload("res://shaders/master_world/concept_bath.gdshader")
 	bath.set_shader_parameter("paint", water.texture)

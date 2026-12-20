@@ -724,9 +724,10 @@ func _step_movement(dt: float) -> void:
 	var dist_xz: float = Vector2(_animal.position.x - _target_pos.x, _animal.position.z - _target_pos.z).length()
 	var effective_arrival: float = 1.05 if fsm.current_state == AnimalStateMachine3D.State.LEAVING else arrival_distance
 	var nav_map: RID = _get_nav_map()
+	var map_ready := _is_nav_map_ready(nav_map)
 	var nav_finished: bool = (
 		_nav_agent != null
-		and _is_nav_map_ready(nav_map)
+		and map_ready
 		and dist_xz <= effective_arrival * 2.2
 		and _nav_agent.is_navigation_finished()
 	)
@@ -737,7 +738,7 @@ func _step_movement(dt: float) -> void:
 	var next_pos: Vector3 = _target_pos
 	if _corner_nudge_cooldown > 0.0:
 		_corner_nudge_cooldown = maxf(0.0, _corner_nudge_cooldown - dt)
-	if _nav_agent != null and _is_nav_map_ready(nav_map):
+	if _nav_agent != null and map_ready:
 		var want_path_dist: float = 0.56 if (_active_bridge == null and not _yielding_for_bridge) else 1.15
 		if not is_equal_approx(_current_path_desired_dist, want_path_dist):
 			_current_path_desired_dist = want_path_dist
@@ -809,7 +810,8 @@ func _step_movement(dt: float) -> void:
 		desired_vel = desired_vel.normalized() * (_move_speed * 1.15)
 
 	# Single-lane oncoming-guest bridge traffic control: yield cleanly in IDLE animation when opposite traffic crosses!
-	if not _check_bridge_traffic_permission(_animal.position, desired_vel, dt):
+	var bridges := _get_world_bridges()
+	if not _check_bridge_traffic_permission(_animal.position, desired_vel, dt, bridges):
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * dt))
 		var curr_xz_y := Vector2(_animal.position.x, _animal.position.z)
 		var moved_y: float = curr_xz_y.distance_to(_last_frame_xz)
@@ -834,7 +836,7 @@ func _step_movement(dt: float) -> void:
 	# A nearest-point query from below the baked ramp pulls feet downhill.
 	if ground_height.is_valid():
 		next_world.y = ground_height.call(next_world)
-	if not on_bridge_span and _is_nav_map_ready(nav_map):
+	if not on_bridge_span and map_ready:
 		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
 		if ground_height.is_valid() and clamped.distance_squared_to(next_world) > 0.000001:
 			# Recast spans can extend a little past the first riser. Project
@@ -859,7 +861,7 @@ func _step_movement(dt: float) -> void:
 			_bridge_entry_x_sign = 0
 
 	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
-	var target_y: float = _sample_walkable_elevation(next_world)
+	var target_y: float = _sample_walkable_elevation(next_world, bridges)
 	if ground_height.is_valid() or (_active_bridge != null and _active_bridge.concept_art):
 		next_world.y = target_y
 	else:
@@ -934,8 +936,7 @@ func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
 		_animal.plant_feet_idle("idle")
 
 
-func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float) -> bool:
-	var bridges: Array = _get_world_bridges()
+func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, dt: float, bridges: Array) -> bool:
 	if bridges.is_empty():
 		return true
 	var found_bridge: MasterBridge3D = null
@@ -1023,7 +1024,7 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 					else:
 						var next_sh: Vector3 = curr_pos.move_toward(shoulder, minf(_move_speed * 0.72 * dt, d_sh))
 						var moved_sh: float = Vector2(next_sh.x - curr_pos.x, next_sh.z - curr_pos.z).length()
-						next_sh.y = _sample_walkable_elevation(next_sh)
+						next_sh.y = _sample_walkable_elevation(next_sh, bridges)
 						_animal.position = next_sh
 						_animal.advance_walk_stride(moved_sh, GUEST_STRIDE_M, "walk")
 						_face_toward_world(shoulder)
@@ -1071,12 +1072,12 @@ func _release_bridge_lease() -> void:
 	_bridge_timeout_grace_sec = 0.0
 
 
-func _sample_walkable_elevation(world_pos: Vector3) -> float:
-	for node: Variant in _get_world_bridges():
+func _sample_walkable_elevation(world_pos: Vector3, bridges: Array = _get_world_bridges()) -> float:
+	for node: Variant in bridges:
 		if not is_instance_valid(node):
 			continue
-		if (node as Node).has_method("get_deck_elevation_at"):
-			var elev: float = float((node as Node).call("get_deck_elevation_at", world_pos))
+		if node is MasterBridge3D:
+			var elev := (node as MasterBridge3D).get_deck_elevation_at(world_pos)
 			if elev >= 0.0:
 				return elev
 	return ground_height.call(world_pos) if ground_height.is_valid() else 0.0

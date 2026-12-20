@@ -637,8 +637,9 @@ func _process(delta: float) -> void:
 
 	_hold_repeat_count += 1
 	_hold_suppress_until_frame = Engine.get_process_frames() + 1
-	if root != null and not demo:
-		_refresh_queued = false
+	# Quick upgrade refreshes synchronously in dispatch_action. Other hold
+	# actions need the fresh button now, before validating the next repeat.
+	if root != null and not demo and _hold_action != "quick_upgrade":
 		refresh(root)
 	# Verify after redraw that the button is still visible & affordable (stops instantly when coins run out or popup closes!)
 	var after_live: Dictionary = _find_live_hold_target(_hold_action, _hold_id, _hold_mode)
@@ -1108,6 +1109,8 @@ func schedule_refresh(structural: bool = true) -> void:
 
 
 func _flush_refresh() -> void:
+	if not _refresh_queued:
+		return
 	_refresh_queued = false
 	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
 	if root != null:
@@ -1117,6 +1120,8 @@ func _flush_refresh() -> void:
 func refresh(root: Node) -> void:
 	if demo or root == null:
 		return
+	# A synchronous refresh also consumes changes queued earlier this frame.
+	_refresh_queued = false
 	_bound_root = root
 	bind_managers(root)
 

@@ -15,6 +15,11 @@ var stream: ShaderMaterial
 var river: Array = []
 var flow_speed: float
 var sample_timer := 0.0
+var pond_in_view := true
+var pond_position: Vector3
+var sampled_position: Vector3
+var sampled_size := 0.0
+var sampled_view := Vector2.ZERO
 var visible_trees := [[],[]]
 var ground: RefCounted
 var sleeping := false
@@ -23,6 +28,7 @@ var wind: WindManager
 func setup(w: Node) -> void:
 	garden = w.get_node("Vegetation")
 	camera = w.camera_rig.camera
+	pond_position = w._landmark_nodes["koi_pond"].global_position
 	ground = w._ground
 	wind = w.wind_manager
 	data = w._moments.data
@@ -123,9 +129,24 @@ func settings(low: bool, still: bool) -> void:
 func tick(dt: float) -> void:
 	motion.advance(dt)
 	sample_timer -= dt
-	if sample_timer<=0.0:
+	# Fast pans and zooms can cross the normal 0.2 s margin in a single frame.
+	var viewport_size := camera.get_viewport().get_visible_rect().size
+	if sample_timer<=0.0 or camera.global_position.distance_squared_to(sampled_position)>2.25 \
+			or absf(camera.size-sampled_size)>1.0 or viewport_size!=sampled_view:
 		sample_timer = 0.2
+		sampled_position = camera.global_position
+		sampled_size = camera.size
+		sampled_view = viewport_size
 		var view := camera.get_viewport().get_visible_rect().grow(160)
+		var pixels_per_m := (viewport_size.x if camera.keep_aspect == Camera3D.KEEP_WIDTH else viewport_size.y) / camera.size
+		var padded := view.grow(pixels_per_m * 3.0)
+		pond_in_view = padded.has_point(camera.unproject_position(pond_position))
+		for bug in insects:
+			bug.in_view = padded.has_point(camera.unproject_position(garden.to_global(bug.base)))
+		for bird in birds:
+			var a := camera.unproject_position(garden.to_global(bird.ends[0].pos))
+			var b := camera.unproject_position(garden.to_global(bird.ends[1].pos))
+			bird.in_view = padded.intersects(Rect2(a, b-a).abs().grow(1.0))
 		for kind in 2:
 			visible_trees[kind].clear()
 			for tree in trees[kind]:
@@ -150,7 +171,7 @@ func tick(dt: float) -> void:
 	var quality := int(motion.low)
 	for bug in insects:
 		var node: Sprite3D = bug.node
-		if motion.reduced or motion.night>=0.68 or bug.index>=data.limits_high_low[bug.key][quality]:
+		if not bug.in_view or motion.night>=0.68 or bug.index>=data.limits_high_low[bug.key][quality]:
 			node.hide()
 			continue
 		var pose := motion.insect(bug.base,0.21*bug.index,bug.dragon)
@@ -166,7 +187,7 @@ func tick(dt: float) -> void:
 	for i in birds.size():
 		var bird: Dictionary = birds[i]
 		var ends: Array = bird.ends
-		if motion.reduced or motion.night>=0.74 or i>=data.limits_high_low.sparrow[quality] or not ends[0].roof.is_visible_in_tree() or not ends[1].roof.is_visible_in_tree():
+		if not bird.in_view or i>=data.limits_high_low.sparrow[quality] or not ends[0].roof.is_visible_in_tree() or not ends[1].roof.is_visible_in_tree():
 			bird.node.hide()
 			continue
 		var pose := motion.sparrow(ends[0].pos,ends[1].pos,7.1*i)
