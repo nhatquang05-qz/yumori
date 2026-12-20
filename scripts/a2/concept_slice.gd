@@ -14,6 +14,13 @@ extends A1SampleSliceWorld
 
 @onready var bridge_east: MasterBridge3D = get_node_or_null("WaterSystem/Bridges/Bridge_East_Wood") as MasterBridge3D
 
+var _light_mask := preload("res://scripts/a2/valley_light_mask.gd").new()
+var _light_materials: Array[ShaderMaterial] = []
+var _unlit_scenery: Array[Sprite3D] = []
+const STATIC_SCENERY := [
+	"sakura_trunk", "maple_trunk", "sakura_branch", "bath_rim_back", "bath_rim_front",
+	"bath_spout_bamboo", "bamboo_stems", "moss_rock", "azalea", "bamboo_fence", "onsen_screen"
+]
 var _rim := preload("res://scripts/a2/valley_rim.gd").new()
 var foliage: Array[MeshInstance3D] = []
 var visit_sequence: int = 0
@@ -137,12 +144,14 @@ func _ready() -> void:
 	river_3d.profile = _layout.river if _layout.river[0].size() == 4 else []
 	river_3d.river_waypoints = _stream_waypoints()
 	_build_landscape()
+	var start_time := env_3d.time_normalized
 	super._ready()
+	# The A1 setup forces a daylight preset. Restore this world's clock.
+	env_3d.set_time_normalized(start_time)
 	_register_all_facilities_in_registry()
-	env_3d.time_phase_changed.connect(_sync_ground_light)
-	_sync_ground_light("")
-	get_node("/root/SettingsManager").settings_changed.connect(_spring_effects)
-	_spring_effects()
+	_setup_valley_lighting()
+	get_node("/root/SettingsManager").settings_changed.connect(_update_valley_effects)
+	_update_valley_effects()
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
 	_setup_falling_nature_particles()
@@ -410,25 +419,88 @@ func _bank_distance(u: float, v: float) -> float:
 	return nearest
 
 
-func _spring_effects(_key: String = "", _value: Variant = null) -> void:
+func _update_valley_effects(_key: String = "", _value: Variant = null) -> void:
 	var settings := get_node("/root/SettingsManager")
 	var strength := 0.18 if settings.reduced_motion else (0.55 if settings.graphics_quality == "LOW" else 1.0)
 	_rim.water.set_shader_parameter("motion",strength)
+	if _terrain_shader_mat != null:
+		_terrain_shader_mat.set_shader_parameter("leaf_motion",not settings.reduced_motion and settings.graphics_quality != "LOW")
 
 
-func _sync_ground_light(_phase: String) -> void:
-	_rim.water.set_shader_parameter("night",env_3d.night_factor)
+func _cache_painted_lighting() -> void:
+	# Only inspect static artwork during setup. Keep character, guest and HUD
+	# materials untouched, and reuse the same shader for repeated lanterns.
+	var materials := {}
+	var kinds := {"bathhouse":1, "ryokan":2, "stone_lantern":3, "lantern_hanging":3,
+		"onsen_lantern":3, "mill_house":0, "reception_roof":0, "tea_pavilion_posts_roof":0}
+	for root_node in [$Buildings,$Vegetation]:
+		for obj: GeometryInstance3D in root_node.find_children("*","GeometryInstance3D",true,false):
+			var mat := obj.material_override as ShaderMaterial
+			if mat != null:
+				if mat.shader != null and mat.shader in [
+					preload("res://shaders/master_world/concept_bath.gdshader"),
+					preload("res://shaders/master_world/concept_tub_water.gdshader"),
+					preload("res://shaders/master_world/concept_koi_pond.gdshader")]:
+					_light_materials.append(mat)
+				continue
+			var tex: Texture2D
+			if obj is Sprite3D:
+				tex = obj.texture
+			elif obj.material_override is StandardMaterial3D:
+				tex = obj.material_override.albedo_texture
+			if tex == null:
+				continue
+			var key := tex.resource_path.get_file().get_basename()
+			if obj is Sprite3D and not obj.shaded and key in STATIC_SCENERY:
+				_unlit_scenery.append(obj)
+			if not kinds.has(key):
+				continue
+			if not materials.has(tex):
+				var lit := ShaderMaterial.new()
+				lit.shader = preload("res://shaders/master_world/valley_facade.gdshader")
+				lit.set_shader_parameter("paint",tex)
+				lit.set_shader_parameter("kind",kinds[key])
+				materials[tex] = lit
+				_light_materials.append(lit)
+			obj.material_override = materials[tex]
+
+
+func _setup_valley_lighting() -> void:
+	_cache_painted_lighting()
+	_light_materials.append(_rim.water)
+	if _terrain_shader_mat != null:
+		_light_materials.append(_terrain_shader_mat)
+		_refresh_light_mask()
+		_terrain_shader_mat.set_shader_parameter("light_mask",_light_mask.texture)
+		_terrain_shader_mat.set_shader_parameter("light_extent",Vector2(_light_mask.SIZE)/_light_mask.DENSITY)
+	if river_3d.concept_art and river_3d.river_mesh_instance != null:
+		var stream := river_3d.river_mesh_instance.material_override as ShaderMaterial
+		if stream != null:
+			_light_materials.append(stream)
 	var channels := get_node_or_null("Vegetation/RimSprings")
 	if channels != null:
-		for stream in channels.get_children():
-			for rock: Sprite3D in stream.get_children():
-				rock.modulate = Color.WHITE.lerp(Color(0.38,0.44,0.66),env_3d.night_factor)
-	if _terrain_shader_mat != null:
-		_terrain_shader_mat.set_shader_parameter("night", env_3d.night_factor)
-	if river_3d != null and river_3d.river_mesh_instance != null:
-		var stream := river_3d.river_mesh_instance.material_override as ShaderMaterial
-		if stream != null and river_3d.concept_art:
-			stream.set_shader_parameter("night", env_3d.night_factor)
+		for channel in channels.get_children():
+			for rock: Sprite3D in channel.get_children():
+				_unlit_scenery.append(rock)
+	env_3d.lighting_changed.connect(_sync_ground_light)
+	_sync_ground_light(env_3d.night_factor,env_3d.twilight_warmth)
+
+
+func _sync_ground_light(night: float, warmth: float) -> void:
+	for mat in _light_materials:
+		mat.set_shader_parameter("night",night)
+		mat.set_shader_parameter("twilight",warmth)
+	var tint := Color.WHITE.lerp(Color(0.57,0.65,0.80),night)
+	for sprite in _unlit_scenery:
+		sprite.modulate = tint
+
+
+func _refresh_light_mask() -> void:
+	var active := {"watermill": true}
+	for id: String in _facility_nodes:
+		var built := _facility_nodes[id].get("built_vis") as Node3D
+		active[id] = built == null or built.visible
+	_light_mask.update(_layout,active)
 
 
 func _setup_terrain() -> void:
@@ -645,6 +717,7 @@ func _build_landscape() -> void:
 		if id == "private_bath":
 			for offset in [-0.5, 0.6]:
 				var bp := spot + Vector3(offset, 0, 0)
+				_light_mask.tree(bp,1.48)
 				ConceptArt.card(garden, "nature/bamboo_stems", 4.0, bp)
 				foliage.append(ConceptArt.cloth_or_foliage(garden, "nature/bamboo_leaves", Vector2(2.8, 2.9), bp + Vector3(0,1.7,0.08)))
 		elif id == "private_bath_2":
@@ -745,26 +818,12 @@ func _add_valley_details(garden: Node3D) -> void:
 	garden.add_child(jet)
 
 
-# Static distant layers share one draw per texture. No extra actors, particles or navigation.
-const NORTH_COURTS := ["guest_house", "guest_house_2", "reception_2", "private_bath",
-	"private_bath_2", "private_bath_3", "main_onsen", "watermill"]
-
-
 func _build_north_courts(garden: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 211
-	var shadow := GradientTexture2D.new()
-	shadow.fill = GradientTexture2D.FILL_RADIAL
-	shadow.fill_from = Vector2(0.5,0.5)
-	shadow.fill_to = Vector2(1,0.5)
-	shadow.gradient = Gradient.new()
-	shadow.gradient.colors = PackedColorArray([Color(0.21,0.12,0.08,0.55), Color(0.27,0.16,0.09,0)])
-	for id: String in NORTH_COURTS:
+	for id in ["private_bath","private_bath_2","private_bath_3"]:
 		var uv := _site(id)
-		var width := _uv(_layout.sites[id].size).x
-		_contact(garden, shadow, uv + Vector2(0.12,0.4), width * 1.44, width * 0.66)
-		if id.begins_with("private"):
-			ConceptArt.card(garden, "terrain/grass_patch", 3.5, Vector3(uv.x-0.7,_ground.height(uv),-1.3+uv.y))
+		ConceptArt.card(garden, "terrain/grass_patch", 3.5, Vector3(uv.x-0.7,_ground.height(uv),-1.3+uv.y))
 	_add_sakura_tree(garden, Vector3(-14,_ground.INN,-35.6), 1.02, 0.74)
 	_add_sakura_tree(garden, Vector3(0,_ground.INN,-35.9), 0.88, 0.64)
 
@@ -773,9 +832,11 @@ func _build_north_courts(garden: Node3D) -> void:
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for flight in _ground.flights:
 		var v := flight.center.y
+		_light_mask.stairs(flight.center,_ground.HALF_WIDTH,flight.run)
 		var lip := _ground.HALF_WIDTH + 0.08
 		var east := 4.62 if flight.high == _ground.INN else 3.48
 		for span in [Vector2(-24,flight.center.x-lip),Vector2(flight.center.x+lip,east)]:
+			_light_mask.wall(span.x,span.y,v)
 			for row in 2:
 				var x: float = span.x
 				while x < span.y - 0.01:
@@ -788,7 +849,6 @@ func _build_north_courts(garden: Node3D) -> void:
 					var at := Vector3(u,foot+row*rise*0.47,v + 0.11 - row*0.12)
 					_wall_stone(mesh,at,width,rise*rng.randf_range(0.54,0.63),rng)
 					if row == 0:
-						_contact(garden,shadow,Vector2(u,v+0.37),width*1.94,1.3)
 						if rng.randf() < 0.17 and width > 1.03:
 							ConceptArt.card(garden,"terrain/azalea",1.08,Vector3(u,foot,v+0.42))
 					x += width
@@ -809,20 +869,9 @@ func _build_north_courts(garden: Node3D) -> void:
 			Vector3(-0.35,1.48,-5.36), Vector3(0.8,2.1,-5.1), Vector3(1.55,1.4,-4.35)]:
 		_register_uv_obstacle(bank.x, bank.z, bank.y * 0.43 + 0.32)
 		ConceptArt.card(garden, "terrain/moss_rock", bank.y, Vector3(bank.x,_ground.height(Vector2(bank.x,bank.z)),bank.z))
-		_contact(garden, shadow, Vector2(bank.x,bank.z), bank.y*1.25, bank.y*0.65)
+		_light_mask.contact(Vector2(bank.x,bank.z),bank.y*1.25,bank.y*0.65)
 		if bank.y > 1.52:
 			ConceptArt.card(garden, "terrain/azalea", bank.y*0.68, Vector3(bank.x-0.51,_ground.height(Vector2(bank.x,bank.z)),bank.z+0.21))
-
-
-func _contact(parent: Node3D, tex: Texture2D, uv: Vector2, width: float, depth: float) -> void:
-	var shade := Sprite3D.new()
-	shade.texture = tex
-	shade.pixel_size = width / tex.get_width()
-	shade.scale.y = depth / width * tex.get_width() / tex.get_height()
-	shade.rotation.x = -PI * 0.5
-	shade.position = Vector3(uv.x,_ground.height(uv)+0.012,uv.y)
-	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(shade)
 
 
 func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: RandomNumberGenerator) -> void:
@@ -843,7 +892,7 @@ func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: Rand
 		var tint := color * rng.randf_range(0.88,1.04)
 		tint.a = 1.0
 		for point: Vector3 in [a,b,c,a,c,d,d,c,e,d,e,f,f,e,at+Vector3.UP*h]:
-			st.set_color(tint.darkened(0.39) if point.y == at.y else tint.lightened(0.26*(point.y-at.y)/h))
+			st.set_color(tint.darkened(0.51) if point.y == at.y else tint.lightened(0.33*(point.y-at.y)/h))
 			# Sample only the opaque centre, shifting towards moss on the cap.
 			var rel := point-at
 			var stone_uv := Vector2(0.50+rel.x*0.38+rel.z*0.06, 0.78-0.26*rel.y/h)
@@ -857,12 +906,10 @@ func _build_market_edges(garden: Node3D) -> void:
 	# stall footprints. A dark channel separates the paving from the outer lip.
 	var stone := SurfaceTool.new()
 	stone.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var shade := ConceptPropsCatalog._get_contact_shadow_tex()
 	for id in ["food_stall","food_stall_2","souvenir_shop","souvenir_shop_2",
 			"tea_house","tea_house_2","massage_house_2","reception"]:
 		var uv := _site(id)
 		var half := _uv(_layout.sites[id].size).x * 0.5
-		_contact(garden,shade,uv+Vector2(0.0,0.72),half*2.66,2.22)
 		for side: float in [-1.0,1.0]:
 			var x := uv.x+side*half
 			# A low, inset footing follows each side of the veranda.
@@ -885,7 +932,7 @@ func _build_market_edges(garden: Node3D) -> void:
 			_register_uv_obstacle(bed.x+side*bed.y*0.25,bed.z,0.87)
 		var key := "a22/edge_gold" if bed.x == -9 else "a22/edge_azalea"
 		ConceptArt.card(garden,key,4.2 if bed.x == -9 else 2.4,middle+Vector3.UP*0.17,Vector2(0.5,1))
-		_contact(garden,shade,Vector2(bed.x,bed.z+0.20),bed.y+0.95,1.74)
+		_light_mask.contact(Vector2(bed.x,bed.z+0.20),bed.y+0.95,1.74)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = ConceptArt.texture("terrain/sand")
@@ -954,6 +1001,7 @@ func _build_valley_edges(garden: Node3D) -> void:
 	# Broad painted boulders only block the ground at their base.
 	for rock: Vector3 in layers["terrain/moss_rock"]:
 		_register_uv_obstacle(rock.x, rock.z, rock.y * 0.23 + 0.32)
+		_light_mask.contact(Vector2(rock.x,rock.z),rock.y,rock.y*0.37)
 	for key: String in layers:
 		var texture := ConceptArt.texture(key)
 		var aspect := float(texture.get_height()) / texture.get_width()
@@ -980,6 +1028,7 @@ func _build_valley_edges(garden: Node3D) -> void:
 
 
 func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
+	_light_mask.tree(trunk_pos,2.95*scale_f)
 	ConceptArt.card(parent, "nature/sakura_trunk", 5.2 * scale_f, trunk_pos)
 	ConceptArt.card(parent, "nature/sakura_branch", 2.55 * scale_f, trunk_pos + Vector3(1.05, 2.58, 0.05) * scale_f)
 	# Keep both blossom layers behind the eaves at the west inn. They share
@@ -1000,6 +1049,7 @@ func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_
 
 
 func _add_maple_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
+	_light_mask.tree(trunk_pos,2.45*scale_f)
 	ConceptArt.card(parent, "building/maple_trunk", 4.4 * scale_f, trunk_pos)
 	foliage.append(ConceptArt.cloth_or_foliage(parent, "building/maple_canopy", Vector2(4.9, 3.6) * scale_f, trunk_pos + Vector3(0.0, 2.25, 0.08) * scale_f))
 	if carve_radius > 0.0:
@@ -1905,6 +1955,11 @@ func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	var pool := ConceptArt.card(vis, "onsen/bath_surface", 5.2, Vector3(0.0, 0.06, 0.0), Vector2(0.5, 0.5))
 	pool.rotation.x = -PI * 0.5
 	pool.scale.y = 1.42
+	var bath := ShaderMaterial.new()
+	bath.shader = preload("res://shaders/master_world/concept_bath.gdshader")
+	bath.set_shader_parameter("paint",pool.texture)
+	bath.set_shader_parameter("surface_mask",ConceptArt.texture("onsen/bath_surface_mask"))
+	pool.material_override = bath
 	for rim in ["onsen/bath_rim_back", "onsen/bath_rim_front"]:
 		var stones := ConceptArt.card(vis, rim, 5.15, Vector3(0, 0.09, 0), Vector2(0.5, 0.54))
 		stones.rotation.x = -PI * 0.5
@@ -2723,6 +2778,7 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 					(clerk_sp as Node3D).visible = true
 		if plot_vis != null:
 			plot_vis.visible = not is_active
+		_refresh_light_mask()
 		_queue_nav_rebake()
 	if facility_registry != null:
 		facility_registry.set_facility_unlocked(building_id, is_active)

@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform sampler2D bed : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D glints : filter_linear_mipmap, repeat_enable;
 uniform float sim_time = 0.0;
-uniform float night = 0.0;
+#include "res://shaders/master_world/valley_water.gdshaderinc"
 uniform float motion = 1.0;
 varying vec2 ground;
 
@@ -46,6 +46,6 @@ void fragment() {
 		float pink = 1.0-smoothstep(0.036,0.059,length(petal*vec2(1.28,0.69)));
 		water = mix(water,vec3(1.0,0.65,0.78),pink*motion);
 	}
-	ALBEDO = water * mix(vec3(1.0),vec3(0.42,0.60,0.85),night);
+	ALBEDO = valley_water(water,vec2(across*0.44,s*0.45),sim_time,0.48*motion);
 	ALPHA = COLOR.a*(0.98-0.40*smoothstep(0.81,1.0,edge));
 }

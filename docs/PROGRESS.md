@@ -1252,3 +1252,19 @@ Kiểm tra Godot 4.4.1 Windows GL Compatibility, dùng hồ sơ tạm và công 
 ### A2.3 · Bỏ viền nâu đen ở ba khe nước
 
 Đã gỡ màu nâu ở đỉnh lưới và lớp sỏi tối trong shader nền. Cỏ sườn đồi giữ màu tới mép nước. Hình học, đá trang trí, chuyển động nước và âm thanh giữ nguyên. Đã render cả ba khe ở 720×1280 và 720×1600 trên Windows, kiểm tra thêm khe tre ban đêm. Ảnh ghép mới ở `Downloads/Yumori-A2.3-Green-Banks.png`.
+
+### A2.4.1 · Hậu tố tiền sau hàng tỷ
+
+- `scripts/core/big_number.gd` chỉ đổi hai dòng cuối của format(). Giữ ngưỡng 100000, độ chính xác và làm tròn trước khi chọn hậu tố. Sau b là c, d, e… z, aa… zz, aaa. Hai hậu tố k và m lặp lại ở 10^36 và 10^42 theo yêu cầu.
+- Đã rà HUD, tiền bay, mua và nâng cấp hàng loạt, shop, offline, hồ sơ và thưởng. Các chuỗi rút gọn dùng chung BigNumber. Không thấy bảng hậu tố cũ riêng cần thay. Không sửa toán, giao dịch, giá, tiến trình hay định dạng save.
+- PASS — Godot 4.4.1 Windows headless, `tests/test_big_number_and_idle_economy.gd` trên hồ sơ tạm. Đủ 17 mốc, 5 ca làm tròn sang bậc kế, dấu âm, /s và lưu/nạp. Số dư 9,99999 × 10^2108 và giá 10^2109 cùng hiện 1zz. Giao dịch bị từ chối và số dư gốc giữ nguyên khi nạp lại. Đã bổ sung điều kiện mở private_bath_2 theo dữ liệu game vào hồ sơ kiểm thử cũ và chờ AudioManager đóng trước khi thoát.
+
+### A2.4.2 · Ánh sáng và chu kỳ ngày đêm trong gameplay
+
+- `scenes/a2/concept_a_slice.tscn` bật tự chạy 900 giây theo xác nhận mới. Bình minh 0–120 giây, ngày 120–540, hoàng hôn 540–720 và đêm 720–900. Vào lại cảnh bắt đầu ở ban ngày (giây 315). Không lưu giờ vào save. Không sửa kinh tế, tốc độ, camera, HUD, âm thanh hoặc cao độ R2.
+- `scripts/hybrid_3d/hybrid_environment_3d.gd` giữ tín hiệu đổi pha và nội suy ánh sáng. `scripts/a2/concept_slice.gd` lưu sẵn tham chiếu và đồng bộ vật liệu khi hệ số đổi, khoảng 10 lần/giây trong lúc chuyển sáng. `scripts/a2/valley_light_mask.gd` dùng chung một mặt nạ 512×768 cho bóng chân, tán, hiên và đèn. Chỉ cập nhật lại khi trạng thái xây thay đổi. LOW và giảm chuyển động giữ đốm nắng tĩnh.
+- `shaders/master_world/` cập nhật concept_ground, concept_stream, rim_spring, concept_bath, concept_tub_water và concept_koi_pond. Thêm valley_facade cho cửa sổ, đèn vàng và valley_water để mô phỏng màu trời, ánh đèn trên nước. Không thêm đèn động riêng cho từng nhà.
+- PASS — Godot 4.4.1 Windows GL Compatibility, hồ sơ thử riêng. Đã xem hồ chính và sân Bắc ở cùng góc và zoom qua bốn pha. Ảnh `Downloads/Yumori-A2.4-Godot.png` theo thứ tự bình minh, ngày, hoàng hôn, đêm. Đã thử chuyển từ ngày sang hoàng hôn trong gameplay, nạp cảnh giữa hoàng hôn (hệ số 0,5), pan/zoom, LOW, giảm chuyển động và bóng trước/sau xây trên GL. Kiểm tra đọc lại texture sau xây dùng GL vì renderer giả headless trả dữ liệu cũ.
+- PASS — Mô phỏng 9.000 bước 0,1 giây, số bước từng pha 1.200 / 4.200 / 1.800 / 1.800. Về đúng bình minh ở giây 900. Sai lệch hệ số đêm giữa môi trường và 21 vật liệu bằng 0. Ban ngày ổn định không gửi lại hệ số.
+- PASS — Đo cùng góc hồ chính ban ngày, 720×1280, zoom 21,5, RTX 3050 Ti Laptop, tắt VSync, bước mô phỏng cố định, lấy 120 khung sau 45 khung làm nóng. Trung vị lệnh vẽ 338 → 285, khoảng cách thời gian giữa hai khung trung vị 5,22 → 3,29 ms, p95 19,65 → 13,44 ms. Kết quả chỉ đại diện cho lượt đo trên máy này.
+- NOT TESTED — Android thực tế, APK và hồi quy toàn bộ. D5.6 vẫn hoãn. Dừng ở A2.4.2, chỉ thay đổi local trên dev.

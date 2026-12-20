@@ -390,8 +390,8 @@ func format(decimals: int = 2) -> String:
 		tier += 1
 
 	var num_str: String = _trim_trailing_zeros(rounded, dec)
-	var units := ["","k","m","b","t","qa","qi","sx","sp","oc","no","dc"]
-	return neg + num_str + (str(units[tier]) if tier < units.size() else "e%d" % (tier * 3))
+	var unit: String = ["", "k", "m", "b"][tier] if tier <= 3 else index_to_suffix(tier - 1)
+	return neg + num_str + unit
 
 
 func format_rate(decimals: int = 1) -> String:

@@ -5,6 +5,12 @@ uniform sampler2D moss_ochre_texture : source_color, filter_linear_mipmap;
 uniform sampler2D layout_mask : filter_linear;
 uniform float mask_world_extent = 32.0;
 uniform float night = 0.0;
+uniform float twilight = 0.0;
+uniform float sim_time = 0.0;
+uniform float wind_strength = 0.55;
+uniform bool leaf_motion = true;
+uniform sampler2D light_mask : filter_linear, repeat_disable;
+uniform vec2 light_extent = vec2(64.0,96.0);
 uniform float world_uv_scale = 0.09;
 varying vec2 world_xz;
 
@@ -50,6 +56,17 @@ float court_mask(vec2 p, vec2 center, vec2 half_size) {
 	return 1.0 - smoothstep(0.15, 1.05, length(d));
 }
 
+// Two irregular scales of gaps in the canopy. The light mask stays fixed
+// in layout space, only the edges of the gaps drift in the breeze.
+float leaf_gap(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 q = fract(p) - 0.5;
+	vec2 seed = stone_seed(cell);
+	q += 0.34*(seed-0.5);
+	q.x += q.y*(seed.y-0.5);
+	return 1.0-smoothstep(0.08,0.26+0.18*seed.x,length(q*vec2(1.17,0.94)));
+}
+
 void fragment() {
 	vec2 tile = 1.0 - abs(mod(world_xz * world_uv_scale * 3.0, 2.0) - 1.0);
 	vec4 mask = texture(layout_mask, world_xz / (mask_world_extent * 2.0) + 0.5);
@@ -93,12 +110,33 @@ void fragment() {
 		surface = sand * vec3(0.96,1.02,1.08) * (0.82 + 0.13*smoothstep(0.0,0.025,joint));
 		surface += vec3(0.14,0.13,0.10) * smoothstep(0.80,0.98,UV.y);
 	}
-	vec3 dusk = mix(vec3(0.23, 0.29, 0.51), vec3(0.75, 0.57, 0.45), mask.g);
-	// Soft pools beneath fixed lanterns, without additional lights.
-	float lamp = min(distance(village,vec2(3.28,-11.62)),distance(village,vec2(-4.75,34.1)));
-	lamp = min(lamp,distance(village,vec2(6.32,25.8)));
-	lamp = min(lamp,distance(village,vec2(-16.0,-27.95)));
-	lamp = min(lamp,distance(village,vec2(0.0,31.35)));
-	float warmth = 1.0-smoothstep(0.0,2.35,lamp);
-	ALBEDO = surface * mix(vec3(1.0), dusk, night) + vec3(1.0,0.56,0.16)*warmth*(0.04+night*0.36);
+	// Exposed stone faces receive only the time-of-day grade.
+	float dry = 1.0 - smoothstep(0.02,0.45,mask.b);
+	vec4 light = texture(light_mask,village/light_extent+0.5);
+	if (UV.x > 1.5) {
+		light = vec4(0.0);
+	}
+	light *= dry;
+	float sun = 1.0-night;
+	float canopy = light.g*sun;
+	float dapples = 0.0;
+	if (canopy > 0.002) {
+		vec2 p = village;
+		if (leaf_motion) {
+			float phase = sim_time*0.61;
+			p += wind_strength*vec2(0.10*sin(phase+p.y),0.075*cos(phase*1.21+p.x));
+		}
+		dapples = leaf_gap(p*1.94) + 0.54*leaf_gap(p*3.65+0.37);
+	}
+	float shade_amount = max(0.43*light.r,0.25*light.a);
+	shade_amount = max(shade_amount,canopy*(0.24-0.11*dapples));
+	surface *= mix(vec3(1.025,1.008,0.986),vec3(0.405,0.505,0.70),night);
+	surface *= 1.0 - shade_amount*vec3(1.0,0.89,0.71);
+	surface += vec3(0.155,0.138,0.078)*dapples*canopy*(1.0-light.r);
+	surface += twilight*vec3(0.24,0.122,0.027)*dry*(1.0-shade_amount);
+	if (UV.x > 2.5) {
+		surface = mix(surface,vec3(0.59,0.66,0.62)*mix(1.0,0.43,night),smoothstep(3.0,20.0,UV.y)*0.22);
+	}
+	vec3 lit = vec3(1.0,0.61,0.235)*light.b*(0.035+0.87*night+0.13*twilight);
+	ALBEDO = surface + lit*(1.0-surface)*(1.0-0.36*light.r);
 }

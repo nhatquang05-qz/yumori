@@ -8,7 +8,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 uniform sampler2D bed : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D glints : filter_linear_mipmap, repeat_enable;
-uniform float night = 0.0;
+#include "res://shaders/master_world/valley_water.gdshaderinc"
 uniform float sim_time = 0.0;
 uniform float flow_speed = 0.88;
 uniform vec3 shallow : source_color = vec3(0.522,0.871,0.816);
@@ -75,6 +75,6 @@ void fragment() {
 	vec2 petal = vec2((UV.x-0.3-0.4*hash21(vec2(cell,2.0)))*3.0,mod(phase,12.0)-6.0);
 	float fade = smoothstep(0.0,0.22,sin(time*0.7+cell))*smoothstep(0.0,0.2,UV.y);
 	water = mix(water,vec3(1.0,0.71,0.76),fade*(1.0-smoothstep(0.04,0.075,length(petal*vec2(1.5,1.0)))));
-	ALBEDO = water * mix(vec3(1.0),vec3(0.44,0.58,0.78),night);
+	ALBEDO = valley_water(water,vec2(UV.x-0.37,UV2.x*0.62),sim_time,0.64);
 	ALPHA = smoothstep(0.0,0.085,edge)*0.93;
 }

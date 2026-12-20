@@ -53,7 +53,9 @@ environment = SubResource("Env_A1")
 
 [node name="HybridEnvironment3D" type="Node3D" parent="."]
 script = ExtResource("3_env")
-auto_advance_time = false
+auto_advance_time = true
+cycle_duration_sec = 900.0
+phase_weights = Vector4(2, 7, 3, 3)
 
 [node name="WindManager" type="Node" parent="."]
 script = ExtResource("4_wind")
@@ -111,6 +113,8 @@ pool_width = 7.2
 script = ExtResource("8_prop")
 texture_path = "res://assets/concept_a/village/bathhouse.png"
 world_width = 5.4
+add_contact_shadow = false
+cast_dynamic_shadow = false
 collision_radius = 1.6
 nav_obstacle_radius = 2.0
 

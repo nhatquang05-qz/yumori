@@ -27,6 +27,7 @@ func run() -> void:
 	_test_multi_instance_and_idle_economy()
 	_test_offline_big_number_and_v4_migration()
 
+	await root.get_node("AudioManager").finish_shutdown()
 	if failures.is_empty():
 		print("[PASS] test_big_number_and_idle_economy: ALL CHECKS PASSED")
 		quit(0)
@@ -84,10 +85,32 @@ func _test_alphabetical_suffixes_and_rollover() -> void:
 	# Formatted currency boundaries
 	_assert(BigNumber.from_int(0).format() == "0", "0 formats as 0")
 	_assert(BigNumber.from_int(999).format() == "999", "999 formats as 999")
-	for sample in [[1000,"1000"],[99999,"99999"],[100000,"100k"],[999999,"1m"],[1000000,"1m"],[1000000000,"1b"],[1000000000000,"1t"]]:
+	for sample in [[1000,"1000"],[99999,"99999"],[100000,"100k"],[999999,"1m"],[1000000,"1m"],[1000000000,"1b"],[1000000000000,"1c"]]:
 		_assert(BigNumber.from_int(sample[0]).format()==sample[1], "Expected " + str(sample[1]))
-	_assert(BigNumber.new(9.99999,2108).format()=="1e2109","Huge rollover")
+	var powers := {
+		5: "100k", 6: "1m", 9: "1b", 12: "1c", 15: "1d", 18: "1e",
+		36: "1k", 42: "1m", 81: "1z", 84: "1aa", 87: "1ab", 90: "1ac",
+		159: "1az", 162: "1ba", 165: "1bb", 2109: "1zz", 2112: "1aaa",
+	}
+	for power: int in powers:
+		_assert(BigNumber.new(1.0, power).format() == powers[power], "10^%d -> %s" % [power, powers[power]])
+	var rollovers := {11: "1c", 83: "1aa", 161: "1ba", 2108: "1zz", 2111: "1aaa"}
+	for power: int in rollovers:
+		_assert(BigNumber.new(9.99999, power).format() == rollovers[power], "Rollover at 9.99999e%d" % power)
+	_assert(BigNumber.new(-1.0, 84).format() == "-1aa", "Negative amount")
+	_assert(BigNumber.new(1.0, 12).format_rate() == "1c/s", "Alphabetical rate")
 	_assert(BigNumber.from_float(1250.0).format_rate()=="1250/s","Rate threshold")
+
+	# Rounding a balance for display must not grant purchasing power.
+	var econ := root.get_node("EconomyManager")
+	var balance := BigNumber.new(9.99999, 2108)
+	var price := BigNumber.new(1.0, 2109)
+	econ.load_from_save({"state": {"economy": {"initialized": true, "balances_bn": {"coins": balance.to_dict()}}}})
+	_assert(balance.format() == price.format() and balance.lt(price), "Both show 1zz but balance is short")
+	_assert(not econ.spend_currency_bn("coins", price, "test_rounding"), "Reject visually equal underpayment")
+	var saved := JSON.stringify({"state": {"economy": econ.export_save_data()}})
+	econ.load_from_save(JSON.parse_string(saved))
+	_assert(econ.get_balance_bn("coins").eq(balance), "Save retains original unrounded balance")
 
 
 func _test_bulk_geometric_math_and_high_levels() -> void:
@@ -145,9 +168,14 @@ func _test_multi_instance_and_idle_economy() -> void:
 	_assert(bm.get_buildings_by_type("souvenir").size() >= 2, "At least 2 souvenir instances")
 
 	# Fund huge balance & test instant construction + unlimited x10 / x100 / MAX upgrades (no timers, no Lv.20 cap!)
+	var pb2: BuildingData = bm.get_building("private_bath_2")
+	var progression := root.get_node("ResortProgressionManager")
+	progression.resort_level = pb2.unlock_resort_level
+	econ.stats.total_guests_served = pb2.required_guests_served
+	if not pb2.required_zone.is_empty():
+		progression._unlocked_zones[pb2.required_zone] = true
 	econ.add_currency_bn("coins", BigNumber.new(1.0, 20), "test_grant", "tx_grant_1")
 	_assert(bm.start_construction("private_bath_2"), "Unlock & build private_bath_2")
-	var pb2: BuildingData = bm.get_building("private_bath_2")
 	_assert(pb2.state == BuildingData.State.ACTIVE and pb2.timer_remaining_sec == 0.0, "Instant build with 0s timer")
 
 	var added_x10: int = bm.upgrade_bulk("private_bath_2", "x10")

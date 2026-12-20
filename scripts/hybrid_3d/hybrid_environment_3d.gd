@@ -7,6 +7,7 @@ extends Node3D
 ## and registered AnimationPlayer tracks for animated 3D building parts.
 
 signal time_phase_changed(phase_name: String)
+signal lighting_changed(night: float, warmth: float)
 
 enum TimePhase {
 	MORNING,
@@ -18,10 +19,16 @@ enum TimePhase {
 @export_range(10.0, 1200.0, 5.0) var cycle_duration_sec: float = 180.0
 @export var auto_advance_time: bool = true
 
-var time_normalized: float = 0.35
+## Relative lengths of dawn, day, dusk and night. A2 assigns 2:7:3:3.
+@export var phase_weights := Vector4(25,35,20,20):
+	set(value):
+		phase_weights = value.max(Vector4.ONE * 0.001)
+@export_range(0.0,1.0,0.001) var time_normalized: float = 0.35
 var current_phase: TimePhase = TimePhase.DAY
 var night_factor: float = 0.0
+var twilight_warmth := 0.0
 
+var _light_elapsed := 0.0
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
 var _night_lights: Array[OmniLight3D] = []
@@ -39,19 +46,39 @@ func setup(sun_light: DirectionalLight3D, world_env: WorldEnvironment) -> void:
 func _process(delta: float) -> void:
 	if auto_advance_time and cycle_duration_sec > 0.0:
 		time_normalized = fposmod(time_normalized + delta / cycle_duration_sec, 1.0)
-		_update_lighting_from_time(false)
+		# Round a nearly complete cycle to midnight after repeated small deltas.
+		if time_normalized > 1.0 - 1e-12:
+			time_normalized = 0.0
+		# Limit lighting changes to 10 Hz on the long gameplay cycle.
+		# Keep the exact clock and phase boundaries even on short preview cycles.
+		_light_elapsed += delta
+		if _light_elapsed >= minf(0.10,cycle_duration_sec/9000.0) or _phase_at(time_normalized) != current_phase:
+			_update_lighting_from_time(false)
+
+
+func _phase_at(t: float) -> TimePhase:
+	var pos := t * phase_weights.dot(Vector4.ONE) + 1e-10  # Ignore accumulated sub-frame error at a boundary.
+	if pos < phase_weights.x:
+		return TimePhase.MORNING
+	if pos < phase_weights.x+phase_weights.y:
+		return TimePhase.DAY
+	if pos < phase_weights.x+phase_weights.y+phase_weights.z:
+		return TimePhase.DUSK
+	return TimePhase.NIGHT
+
+
+func set_time_normalized(value: float) -> void:
+	time_normalized = fposmod(value,1.0)
+	_update_lighting_from_time(false)
 
 
 func set_time_phase(phase: TimePhase) -> void:
-	match phase:
-		TimePhase.MORNING:
-			time_normalized = 0.12
-		TimePhase.DAY:
-			time_normalized = 0.40
-		TimePhase.DUSK:
-			time_normalized = 0.72
-		TimePhase.NIGHT:
-			time_normalized = 0.90
+	var w := phase_weights
+	var start := 0.0
+	for i in int(phase):
+		start += w[i]
+	var progress: float = [0.48,3.0/7.0,0.60,0.50][phase]
+	time_normalized = (start + w[phase]*progress) / w.dot(Vector4.ONE)
 	_update_lighting_from_time(false)
 
 
@@ -123,58 +150,43 @@ func create_steam_particles(spawn_pos: Vector3) -> CPUParticles3D:
 
 func _update_lighting_from_time(force_emit: bool) -> void:
 	var t: float = time_normalized
-	var sun_col: Color
-	var sun_energy: float
-	var ambient_col: Color
-	var ambient_energy: float
-	var new_phase: TimePhase
+	_light_elapsed = 0.0
+	var total := phase_weights.dot(Vector4.ONE)
+	var dawn_end := phase_weights.x / total
+	var dusk_start := (phase_weights.x+phase_weights.y) / total
+	var dusk_end := 1.0 - phase_weights.w / total
+	var previous_night := night_factor
+	var previous_warmth := twilight_warmth
+	var new_phase := _phase_at(t)
+	# Transitions meet the same day and night endpoints, including at midnight.
+	night_factor = 1.0 - smoothstep(0.0,dawn_end,t) + smoothstep(dusk_start,dusk_end,t)
+	twilight_warmth = 4.0*night_factor*(1.0-night_factor)
+	if new_phase == TimePhase.MORNING:
+		twilight_warmth *= 0.45
 
-	if t < 0.25:
-		var w: float = t / 0.25
-		sun_col = Color("#ffdfb8").lerp(Color("#fff6e8"), w)
-		sun_energy = lerpf(0.45, 0.62, w)
-		ambient_col = Color("#9aa8cc").lerp(Color("#bfd0e4"), w)
-		ambient_energy = lerpf(0.30, 0.38, w)
-		night_factor = lerpf(0.30, 0.0, w)
-		new_phase = TimePhase.MORNING
-	elif t < 0.60:
-		sun_col = Color("#fff8ec")
-		sun_energy = 0.65
-		ambient_col = Color("#c8d8ea")
-		ambient_energy = 0.38
-		night_factor = 0.0
-		new_phase = TimePhase.DAY
-	elif t < 0.80:
-		var w: float = (t - 0.60) / 0.20
-		sun_col = Color("#ffbfa0").lerp(Color("#c97686"), w)
-		sun_energy = lerpf(0.58, 0.28, w)
-		ambient_col = Color("#b892a8").lerp(Color("#5b649c"), w)
-		ambient_energy = lerpf(0.36, 0.32, w)
-		night_factor = lerpf(0.15, 0.90, w)
-		new_phase = TimePhase.DUSK
-	else:
-		sun_col = Color("#7486cc")
-		sun_energy = 0.22
-		ambient_col = Color("#4d5894")
-		ambient_energy = 0.34
-		night_factor = 1.0
-		new_phase = TimePhase.NIGHT
+	var sun_col := Color("fff8ec").lerp(Color("91a6dc"),night_factor).lerp(Color("ffbd87"),twilight_warmth)
+	var sun_energy := lerpf(0.65,0.32,night_factor) + twilight_warmth*0.045
+	var ambient_col := Color("c8d8ea").lerp(Color("848fba"),night_factor).lerp(Color("e7c4b4"),twilight_warmth*0.63)
+	var ambient_energy := lerpf(0.38,0.48,night_factor)
 
 	if _sun_light != null:
 		_sun_light.light_color = sun_col
 		_sun_light.light_energy = sun_energy
-		var pitch: float = lerpf(-38.0, -62.0, sin(clampf(t, 0.0, 0.8) / 0.8 * PI))
-		var yaw: float = lerpf(-40.0, 80.0, t)
+		var pitch: float = lerpf(-38.0, -62.0, sin(minf(t,dusk_end) / dusk_end * PI))
+		var yaw := lerpf(-40.0,56.0,t/dusk_end) if t < dusk_end else lerpf(56.0,-40.0,smoothstep(dusk_end,1.0,t))
 		_sun_light.rotation_degrees = Vector3(pitch, yaw, 0.0)
 
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.ambient_light_color = ambient_col
 		_world_env.environment.ambient_light_energy = ambient_energy
 
-	_sync_night_elements()
+	var phase_changed := new_phase != current_phase
+	current_phase = new_phase
+	if force_emit or night_factor != previous_night or twilight_warmth != previous_warmth:
+		_sync_night_elements()
+		lighting_changed.emit(night_factor,twilight_warmth)
 
-	if new_phase != current_phase or force_emit:
-		current_phase = new_phase
+	if phase_changed or force_emit:
 		time_phase_changed.emit(_phase_to_name(current_phase))
 
 

@@ -11,6 +11,7 @@ uniform sampler2D water_tex : source_color, filter_linear_mipmap, repeat_disable
 // Front pass only. Project the same water over the submerged part of a full-body VIP.
 uniform vec2 vip_center = vec2(0.0);
 uniform vec2 front_to_back_uv = vec2(0.0);
+#include "res://shaders/master_world/valley_water.gdshaderinc"
 uniform float sim_time = 0.0;
 uniform int layer_mode = 0; // 0 = back+water, 1 = front rim & staves only
 
@@ -56,7 +57,7 @@ void fragment() {
 		if (!is_front_rim_or_stave) {
 			discard;
 		}
-		ALBEDO = tub.rgb;
+		ALBEDO = tub.rgb * mix(vec3(1.0),vec3(0.72,0.70,0.78),night);
 		ALPHA = tub.a;
 	} else {
 		// Back + interior water pass
@@ -85,7 +86,8 @@ void fragment() {
 		vec3 blended_water = mix(submerged_wood, water_rgb, 0.80);
 		blended_water = mix(blended_water, vec3(0.84, 0.94, 0.92), meniscus * 0.25);
 
-		ALBEDO = mix(tub.rgb, blended_water, fill_mask);
+		blended_water = valley_water(blended_water,d_water*vec2(1.42,0.7),sim_time,0.73);
+		ALBEDO = mix(tub.rgb * mix(vec3(1.0),vec3(0.72,0.70,0.78),night), blended_water, fill_mask);
 		ALPHA = tub.a;
 		if (vip_water) {
 			float foam = (1.0 - smoothstep(0.0, 0.009, edge)) * (1.0 - smoothstep(0.12, 0.19, abs(uv.x - vip_center.x)));

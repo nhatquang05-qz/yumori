@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled, blend_mix;
 //                                  watercolor shimmer over the water interior so Koi swim BENEATH water!
 
 uniform sampler2D pond_tex : source_color, filter_linear_mipmap, repeat_disable;
+#include "res://shaders/master_world/valley_water.gdshaderinc"
 uniform float sim_time = 0.0;
 uniform int layer_mode = 0;
 
@@ -33,17 +34,17 @@ void fragment() {
 				out_rgb = mix(out_rgb, rc.rgb, 0.55);
 			}
 		}
-		ALBEDO = out_rgb;
+		ALBEDO = is_water ? valley_water(out_rgb,(UV-0.5)*3.8,sim_time,0.78) : out_rgb*mix(vec3(1.0),vec3(0.59,0.66,0.81),night);
 		ALPHA = c.a;
 	} else {
 		// Foreground occluder + translucent underwater glaze layer (drawn ABOVE swimming Koi)
 		if (is_lily) {
 			// Lily pads float ON the water surface above the Koi!
-			ALBEDO = c.rgb;
+			ALBEDO = c.rgb*mix(vec3(1.0),vec3(0.59,0.66,0.81),night);
 			ALPHA = c.a;
 		} else if (!is_water && UV.y > 0.66) {
 			// Foreground shore rocks & lotus flowers occlude Koi near the front rim
-			ALBEDO = c.rgb;
+			ALBEDO = c.rgb*mix(vec3(1.0),vec3(0.59,0.66,0.81),night);
 			ALPHA = c.a;
 		} else if (is_water) {
 			// Translucent watercolor glaze + soft surface caustic shimmer over submerged Koi
