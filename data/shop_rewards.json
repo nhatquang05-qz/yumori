@@ -5,7 +5,7 @@
 		{
 			"id": "gift_daily_free",
 			"display_name": "Quà miễn phí mỗi ngày",
-			"description": "Gói xu tri ân từ chủ tiệm Tanuki",
+			"description": "Gói xu tri ân từ chủ tiệm",
 			"icon_id": "gift_free",
 			"reward_icon_id": "reward_gold",
 			"requires_ad": false,

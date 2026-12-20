@@ -9,7 +9,8 @@ extends A1SampleSliceWorld
 ##  - Full guest lifecycle (ARRIVE -> CHECK_IN -> SELECT_ACTIVITY -> RESERVE -> WALK -> WAIT -> USE -> COMPLETE -> NEXT -> REST -> EXIT)
 ##  - Direct tap-to-inspect facility upgrade card + dev-only F3 WorldDebugOverlay3D.
 
-@export var populate_bath: bool = true
+## Preview-only bathers have no booking or checkout. Never mix them with live guests.
+@export var populate_bath: bool = false
 
 @onready var bridge_east: MasterBridge3D = get_node_or_null("WaterSystem/Bridges/Bridge_East_Wood") as MasterBridge3D
 
@@ -31,7 +32,6 @@ var _maple_particles: CPUParticles3D = null
 var _nav_carve_circles: Array[Dictionary] = [] # { pos: Vector3, radius: float }
 var _landmark_nodes: Dictionary = {}           # key -> Node3D
 var _facility_nodes: Dictionary = {}           # building_id -> { root, plot_vis, built_vis, pos, type, soak_pos }
-var _dynamic_facility_carves: Dictionary = {}  # building_id -> { pos, radius }
 
 ## Guest lifecycle state (active when guest_spawner.spawning_enabled == true)
 ## Stages:
@@ -135,6 +135,7 @@ func _ready() -> void:
 	super._ready()
 	_register_all_facilities_in_registry()
 	env_3d.time_phase_changed.connect(_sync_ground_light)
+	_sync_ground_light("")
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
 	_setup_falling_nature_particles()
@@ -176,7 +177,7 @@ func _ready() -> void:
 		_vip = get_node("/root/GameManager").vip
 		_wire_autonomous_guest_journey()
 
-	if populate_bath:
+	if populate_bath and not guest_spawner.spawning_enabled:
 		for species: String in ["capybara", "rabbit", "otter"]:
 			var bather: HybridAnimal3D = _make_guest(species)
 			bather.global_position = main_onsen.entry_point.global_position
@@ -396,6 +397,10 @@ func _stream_waypoints() -> PackedVector3Array:
 func _sync_ground_light(_phase: String) -> void:
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("night", env_3d.night_factor)
+	if river_3d != null and river_3d.river_mesh_instance != null:
+		var stream := river_3d.river_mesh_instance.material_override as ShaderMaterial
+		if stream != null and river_3d.concept_art:
+			stream.set_shader_parameter("night", env_3d.night_factor)
 
 
 func _setup_terrain() -> void:
@@ -482,10 +487,24 @@ func _build_slice_layout_mask() -> ImageTexture:
 		for i: int in range(samples.size() - 1):
 			var p0: Vector3 = samples[i]["world_pos"]
 			var p1: Vector3 = samples[i + 1]["world_pos"]
-			var w: float = float(samples[i]["width"]) * 0.5 + 1.15
+			var w: float = float(samples[i]["width"]) * 0.5 + 0.23
 			_paint_seg(img, RES, EXT, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), w, 2)
 
 	return ImageTexture.create_from_image(img)
+
+
+func _exclude_footprint(source: NavigationMeshSourceGeometryData3D, center: Vector2, half: Vector2) -> void:
+	# Village axes follow the facade. Chamfer corners so guests turn around the
+	# building without clipping its side or cutting across the counter.
+	var cut := minf(0.48, half.y * 0.35)
+	var x := half.x
+	var z := half.y
+	var points := PackedVector3Array()
+	for offset: Vector2 in [
+		Vector2(-x + cut, -z), Vector2(x - cut, -z), Vector2(x, -z + cut), Vector2(x, z - cut),
+		Vector2(x - cut, z), Vector2(-x + cut, z), Vector2(-x, z - cut), Vector2(-x, -z + cut)]:
+		points.append(_world(center + offset))
+	source.add_projected_obstruction(points, -0.5, 2.5, true)
 
 
 func _bake_slice_navigation() -> void:
@@ -516,31 +535,32 @@ func _bake_slice_navigation() -> void:
 
 	if river_3d != null:
 		if not is_instance_valid(river_3d.river_collision_body):
-			river_3d.build_shoreline_rocks_and_collision(bridge_centers, 2.8, true)
-		for wp: PackedVector3Array in river_3d.get_water_exclusion_polygons(bridge_centers, 1.20):
+			river_3d.build_shoreline_rocks_and_collision(bridge_centers, 2.8, true, $Buildings/Watermill_A1/WatermillWheelHinge)
+		for wp: PackedVector3Array in river_3d.get_water_exclusion_polygons(bridge_centers, 1.20, 0.72):
 			source.add_projected_obstruction(wp, -0.5, 2.5, true)
 
-	if main_onsen != null:
-		_carve_circle(source, main_onsen.global_position, main_onsen.pool_width * 0.39)
-	if reception_booth != null:
-		_carve_circle(source, reception_booth.global_position, 1.25)
-	var bathhouse: Node3D = get_node_or_null("Buildings/Bathhouse_A1") as Node3D
-	if bathhouse != null:
-		_carve_circle(source, bathhouse.global_position, 1.90)
-	var mill: Node3D = get_node_or_null("Buildings/Watermill_A1") as Node3D
-	if mill != null:
-		_carve_circle(source, mill.global_position, 1.46)
-	for station in [ramen_kitchen, tea_pavilion]:
-		_carve_circle(source, station.global_position + _uv_to_world(0, -1.02), 1.16)
+	# Projected cuts are applied after agent erosion, so include clearance here.
+	# Keep queue and entrance markers outside. Service steps still own the last
+	# short movement from the entrance to a reserved seat.
+	for id: String in _layout.sites:
+		var plot := _facility_nodes.get(id, {}).get("plot_vis") as Node3D
+		if is_instance_valid(plot) and plot.visible:
+			_carve_circle(source, _world(_site(id)), 0.95)
+			continue
+		var half := _uv(_layout.sites[id].size) * 0.5 + Vector2(0.32, 0.32)
+		if id == "main_onsen":
+			half = Vector2(4.05, 3.04)
+		_exclude_footprint(source, _site(id), half)
+	_exclude_footprint(source, _site("main_onsen", "backdrop"), Vector2(2.75, 1.6))
+	_exclude_footprint(source, _land("shrine"), Vector2(2.2, 1.55))
+	_exclude_footprint(source, _land("koi"), Vector2(2.42, 1.65))
+	for u in [-1.15, 0.85]:
+		_carve_circle(source, _world(_land("shrine") + Vector2(u, 2.55)), 0.46)
 	for side in [-1, 1]:
 		_carve_circle(source, _world(_land("entrance") + Vector2(side * 1.45, 0)), 0.24)
 
 	for c: Dictionary in _nav_carve_circles:
 		_carve_circle(source, c["pos"] as Vector3, float(c["radius"]))
-	for bid: String in _dynamic_facility_carves.keys():
-		var dc: Dictionary = _dynamic_facility_carves[bid]
-		_carve_circle(source, dc["pos"] as Vector3, float(dc["radius"]))
-
 	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source)
 	nav_region.navigation_mesh = nav_mesh
 
@@ -563,7 +583,6 @@ func _flush_nav_rebake() -> void:
 
 func _build_landscape() -> void:
 	_nav_carve_circles.clear()
-	_dynamic_facility_carves.clear()
 	_koi_entries.clear()
 	_landmark_nodes.clear()
 	_facility_nodes.clear()
@@ -572,24 +591,8 @@ func _build_landscape() -> void:
 	garden.rotation.y = PI / 4.0
 	_build_valley_edges(garden)
 
-	# Perimeter trees stay outside the working courts and both bridge approaches.
-	for i in range(11):
-		for side in [-1, 1]:
-			var pos := Vector3(side * (24.8 + sin(i * 1.9)), 0, -36 + i * 7.1)
-			if i % 3 == 0:
-				_add_sakura_tree(garden, pos, 1.05, 0.88)
-			elif i % 3 == 1:
-				_add_maple_tree(garden, pos, 1.0, 0.8)
-			else:
-				ConceptArt.card(garden, "garden/pine", 5.0, pos)
-			ConceptArt.card(garden, "garden/pine", 5.8, pos + Vector3(3 * side, 0, 3))
-			ConceptArt.card(garden, "terrain/azalea", 2.65, pos + Vector3(-1.2 * side, 0, 1.3))
-			ConceptArt.card(garden, "terrain/moss_rock", 3.2, pos + Vector3(0, 0, -2.3))
-	for i in range(-5, 6):
-		ConceptArt.card(garden, "garden/pine", 5.5, Vector3(i * 5, 0, -37 - cos(i)))
-		ConceptArt.card(garden, "garden/pine", 5.1, Vector3(i * 5, 0, 44 + sin(i * 2.8) * 2))
-		ConceptArt.card(garden, "garden/pine", 7.4, Vector3(i * 5 + 2, 0, 49 + cos(i * 2.1)))
-	for at in [Vector3(-6.7,0,-8.5), Vector3(20,0,14), Vector3(-19,0,24), Vector3(11,0,35), Vector3(-6,0,29), Vector3(-21,0,14), Vector3(21,0,26), Vector3(-7,0,37), Vector3(-20,0,-30)]:
+	_build_north_courts(garden)
+	for at in [Vector3(-6.7,0,-8.5), Vector3(20,0,14), Vector3(-19,0,24), Vector3(11,0,35), Vector3(-6,0,29), Vector3(-21,0,14), Vector3(21,0,26), Vector3(-7,0,37), Vector3(-20,0,-30.72)]:
 		_add_sakura_tree(garden, at, 0.95, 0.78)
 	for at in [Vector3(-20,0,-8), Vector3(20,0,4), Vector3(-5,0,4), Vector3(11,0,-27)]:
 		_add_maple_tree(garden, at, 0.92, 0.8)
@@ -606,6 +609,8 @@ func _build_landscape() -> void:
 		else:
 			_add_sakura_tree(garden, spot, 0.78, 0.65)
 	for id: String in _layout.sites:
+		if id in NORTH_COURTS:
+			continue
 		var spec: Dictionary = _layout.sites[id]
 		var uv := _site(id)
 		var edge := _uv(spec.size).x * 0.5 + 0.42
@@ -613,6 +618,7 @@ func _build_landscape() -> void:
 			var at := Vector3(uv.x + edge * sign_x, 0, uv.y - 0.85 + 0.52 * sin(uv.x + sign_x))
 			if absf(at.x - _uv(_layout.river[0]).x) < 1.55 and at.z < 5.0:
 				continue
+			_register_uv_obstacle(at.x, at.z, 0.93)
 			ConceptArt.card(garden, "terrain/moss_rock", 1.42, at)
 			ConceptArt.card(garden, "terrain/azalea", 1.22, at + Vector3(0.12,0,0.66))
 			var patch := ConceptArt.card(garden, "terrain/grass_patch", 2.5, at + Vector3(0,0.02,0.1), Vector2(0.5,0.5))
@@ -644,14 +650,15 @@ func _build_landscape() -> void:
 	wheel.position = Vector3(-1.92, 0.84, 0.22)
 	mill.add_child(wheel)
 	ConceptArt.card(wheel, "village/mill_wheel", 1.95, Vector3.ZERO, Vector2(0.5, 0.5))
-	# Safe dry-bank maintenance point beside fixed mill stone/timber frame, strictly outside wheel sweep, water, and bridge rail!
-	var work := mill.to_local(_world(_site("watermill", "staff"), 0.02))
-	var mill_staff := _add_b2_b6_staff("watermill", mill, "otter_mill", work, true)
+	# Rest by the path, then walk up to the stationary timber beside the rim.
+	var home := mill.to_local(_world(_site("watermill", "staff"), 0.02))
+	var mill_staff := _add_b2_b6_staff("watermill", mill, "otter_mill", home, true)
+	var brace := wheel.position + Vector3(0.79, -0.55, 0.12)
 	# Keep maintenance tools on the dry bank.
 	ConceptPropsCatalog.make_prop(mill, "prop_mill_toolbox", 0.54, Vector3(1.36, 0.02, 0.56), "MillProp_Toolbox")
 	var mill_mallet := ConceptPropsCatalog.make_prop(mill, "prop_mill_mallet", 0.36, Vector3(1.02, 0.02, 0.74), "MillProp_Mallet")
 	var mill_oiler := ConceptPropsCatalog.make_prop(mill, "prop_mill_oiler", 0.34, Vector3(1.62, 0.02, 0.72), "MillProp_Oiler")
-	ConceptPropsCatalog.make_prop(mill, "prop_mill_paddle", 0.62, Vector3(1.98, 0.02, 0.26), "MillProp_Paddle")
+	ConceptPropsCatalog.make_prop(mill, "prop_mill_paddle", 0.78, brace, "MillProp_Paddle", Vector2(0.5, 0.5), false)
 	ConceptPropsCatalog.make_prop(mill, "prop_mill_pegs", 0.38, Vector3(1.18, 0.02, 1.02), "MillProp_Pegs")
 	ConceptPropsCatalog.make_prop(mill, "prop_mill_grain", 0.64, Vector3(1.94, 0.02, 0.88), "MillProp_Grain")
 	if mill_staff != null:
@@ -661,7 +668,9 @@ func _build_landscape() -> void:
 			if is_instance_valid(mill_oiler):
 				mill_oiler.visible = (act != "oil")
 		)
-		mill_staff.enable_watermill_schedule(1.2)
+		# The left-facing repair strip lands the mallet 0.54 m left of the feet.
+		var stance := Vector3(brace.x + 0.54, home.y, brace.z + 0.12)
+		mill_staff.enable_watermill_schedule(stance, 1.2)
 	_landmark_nodes["watermill"] = mill
 
 	# --- 7. CORE & MULTI-INSTANCE VILLAGE FACILITIES + LANDMARKS ---
@@ -690,24 +699,131 @@ func _build_landscape() -> void:
 
 
 # Static distant layers share one draw per texture. No extra actors, particles or navigation.
+const NORTH_COURTS := ["guest_house", "guest_house_2", "reception_2", "private_bath",
+	"private_bath_2", "private_bath_3", "main_onsen", "watermill"]
+
+
+func _build_north_courts(garden: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 211
+	var shadow := GradientTexture2D.new()
+	shadow.fill = GradientTexture2D.FILL_RADIAL
+	shadow.fill_from = Vector2(0.5,0.5)
+	shadow.fill_to = Vector2(1,0.5)
+	shadow.gradient = Gradient.new()
+	shadow.gradient.colors = PackedColorArray([Color(0.21,0.12,0.08,0.55), Color(0.27,0.16,0.09,0)])
+	for id: String in NORTH_COURTS:
+		var uv := _site(id)
+		var width := _uv(_layout.sites[id].size).x
+		_contact(garden, shadow, uv + Vector2(0.12,0.4), width * 1.44, width * 0.66)
+		if id.begins_with("private"):
+			ConceptArt.card(garden, "terrain/grass_patch", 3.5, Vector3(uv.x-0.7,0,-1.3+uv.y))
+	_add_sakura_tree(garden, Vector3(-14,0,-35.6), 1.02, 0.74)
+	_add_sakura_tree(garden, Vector3(0,0,-35.9), 0.88, 0.64)
+
+	# Keep lane_01, lane_03 and the north-south stair openings clear.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for span: Vector4 in [
+		Vector4(-20.1,-17.6,-22.4,1.05), Vector4(-16.7,-12.65,-22.2,1.13),
+		Vector4(-9.25,-4.85,-22.46,0.97), Vector4(-1.4,3.55,-22.32,1.09),
+		Vector4(-19,-15.7,-11.35,0.67), Vector4(-14.8,-12.9,-11.2,0.59),
+		Vector4(-8.65,-5.05,-11.48,0.72), Vector4(-1.32,2.62,-11.15,0.62)]:
+		var count := ceili((span.y-span.x) / 1.12)
+		var width := (span.y-span.x) / count
+		for i in count:
+			var x := span.x + (i+0.5)*width
+			var z := span.z + rng.randf_range(-0.12,0.12)
+			var h := span.w * rng.randf_range(0.86,1.09)
+			_wall_stone(mesh, Vector3(x,0,z), width, h, rng)
+			_contact(garden, shadow, Vector2(x+0.1,z+0.28), width*2.25, 1.58)
+			_register_uv_obstacle(x, z, width * 0.55 + 0.35)
+			if i == 0 or rng.randf() < 0.38:
+				ConceptArt.card(garden, "terrain/moss_rock", width*1.25, Vector3(x,h*0.49,z+0.21))
+		ConceptArt.card(garden, "terrain/azalea", rng.randf_range(1.05,1.63), Vector3(span.y-0.35,0,span.z+0.42))
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = ConceptArt.texture("terrain/moss_rock")
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.generate_normals()
+	mesh.set_material(mat)
+	var wall := MeshInstance3D.new()
+	wall.name = "NorthRetainingStones"
+	wall.mesh = mesh.commit()
+	garden.add_child(wall)
+	for bank in [Vector3(-18,1.32,-19), Vector3(-14.3,1.1,-20), Vector3(-8.85,1.55,-19.8),
+			Vector3(-5.25,1.1,-19), Vector3(2.94,1.4,-19.5), Vector3(3.1,1,-18.9),
+			Vector3(-5,1.9,-5.1), Vector3(-3.95,1.55,-5.55), Vector3(-2.6,1.22,-5.6),
+			Vector3(-0.35,1.48,-5.36), Vector3(0.8,2.1,-5.1), Vector3(1.55,1.4,-4.35)]:
+		_register_uv_obstacle(bank.x, bank.z, bank.y * 0.43 + 0.32)
+		ConceptArt.card(garden, "terrain/moss_rock", bank.y, Vector3(bank.x,0,bank.z))
+		_contact(garden, shadow, Vector2(bank.x,bank.z), bank.y*1.25, bank.y*0.65)
+		if bank.y > 1.52:
+			ConceptArt.card(garden, "terrain/azalea", bank.y*0.68, Vector3(bank.x-0.51,0,bank.z+0.21))
+
+
+func _contact(parent: Node3D, tex: Texture2D, uv: Vector2, width: float, depth: float) -> void:
+	var shade := Sprite3D.new()
+	shade.texture = tex
+	shade.pixel_size = width / tex.get_width()
+	shade.scale.y = depth / width
+	shade.rotation.x = -PI * 0.5
+	shade.position = Vector3(uv.x,0.012,uv.y)
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(shade)
+
+
+func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: RandomNumberGenerator) -> void:
+	var color := Color("948171").lerp(Color("c5ae8f"), rng.randf())
+	var ring := PackedVector3Array()
+	for i in 8:
+		var angle := (i+0.5)*TAU/8.0
+		ring.append(Vector3(cos(angle)*width*0.565,0,sin(angle)*rng.randf_range(0.42,0.54)))
+	for i in 8:
+		var l := ring[i]
+		var r := ring[(i+1)%8]
+		var a := at+l
+		var b := at+r
+		var c := at+r*0.93+Vector3.UP*h*0.79
+		var d := at+l*0.93+Vector3.UP*h*0.79
+		var e := at+r*0.69+Vector3.UP*h
+		var f := at+l*0.69+Vector3.UP*h
+		var tint := color * rng.randf_range(0.88,1.04)
+		tint.a = 1.0
+		for point: Vector3 in [a,b,c,a,c,d,d,c,e,d,e,f,f,e,at+Vector3.UP*h]:
+			st.set_color(tint.darkened(0.39) if point.y == 0 else tint.lightened(0.26*point.y/h))
+			# Sample only the opaque centre, shifting towards moss on the cap.
+			var rel := point-at
+			var stone_uv := Vector2(0.51+rel.x*0.35+rel.z*0.15, 0.78-0.38*rel.y/h)
+			if rel.y >= h:
+				stone_uv.y += rel.z*0.32
+			st.set_uv(stone_uv)
+			st.add_vertex(point)
+
+
 func _build_valley_edges(garden: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 215
-	var layers := {"garden/pine": [], "terrain/moss_rock": [], "terrain/azalea": []}
-	for row in range(-13, 14):
-		for col in range(-8, 9):
-			var u := col * 5.0 + rng.randf_range(-1.4, 1.4)
-			var v := row * 5.4 + rng.randf_range(-1.5, 1.5)
-			if absf(u) < 27.0 and v > -40 and v < 46:
-				continue
-			if u < -20 and absf(v - 30) < 3:
-				continue
-			var width := rng.randf_range(6.4, 9.6)
-			layers["garden/pine"].append(Vector3(u, width, v))
-			if absf(u) < 32 and v > -47 and v < 52:
-				layers["terrain/moss_rock"].append(Vector3(u - 1, width * 0.74, v + 1.5))
+	# Upright cutouts that overlap must have distinct V depths, including across batches.
+	# Fixed silhouettes beyond the valley. Each triple is (U, canvas width, V).
+	var layers := {
+		"garden/pine": [Vector3(-24,7,-38), Vector3(-18,5,-40), Vector3(1,6,-41), Vector3(17,7,-39)],
+		"terrain/moss_rock": [
+			Vector3(-25,7,-34), Vector3(-18,9,-36), Vector3(-13,6,-36.62),
+			Vector3(-4,8,-38.35), Vector3(1,9,-37.45), Vector3(5,6,-37.18),
+			Vector3(10,8,-37.64), Vector3(15,10,-36.42), Vector3(21,7,-34),
+			Vector3(24,5,-30.21), Vector3(24,4,-8.28), Vector3(25,6,8),
+			Vector3(-25,5,-14.24), Vector3(-26,4,7), Vector3(-24,6,21),
+			Vector3(-8,4,39), Vector3(10,3,40)],
+		"terrain/azalea": [
+			Vector3(-9,3,38), Vector3(-6,2,39.23), Vector3(-5,1.6,38),
+			Vector3(9,2.3,38), Vector3(11,3.1,39.29), Vector3(12,2,37),
+			Vector3(23,2,-8), Vector3(22,2.8,9), Vector3(-23,3,-14),
+			Vector3(-15,3,-33), Vector3(3,2,-34.75), Vector3(12,3,-33.82)]
+	}
 	for id: String in _layout.sites:
-		if id == "watermill":
+		if id in NORTH_COURTS:
 			continue
 		var center := _site(id)
 		var half := _uv(_layout.sites[id].size).x * 0.5
@@ -717,6 +833,9 @@ func _build_valley_edges(garden: Node3D) -> void:
 			if absf(u - _uv(_layout.river[0]).x) < 1.8 and v < 5:
 				continue
 			layers["terrain/azalea"].append(Vector3(u, rng.randf_range(1.55, 2.35), v))
+	# Broad painted boulders only block the ground at their base.
+	for rock: Vector3 in layers["terrain/moss_rock"]:
+		_register_uv_obstacle(rock.x, rock.z, rock.y * 0.23 + 0.32)
 	for key: String in layers:
 		var texture := ConceptArt.texture(key)
 		var aspect := float(texture.get_height()) / texture.get_width()
@@ -743,8 +862,19 @@ func _build_valley_edges(garden: Node3D) -> void:
 func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
 	ConceptArt.card(parent, "nature/sakura_trunk", 5.2 * scale_f, trunk_pos)
 	ConceptArt.card(parent, "nature/sakura_branch", 2.55 * scale_f, trunk_pos + Vector3(1.05, 2.58, 0.05) * scale_f)
-	foliage.append(ConceptArt.cloth_or_foliage(parent, "nature/sakura_canopy_back", Vector2(5.9, 4.1) * scale_f, trunk_pos + Vector3(0.0, 2.55, -0.1) * scale_f))
-	foliage.append(ConceptArt.cloth_or_foliage(parent, "nature/sakura_canopy_front", Vector2(4.6, 3.0) * scale_f, trunk_pos + Vector3(0.5, 2.85, 0.12) * scale_f))
+	# Keep both blossom layers behind the eaves at the west inn. They share
+	# a phase so their overlapping silhouettes do not flutter independently.
+	var back := ConceptArt.cloth_or_foliage(parent, "nature/sakura_canopy_back",
+		Vector2(5.9, 4.1) * scale_f, trunk_pos + Vector3(0.0, 2.55, -0.21) * scale_f)
+	var front := ConceptArt.cloth_or_foliage(parent, "nature/sakura_canopy_front",
+		Vector2(4.6, 3.0) * scale_f, trunk_pos + Vector3(0.5, 2.85, 0.22) * scale_f)
+	for canopy: MeshInstance3D in [back, front]:
+		var material := canopy.material_override as ShaderMaterial
+		material.set_shader_parameter("random_phase", trunk_pos.x + trunk_pos.z)
+		material.set_shader_parameter("flutter_amplitude", 0.001)
+		material.set_shader_parameter("sway_amplitude", 0.012)
+		canopy.add_to_group(&"sakura_canopies")
+		foliage.append(canopy)
 	if carve_radius > 0.0:
 		_register_uv_obstacle(trunk_pos.x, trunk_pos.z, carve_radius)
 
@@ -804,7 +934,6 @@ func _register_facility_visual(
 	built_vis: Node3D,
 	ftype: String,
 	entrance_uv: Vector2,
-	carve_radius: float,
 	tap_radius: float = 2.8,
 	soak_pos_world: Vector3 = Vector3.ZERO
 ) -> void:
@@ -813,11 +942,6 @@ func _register_facility_visual(
 		built_vis.visible = active_now
 	if plot_vis != null:
 		plot_vis.visible = not active_now
-	if active_now and carve_radius > 0.0:
-		_dynamic_facility_carves[bid] = {"pos": root_node.position, "radius": carve_radius}
-	elif plot_vis != null:
-		_dynamic_facility_carves[bid] = {"pos": root_node.position, "radius": 0.95}
-
 	if ftype == "souvenir":
 		for i in 2:
 			var spot := Marker3D.new()
@@ -832,7 +956,6 @@ func _register_facility_visual(
 		"pos": root_node.position,
 		"entrance_pos": _uv_to_world(entrance_uv.x, entrance_uv.y, 0.0),
 		"type": ftype,
-		"carve_radius": carve_radius,
 		"tap_radius": tap_radius,
 		"soak_pos": soak_pos_world,
 	}
@@ -850,7 +973,9 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
 	vis.rotation.y = PI / 4.0
 	root_n.add_child(vis)
 
-	ConceptArt.card(vis, "village/ryokan", 5.8, Vector3.ZERO)
+	# Scale only the facade and its hanging lantern, leaving the service area unchanged.
+	const FACADE_SCALE := 1.12
+	ConceptArt.card(vis, "village/ryokan", 5.8 * FACADE_SCALE, Vector3.ZERO)
 	var lantern := HingedMechanism3D.new()
 	lantern.name = "RyokanLantern"
 	lantern.mode = HingedMechanism3D.Mode.LANTERN
@@ -858,11 +983,9 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
 	lantern.radians_per_sec = 1.05
 	lantern.reach_degrees = 4.2
 	lantern.phase = 0.4
-	lantern.position = Vector3(-1.75, 2.15, 0.55)
+	lantern.position = Vector3(-1.75, 2.15, 0.55) * FACADE_SCALE
 	vis.add_child(lantern)
 	ConceptArt.card(lantern, "building/lantern_hanging", 0.68, Vector3.ZERO, Vector2(0.5, 0.04))
-	var stairs := ConceptArt.card(vis, "garden/stairs", 2.0, Vector3(0.2, 0.02, 2.05))
-	stairs.rotation.x = -PI * 0.25
 	var inn_tray := ConceptArt.card(vis, "food/tea_tray", 0.44, Vector3(-0.35, 0.14, 0.92))
 	inn_tray.name = "ServiceProp"
 	ConceptArt.card(vis, "garden/towel", 0.46, Vector3(1.18, 0.04, 0.92))
@@ -883,7 +1006,7 @@ func _build_ryokan_inn(bid: String, node_name: String, uv_pos: Vector2, entrance
 		qlt.visible = false
 	ConceptArt.blocker(vis, "RyokanFootprint", Vector3(0.0, 1.1, -0.15), Vector3(4.2, 2.2, 2.0))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "inn", entrance_uv, 2.15, 3.1)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "inn", entrance_uv, 3.1)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -948,7 +1071,7 @@ func _build_private_bamboo_bath(bid: String, node_name: String, uv_pos: Vector2,
 	ConceptArt.blocker(vis, "PrivateTubCollision", Vector3(0.0, 0.7, 0.0), Vector3(2.9, 1.4, 1.7))
 
 	var soak_world: Vector3 = PrivateTubWaterGeometry.compute_bather_world_position(vis, camera_rig.camera if camera_rig != null else null, "capybara", 0, false)
-	_register_facility_visual(bid, p_bath, plot_vis, vis, "private_bath", entrance_uv, 1.75, 2.7, soak_world)
+	_register_facility_visual(bid, p_bath, plot_vis, vis, "private_bath", entrance_uv, 2.7, soak_world)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -1205,7 +1328,7 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 		"massage_house", "massage_house_2":
 			_dispatch_massage_staff(bid, guest_id, visit_id, slot_idx, dur)
 		"guest_house", "guest_house_2":
-			# B7.1/B7.2: Walk smoothly on the open terrace to the active futon side (clear of stairs & sleeper), then linen -> bed -> pillow!
+			# B7.1/B7.2: Walk smoothly on the open terrace to the active futon side (clear of the sleeper), then linen -> bed -> pillow!
 			var is_left_inn: bool = (slot_idx % 2) == 0
 			var face_left: bool = is_left_inn
 			var inn_spot: Vector3 = Vector3(-0.62, 0.08, 1.32) if is_left_inn else Vector3(1.18, 0.08, 1.32)
@@ -1484,7 +1607,7 @@ func _build_souvenir_stall(bid: String, node_name: String, uv_pos: Vector2, entr
 	ConceptArt.card(vis, "garden/bucket", 0.54, Vector3(1.88, 0.0, 0.74))
 	ConceptArt.blocker(vis, "SouvenirFootprint", Vector3(0.0, 0.9, -0.1), Vector3(3.5, 1.8, 1.85))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 1.85, 2.9)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 2.9)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -1551,7 +1674,7 @@ func _build_shrine_charms_shop(bid: String, node_name: String, uv_pos: Vector2, 
 	ConceptArt.card(vis, "village/stone_lantern", 1.18, Vector3( 2.12, 0.0, 0.88))
 	ConceptArt.blocker(vis, "ShrineCharmsFootprint", Vector3(0.0, 1.0, -0.1), Vector3(3.6, 2.0, 1.95))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 1.90, 3.0)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "souvenir", entrance_uv, 3.0)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -1611,7 +1734,7 @@ func _build_massage_pavilion(bid: String, node_name: String, uv_pos: Vector2, en
 		vis.add_child(mm)
 	ConceptArt.blocker(vis, "MassageFootprint", Vector3(0.0, 1.0, 0.0), Vector3(3.4, 2.0, 1.8))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "massage", entrance_uv, 1.85, 2.9)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "massage", entrance_uv, 2.9)
 
 	var ip := InterestPoint3D.new()
 	ip.name = node_name + "_IP"
@@ -1641,7 +1764,7 @@ func _build_reception_secondary(bid: String, node_name: String, uv_pos: Vector2,
 	root_n.add_child(booth)
 	_reception_2 = booth
 
-	_register_facility_visual(bid, root_n, plot_vis, booth, "reception", entrance_uv, 1.55, 2.7)
+	_register_facility_visual(bid, root_n, plot_vis, booth, "reception", entrance_uv, 2.7)
 
 
 func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
@@ -1673,7 +1796,7 @@ func _build_onsen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	ConceptArt.blocker(vis, "Onsen2Footprint", Vector3(0.0, 0.5, 0.0), Vector3(4.0, 1.0, 2.6))
 
 	var soak_world: Vector3 = root_n.position + Vector3(0.0, -0.26, 0.0)
-	_register_facility_visual(bid, root_n, plot_vis, vis, "public_onsen", entrance_uv, 2.25, 3.1, soak_world)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "public_onsen", entrance_uv, 3.1, soak_world)
 
 
 func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
@@ -1740,7 +1863,7 @@ func _build_ramen_secondary(bid: String, node_name: String, uv_pos: Vector2, ent
 	vis.add_child(_make_a2_steam_particles("Ramen2Steam", Vector3(1.02, 1.22, -0.92), 5, 0.78))
 	ConceptArt.blocker(vis, "Ramen2Footprint", Vector3(0.0, 1.0, -0.15), Vector3(4.2, 2.0, 2.15))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "ramen", entrance_uv, 2.15, 3.1)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "ramen", entrance_uv, 3.1)
 
 
 func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entrance_uv: Vector2) -> void:
@@ -1840,12 +1963,10 @@ func _build_tea_secondary(bid: String, node_name: String, uv_pos: Vector2, entra
 	vis.add_child(_make_a2_steam_particles("Tea2Steam", Vector3(-0.78, 1.05, -0.78), 3, 0.55))
 	ConceptArt.blocker(vis, "Tea2Footprint", Vector3(0.0, 1.0, -0.1), Vector3(3.6, 2.0, 1.95))
 
-	_register_facility_visual(bid, root_n, plot_vis, vis, "tea", entrance_uv, 1.95, 3.0)
+	_register_facility_visual(bid, root_n, plot_vis, vis, "tea", entrance_uv, 3.0)
 
 
 func _build_fox_shrine_and_torii() -> void:
-	## Positioned slightly east-northeast (U=8.4, V=-14.8) so the Torii & stairs descend onto open dry meadow
-	## completely clear of the waterfall rocks (U=6.2, V=-8.4)!
 	var shrine := Node3D.new()
 	shrine.name = "FoxShrine_A2"
 	shrine.position = _world(_land("shrine"))
@@ -1863,8 +1984,6 @@ func _build_fox_shrine_and_torii() -> void:
 	ConceptArt.blocker(vis, "ToriiPillarRight", Vector3(0.85, 1.1, 2.55), Vector3(0.32, 2.2, 0.32))
 	ConceptArt.card(vis, "village/stone_lantern", 1.35, Vector3(-1.85, 0.0, 2.75))
 	ConceptArt.card(vis, "village/stone_lantern", 1.35, Vector3( 1.55, 0.0, 2.75))
-	var stairs := ConceptArt.card(vis, "garden/stairs", 2.35, Vector3(-0.2, 0.02, 4.25))
-	stairs.rotation.x = -PI * 0.28
 	ConceptArt.blocker(vis, "ShrineCollision", Vector3(0.0, 1.0, -0.2), Vector3(3.4, 2.0, 1.8))
 	_register_uv_obstacle(_land("shrine").x, _land("shrine").y, 1.85)
 
@@ -2478,8 +2597,6 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 					(clerk_sp as Node3D).visible = true
 		if plot_vis != null:
 			plot_vis.visible = not is_active
-		var carve_r: float = float(info.get("carve_radius", 1.7)) if is_active else 0.95
-		_dynamic_facility_carves[building_id] = {"pos": info.get("pos", Vector3.ZERO), "radius": carve_r}
 		_queue_nav_rebake()
 	if facility_registry != null:
 		facility_registry.set_facility_unlocked(building_id, is_active)
@@ -3552,7 +3669,10 @@ func apply_wind_state(speed: float, strength: float, direction: Vector3) -> void
 			continue
 		var mat := mesh.material_override as ShaderMaterial
 		if mat != null:
-			mat.set_shader_parameter("wind_speed", speed)
+			# The shader multiplies speed by elapsed time. Modulating that speed
+			# with every gust makes long-running sessions jump between phases.
+			var rate := wind_manager.wind_speed_scale if mesh.is_in_group(&"sakura_canopies") else speed
+			mat.set_shader_parameter("wind_speed", rate)
 			mat.set_shader_parameter("wind_strength", strength)
 	if _petal_particles != null:
 		_petal_particles.emitting = strength > 0.01

@@ -2,7 +2,7 @@
 	"daily_pool": [
 		{
 			"id": "daily_serve_guests",
-			"title": "Serve 5 Resort Guests",
+			"title": "Phục vụ 5 lượt khách",
 			"event": "service_completed",
 			"target": 5,
 			"required_building": "",
@@ -11,7 +11,7 @@
 		},
 		{
 			"id": "daily_earn_coins",
-			"title": "Earn 150 Coins",
+			"title": "Kiếm 150 xu",
 			"event": "coins_earned",
 			"target": 150,
 			"required_building": "",
@@ -20,7 +20,7 @@
 		},
 		{
 			"id": "daily_upgrade_building",
-			"title": "Upgrade a Building",
+			"title": "Nâng cấp một công trình",
 			"event": "building_upgraded",
 			"target": 1,
 			"required_building": "",
@@ -29,7 +29,7 @@
 		},
 		{
 			"id": "daily_bath_visits",
-			"title": "Complete 3 Onsen Baths",
+			"title": "Hoàn thành 3 lượt tắm khoáng",
 			"event": "service_completed",
 			"filter_service_ids": ["service_main_onsen", "service_private_bath"],
 			"target": 3,
@@ -39,7 +39,7 @@
 		},
 		{
 			"id": "daily_serve_tea",
-			"title": "Serve 3 Cups of Tea",
+			"title": "Phục vụ 3 chén trà",
 			"event": "service_completed",
 			"filter_service_ids": ["service_tea_house"],
 			"target": 3,
@@ -49,7 +49,7 @@
 		},
 		{
 			"id": "daily_serve_food",
-			"title": "Serve 3 Bowls of Ramen",
+			"title": "Phục vụ 3 tô mì",
 			"event": "service_completed",
 			"filter_service_ids": ["service_food_stall"],
 			"target": 3,
@@ -59,7 +59,7 @@
 		},
 		{
 			"id": "daily_serve_massage",
-			"title": "Complete 2 Massages",
+			"title": "Hoàn thành 2 lượt xoa bóp",
 			"event": "service_completed",
 			"filter_service_ids": ["service_massage"],
 			"target": 2,
@@ -69,7 +69,7 @@
 		},
 		{
 			"id": "daily_welcome_animals",
-			"title": "Welcome 5 Animal Guests",
+			"title": "Đón 5 vị khách",
 			"event": "animal_visited",
 			"target": 5,
 			"required_building": "",
@@ -80,7 +80,7 @@
 	"progression_quests": [
 		{
 			"id": "prog_first_guest",
-			"title": "Welcome Your First Guest",
+			"title": "Đón vị khách đầu tiên",
 			"event": "animal_visited",
 			"target": 1,
 			"reward_coins": 50,
@@ -88,7 +88,7 @@
 		},
 		{
 			"id": "prog_first_service",
-			"title": "Complete Your First Service",
+			"title": "Hoàn thành dịch vụ đầu tiên",
 			"event": "service_completed",
 			"target": 1,
 			"reward_coins": 80,
@@ -96,7 +96,7 @@
 		},
 		{
 			"id": "prog_first_upgrade",
-			"title": "Upgrade Any Building",
+			"title": "Nâng cấp công trình bất kỳ",
 			"event": "building_upgraded",
 			"target": 1,
 			"reward_coins": 120,
@@ -104,7 +104,7 @@
 		},
 		{
 			"id": "prog_unlock_zone",
-			"title": "Unlock a New Resort Zone",
+			"title": "Mở khóa một khu vực mới",
 			"event": "zone_unlocked",
 			"target": 1,
 			"reward_coins": 200,
@@ -112,7 +112,7 @@
 		},
 		{
 			"id": "prog_discover_5",
-			"title": "Discover 5 Animal Species",
+			"title": "Khám phá 5 loài động vật",
 			"event": "animal_discovered",
 			"mode": "absolute",
 			"metric": "discovered_count",
@@ -122,7 +122,7 @@
 		},
 		{
 			"id": "prog_resort_lvl_5",
-			"title": "Reach Resort Level 5",
+			"title": "Đưa khu nghỉ dưỡng lên cấp 5",
 			"event": "resort_level_up",
 			"mode": "absolute",
 			"metric": "level",
@@ -219,8 +219,8 @@
 		{
 			"id": "ach_ryokan_owner",
 			"icon": "res://assets/achievements/ryokan_owner.png",
-			"title": "Chủ nhân Ryokan",
-			"goal": "Resort cấp 30",
+			"title": "Chủ nhà trọ",
+			"goal": "Khu nghỉ dưỡng cấp 30",
 			"event": "resort_level_up",
 			"target": 30,
 			"reward_coins": 0,
@@ -229,7 +229,7 @@
 		{
 			"id": "ach_onsen_paradise",
 			"icon": "res://assets/achievements/onsen_paradise.png",
-			"title": "Thiên đường Onsen",
+			"title": "Thiên đường suối khoáng",
 			"goal": "Phục vụ 50.000 lượt khách",
 			"event": "service_completed",
 			"target": 50000,

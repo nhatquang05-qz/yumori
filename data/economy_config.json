@@ -7,73 +7,73 @@
 	"autosave_interval_sec": 15.0,
 	"services": {
 		"service_reception": {
-			"display_name": "Resort Entrance Ticket",
+			"display_name": "Vé vào khu nghỉ dưỡng",
 			"revenue_coins": 10,
 			"service_duration_sec": 2.6,
 			"revenue_enabled": true
 		},
 		"service_main_onsen": {
-			"display_name": "Main Onsen",
+			"display_name": "Bể khoáng chính",
 			"revenue_coins": 25,
 			"service_duration_sec": 6.5,
 			"revenue_enabled": true
 		},
 		"service_private_bath": {
-			"display_name": "Private Onsen",
+			"display_name": "Bồn tắm riêng",
 			"revenue_coins": 60,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": true
 		},
 		"service_tea_house": {
-			"display_name": "Tea House",
+			"display_name": "Trà quán",
 			"revenue_coins": 15,
 			"service_duration_sec": 8.5,
 			"revenue_enabled": true
 		},
 		"service_food_stall": {
-			"display_name": "Food Stall",
+			"display_name": "Quán ăn",
 			"revenue_coins": 30,
 			"service_duration_sec": 8.5,
 			"revenue_enabled": true
 		},
 		"service_inn": {
-			"display_name": "Guest House",
+			"display_name": "Nhà trọ",
 			"revenue_coins": 80,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": true
 		},
 		"service_massage": {
-			"display_name": "Massage House",
+			"display_name": "Nhà xoa bóp",
 			"revenue_coins": 50,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": true
 		},
 		"service_souvenir": {
-			"display_name": "Souvenir Shop",
+			"display_name": "Tiệm quà lưu niệm",
 			"revenue_coins": 40,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": true
 		},
 		"service_watermill": {
-			"display_name": "Watermill",
+			"display_name": "Cối nước",
 			"revenue_coins": 0,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": false
 		},
 		"rest_picnic_expansion": {
-			"display_name": "Sakura Picnic",
+			"display_name": "Dã ngoại dưới hoa anh đào",
 			"revenue_coins": 0,
 			"service_duration_sec": 5.5,
 			"revenue_enabled": false
 		},
 		"scenic_koi_pond": {
-			"display_name": "Koi Pond",
+			"display_name": "Hồ cá chép",
 			"revenue_coins": 0,
 			"service_duration_sec": 4.5,
 			"revenue_enabled": false
 		},
 		"scenic_shrine": {
-			"display_name": "Fox Shrine",
+			"display_name": "Đền Cáo",
 			"revenue_coins": 0,
 			"service_duration_sec": 4.5,
 			"revenue_enabled": false

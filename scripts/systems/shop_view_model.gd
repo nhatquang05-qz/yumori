@@ -59,7 +59,7 @@ static func build(root: Node, is_demo: bool = false) -> Dictionary:
 				"id": "gift_daily_free",
 				"icon_id": "gift_free",
 				"title": "Quà miễn phí mỗi ngày",
-				"subtitle": "Gói quà tri ân hằng ngày từ chủ tiệm Tanuki",
+				"subtitle": "Quà cảm ơn hằng ngày từ chủ tiệm",
 				"value_text": "Nhận miễn phí mỗi ngày",
 				"resource_type": "coins",
 				"tx_kind": "coming_soon",

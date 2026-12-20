@@ -256,7 +256,7 @@ func get_zone_unlock_blockers(zone_id: String) -> Dictionary:
 
 	var parts: PackedStringArray = []
 	if miss_lvl:
-		parts.append("Cấp resort %d/%d" % [resort_level, req_lvl])
+		parts.append("Cấp khu nghỉ dưỡng %d/%d" % [resort_level, req_lvl])
 	if miss_g:
 		parts.append("Lượt phục vụ %d/%d" % [served, req_guests])
 	if not miss_b_names.is_empty():

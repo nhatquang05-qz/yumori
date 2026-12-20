@@ -3,7 +3,7 @@
 	"active_map_id": "onsen_242",
 	"maps": {
 		"onsen_242": {
-			"display_name": "Yumori Japanese Onsen (2.4.2)",
+			"display_name": "Suối khoáng Yumori (2.4.2)",
 			"onsen_scene_path": "res://onsen_242/onsen.tscn",
 			"world_config_path": "res://data/world_config.json",
 			"building_slots_path": "res://data/building_slots.json",

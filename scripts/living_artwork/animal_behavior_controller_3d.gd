@@ -84,7 +84,9 @@ var _precision_token: int = 0
 var _precision_step_active: bool = false
 var _precision_pose_ready: bool = false
 var _precision_target: Vector3 = Vector3.ZERO
-var _precision_stride_m: float = 0.42
+# Keep the same distance per animation cycle through turns and service approaches.
+# Shrinking it near the destination reinterprets all previously walked distance.
+const GUEST_STRIDE_M := 0.88
 var _precision_speed_mps: float = 1.8
 var _precision_on_arrived: Callable = Callable()
 var _vertical_step_active: bool = false
@@ -212,7 +214,7 @@ func command_step_to_world_position(
 	max_step_seconds: float = 0.0
 ) -> int:
 	## Single-owner physical step-based locomotion for short/precision movements (e.g. approach seat/counter/rim).
-	## Enters walk pose BEFORE moving horizontally, scales stride & speed for ultra-short steps,
+	## Enters walk pose BEFORE moving horizontally, scales speed for ultra-short steps,
 	## advances leg phase strictly from real distance traveled, and NEVER snaps on arrival.
 	cancel_precision_motion()
 	_precision_token += 1
@@ -233,7 +235,6 @@ func command_step_to_world_position(
 			on_arrived.call()
 		return tok
 	_precision_target = Vector3(world_pos.x, _animal.global_position.y, world_pos.z)
-	_precision_stride_m = clampf(d_xz * 0.62, 0.08, 0.78)
 	var base_spd: float = clampf(_move_speed * speed_scale, 0.48, 1.12)
 	_precision_speed_mps = clampf(base_spd * clampf(d_xz / 0.42, 0.42, 1.0), 0.34, base_spd)
 	if max_step_seconds > 0.0:
@@ -243,7 +244,7 @@ func command_step_to_world_position(
 	_precision_step_active = true
 	_precision_pose_ready = false
 	_face_toward_world(_precision_target)
-	_animal.begin_walk_step("walk", _precision_stride_m)
+	_animal.begin_walk_step("walk", GUEST_STRIDE_M)
 	_is_walking_anim = true
 	set_process(true)
 	return tok
@@ -460,14 +461,14 @@ func _tick_precision_step(dt: float) -> void:
 	if not _precision_pose_ready:
 		_precision_pose_ready = true
 		_face_toward_world(_precision_target)
-		_animal.begin_walk_step("walk", _precision_stride_m)
+		_animal.begin_walk_step("walk", GUEST_STRIDE_M)
 	var approach_f: float = clampf(dist / 0.30, 0.45, 1.0)
 	var step_d: float = minf(_precision_speed_mps * approach_f * dt, dist)
 	var dir: Vector3 = to_t / dist
 	var next_g := Vector3(curr.x + dir.x * step_d, curr.y, curr.z + dir.z * step_d)
 	_animal.global_position = next_g
 	_face_toward_world(_precision_target)
-	_animal.advance_walk_stride(step_d, _precision_stride_m, "walk")
+	_animal.advance_walk_stride(step_d, GUEST_STRIDE_M, "walk")
 	actual_speed_mps = step_d / maxf(dt, 0.001)
 	_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
 	var rem: float = Vector2(_precision_target.x - next_g.x, _precision_target.z - next_g.z).length()
@@ -805,8 +806,7 @@ func _step_movement(dt: float) -> void:
 
 	# Enter walk pose BEFORE applying horizontal displacement, then immediately take the first physical step (zero walk-in-place frames!).
 	if not _animal.is_walk_stride_active():
-		var stride_m: float = clampf(dist_xz * 0.44, 0.08, 0.56)
-		_animal.begin_walk_step("walk", stride_m)
+		_animal.begin_walk_step("walk", GUEST_STRIDE_M)
 		_is_walking_anim = true
 		if _velocity.length_squared() < 0.04:
 			_velocity = desired_vel * 0.65
@@ -847,7 +847,7 @@ func _step_movement(dt: float) -> void:
 		_animal.position = next_world
 		var inst_speed: float = moved_xz / maxf(dt, 0.001)
 		_last_frame_xz = Vector2(next_world.x, next_world.z)
-		_animal.advance_walk_stride(moved_xz, clampf(dist_xz * 0.65, 0.24, 0.88), "walk")
+		_animal.advance_walk_stride(moved_xz, GUEST_STRIDE_M, "walk")
 		actual_speed_mps = lerpf(actual_speed_mps, inst_speed, 0.35)
 		_is_walking_anim = true
 		_update_facing_from_velocity()
@@ -904,7 +904,7 @@ func _sync_locomotion_animation(inst_speed: float, allow_walk: bool) -> void:
 		return
 	if not _is_walking_anim and actual_speed_mps >= WALK_ENTER_SPEED_MPS and inst_speed >= WALK_EXIT_SPEED_MPS:
 		_is_walking_anim = true
-		_animal.begin_walk_step("walk", 0.84)
+		_animal.begin_walk_step("walk", GUEST_STRIDE_M)
 	elif _is_walking_anim and (actual_speed_mps < WALK_EXIT_SPEED_MPS or inst_speed < 0.04):
 		_is_walking_anim = false
 		_animal.plant_feet_idle("idle")
@@ -994,13 +994,13 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 				var d_sh: float = Vector2(shoulder.x - curr_pos.x, shoulder.z - curr_pos.z).length()
 				if d_sh > 0.005:
 					if not _animal.is_walk_stride_active():
-						_animal.begin_walk_step("walk", clampf(d_sh * 0.44, 0.06, 0.48))
+						_animal.begin_walk_step("walk", GUEST_STRIDE_M)
 						_face_toward_world(shoulder)
 					else:
 						var next_sh: Vector3 = curr_pos.move_toward(shoulder, minf(_move_speed * 0.72 * dt, d_sh))
 						var moved_sh: float = Vector2(next_sh.x - curr_pos.x, next_sh.z - curr_pos.z).length()
 						_animal.position = next_sh
-						_animal.advance_walk_stride(moved_sh, clampf(d_sh * 0.44, 0.06, 0.48), "walk")
+						_animal.advance_walk_stride(moved_sh, GUEST_STRIDE_M, "walk")
 						_face_toward_world(shoulder)
 						_is_walking_anim = true
 						actual_speed_mps = moved_sh / maxf(dt, 0.001)

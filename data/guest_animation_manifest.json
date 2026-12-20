@@ -214,7 +214,7 @@
 				]
 			},
 			"species_id": "arctic_fox",
-			"species_label": "Arctic Fox"
+			"species_label": "Cáo Bắc Cực"
 		},
 		"bear": {
 			"animations": {
@@ -421,7 +421,7 @@
 				]
 			},
 			"species_id": "bear",
-			"species_label": "Brown Bear"
+			"species_label": "Gấu nâu"
 		},
 		"capybara": {
 			"animations": {
@@ -628,7 +628,7 @@
 				]
 			},
 			"species_id": "capybara",
-			"species_label": "Capybara"
+			"species_label": "Chuột lang nước"
 		},
 		"cat": {
 			"animations": {
@@ -835,7 +835,7 @@
 				]
 			},
 			"species_id": "cat",
-			"species_label": "Cat"
+			"species_label": "Mèo"
 		},
 		"deer": {
 			"animations": {
@@ -1042,7 +1042,7 @@
 				]
 			},
 			"species_id": "deer",
-			"species_label": "Sika Deer"
+			"species_label": "Hươu sao"
 		},
 		"duck": {
 			"animations": {
@@ -1249,7 +1249,7 @@
 				]
 			},
 			"species_id": "duck",
-			"species_label": "Duck"
+			"species_label": "Vịt"
 		},
 		"fox": {
 			"animations": {
@@ -1456,7 +1456,7 @@
 				]
 			},
 			"species_id": "fox",
-			"species_label": "Red Fox"
+			"species_label": "Cáo đỏ"
 		},
 		"hamster": {
 			"animations": {
@@ -1663,7 +1663,7 @@
 				]
 			},
 			"species_id": "hamster",
-			"species_label": "Hamster"
+			"species_label": "Chuột đồng"
 		},
 		"hedgehog": {
 			"animations": {
@@ -1870,7 +1870,7 @@
 				]
 			},
 			"species_id": "hedgehog",
-			"species_label": "Hedgehog"
+			"species_label": "Nhím gai"
 		},
 		"koala": {
 			"animations": {
@@ -2077,7 +2077,7 @@
 				]
 			},
 			"species_id": "koala",
-			"species_label": "Koala"
+			"species_label": "Gấu túi"
 		},
 		"lop_rabbit": {
 			"animations": {
@@ -2284,7 +2284,7 @@
 				]
 			},
 			"species_id": "lop_rabbit",
-			"species_label": "Lop-Eared Rabbit"
+			"species_label": "Thỏ tai cụp"
 		},
 		"otter": {
 			"animations": {
@@ -2491,7 +2491,7 @@
 				]
 			},
 			"species_id": "otter",
-			"species_label": "River Otter"
+			"species_label": "Rái cá sông"
 		},
 		"panda": {
 			"animations": {
@@ -2698,7 +2698,7 @@
 				]
 			},
 			"species_id": "panda",
-			"species_label": "Giant Panda"
+			"species_label": "Gấu trúc lớn"
 		},
 		"penguin": {
 			"animations": {
@@ -2905,7 +2905,7 @@
 				]
 			},
 			"species_id": "penguin",
-			"species_label": "Penguin"
+			"species_label": "Chim cánh cụt"
 		},
 		"polar_bear": {
 			"animations": {
@@ -3112,7 +3112,7 @@
 				]
 			},
 			"species_id": "polar_bear",
-			"species_label": "Polar Bear"
+			"species_label": "Gấu Bắc Cực"
 		},
 		"rabbit": {
 			"animations": {
@@ -3319,7 +3319,7 @@
 				]
 			},
 			"species_id": "rabbit",
-			"species_label": "Rabbit"
+			"species_label": "Thỏ"
 		},
 		"red_panda": {
 			"animations": {
@@ -3526,7 +3526,7 @@
 				]
 			},
 			"species_id": "red_panda",
-			"species_label": "Red Panda"
+			"species_label": "Gấu trúc đỏ"
 		},
 		"shiba": {
 			"animations": {
@@ -3733,7 +3733,7 @@
 				]
 			},
 			"species_id": "shiba",
-			"species_label": "Shiba Inu"
+			"species_label": "Chó Shiba"
 		},
 		"squirrel": {
 			"animations": {
@@ -3940,7 +3940,7 @@
 				]
 			},
 			"species_id": "squirrel",
-			"species_label": "Squirrel"
+			"species_label": "Sóc"
 		},
 		"tanuki": {
 			"animations": {
@@ -4147,7 +4147,7 @@
 				]
 			},
 			"species_id": "tanuki",
-			"species_label": "Tanuki"
+			"species_label": "Chó gấu"
 		}
 	},
 	"species_order": [

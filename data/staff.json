@@ -2,7 +2,7 @@
 	"staff": [
 		{
 			"staff_id": "staff_bear_reception",
-			"display_name": "Bear Receptionist",
+			"display_name": "Gấu lễ tân",
 			"assigned_building": "reception",
 			"service_point_id": "service_reception",
 			"default_unlocked": true,
@@ -10,7 +10,7 @@
 		},
 		{
 			"staff_id": "staff_cat_tea",
-			"display_name": "Cat Tea Master",
+			"display_name": "Mèo pha trà",
 			"assigned_building": "tea_house",
 			"service_point_id": "service_tea_house",
 			"default_unlocked": true,
@@ -18,7 +18,7 @@
 		},
 		{
 			"staff_id": "staff_shiba_chef",
-			"display_name": "Shiba Chef",
+			"display_name": "Đầu bếp Shiba",
 			"assigned_building": "food_stall",
 			"service_point_id": "service_food_stall",
 			"default_unlocked": true,
@@ -26,7 +26,7 @@
 		},
 		{
 			"staff_id": "staff_rabbit_inn",
-			"display_name": "Rabbit Housekeeper",
+			"display_name": "Thỏ quản phòng",
 			"assigned_building": "guest_house",
 			"service_point_id": "service_inn",
 			"default_unlocked": true,
@@ -34,7 +34,7 @@
 		},
 		{
 			"staff_id": "staff_panda_masseur",
-			"display_name": "Panda Masseur",
+			"display_name": "Gấu trúc trị liệu",
 			"assigned_building": "massage_house",
 			"service_point_id": "service_massage",
 			"default_unlocked": true,
@@ -42,7 +42,7 @@
 		},
 		{
 			"staff_id": "staff_tanuki_shop",
-			"display_name": "Tanuki Shopkeeper",
+			"display_name": "Chó gấu bán hàng",
 			"assigned_building": "souvenir_shop",
 			"service_point_id": "service_souvenir",
 			"default_unlocked": true,
@@ -50,7 +50,7 @@
 		},
 		{
 			"staff_id": "staff_otter_mill",
-			"display_name": "Otter Watermill Worker",
+			"display_name": "Rái cá coi cối nước",
 			"assigned_building": "watermill",
 			"service_point_id": "service_watermill",
 			"default_unlocked": true,

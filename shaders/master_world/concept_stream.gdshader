@@ -8,6 +8,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 uniform sampler2D bed : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D glints : filter_linear_mipmap, repeat_enable;
+uniform float night = 0.0;
 uniform float sim_time = 0.0;
 uniform float flow_speed = 0.88;
 uniform float uv_length = 1.0;
@@ -75,6 +76,18 @@ void fragment() {
 	float shore_feather = smoothstep(0.05, 0.21, edge_dist + (n_broad - 0.5) * 0.045);
 	float body_alpha = mix(0.70, 0.90, depth_t);
 
+	// V advances by 0.16 per metre from the falls. Fade below the east bridge.
+	float upper = 1.0 - smoothstep(4.0, 4.85, UV.y);
+	vec3 clear = mix(vec3(0.51,0.86,0.79), vec3(0.14,0.61,0.69), depth_t);
+	clear += (base_pigment - vec3(0.38,0.65,0.55)) * 0.64;
+	float streak = abs(sin(UV.x * 28.0 + n_mid * 8.0 + n_fine * 3.0 - t * 0.42));
+	float flecks = (1.0 - smoothstep(0.04,0.21,streak)) * smoothstep(0.49,0.71,n_fine);
+	float froth = max(foam_mask, bank_band * flecks);
+	clear = mix(clear, vec3(0.94,1.0,0.98), clamp(froth + flecks * 0.53 + ripple_shimmer,0.0,0.92));
+	clear *= mix(vec3(1.0), vec3(0.44,0.58,0.78), night);
+	water_col = mix(water_col, clear, upper);
+	shore_feather = mix(shore_feather, smoothstep(0.02,0.11,edge_dist), upper);
+	body_alpha = mix(body_alpha, 0.92, upper);
 	ALBEDO = water_col;
 	ALPHA = clamp(shore_feather * body_alpha, 0.0, 0.92);
 }

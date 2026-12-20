@@ -469,11 +469,13 @@ func _build_steam() -> void:
 	_steam_particles = CPUParticles3D.new()
 	_steam_particles.name = "OnsenSteam"
 	_steam_particles.position = Vector3(0.0, 0.45, 0.0)
+	if concept_art:
+		_steam_particles.position += Vector3(0,0,-pool_width*0.14).rotated(Vector3.UP, deg_to_rad(isometric_yaw_deg))
 	_steam_particles.amount = 6 if concept_art else 14
 	_steam_particles.lifetime = 3.4
 	_steam_particles.preprocess = 1.2
 	_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_steam_particles.emission_box_extents = Vector3(pool_width * 0.28, 0.15, pool_width * 0.20)
+	_steam_particles.emission_box_extents = Vector3(pool_width * 0.28, 0.15, pool_width * (0.06 if concept_art else 0.20))
 	_steam_particles.direction = Vector3(0.0, 1.0, 0.0)
 	_steam_particles.spread = 18.0
 	_steam_particles.gravity = Vector3(0.08, 0.12, 0.03)
@@ -606,6 +608,16 @@ func _build_concept_pool() -> void:
 	water.material_override = bath
 	var tip := Vector3(-pool_width * 0.29, 0.09, -pool_width * 0.09)
 	ConceptArt.card(layers, "onsen/bath_spout_bamboo", pool_width * 0.70, tip, Vector2(0.615, 0.66))
+	# Stretch the narrow cascade from the painted bamboo lip to the ripple centre.
+	var pour := ConceptArt.card(layers, "water/falls_sheet", 0.22, tip + Vector3(-0.042,0.03,0.025))
+	pour.scale.y = pool_width * 0.74
+	var flow := ShaderMaterial.new()
+	flow.shader = preload("res://shaders/living_artwork/living_water_25d.gdshader")
+	flow.set_shader_parameter("albedo_texture", pour.texture)
+	flow.set_shader_parameter("waterfall_mode", true)
+	pour.material_override = flow
+	var splash := ConceptArt.card(layers, "water/foam", 0.52, tip + Vector3.UP * 0.05, Vector2(0.5,0.5))
+	splash.rotation.x = -PI * 0.5
 	# Charming floating yuzu citrus & bathhouse towel/bucket/basket accents on the stone rim
 	for yz: Vector3 in [Vector3(-1.35, 0.12, 0.45), Vector3(1.15, 0.12, -0.25), Vector3(0.25, 0.12, 0.72)]:
 		var yuzu := ConceptArt.card(layers, "garden/yuzu", 0.34, yz, Vector2(0.5, 0.5))

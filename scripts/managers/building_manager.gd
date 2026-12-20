@@ -332,7 +332,7 @@ func get_construct_blockers(building_id: String) -> Dictionary:
 
 	var parts: PackedStringArray = []
 	if miss_lvl:
-		parts.append("Cấp resort %d/%d" % [resort_lvl, bd.unlock_resort_level])
+		parts.append("Cấp khu nghỉ dưỡng %d/%d" % [resort_lvl, bd.unlock_resort_level])
 	if miss_g:
 		parts.append("Lượt phục vụ %d/%d" % [served, bd.required_guests_served])
 	if miss_z:

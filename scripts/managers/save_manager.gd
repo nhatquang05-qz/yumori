@@ -83,7 +83,7 @@ func create_default_data() -> Dictionary:
 			"preferences": {
 				"graphics_quality": "HIGH",
 				"fps_limit": 60,
-				"language": "en",
+				"language": "vi",
 				"vibration_enabled": true,
 				"reduced_motion": false,
 			},

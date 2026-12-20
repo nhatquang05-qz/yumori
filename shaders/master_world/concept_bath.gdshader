@@ -7,7 +7,8 @@ uniform float sim_time = 0.0;
 void fragment() {
 	float wet = texture(surface_mask, UV).r;
 	vec2 ripple = vec2(sin(UV.y * 54.0 + sim_time), cos(UV.x * 48.0 + sim_time * 1.2));
-	ALBEDO = texture(paint, UV + ripple * wet * 0.0025).rgb;
+	vec3 mineral = texture(paint, UV + ripple * wet * 0.0025).rgb;
+	ALBEDO = mix(mineral, vec3(0.41,0.91,0.88), 0.46) + vec3(0.0,0.04,0.05);
 	ALPHA = wet;
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 }

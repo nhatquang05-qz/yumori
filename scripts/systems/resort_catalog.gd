@@ -22,13 +22,13 @@ const UPGRADEABLE_BUILDINGS: Array[String] = [
 
 const DECOR_DISPLAY_NAMES: Dictionary = {
 	"sakura": "Cây hoa anh đào",
-	"bonsai": "Bonsai mini",
+	"bonsai": "Cây cảnh nhỏ",
 	"bamboo": "Bụi tre xanh",
 	"maple": "Cây phong đỏ",
 	"hydrangea": "Bụi cẩm tú cầu",
 	"stone_lantern": "Đèn đá cổ",
 	"torii": "Cổng Torii",
-	"tanuki": "Tượng Tanuki",
+	"tanuki": "Tượng chó gấu",
 	"bench": "Ghế gỗ nghỉ",
 	"tea_table": "Bàn trà thấp",
 	"parasol": "Ô che nắng đỏ",

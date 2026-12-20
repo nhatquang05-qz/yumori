@@ -45,6 +45,7 @@ var _walk_pending_step: Dictionary = {}
 var _walk_returning_home: bool = false
 var _walk_frame_advances: int = 0
 var _watermill_mode: bool = false
+var _watermill_stance: Vector3
 var _watermill_rest_timer: float = 0.0
 var _base_pixel_size: float = 0.0
 
@@ -92,8 +93,9 @@ func setup(p_role_id: String, home_local_pos: Vector3, actor_index: int = 0, def
 	return true
 
 
-func enable_watermill_schedule(initial_delay: float = 1.6) -> void:
+func enable_watermill_schedule(stance: Vector3, initial_delay: float = 1.6) -> void:
 	## Visual-only maintenance loop for B6 Watermill landmark (zero economy, queue, or orders).
+	_watermill_stance = stance
 	_watermill_mode = true
 	_watermill_rest_timer = maxf(0.4, initial_delay)
 
@@ -389,7 +391,7 @@ func _process(delta: float) -> void:
 		if _watermill_rest_timer <= 0.0:
 			_watermill_rest_timer = 4.8 + fmod(_blink_timer * 1.13, 2.2)
 			start_sequence("mill_maint", "watermill", [
-				{"action": "inspect", "duration": 0.95, "local_pos": _home_pos + Vector3(-0.24, 0.0, -0.02), "flip_h": true},
-				{"action": "repair",  "duration": 1.85, "local_pos": _home_pos + Vector3(-0.34, 0.0, -0.06), "flip_h": true},
-				{"action": "oil",     "duration": 0.95, "local_pos": _home_pos + Vector3(-0.14, 0.0,  0.04), "flip_h": true},
+				{"action": "inspect", "duration": 0.95, "local_pos": _watermill_stance, "flip_h": true},
+				{"action": "repair",  "duration": 1.85, "local_pos": _watermill_stance, "flip_h": true},
+				{"action": "oil",     "duration": 0.95, "local_pos": _watermill_stance, "flip_h": true},
 			])

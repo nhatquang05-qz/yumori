@@ -1133,3 +1133,59 @@ Godot 4.4.1 on Windows with isolated APPDATA and saves, external probes and verb
 - PASS — Reviewed desktop OpenGL captures at 720×1280 for locked and complete grids, festival artwork, letter and profile. Static export-filter check only.
 - FAIL — No outstanding failures in the executed checks.
 - NOT TESTED — Android emulator, physical Android, full regression or packaged APK. No release or video.
+
+## 2026-12-20 — A2.1 northern landscape pilot, local review
+
+Base dev and remote dev 521d718f9323d4edd661f19d0e8e006b921d060d. Working tree initially clean. No commit or push. Stop for visual review before expanding.
+
+- The north courts use procedural warm flagstones, flush stair detailing, two interrupted rows of bevelled stone meshes with projected nav obstructions, moss, planted pockets and contact shadows. Walking elevation stays flat. The stairs are a surface treatment. Existing art supplies the rock faces and the narrow bamboo pour. Rear pool stones are taller than the front rim. The retaining walls remain partly hidden by the tub plantings.
+- Replaced the periodic perimeter trees and extra randomized pine grid with fixed clusters. Tree carves follow the remaining trunks. The distant meadow continues behind the sparse perimeter. No changes to the layout JSON, 18 IDs, bridges, camera, economy, service, save or movement code.
+- The upper stream uses longitudinal UV from the falls through C2 and blends back downstream. Bath and private tub shaders are separate. Koi unchanged. GL Compatibility showed the concept_stream override and advancing sim_time. In the 720×1280 debug sequence, mean RGB at x354..367, y435..539 went from (109,175,139) for bed to (93,161,140) with tint, unchanged to rounding with glints and foam, then (98,158,133) after alpha. Tint reduced brightness and alpha introduced the ground colour. No evidence of a source_color defect. Frames were sequential with moving water.
+- External review folder C:/Users/duong/Documents/ChatGPT/yumori/ contains Yumori-A21.html, original1280/1600, after1280/1600, probe scripts and logs. Godot 4.4.1 Windows OpenGL Compatibility, isolated APPDATA and 18 active buildings forced in memory. 14 matched views at each size, including day, night, HUD, four corners and zoom levels. Map uses debug ortho 130. Structure hides foliage and CPU particles. Other comparison frames retain gameplay. The original folders also contain the five debug water passes.
+- PASS — PNG sizes, render logs, wheel and koi movement checks, bathers, six connected nav queries including both directions over C2, synthetic camera pan and touch projection with HUD hidden at both sizes. C2 opposing pair crossed 2/2 with zero reported deck and rail error. Full bath queue reservation checks passed in the forced-active B1 run.
+- FAIL — 30 FPS production stress, C1 2/4 and adapted C2 1/4. With the original concept_slice script loaded into the same scene both reached 2/4. Both script versions also failed the legacy 540×1200 max zoom assertion. These are script comparisons, not a pristine second checkout. B1 at 24 FPS reported the same 16 distinct failures in 141 checks with each script. Forcing all sites active produced 225 checks with failures including a missed main bath towel, cancellation, payment and cleaning recovery. Some headless probes reported resource leaks at exit. Gameplay fixes remain outside this pilot.
+- NOT TESTED — physical devices, APK, HUD touch routing, full visual coverage of all queued guests, long-run performance and full regression. Visual match to V2 pending review. Far corners remain sparse.
+
+### Art follow-up for the pilot
+
+Use village U right and V down, light from upper left. Opaque seamless warm stone 4×4 m tile, UV origin upper left. Moss transition 2×0.6 m and soft contact shadow 2×1 m use centred flat RGBA decals. Modular wall top, face, base, corner and end caps need 1 m matching edges, 0.9 m depth and heights 0.65 and 1.1 m, bottom centre pivot. Wide stairs 2.75×1.85 m with five treads and matching side caps need flush bottom centre alignment. Waterfall cliff wings 4×3 m and wet shore rocks 1.5×0.85 m need bottom centre pivots and transparent silhouettes. Match adjacent ends and keep foam independent. Existing stone_deck is arched, the garden stair is a perspective sprite, and terrain/steps is a set of loose stones. These are not final modular assets.
+
+### A2.1 follow-up — flower flicker, torii and both riverbanks
+
+Separated coplanar edge flowers, rock groups and the waterfall backdrop. Removed the extra garden stair cutout in front of the torii while keeping the shrine artwork. Replaced alternating isolated stones with four static MultiMesh batches along both mesh edges across the river. Narrowed the muddy ground mask and kept the bridge decks clear. No change to the water collision, navigation cuts or building positions.
+
+Windows GL Compatibility 720×1280 and 720×1600, external gallery Yumori-Banks.html. Inspected both bridges, shrine, upper and lower reaches. Eight-frame pan sequences and close zoom at both edge flower clusters, south sakura and waterfall. No recurring stripes observed in sampled regions. Six navigation queries returned paths. Physical device rendering and repeat full gameplay stress tests not covered by this follow-up.
+
+### A2.1 follow-up — ryokan facade and main bath turnover
+
+Removed the detached stair sprite from both inns and enlarged their facades by 12% with the lantern anchor following the artwork. The bedding, staff, service points and navigation are unchanged. Disabled the three preview animals by default and gated them behind a disabled guest spawner. Previously they reserved physical seats without a booking or checkout. No economy, timer or save changes.
+
+Godot 4.4.1 GL Compatibility 720×1280 renders in inn1280. Separate headless run using the normal guest spawner and isolated APPDATA at 30 FPS for 4,500 frames recorded 8 entries and 8 exits by 7 distinct guests, 150–159 frames per visit, no reserved seats at start or end. The headless run reported leaked objects and 8 resources at shutdown. See rotation1280.log in the external review folder.
+
+### A2.1 follow-up — walking clearance and west inn blossoms
+
+Replaced the small circular building cuts with chamfered footprints derived from the active layout, retaining small signs on unbuilt plots. Added clearance around garden stones, retaining stones, bank rocks, shrine posts, bathhouse and koi. The river margin tapers at bridge approaches. Service animations still own the final steps into a seat. Shifted the west cherry trunk 0.72 m behind the inn, separated its layers and synchronized blossom motion. Gusts affect amplitude while the canopy phase rate stays stable.
+
+External walkFinal.log, Godot 4.4.1 headless at 30 FPS with all facilities active. 11/11 controlled guests reached their targets within 540 frames, including one on each bridge. Paths from the entrance reached 70/70 entry, exit and queue markers within 0.30 m horizontally. In navlive1280.log seven main bath visits entered and left in 150 simulated seconds. Headless teardown still reports leaked resources. Yumori-Walk.html shows sampled GL Compatibility frames of the west inn detour and 12 blossom frames at wind time 3600 s. The shorter render sequence is for visual inspection only. Simultaneous bridge stress and physical devices were not retested.
+
+### A2.1 follow-up — guest cadence and facility card
+
+Kept the normal 0.88 m walk cycle through the final approach, precision steps and bridge yielding. Travel speed, service clocks and payment rules are unchanged. The direct facility panel now refits when wrapped labels propagate their measured minimum height.
+
+Windows Godot 4.4.1, isolated test profiles. The same 4 m Shiba approach at 30 FPS formerly changed leg frames every tick at the end. After the change the intervals stayed at 6–8 ticks. A 0.30 m precision step changed frames once instead of six times. Guest locomotion checks and 960 tub projections passed at both 30 and 60 FPS. Three A5 assertions expected stationary staff at the inn, souvenir shop and mill despite registered walk actions. Headless teardown reported resource leaks. GL Compatibility 720×1280 and 720×1600 showed Maple Tub #2 level 308 at 280 px high instead of the earlier 1567 px. Tested all four quantity modes, closing, a construction card and a simulated x10 purchase to level 318 with 314 px confirmation height. External captures in paid1280 and cardAfter1600.
+
+### A2.1 follow-up — mill maintenance
+
+Reduced and aligned the local bank stones around the wheel axle to reveal the mill doorway. The otter now walks from its layout home to a single repair stance facing the fixed wooden paddle at the lower right of the wheel, then inspects, hammers, oils and walks home. The wheel keeps rotating. No layout or economy change.
+
+Godot 4.4.1 GL Compatibility 720×1280 at 30 fixed FPS, isolated profile. Captured all four frames of each maintenance action in millAfter. Observed return to idle at frame 277 and minimum horizontal axle clearance of 1.35 m with no payments. The contact point is on the stationary timber, clear of the rotating blades.
+
+### UI follow-up — staff rank and completion banner
+
+Wrapped flow labels now expand horizontally into the remaining row width beside icons. Windows GL Compatibility at 720×1280 and 720×1600 showed the untrained status and completed expansion goal on one line. Also reviewed mixed ranks, incomplete goals and zone requirements using isolated state. External captures in labels1280 and labels1600. D5.5.1 passed 8/8. D5.5.2 passed 3/7, with the same failures 2, 3, 4 and 7 when rerun against the pre-change label helper. No mastery or economy logic changes.
+
+### Việt hóa giao diện và dữ liệu hiển thị
+
+- Dịch tên, mô tả và nhãn của 18 công trình, 7 nhân viên, 20 loài khách, 9 khu vực cùng các dịch vụ, nhiệm vụ và phần thưởng. Giữ tên riêng của khách. Các màn mở rộng và yêu cầu mở khóa dùng chung tên khu vực từ dữ liệu.
+- Việt hóa bảng nâng cấp, hồ sơ, hướng dẫn, cài đặt, tiệm, khách quý và thông báo. Lượt chơi mới mặc định dùng tiếng Việt. Giữ lựa chọn ngôn ngữ trong bản lưu cũ.
+- Đối chiếu 10 tệp JSON với Git, chỉ 144 chuỗi hiển thị thay đổi. Kiểm tra trên Godot 4.4.1 Windows với hồ sơ riêng, chụp 12 màn và thẻ ở 720×1280 trong thư mục kiểm tra viet1280 ngoài dự án. Bộ D5.5.1 đạt 8/8, gồm tương thích bản lưu cũ và bố cục 720×1280, 720×1600.

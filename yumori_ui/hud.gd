@@ -48,7 +48,7 @@ const TITLES: PackedStringArray = [
 	"Cài đặt",
 	"Hướng dẫn",
 	"Mở rộng",
-	"Tiệm Tạp Hóa Tanuki",
+	"Tiệm tạp hóa",
 ]
 
 const BUILDING_ICONS: Dictionary = {
@@ -984,17 +984,21 @@ func _apply_responsive_layout() -> void:
 		_card_dismiss_hit.position = full_pos
 		_card_dismiss_hit.size = full_size
 
-	if _facility_card_root != null and is_instance_valid(_facility_card_root):
-		var card_w: float = minf(680.0, cw - EDGE_PAD_SIDE * 2.0)
-		var max_card_h: float = maxf(280.0, bottom_nav_y - BOTTOM_STACK_GAP - (top_bottom_y + 10.0))
-		_facility_card_root.custom_minimum_size = Vector2(card_w, 0.0)
-		_facility_card_root.size = Vector2(card_w, 386.0)
-		var min_h: float = _facility_card_root.get_combined_minimum_size().y
-		var card_h: float = clampf(maxf(386.0, min_h), 280.0, max_card_h)
-		var card_x: float = (cw - card_w) * 0.5
-		var card_y: float = maxf(top_bottom_y + 10.0, bottom_nav_y - BOTTOM_STACK_GAP - card_h)
-		_facility_card_root.position = Vector2(card_x, card_y)
-		_facility_card_root.size = Vector2(card_w, card_h)
+	_layout_facility_card()
+
+
+func _layout_facility_card() -> void:
+	if not is_instance_valid(_facility_card_root) or not is_instance_valid(canvas):
+		return
+	# Wrapped labels report a provisional height before the HBox assigns their
+	# width. Refit after the container propagates the final minimum size.
+	var cw := maxf(BASE_W, canvas.size.x)
+	var ch := maxf(BASE_H, canvas.size.y)
+	var width := minf(680.0, cw - EDGE_PAD_SIDE * 2.0)
+	var bottom := ch - EDGE_PAD_BOTTOM - BOTTOM_NAV_HEIGHT - BOTTOM_STACK_GAP
+	var card := _facility_card_root
+	card.size = Vector2(width, card.get_combined_minimum_size().y)
+	card.position = Vector2((cw - card.size.x) * 0.5, maxf(EDGE_PAD_TOP + TOP_HUD_HEIGHT + 10.0, bottom - card.size.y))
 
 
 func _auto_bind_and_refresh() -> void:
@@ -1329,7 +1333,7 @@ func _try_patch_page1_in_place() -> bool:
 			if can_up != (not btn.disabled):
 				return false
 			var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
-			var tag_cnt: String = "+%d" % cnt if cnt > 0 else upgrade_mode
+			var tag_cnt: String = "+%d" % cnt if cnt > 0 else ("Tối đa" if upgrade_mode == "MAX" else upgrade_mode)
 			var want_txt: String = "Nâng %s\n%s" % [tag_cnt, cost_s]
 			if btn.text != want_txt:
 				btn.text = want_txt
@@ -1551,7 +1555,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				ok = added > 0
 				var bd_after: BuildingData = bm.call("get_building", id) as BuildingData if bm != null else null
 				var new_lvl: int = bd_after.current_level if bd_after != null else 1
-				msg = ("Đã nâng +%d cấp (Lv.%d)!" % [added, new_lvl]) if ok else "Không đủ xu để nâng cấp"
+				msg = ("Đã tăng %d cấp, hiện ở cấp %d!" % [added, new_lvl]) if ok else "Không đủ xu để nâng cấp"
 			"staff_upgrade":
 				ok = sm != null and bool(sm.call("upgrade_staff", id))
 				msg = "Đã nâng cấp nhân viên!" if ok else "Không đủ tim hoặc đã tối đa"
@@ -2032,6 +2036,9 @@ func _make_flow_label(
 	l.add_theme_color_override("font_color", Color(color_hex))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
+		# A wrapped label has almost no intrinsic width. In an HBox it needs
+		# the space left by the fixed icon and action button before wrapping.
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
 		l.clip_text = true
@@ -2562,7 +2569,7 @@ func _render_quick_upgrade_bar(p: Control) -> void:
 
 	var name_lbl: Label = _make_flow_label(disp, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false)
 	info.add_child(name_lbl)
-	var lvl_lbl: Label = _make_flow_label("Lv. %d → Lv. %d" % [lvl_before, lvl_after], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
+	var lvl_lbl: Label = _make_flow_label("Cấp %d → %d" % [lvl_before, lvl_after], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false)
 	info.add_child(lvl_lbl)
 	var inc_lbl: Label = _make_flow_label("+%s" % delta_str, 14, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false)
 	info.add_child(inc_lbl)
@@ -2698,7 +2705,7 @@ func _render_page_0_profile(body: VBoxContainer) -> void:
 	bar_pc.get_node("Margin").add_child(pb)
 	vb.add_child(bar_pc)
 
-	vb.add_child(_make_flow_label("EXP: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
+	vb.add_child(_make_flow_label("Kinh nghiệm: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
 
 	var stats_card: PanelContainer = _make_panel_container("paper", 16, 18, 14)
 	var svb := VBoxContainer.new()
@@ -2764,7 +2771,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 	mode_row.add_theme_constant_override("separation", 8)
 	body.add_child(mode_row)
 	for m_str: String in ["x1", "x10", "x100", "MAX"]:
-		var mb: Button = _make_styled_button(m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 40))
+		var mb: Button = _make_styled_button("Tối đa" if m_str == "MAX" else m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 40))
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mode_row.add_child(mb)
 
@@ -2845,7 +2852,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 
 			var lvl_ref: Dictionary = {}
 			if req_l > 1:
-				lvl_ref = _make_req_progress_row(info, "Cấp resort", cur_l, req_l, not bool(b.get("missing_level", false)))
+				lvl_ref = _make_req_progress_row(info, "Cấp khu nghỉ dưỡng", cur_l, req_l, not bool(b.get("missing_level", false)))
 			var g_ref: Dictionary = {}
 			if req_g > 0:
 				g_ref = _make_req_progress_row(info, "Lượt phục vụ", cur_g, req_g, not bool(b.get("missing_guests", false)))
@@ -2887,7 +2894,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			}
 			continue
 
-		var title_s: String = "%s (Lv.%d)" % [str(b.get("display_name", bid)), lvl]
+		var title_s: String = "%s (Cấp %d)" % [str(b.get("display_name", bid)), lvl]
 		info.add_child(_make_flow_label(title_s, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 		if bid == "watermill":
 			info.add_child(_make_flow_label("Cảnh quan · Không sinh xu", 14, HORIZONTAL_ALIGNMENT_LEFT, "6a462b", true))
@@ -2897,7 +2904,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		var sub_s: String = _translate_building_state(st_str)
 		var sub_col: String = "7a5538"
 		if st_str == "ACTIVE" and bid != "watermill" and not prev.is_empty():
-			sub_s = "Sau nâng: +%s" % str(prev.get("next_ips_str", ips_s))
+			sub_s = "Sau khi nâng: +%s" % str(prev.get("next_ips_str", ips_s))
 			sub_col = "386c2a"
 		var sub_lbl: Label = _make_flow_label(sub_s, 14, HORIZONTAL_ALIGNMENT_LEFT, sub_col, true)
 		info.add_child(sub_lbl)
@@ -2916,7 +2923,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 		else:
 			var cnt: int = int(prev.get("count", 1))
 			var cost_s: String = str(prev.get("cost_str", b.get("upgrade_cost_str", "0")))
-			var tag_cnt: String = "+%d" % cnt if cnt > 0 else upgrade_mode
+			var tag_cnt: String = "+%d" % cnt if cnt > 0 else ("Tối đa" if upgrade_mode == "MAX" else upgrade_mode)
 			btn_label = "Nâng %s\n%s" % [tag_cnt, cost_s]
 			btn_action = "building_upgrade_bulk"
 			btn_extra = upgrade_mode
@@ -2965,12 +2972,12 @@ func _render_facility_card(p: Control) -> void:
 
 	var card := PanelContainer.new()
 	card.name = "FacilityCardRoot"
-	card.position = Vector2(20, 712)
-	card.size = Vector2(680, 386)
+	card.size = Vector2(680, 0)
 	card.add_theme_stylebox_override("panel", _make_box_style("panel", 22))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.add_child(card)
 	_facility_card_root = card
+	card.minimum_size_changed.connect(_layout_facility_card, CONNECT_DEFERRED)
 
 	var mc := MarginContainer.new()
 	mc.add_theme_constant_override("margin_left", 20)
@@ -3005,7 +3012,7 @@ func _render_facility_card(p: Control) -> void:
 	hinfo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hinfo.add_theme_constant_override("separation", 4)
 	hdr.add_child(hinfo)
-	hinfo.add_child(_make_flow_label("%s  •  Lv.%d" % [str(b.get("display_name", bid)), lvl], 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+	hinfo.add_child(_make_flow_label("%s  •  Cấp %d" % [str(b.get("display_name", bid)), lvl], 20, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 	hinfo.add_child(_make_flow_label("Thu nhập: +%s   •   Sức chứa: %d" % [ips_s, cap], 15, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", false))
 	hinfo.add_child(_make_flow_label(str(b.get("description", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
 
@@ -3019,7 +3026,7 @@ func _render_facility_card(p: Control) -> void:
 	mrow.add_theme_constant_override("separation", 10)
 	vb.add_child(mrow)
 	for m_str: String in ["x1", "x10", "x100", "MAX"]:
-		var mb: Button = _make_styled_button(m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 44))
+		var mb: Button = _make_styled_button("Tối đa" if m_str == "MAX" else m_str, "green" if upgrade_mode == m_str else "cream", set_upgrade_mode.bind(m_str), true, 16, Vector2(0, 44))
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mrow.add_child(mb)
 
@@ -3191,10 +3198,10 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 		name_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		name_vb.add_theme_constant_override("separation", 2)
 		name_row.add_child(name_vb)
-		name_vb.add_child(_make_flow_label("%s (Lv.%d)" % [str(s.get("display_name", sid)), lvl], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
+		name_vb.add_child(_make_flow_label("%s (Cấp %d)" % [str(s.get("display_name", sid)), lvl], 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 		var assigned_b: String = str(s.get("assigned_building", ""))
 		var is_mill_staff: bool = (assigned_b == "watermill" or sid == "staff_otter_mill")
-		var role_sub: String = ("Nghề: %s · Nguồn nước Onsen" % m_role_lbl) if (is_mill_staff and not m_role_lbl.is_empty()) else (("Nghề: %s" % m_role_lbl) if not m_role_lbl.is_empty() else "Phụ trách: %s" % assigned_b.capitalize())
+		var role_sub: String = ("Nghề: %s · Cấp nước suối khoáng" % m_role_lbl) if (is_mill_staff and not m_role_lbl.is_empty()) else (("Nghề: %s" % m_role_lbl) if not m_role_lbl.is_empty() else "Nhân viên khu nghỉ dưỡng")
 		name_vb.add_child(_make_flow_label(role_sub, 13, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", true))
 
 		if is_mill_staff:
@@ -3339,7 +3346,7 @@ func _vip_art(path: String, side: float, met: bool = true) -> TextureRect:
 
 func _claim_vip(id: String) -> void:
 	var error: String = _bound_root.get_node("GameManager").vip.claim(id)
-	_show_toast("Đã nhận quà VIP!" if error.is_empty() else error, error.is_empty())
+	_show_toast("Đã nhận quà của khách quý!" if error.is_empty() else error, error.is_empty())
 	schedule_refresh(true)
 
 
@@ -3530,7 +3537,7 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 	if not detail:
 		var summary := HBoxContainer.new()
 		body.add_child(summary)
-		var served := _make_flow_label("Đã phục vụ %d / %d VIP" % [vm.served, vm.cards.size()], 19, HORIZONTAL_ALIGNMENT_CENTER)
+		var served := _make_flow_label("Đã phục vụ %d / %d khách quý" % [vm.served, vm.cards.size()], 19, HORIZONTAL_ALIGNMENT_CENTER)
 		served.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		summary.add_child(served)
 		var album := _make_styled_button("Album · %d/%d" % [vm.postcards, vm.tiles.size()], "green",
@@ -3626,7 +3633,7 @@ func _render_page_3_collection(body: VBoxContainer) -> void:
 			var tabs := HBoxContainer.new()
 			body.add_child(tabs)
 			for is_vip: bool in [false, true]:
-				var title := "VIP" if is_vip else "Các loài"
+				var title := "Khách quý" if is_vip else "Các loài"
 				if is_vip and data.get("has_vip_reward", false):
 					title += "  •"
 				var tab := _make_styled_button(title, "green" if is_vip == _vip_tab else "cream", _select_collection_tab.bind(is_vip), true, 19, Vector2(0, 52))
@@ -3678,7 +3685,7 @@ func _render_page_3_collection(body: VBoxContainer) -> void:
 		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tvb.add_child(ico)
 
-		var disp: String = str(a.get("display_name", sp_id.capitalize())) if found else "???"
+		var disp: String = str(a.get("display_name", "Chưa rõ")) if found else "???"
 		tvb.add_child(_make_flow_label(disp, 14, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
 		tvb.add_child(_make_flow_label("%d lượt" % visits if found else "Chưa gặp", 13, HORIZONTAL_ALIGNMENT_CENTER, "7a5538", false))
 		if found and not claimed:
@@ -3953,7 +3960,7 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 		var targ: int = maxi(1, int(q.get("target", 1)))
 		var r_c: int = int(q.get("reward_coins", 0))
 		var r_g: int = int(q.get("reward_gems", 0))
-		info.add_child(_make_flow_label("%d / %d  •  +%s xu +%d gem" % [prog, targ, fmt_num(r_c), r_g], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
+		info.add_child(_make_flow_label("%d / %d  •  +%s xu +%d đá quý" % [prog, targ, fmt_num(r_c), r_g], 14, HORIZONTAL_ALIGNMENT_LEFT, "6e472b", false))
 
 		var done: bool = bool(q.get("completed", false))
 		var claimed: bool = bool(q.get("claimed", false))
@@ -4400,9 +4407,9 @@ func _render_page_7_settings(body: VBoxContainer) -> void:
 	# 3. Existing Non-Audio Settings Preserved Intact
 	var q_map: Dictionary = {"HIGH": "Cao", "MEDIUM": "Trung bình", "LOW": "Thấp"}
 	_add_toggle_row(list, "Chất lượng đồ họa", str(q_map.get(str(settings_vm.get("graphics_quality", "HIGH")), "Cao")), "setting_quality")
-	_add_toggle_row(list, "Giới hạn FPS", "%d FPS" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
-	var l_map: Dictionary = {"vi": "Tiếng Việt", "en": "English", "ja": "日本語"}
-	_add_toggle_row(list, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "en")), "English")), "setting_language")
+	_add_toggle_row(list, "Tốc độ khung hình", "%d khung/giây" % int(settings_vm.get("fps_limit", 60)), "setting_fps")
+	var l_map: Dictionary = {"vi": "Tiếng Việt", "en": "Tiếng Anh", "ja": "Tiếng Nhật"}
+	_add_toggle_row(list, "Ngôn ngữ", str(l_map.get(str(settings_vm.get("language", "vi")), "Tiếng Việt")), "setting_language")
 	_add_toggle_row(list, "Rung phản hồi", "Bật" if bool(settings_vm.get("vibration_enabled", true)) else "Tắt", "setting_vibration")
 	_add_toggle_row(list, "Giảm chuyển động", "Bật" if bool(settings_vm.get("reduced_motion", false)) else "Tắt", "setting_reduced_motion")
 
@@ -4845,13 +4852,7 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		info.add_theme_constant_override("separation", 4)
 		row.add_child(info)
-		var zone_vi_names: Dictionary = {
-			"zone_northwest": "Khu Tây Bắc — Rừng tre & Bồn riêng",
-			"zone_northeast": "Khu Đông Bắc — Đền Cáo & Rừng phong",
-			"zone_east": "Khu Phía Đông — Ryokan & Thư giãn",
-			"zone_north": "Khu Phía Bắc — Thác nước",
-		}
-		var z_title: String = str(zone_vi_names.get(zid, str(z.get("display_name", zid))))
+		var z_title: String = str(z.get("display_name", "Khu vực"))
 		info.add_child(_make_flow_label(z_title, 17, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 
 		if unlocked:
@@ -4872,7 +4873,7 @@ func _render_page_9_zones(body: VBoxContainer) -> void:
 
 			var lvl_ref: Dictionary = {}
 			if req_lvl > 1:
-				lvl_ref = _make_req_progress_row(info, "Cấp resort", cur_l, req_lvl, not bool(z.get("missing_level", false)))
+				lvl_ref = _make_req_progress_row(info, "Cấp khu nghỉ dưỡng", cur_l, req_lvl, not bool(z.get("missing_level", false)))
 			var g_ref: Dictionary = {}
 			if req_g > 0:
 				g_ref = _make_req_progress_row(info, "Lượt phục vụ", cur_g, req_g, not bool(z.get("missing_guests", false)))

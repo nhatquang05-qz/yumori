@@ -2,7 +2,7 @@
 	"zones": [
 		{
 			"zone_id": "zone_south",
-			"display_name": "South Welcome Gate",
+			"display_name": "Cổng đón khách phía nam",
 			"default_unlocked": true,
 			"unlock_resort_level": 1,
 			"unlock_cost_coins": 0,
@@ -12,7 +12,7 @@
 		},
 		{
 			"zone_id": "zone_center",
-			"display_name": "Central Onsen Plaza",
+			"display_name": "Quảng trường suối khoáng",
 			"default_unlocked": true,
 			"unlock_resort_level": 1,
 			"unlock_cost_coins": 0,
@@ -22,7 +22,7 @@
 		},
 		{
 			"zone_id": "zone_west",
-			"display_name": "West Sakura Garden",
+			"display_name": "Vườn anh đào phía tây",
 			"default_unlocked": true,
 			"unlock_resort_level": 1,
 			"unlock_cost_coins": 0,
@@ -32,7 +32,7 @@
 		},
 		{
 			"zone_id": "zone_southwest",
-			"display_name": "Southwest Culinary & Souvenir Lane",
+			"display_name": "Phố ẩm thực và quà lưu niệm phía tây nam",
 			"default_unlocked": true,
 			"unlock_resort_level": 1,
 			"unlock_cost_coins": 0,
@@ -42,7 +42,7 @@
 		},
 		{
 			"zone_id": "zone_southeast",
-			"display_name": "Southeast Tea & Koi Pavilion",
+			"display_name": "Trà đình và hồ cá chép phía đông nam",
 			"default_unlocked": true,
 			"unlock_resort_level": 1,
 			"unlock_cost_coins": 0,
@@ -52,7 +52,7 @@
 		},
 		{
 			"zone_id": "zone_north",
-			"display_name": "North Mountain Waterfalls",
+			"display_name": "Thác núi phía bắc",
 			"default_unlocked": true,
 			"unlock_resort_level": 2,
 			"unlock_cost_coins": 200,
@@ -62,7 +62,7 @@
 		},
 		{
 			"zone_id": "zone_northwest",
-			"display_name": "Northwest Bamboo & Private Onsen",
+			"display_name": "Rừng tre và bồn tắm riêng phía tây bắc",
 			"default_unlocked": false,
 			"unlock_resort_level": 3,
 			"unlock_cost_coins": 450,
@@ -72,7 +72,7 @@
 		},
 		{
 			"zone_id": "zone_east",
-			"display_name": "East Ryokan & Wellness Retreat",
+			"display_name": "Nhà trọ và khu thư giãn phía đông",
 			"default_unlocked": false,
 			"unlock_resort_level": 4,
 			"unlock_cost_coins": 750,
@@ -82,7 +82,7 @@
 		},
 		{
 			"zone_id": "zone_northeast",
-			"display_name": "Northeast Fox Shrine & Maple Woods",
+			"display_name": "Đền Cáo và rừng phong phía đông bắc",
 			"default_unlocked": false,
 			"unlock_resort_level": 6,
 			"unlock_cost_coins": 1200,

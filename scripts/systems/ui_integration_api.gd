@@ -332,7 +332,7 @@ static func get_next_expansion_goal(root: Node) -> Dictionary:
 				primary_label = "Lượt phục vụ: %d / %d" % [cur_g, req_g]
 				primary_ratio = p_g
 			else:
-				primary_label = "Cấp resort: %d / %d" % [cur_lvl, req_lvl]
+				primary_label = "Cấp khu nghỉ dưỡng: %d / %d" % [cur_lvl, req_lvl]
 				primary_ratio = p_lvl
 			candidates.append({
 				"target_type": "building",
@@ -351,12 +351,6 @@ static func get_next_expansion_goal(root: Node) -> Dictionary:
 			})
 
 	if rp != null and rp.has_method("get_all_zones"):
-		var zone_vi_names: Dictionary = {
-			"zone_northwest": "Khu Tây Bắc",
-			"zone_northeast": "Khu Đông Bắc",
-			"zone_east": "Khu Phía Đông",
-			"zone_north": "Khu Phía Bắc",
-		}
 		for z: Dictionary in rp.call("get_all_zones"):
 			if bool(z.get("unlocked", false)):
 				continue
@@ -388,12 +382,12 @@ static func get_next_expansion_goal(root: Node) -> Dictionary:
 				lbl_z = "Lượt phục vụ: %d / %d" % [cur_gz, req_gz]
 				rat_z = p_gz
 			else:
-				lbl_z = "Cấp resort: %d / %d" % [cur_lz, req_lz]
+				lbl_z = "Cấp khu nghỉ dưỡng: %d / %d" % [cur_lz, req_lz]
 				rat_z = p_lz
 			candidates.append({
 				"target_type": "zone",
 				"target_id": zid,
-				"display_name": str(zone_vi_names.get(zid, str(z.get("display_name", zid)))),
+				"display_name": str(z.get("display_name", "Khu vực")),
 				"priority": prio_z,
 				"progress": prog_z,
 				"primary_ratio": clampf(rat_z, 0.0, 1.0),
@@ -444,18 +438,12 @@ static func get_expansion_readiness_snapshot(root: Node) -> Dictionary:
 					affordable_buildings.append(bd.building_id)
 
 	if rp != null and rp.has_method("get_all_zones"):
-		var zone_vi_names: Dictionary = {
-			"zone_northwest": "Khu Tây Bắc",
-			"zone_northeast": "Khu Đông Bắc",
-			"zone_east": "Khu Phía Đông",
-			"zone_north": "Khu Phía Bắc",
-		}
 		for z: Dictionary in rp.call("get_all_zones"):
 			if bool(z.get("unlocked", false)):
 				continue
 			var zid: String = str(z.get("zone_id", ""))
 			if bool(z.get("prereqs_met", false)):
-				prereq_ready["z:" + zid] = str(zone_vi_names.get(zid, str(z.get("display_name", zid))))
+				prereq_ready["z:" + zid] = str(z.get("display_name", "Khu vực"))
 				if not bool(z.get("missing_coins", false)):
 					affordable_zones.append(zid)
 

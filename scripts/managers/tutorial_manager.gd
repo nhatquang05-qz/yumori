@@ -59,9 +59,9 @@ const STEP_NAMES: Array[String] = [
 ##  can_manual_next: whether player can tap "Tiếp tục" directly (prevents soft-locks)
 const STEP_META: Array[Dictionary] = [
 	{"text": "Chào mừng bạn đến Yumori! Mình là Gấu Lễ Tân, hãy cùng khám phá khu suối nước nóng nhé!", "focus": "", "highlight_nav": -1, "can_manual_next": true},
-	{"text": "Hãy kéo màn hình để di chuyển bản đồ và chụm/cuộn để phóng to thu nhỏ camera.", "focus": "", "highlight_nav": -1, "can_manual_next": false},
+	{"text": "Kéo để di chuyển bản đồ. Chụm hoặc tách hai ngón tay hay cuộn chuột để thay đổi độ phóng đại.", "focus": "", "highlight_nav": -1, "can_manual_next": false},
 	{"text": "Đây là Quầy lễ tân — nơi đón tiếp và phát vé cho các vị khách động vật ghé thăm.", "focus": "reception", "highlight_nav": -1, "can_manual_next": true},
-	{"text": "Hãy quan sát các vị khách thư giãn trong Hồ Onsen chính ấm áp phía trung tâm!", "focus": "main_onsen", "highlight_nav": -1, "can_manual_next": true},
+	{"text": "Hãy xem các vị khách ngâm mình trong bể khoáng ấm ở trung tâm nhé!", "focus": "main_onsen", "highlight_nav": -1, "can_manual_next": true},
 	{"text": "Khi khách hoàn thành dịch vụ, bạn sẽ nhận được khoản doanh thu Xu đầu tiên.", "focus": "main_onsen", "highlight_nav": -1, "can_manual_next": false},
 	{"text": "Chạm vào Xây dựng để nâng cấp một công trình và tăng doanh thu khu nghỉ dưỡng!", "focus": "", "highlight_nav": 0, "can_manual_next": false},
 	{"text": "Mở Sổ khách để xem bộ sưu tập 20 loài động vật và nhận phần thưởng khám phá.", "focus": "", "highlight_nav": 2, "can_manual_next": false},

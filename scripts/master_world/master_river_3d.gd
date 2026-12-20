@@ -135,7 +135,7 @@ func build_river_mesh() -> void:
 	_build_waterfall_plunge_mist()
 
 
-func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearance_radius: float = 3.6, extended: bool = false) -> void:
+func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearance_radius: float = 3.6, extended: bool = false, mill_axle: Node3D = null) -> void:
 	## Places hand-painted riverbank stones & builds StaticBody3D water barrier strictly away from bridges.
 	if _bank_props_root != null and is_instance_valid(_bank_props_root):
 		_bank_props_root.queue_free()
@@ -152,6 +152,10 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 	var samples: Array[Dictionary] = get_dense_river_samples(3)
 	var bank_tex: Texture2D = ConceptArt.texture("water/bank_fern") if concept_art else ConceptArt.optional_texture(BANK_TEX_PATH)
 	var rock_tex: Texture2D = ConceptArt.texture("terrain/moss_rock") if concept_art else ConceptArt.optional_texture(MOSS_ROCKS_PATH)
+
+	var continuous_banks := extended and concept_art
+	if continuous_banks:
+		_build_concept_banks(bridge_centers, mill_axle)
 
 	for i: int in range(1, samples.size() - 2):
 		var s: Dictionary = samples[i]
@@ -183,7 +187,7 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 			river_collision_body.add_child(col)
 
 		# Place natural hand-painted riverbank rocks along alternating banks every 3 samples
-		if i % 3 == 0 and (bank_tex != null or rock_tex != null):
+		if not continuous_banks and i % 3 == 0 and (bank_tex != null or rock_tex != null):
 			var r_vec: Vector3 = s["right"]
 			var hw: float = float(s["width"]) * 0.5 + 0.42
 			var side: float = -1.0 if ((i / 3) % 2 == 0) else 1.0
@@ -211,7 +215,125 @@ func build_shoreline_rocks_and_collision(bridge_centers: Array[Vector3], clearan
 				_bank_props_root.add_child(foam)
 
 
-func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clearance_radius: float = 1.55) -> Array[PackedVector3Array]:
+func _separate_bank_card(pos: Vector3, axis: Vector3, depths: Array[float]) -> Vector3:
+	# Only adjacent cards can overlap. Each occupied plane rules out one slot.
+	var depth := pos.dot(axis)
+	for attempt in depths.size() + 1:
+		var free := true
+		for other in depths:
+			if absf(depth - other) < 0.022:
+				free = false
+				break
+		if free:
+			break
+		depth += 0.047
+	depths.append(depth)
+	if depths.size() > 8:
+		depths.pop_front()
+	return pos + axis * (depth - pos.dot(axis))
+
+
+func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
+	# Follow the same two edge polylines as the water mesh. Space stones by
+	# distance along each edge so the outside of a bend stays covered too.
+	var samples := get_dense_river_samples(10)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 214
+	var batches := {"terrain/moss_rock": [], "water/falls_rocks_static": [], "water/bank_fern": [], "terrain/azalea": []}
+	var facing := Basis(Vector3.UP, PI / 4.0)
+	for side in [-1.0, 1.0]:
+		var previous := Vector3.ZERO
+		var remaining := 0.27
+		var recent_depths: Array[float] = []
+		var index := 0
+		for sample in samples:
+			var normal: Vector3 = sample.right * side
+			var edge: Vector3 = sample.pos + normal * sample.width * 0.5
+			if sample.dist == 0.0:
+				previous = edge
+				continue
+			var length := previous.distance_to(edge)
+			while remaining < length:
+				var anchor := previous.lerp(edge, remaining / length)
+				var clearance := INF
+				var deck_distance := INF
+				for bridge in bridges:
+					var delta := (to_global(anchor) - bridge).slide(Vector3.UP)
+					clearance = minf(clearance, delta.length())
+					if delta.length() < 3.0:
+						deck_distance = minf(deck_distance, absf(delta.dot(global_basis * (sample.tangent as Vector3))))
+				var width := rng.randf_range(0.98, 1.78)
+				if clearance < 2.45:
+					width *= 0.74
+				remaining += width * rng.randf_range(0.41, 0.53)
+				if clearance < 1.55:
+					continue
+				var pos := anchor + normal * rng.randf_range(-0.15, 0.22)
+				# Separate overlapping parallel cards, including where the river runs
+				# horizontally. The first stone also starts forward of the falls.
+				pos = _separate_bank_card(pos, facing.z, recent_depths)
+				var key := "water/falls_rocks_static" if rng.randf() < 0.26 else "terrain/moss_rock"
+				var height := width * rng.randf_range(0.85, 1.15)
+				var flip := -1.0 if rng.randf() < 0.5 else 1.0
+				# Keep the diagonal bridge deck clear even on the wider lower reach.
+				if deck_distance < 1.04:
+					continue
+				height *= smoothstep(0.65, 1.86, deck_distance)
+				var basis := facing * Basis.from_scale(Vector3(width * flip, height, flip))
+				batches[key].append(Transform3D(basis, pos + Vector3.UP * height * 0.43))
+				if clearance > 2.8 and rng.randf() < 0.29:
+					var plant := "terrain/azalea" if rng.randf() < 0.43 else "water/bank_fern"
+					var size := rng.randf_range(0.65, 1.09)
+					var base := pos + normal * 0.49 + facing.z * 0.24
+					base = _separate_bank_card(base, facing.z, recent_depths)
+					batches[plant].append(Transform3D(facing.scaled(Vector3.ONE * size), base + Vector3.UP * size * 0.37))
+				if index % 15 == 4 and clearance > 2.8:
+					_bank_props_root.add_child(_create_rock_collision_foam(pos - normal * 0.58 + Vector3.UP * 0.04))
+				index += 1
+			remaining -= length
+			previous = edge
+
+	if mill_axle != null:
+		# Use smaller stones at the mill footing without flattening the artwork.
+		var axle := to_local(mill_axle.global_position)
+		var to_bank := facing.inverse()
+		for group: Array in batches.values():
+			for i in group.size():
+				var rock: Transform3D = group[i]
+				var offset := to_bank * (rock.origin - axle)
+				if absf(offset.x) > 1.45 or offset.z < -1.15 or offset.z > 2.45:
+					continue
+				var weight := smoothstep(-1.15, -0.32, offset.z) * (1.0 - smoothstep(0.95, 2.45, offset.z))
+				var factor := 1.0 - 0.52 * weight
+				rock.basis = rock.basis.scaled(Vector3.ONE * factor)
+				rock.origin.y *= factor
+				rock.origin += facing.x * (0.27 - offset.x) * weight
+				group[i] = rock
+		var foot := Vector3(axle.x, 0.24, axle.z) + facing * Vector3(0.43, 0, 0.79)
+		batches["terrain/moss_rock"].append(Transform3D(facing.scaled(Vector3.ONE * 0.62), foot))
+
+	for key: String in batches:
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = ConceptArt.texture(key)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.alpha_scissor_threshold = 0.36
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var quad := QuadMesh.new()
+		quad.material = material
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = quad
+		batch.instance_count = batches[key].size()
+		for i in batch.instance_count:
+			batch.set_instance_transform(i, batches[key][i])
+		var stones := MultiMeshInstance3D.new()
+		stones.name = key.get_file()
+		stones.multimesh = batch
+		stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bank_props_root.add_child(stones)
+
+
+func get_water_exclusion_polygons(bridge_clearance_centers: Array[Vector3], clearance_radius: float = 1.55, bank_margin := 0.0) -> Array[PackedVector3Array]:
 	## Returns non-walkable water quad polygons along the unified spline, leaving tight openings ONLY under bridge decks!
 	var polys: Array[PackedVector3Array] = []
 	var samples: Array[Dictionary] = get_dense_river_samples(6)

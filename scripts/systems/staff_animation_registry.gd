@@ -26,7 +26,7 @@ const ROLE_ORDER: Array[String] = [
 const ROLE_SPECS: Dictionary = {
 	"cat_ramen": {
 		"phase": "B2",
-		"label": "Mèo · Ramen",
+		"label": "Mèo · Quán mì",
 		"species_id": "cat",
 		"render_scale": 0.94,
 		"actions": {
@@ -58,7 +58,7 @@ const ROLE_SPECS: Dictionary = {
 	},
 	"rabbit_spa": {
 		"phase": "B4",
-		"label": "Thỏ · Massage",
+		"label": "Thỏ · Xoa bóp",
 		"species_id": "rabbit",
 		"render_scale": 0.96,
 		"actions": {
@@ -71,7 +71,7 @@ const ROLE_SPECS: Dictionary = {
 	},
 	"bear_spa": {
 		"phase": "B4",
-		"label": "Gấu · Massage",
+		"label": "Gấu · Xoa bóp",
 		"species_id": "bear",
 		"render_scale": 1.10,
 		"actions": {
@@ -84,7 +84,7 @@ const ROLE_SPECS: Dictionary = {
 	},
 	"rabbit_inn": {
 		"phase": "B4",
-		"label": "Thỏ · Ryokan",
+		"label": "Thỏ · Nhà trọ",
 		"species_id": "rabbit",
 		"render_scale": 0.96,
 		"actions": {
@@ -97,7 +97,7 @@ const ROLE_SPECS: Dictionary = {
 	},
 	"tanuki_shop": {
 		"phase": "B5",
-		"label": "Tanuki · Quà",
+		"label": "Chó gấu · Quà",
 		"species_id": "tanuki",
 		"render_scale": 0.98,
 		"actions": {

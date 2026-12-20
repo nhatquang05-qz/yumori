@@ -18,7 +18,7 @@ var ui_volume: float = 1.0
 var muted: bool = false
 var graphics_quality: String = "HIGH"
 var fps_limit: int = 60
-var language: String = "en"
+var language: String = "vi"
 var vibration_enabled: bool = true
 var reduced_motion: bool = false
 

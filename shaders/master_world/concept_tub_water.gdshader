@@ -77,6 +77,7 @@ void fragment() {
 		vec3 water_rgb = texture(water_tex, w_uv + ripple).rgb;
 
 		float ring = sin(sqrt(max(water_dist, 0.001)) * 18.0 - sim_time * 1.35) * 0.5 + 0.5;
+		water_rgb = mix(water_rgb, vec3(0.48,0.88,0.78), 0.38);
 		water_rgb = mix(water_rgb, vec3(0.92, 0.98, 0.96), ring * 0.14 * (1.0 - water_dist));
 
 		float meniscus = smoothstep(0.76, 0.96, water_dist) * inside_opening * inside_water;
