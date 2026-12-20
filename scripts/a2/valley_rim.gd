@@ -92,6 +92,9 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 	var channels := Node3D.new()
 	channels.name = "RimSprings"
 	parent.add_child(channels)
+	# Cards on different ridges can share a Z plane (especially at the
+	# midpoint of the east bank). Separate ties along the fixed view ray.
+	var planes := {}
 	for side in 4:
 		var spring = springs.get(side)
 		var st := SurfaceTool.new()
@@ -127,7 +130,14 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 					if spring == null or not spring.covers(at,width,h):
 						if not clusters.has(key):
 							clusters[key] = []
-						clusters[key].append(Transform3D(Basis.from_scale(Vector3(width,width,1)),at+Vector3.UP*h*0.46))
+						var center := at + Vector3.UP*h*0.46
+						var plane := roundi(at.z*1000.0)
+						while planes.has(plane):
+							plane -= 8
+						planes[plane] = true
+						var dz := (plane-roundi(at.z*1000.0))*0.001
+						center += Vector3(0,dz*sqrt(0.5),dz)
+						clusters[key].append(Transform3D(Basis.from_scale(Vector3(width,width,1)),center))
 						color = color.darkened(0.37)
 					spacing = width * _rng.randf_range(0.94,1.82)
 				row.append(at)
