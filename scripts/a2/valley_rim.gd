@@ -58,6 +58,10 @@ func _clearance(p: Vector2) -> float:
 func _rise(p: Vector2, d: float) -> float:
 	var relief := 2.7 + sin(p.x*0.33+p.y*0.17) + 0.72*cos(p.y*0.53-p.x*0.21)
 	var ledge := smoothstep(0.8,4.9,d+0.65*sin(p.x+p.y))
+	# Ease the western bank into the river without moving the other spring beds.
+	var west := smoothstep(23.0,25.0,-p.x) * smoothstep(2.0,9.0,p.y) * (1.0-smoothstep(24.0,30.0,p.y))
+	relief = lerpf(relief, 2.5 + 0.65*(relief-2.7), west)
+	ledge = lerpf(ledge, smoothstep(0.4,6.2,d+0.32*sin(p.x*0.7+p.y*0.6)), west)
 	var slope := 0.34*smoothstep(-0.3,1.2,d) + relief*ledge + 2.3*smoothstep(7.0,17.0,d)
 	return -0.16 + slope*_clearance(p)
 
@@ -113,8 +117,13 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 				var p := _position(side,t,depth)
 				var height: float = ground.height(p) + _rise(p,depth)
 				var at := Vector3(p.x,height,p.y)
+				# Low cover at the west spring and outlet uses the same vertices as the slope.
+				if side == WEST and depth == 6.7 and absf(p.y - 15.0) < 0.8:
+					ConceptArt.card(parent, "a22/bank_moss_pair", 2.3, at)
+				if side == WEST and depth == 1.65 and absf(p.y - 25.9) < 0.7:
+					ConceptArt.card(parent, "a22/bank_buttercup", 2.2, at)
 				var moss := 0.5 + 0.28*sin(p.x*0.9+p.y*0.4) + 0.21*cos(p.y*1.36)
-				var color := Color("fbcc94").lerp(Color("8fbdc5"),moss)
+				var color := Color("fff1cc").lerp(Color("bddcc2"),moss)
 				if i > 0:
 					spacing -= at.distance_to(row[-1])
 				if depth >= 1.65 and spacing <= 0 and i > 0 and i < count and _clearance(p) > 0.52:
@@ -146,7 +155,7 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 						if size>0.18:
 							center.y -= h*0.46*(1.0-size)
 							clusters[key].append(Transform3D(Basis.from_scale(Vector3(width*size,width*size,1)),center))
-						color = color.darkened(0.37)
+						color = color.darkened(0.15)
 					spacing = width * _rng.randf_range(0.94,1.82)
 				row.append(at)
 				colors.append(color)

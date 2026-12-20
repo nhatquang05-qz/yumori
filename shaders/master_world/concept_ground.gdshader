@@ -115,7 +115,10 @@ void fragment() {
 	// Exposed stone faces receive only the time-of-day grade.
 	float dry = 1.0 - smoothstep(0.02,0.45,mask.b);
 	vec4 light = texture(light_mask,village/light_extent+0.5);
-	if (UV.x > 1.5) {
+	if (UV.x > 2.5) {
+		// Carry the same contact shadows over the join with the valley floor.
+		light *= 1.0 - smoothstep(0.5, 3.0, UV.y);
+	} else if (UV.x > 1.5) {
 		light = vec4(0.0);
 	}
 	light *= dry;

@@ -783,6 +783,10 @@ func _build_landscape() -> void:
 	for id in ["private_bath", "private_bath_2", "private_bath_3"]:
 		var uv := _site(id) + Vector2(-1.4, -1.7)
 		var spot := Vector3(uv.x, _ground.height(uv), uv.y)
+		var grass := ConceptArt.card(garden, "terrain/grass_patch", 2.45,
+			spot + Vector3(0, 0.012, 0.24), Vector2(0.5, 0.58))
+		grass.rotation.x = -PI * 0.5
+		grass.scale.y = 0.72
 		if id == "private_bath":
 			for offset in [-0.5, 0.6]:
 				var bp := spot + Vector3(offset, 0, 0)
@@ -890,9 +894,6 @@ func _add_valley_details(garden: Node3D) -> void:
 func _build_north_courts(garden: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 211
-	for id in ["private_bath","private_bath_2","private_bath_3"]:
-		var uv := _site(id)
-		ConceptArt.card(garden, "terrain/grass_patch", 3.5, Vector3(uv.x-0.7,_ground.height(uv),-1.3+uv.y))
 	_add_sakura_tree(garden, Vector3(-14,_ground.INN,-35.6), 1.02, 0.74)
 	_add_sakura_tree(garden, Vector3(0,_ground.INN,-35.9), 0.88, 0.64)
 

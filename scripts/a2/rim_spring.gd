@@ -178,6 +178,9 @@ func _banks(parent: Node3D) -> void:
 			_rock(parent,"bank_moss_pair",3.56,Vector2(-0.41,0.05),0.97)
 		"pebbles":
 			_rock(parent,"edge_sakura",0,Vector2(-0.54,-0.51),4.80)
+			_rock(parent,"edge_azalea",1.75,Vector2(-2.9,1.38),2.76)
+			_rock(parent,"bank_moss_pair",2.49,Vector2(-2.35,0.57),1.64)
+			_rock(parent,"bank_buttercup",2.82,Vector2(-1.58,0.20),1.17)
 			_rock(parent,"bank_moss_pair",0.45,Vector2(0.21,-0.30),1.46)
 			_rock(parent,"bank_pebbles",0.66,Vector2(-0.10,0.46),1.05)
 			_rock(parent,"bank_root_rock",0,Vector2(-0.22,0.09),1.87)

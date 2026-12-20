@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 		var sr: MeshInstance3D = _spout_ripples[si]
 		if sr != null and is_instance_valid(sr):
 			var sp_phase: float = fposmod(_elapsed * 0.68 + float(si) * 0.5, 1.0)
-			var sp_s: float = lerpf(0.35, 1.15, sp_phase)
+			var sp_s: float = lerpf(0.25, 0.82, sp_phase) if concept_art else lerpf(0.35, 1.15, sp_phase)
 			sr.scale = Vector3(sp_s, 1.0, sp_s * 0.68)
 			var srmat: StandardMaterial3D = sr.material_override as StandardMaterial3D
 			if srmat != null:
@@ -521,6 +521,11 @@ func _build_steam() -> void:
 	add_child(_steam_particles)
 
 
+func _spout_impact() -> Vector3:
+	var offset := Vector2(-0.205, -0.036) if concept_art else Vector2(-0.29, -0.09)
+	return Vector3(offset.x * pool_width, 0.094, offset.y * pool_width)
+
+
 func _build_spout_ripples() -> void:
 	## Continuous concentric contact ripples right under the bamboo water spout (upper-left pool interior).
 	var spout_root := Node3D.new()
@@ -531,7 +536,7 @@ func _build_spout_ripples() -> void:
 	for i: int in range(2):
 		var sr: MeshInstance3D = _create_ripple_ring()
 		sr.name = "SpoutRipple_%d" % i
-		sr.position = Vector3(-pool_width * 0.29, 0.094, -pool_width * 0.09)
+		sr.position = _spout_impact()
 		spout_root.add_child(sr)
 		_spout_ripples.append(sr)
 
@@ -613,15 +618,34 @@ func _build_concept_pool() -> void:
 	water.material_override = bath
 	var tip := Vector3(-pool_width * 0.29, 0.09, -pool_width * 0.09)
 	ConceptArt.card(layers, "onsen/bath_spout_bamboo", pool_width * 0.70, tip, Vector2(0.615, 0.66))
-	# Stretch the narrow cascade from the painted bamboo lip to the ripple centre.
-	var pour := ConceptArt.card(layers, "water/falls_sheet", 0.22, tip + Vector3(-0.042,0.03,0.025))
-	pour.scale.y = pool_width * 0.74
+	# The opening is at (920, 394) on the 1536 x 1024 bamboo canvas.
+	var lip := tip + Vector3(-0.0113, 0.127, 0.004) * pool_width
+	var impact := _spout_impact()
+	var sheet := SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in range(17):
+		var t := i / 16.0
+		var center := lip.lerp(impact, t)
+		center.y = lerpf(lip.y, impact.y, t * t)
+		var tangent := impact - lip
+		tangent.y *= 2.0 * t
+		var across := tangent.cross(Vector3(0, -sqrt(0.5), -1)).normalized()
+		var radius := pool_width * lerpf(0.016, 0.010, t)
+		for side in [-1.0, 1.0]:
+			sheet.set_normal(Vector3.BACK)
+			sheet.set_uv(Vector2(0.5 + side * 0.5, lerpf(0.11, 0.90, t)))
+			sheet.add_vertex(center + across * radius * side)
+	var pour := MeshInstance3D.new()
+	pour.name = "BambooPour"
+	pour.mesh = sheet.commit()
+	pour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers.add_child(pour)
 	var flow := ShaderMaterial.new()
 	flow.shader = preload("res://shaders/living_artwork/living_water_25d.gdshader")
-	flow.set_shader_parameter("albedo_texture", pour.texture)
+	flow.set_shader_parameter("albedo_texture", ConceptArt.texture("water/falls_sheet"))
 	flow.set_shader_parameter("waterfall_mode", true)
 	pour.material_override = flow
-	var splash := ConceptArt.card(layers, "water/foam", 0.52, tip + Vector3.UP * 0.05, Vector2(0.5,0.5))
+	var splash := ConceptArt.card(layers, "water/foam", 0.52, impact + Vector3.UP * 0.012, Vector2(0.5,0.5))
 	splash.rotation.x = -PI * 0.5
 	# Charming floating yuzu citrus & bathhouse towel/bucket/basket accents on the stone rim
 	for yz: Vector3 in [Vector3(-1.35, 0.12, 0.45), Vector3(1.15, 0.12, -0.25), Vector3(0.25, 0.12, 0.72)]:
