@@ -1,0 +1,159 @@
+{
+  "vip_id": "vip_yuzu",
+  "base_species": "capybara",
+  "facing_right": true,
+  "animations": {
+    "idle": {
+      "animation_id": "idle",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 1.5,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_idle.png"
+    },
+    "walk": {
+      "animation_id": "walk",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 7,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_walk.png"
+    },
+    "sit": {
+      "animation_id": "sit",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 2,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_sit.png"
+    },
+    "happy": {
+      "animation_id": "happy",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 5,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": false,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_happy.png"
+    },
+    "receive": {
+      "animation_id": "receive",
+      "events": {
+        "ticket_handover_frame": 2
+      },
+      "foot_margin_px": 15,
+      "fps": 4,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": false,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_receive.png"
+    },
+    "drink": {
+      "animation_id": "drink",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 4,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_drink.png"
+    },
+    "eat": {
+      "animation_id": "eat",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 4,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_eat.png"
+    },
+    "bath": {
+      "animation_id": "bath",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 4,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_bath.png"
+    },
+    "massage": {
+      "animation_id": "massage",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 2,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_massage.png"
+    },
+    "sleep": {
+      "animation_id": "sleep",
+      "events": {},
+      "foot_margin_px": 15,
+      "fps": 1.5,
+      "frame_count": 4,
+      "frame_height": 256,
+      "frame_width": 256,
+      "loop": true,
+      "pivot": [
+        128,
+        241
+      ],
+      "texture_path": "res://assets/vip/yuzu/chr_vip_yuzu_sleep.png"
+    }
+  }
+}

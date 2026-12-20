@@ -16,6 +16,8 @@ const SERVICE_MODES: Array[String] = [
 	"Souvenir counter",
 ]
 
+var _vip_species: Dictionary = {}
+var _cur_vip := ""
 var _species_ids: Array[String] = []
 var _actions: Array[String] = ["idle", "walk", "sit", "bath", "eat", "drink", "sleep", "massage", "receive", "happy"]
 var _cur_species: String = "capybara"
@@ -77,6 +79,10 @@ func _ready() -> void:
 	_species_ids = GuestAnimationManifest.get_all_species_ids()
 	if _species_ids.is_empty():
 		_species_ids = ["capybara"]
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vip_guests.json"))
+	for entry: Dictionary in catalog.guests:
+		_vip_species[entry.id] = entry.species_id
+		_species_ids.append(entry.id)
 	_cur_species = _species_ids[0]
 	_build_ui()
 	_build_3d_stage()
@@ -151,7 +157,7 @@ func _build_ui() -> void:
 	col.add_child(title)
 
 	# Species & Action selectors
-	col.add_child(_make_labeled_row("Species (20):", _make_species_dropdown()))
+	col.add_child(_make_labeled_row("Species / VIP:", _make_species_dropdown()))
 	col.add_child(_make_labeled_row("Animation (10):", _make_action_dropdown()))
 	col.add_child(_make_labeled_row("Service Mode:", _make_service_dropdown()))
 	col.add_child(_make_labeled_row("Background:", _make_bg_dropdown()))
@@ -308,7 +314,9 @@ func _make_species_dropdown() -> OptionButton:
 	for sp: String in _species_ids:
 		_opt_species.add_item(sp)
 	_opt_species.item_selected.connect(func(i: int) -> void:
-		_cur_species = _species_ids[i]
+		var selection := _species_ids[i]
+		_cur_vip = selection if _vip_species.has(selection) else ""
+		_cur_species = _vip_species.get(selection, selection)
 		_apply_species_and_action(true)
 	)
 	return _opt_species
@@ -411,8 +419,20 @@ func _apply_species_and_action(reset_calibration: bool) -> void:
 	var sp_entry: Dictionary = GuestAnimationManifest.get_species_entry(_cur_species)
 	var anim_entry: Dictionary = GuestAnimationManifest.get_animation_entry(_cur_species, _cur_action)
 	var missing: Array[String] = GuestAnimationManifest.validate_species_resources(_cur_species)
+	var ticket_frame := GuestAnimationManifest.get_receive_ticket_frame(_cur_species)
+
+	if not _cur_vip.is_empty():
+		var variant := GuestAnimationManifest.get_vip_variant(_cur_vip, _cur_species)
+		if variant.is_empty():
+			missing.append(_cur_vip)
+		else:
+			sf = variant.frames
+			ticket_frame = int(variant.animations.receive.events.ticket_handover_frame)
+			anim_entry = variant.animations[_cur_action]
 
 	if sf != null:
+		# Inspector loop overrides must never mutate a live guest's shared resource.
+		sf = sf.duplicate() as SpriteFrames
 		_guest_sprite.sprite_frames = sf
 		var an := StringName(_cur_action)
 		if sf.has_animation(an):
@@ -444,9 +464,9 @@ func _apply_species_and_action(reset_calibration: bool) -> void:
 	_lbl_info.text = "Status: %s | Phase: %s | Scale: %.2f\nPath: %s\nFPS: %.1f | Loop: %s | TicketFrame: %d\nBakedRipple: %s | BakedJumpShadow: %s" % [
 		cov_state, str(sp_entry.get("phase", "?")), _cal_scale, tpath,
 		float(anim_entry.get("fps", 4.0)), str(bool(anim_entry.get("loop", true))),
-		GuestAnimationManifest.get_receive_ticket_frame(_cur_species),
-		str(GuestAnimationManifest.has_baked_bath_ripple(_cur_species)),
-		str(GuestAnimationManifest.has_baked_happy_shadow(_cur_species)),
+		ticket_frame,
+		str(_cur_vip.is_empty() and GuestAnimationManifest.has_baked_bath_ripple(_cur_species)),
+		str(_cur_vip.is_empty() and GuestAnimationManifest.has_baked_happy_shadow(_cur_species)),
 	]
 
 

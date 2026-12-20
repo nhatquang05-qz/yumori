@@ -1002,3 +1002,36 @@ The D5.5.5 batch simulator lacks guest routes. The enabled scenario assumes one 
 | D_ACTIVE_ADS | On | 366.116 | 242,554 | 843 | 61 / 61 / 0 | 32 | 35 |
 
 Median coins increased about 2.0% for B and 0.4% for D. Hearts increased 14.0% and 4.4%. B gained 3–4 mastery ranks by seed. D stayed flat. These figures depend on the assumed daily success and ticket use. Reward values remain as supplied.
+
+## D5.5.6.1 — VIP guest animation (dev, base 128d99a, 2026-12-20)
+
+### Files and behavior
+
+- Imported only the six animation manifests and 60 full-body sheets from `Yumori-D5.5.6.1-VIP-Full.zip`. For each name below the files are `data/vip_<name>_animation.json` and `assets/vip/<name>/chr_vip_<name>_<action>.png` plus the 60 Godot `.png.import` sidecars. Actions are idle, walk, sit, happy, receive, drink, eat, bath, massage and sleep.
+
+| VIP | Base species | Name in path |
+|---|---|---|
+| vip_hana | rabbit | hana |
+| vip_mugi | cat | mugi |
+| vip_kaede | shiba | kaede |
+| vip_akari | fox | akari |
+| vip_yuzu | capybara | yuzu |
+| vip_nagi | penguin | nagi |
+
+- `scripts/systems/guest_animation_manifest.gd` validates and caches a complete variant per species and VIP on first use. Four original cells per action. The existing A2 idle hold repeats F0 for indices 4–7 to preserve playback during swaps. Rest, relax, greet and browse reference VIP idle cells. Kaede's supplied receive event was 1 like Shiba. Only the VIP JSON was corrected to 2 because the first painted ticket is on F2 for all six.
+- `scripts/hybrid_3d/hybrid_animal_3d.gd`, `scripts/a2/concept_slice.gd`, `scripts/managers/vip_visitors.gd` and `scripts/master_world/reception_booth_3d.gd` handle the selected actor, silent swap, load/exit cleanup, charm, grip and bolster. When the controller requests idle on the same tick as souvenir receive, the VIP holds the open hands at F1 until the existing fallback timer starts happy. No extra service callback. Marker visibility and claiming a gift are independent of appearance.
+- `scripts/a2/private_tub_water_geometry.gd` and `shaders/master_world/concept_tub_water.gdshader` project the back water onto the front of an occupied VIP tub. Billboard offsets compensate for the base bath anchor. The seat, movement and normal tub rendering stay unchanged.
+- `tools/animation_inspector/animation_inspector.gd` lists six extra previews and isolates loop overrides on a copy. `docs/PROGRESS.md` records this review. No base image, portrait, charm, collection, save format, RNG or economy changes.
+- The shared prompt, QA scripts, captures and isolated saves stayed outside the project. The pre-existing untracked package under `scripts/living_artwork/` and the old package under `scripts/master_world/` stayed in place. A separate Godot editor session generated untracked import sidecars in the source packages and `scripts/managers/vip_visitors.gd.uid`. These are outside the intended file list.
+
+### Focused verification
+
+Godot 4.4.1 on Windows, OpenGL Compatibility and headless, isolated APPDATA and save paths. Frame numbers start at zero.
+
+- PASS — 60/60 PNGs byte-identical to the ZIP. All 240 RGBA cells contain artwork and transparent margins. Each 1024×256 row reads left to right, 4 × 256×256, facing right, pivot (128, 241). All 60 imports match A2 rabbit lossless mode 0 with alpha-border repair. Metadata matches base actions except the intentional Kaede event.
+- PASS — Inspector rendered all 6 × 10 × 4 cells. Same-species normal and VIP actors stayed independent. Verified shared reuse, paused stride, idle hold, progress, speed, flip, offsets, transform, layers, material, submersion, callback count, hidden marker, reconfiguration, live load, despawn, teardown and two world reloads. Missing manifest, wrong species and wrong-size Hana sleep texture each fell back as a unit with one warning per failed key.
+- PASS — 720×1280 world captures at ortho size 7.5, plus Hana and Nagi at 26. All walk F0–F3 contact edges end at y=241 exclusive. Checked mirrored steps, shadows, ears, wings, tails, towels, yuzu, charm, public pool and all 24 private bath frames. No persistent foot or waterline drift observed. All six reception transfers hide the counter ticket on F2. Its illustration changes from the loose prop on F1 to the painted ticket on F2. Nagi's ticket is horizontal. No double ticket. Nagi souvenir showed receive F0–F1 then happy F0–F3. Checked cup, food, massage bolster removal/restoration and inn bedding.
+- PASS — Controlled 180 s A2 run, seed 101, no initial guests, fixed 15 FPS, seeded controller draws. All 25 routes and speeds plus 181 one-second trajectory hashes matched 128d99a. Natural arrival guest_3_shiba became Kaede, crossed the bridge with charm, bathed and paid 120 once at 87.63 s for main_onsen. One gift, one claim, gems 10 → 12, duplicate claim rejected, VIP still visible after claim.
+- FAIL (also on 128d99a) — At the default 3.4 s in the focused second-branch probe, tea_house_2 and food_stall_2 could finish during staff preparation before drink/eat F0. No gameplay timing change. PASS with 8.5 s in the isolated probe only, both actions played and the corresponding cup/bowl was hidden.
+- FAIL (also on 128d99a) — Clean engine logs. The paired verbose route runs each emitted two freed-lambda-capture errors and the same eight audio resources in use at shutdown. Other probes varied at shutdown. No VIP texture or SpriteFrames appeared in the verbose leak lists. Logs remained enabled.
+- NOT TESTED — Physical Android, every device/zoom/seat combination, full regression and APK export.

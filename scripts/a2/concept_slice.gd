@@ -212,11 +212,12 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if _vip != null:
 		_vip.tick(delta)
-		_position_vip_marker()
 	_koi_time += dt
 	_update_tea2_pour_stream()
 	_update_swimming_koi()
 	_update_tub_bather_bob()
+	if _vip_marker != null:
+		_position_vip_marker()
 	_demand_sync_timer += dt
 	if _demand_sync_timer >= 2.0:
 		_demand_sync_timer = 0.0
@@ -1965,6 +1966,21 @@ func _clamp_point_inside_koi_water(pt: Vector2, interior_center: Vector2) -> Vec
 	return best.lerp(interior_center, 0.12)
 
 
+func _clear_vip_water(gid: String) -> void:
+	var rec: Dictionary = _active_tub_bathers.get(gid, {})
+	if rec.has("vip_water"):
+		rec.vip_water.set_shader_parameter("vip_center", Vector2.ZERO)
+		rec.erase("vip_water")
+		if is_instance_valid(rec.animal) and rec.animal.current_state == "bath":
+			rec.animal.sprite_3d.offset = rec.bath_offset
+		rec.erase("bath_offset")
+
+
+func _remove_tub_bather(gid: String) -> void:
+	_clear_vip_water(gid)
+	_active_tub_bathers.erase(gid)
+
+
 func _update_tub_bather_bob() -> void:
 	var cam: Camera3D = camera_rig.camera if (camera_rig != null and is_instance_valid(camera_rig)) else null
 	for gid: Variant in _active_tub_bathers.keys():
@@ -1983,6 +1999,21 @@ func _update_tub_bather_bob() -> void:
 				var f_idx: int = anim.sprite_3d.frame if anim.sprite_3d != null else 0
 				var fh: bool = anim.sprite_3d.flip_h if anim.sprite_3d != null else false
 				var exact_bp: Vector3 = get_tub_soak_world_position(bid, anim.species_id, f_idx, fh)
+				if anim.has_vip_variant() and anim.current_state == "bath":
+					# VIP bath art has centered feet, no painted water ring. Compensate
+					# only on the billboard for the base species' per-frame anchor.
+					if not rec.has("vip_water"):
+						var vis := _facility_nodes[bid].built_vis as Node3D
+						var region := PrivateTubWaterGeometry.get_visible_water_region(vis, cam)
+						var rim := vis.get_node("TubFrontRim") as Sprite3D
+						var mat := rim.material_override as ShaderMaterial
+						mat.set_shader_parameter("vip_center", region.water_center_uv)
+						mat.set_shader_parameter("front_to_back_uv", region.front_to_back_uv)
+						rec.vip_water = mat
+						rec.bath_offset = anim.sprite_3d.offset
+					var anchor := PrivateTubWaterGeometry.get_species_waterline_px(anim.species_id, f_idx)
+					var dx := (anchor.x - 128.0) * (-1.0 if fh else 1.0)
+					anim.sprite_3d.offset = rec.bath_offset + Vector2(dx, 190.0 - anchor.y)
 				rec["base_pos"] = exact_bp
 				anim.global_position = Vector3(exact_bp.x, exact_bp.y + sin(_koi_time * 1.65 + ph) * 0.012, exact_bp.z)
 			else:
@@ -2436,6 +2467,8 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 
 func _mark_vip(gid: String, animal: HybridAnimal3D, entry: Dictionary) -> void:
 	_vip_animal = animal
+	animal.apply_vip_variant(entry.id)
+	_vip.live_cleared.connect(_clear_vip_visuals, CONNECT_ONE_SHOT)
 	animal.tree_exiting.connect(_release_vip.bind(gid), CONNECT_ONE_SHOT)
 	_vip_marker = TextureRect.new()
 	_vip_marker.name = "VIPCharm"
@@ -2456,8 +2489,8 @@ func _position_vip_marker() -> void:
 	_vip_marker.visible = sprite.is_visible_in_tree() and not cam.is_position_behind(sprite.global_position)
 	if _vip_marker.visible:
 		var frame := sprite.sprite_frames.get_frame_texture(sprite.animation, 0)
-		var height := (frame.get_height() + sprite.offset.y) * sprite.pixel_size
-		var top := sprite.global_position + cam.global_basis.y * height
+		var height := (frame.get_height() + sprite.offset.y - _vip_animal.get_charm_top_padding()) * sprite.pixel_size
+		var top := sprite.global_position + Vector3.UP * height
 		_vip_marker.position = cam.unproject_position(top) - Vector2(21, 45)
 
 
@@ -2470,9 +2503,19 @@ func _hide_vip_marker(gid: String) -> void:
 func _release_vip(gid: String) -> void:
 	if _vip == null or gid != _vip.guest_id:
 		return
-	_hide_vip_marker(gid)
-	_vip_animal = null
 	_vip.leave(gid)
+
+
+func _clear_vip_visuals() -> void:
+	# Loading a save clears live identity even if the old world still exists.
+	_hide_vip_marker(_vip.guest_id)
+	_clear_vip_water(_vip.guest_id)
+	if is_instance_valid(_vip_animal):
+		var release := _release_vip.bind(_vip.guest_id)
+		if _vip_animal.tree_exiting.is_connected(release):
+			_vip_animal.tree_exiting.disconnect(release)
+		_vip_animal.clear_vip_variant()
+	_vip_animal = null
 
 
 func _on_autonomous_guest_left(guest_id: String) -> void:
@@ -2877,6 +2920,13 @@ func _begin_facility_service(
 				a_m.contact_shadow.visible = false
 			if a_m.sprite_3d != null:
 				a_m.sprite_3d.flip_h = false
+			if action == "massage" and a_m.has_vip_variant():
+				# The VIP holds a bolster. Existing finish/cancel paths restore the seat prop.
+				var room := _facility_nodes[bid].built_vis as Node3D
+				var bolster := room.get_node_or_null("SpaBolster_%d" % (s_idx % 2)) as Node3D
+				if bolster != null and bolster.visible:
+					bolster.visible = false
+					_guest_active_plan[guest_id]["hidden_prop"] = bolster
 			a_m.set_state(action, true)
 		var on_at_mat_xz := func() -> void:
 			var c_o: Object = instance_from_id(ctrl_id_m)
@@ -2967,7 +3017,7 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_guest_active_plan.erase(guest_id)
 		_visit_to_guest.erase(vid)
 
-		_active_tub_bathers.erase(guest_id)
+		_remove_tub_bather(guest_id)
 		if bath_attendants.has(bid):
 			bath_attendants[bid].depart(guest_id)
 		if facility_staff_actors.has(bid):
@@ -3119,7 +3169,7 @@ func _on_guest_stuck_recovered(guest_id: String, _reason: String, _pos: Vector3,
 
 func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 	_cancel_post_service_handover(guest_id)
-	_active_tub_bathers.erase(guest_id)
+	_remove_tub_bather(guest_id)
 	var ctrl_c: AnimalBehaviorController3D
 	if is_instance_valid(guest_spawner) and is_instance_valid(guest_spawner.active_controllers.get(guest_id)):
 		ctrl_c = guest_spawner.active_controllers[guest_id]

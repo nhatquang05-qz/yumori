@@ -22,6 +22,7 @@ static var _species_order: Array[String] = []
 static var _texture_cache: Dictionary = {}        # texture_path -> Texture2D
 static var _sprite_frames_cache: Dictionary = {}  # species_id -> SpriteFrames
 static var _foot_margins_cache: Dictionary = {}   # species_id -> Dictionary(action -> int)
+static var _vip_variants: Dictionary = {}  # species:VIP id -> validated presentation, never a species
 static var _cache_hits: int = 0
 static var _cache_builds: int = 0
 
@@ -58,6 +59,7 @@ static func ensure_loaded(force_reload: bool = false) -> bool:
 
 static func clear_cache() -> void:
 	_texture_cache.clear()
+	_vip_variants.clear()
 	_sprite_frames_cache.clear()
 	_foot_margins_cache.clear()
 	_cache_hits = 0
@@ -198,22 +200,8 @@ static func get_or_build_sprite_frames(species_id: String) -> SpriteFrames:
 			if not sp.is_empty():
 				missing_required.append(tpath)
 			continue
-		var fw: int = int(entry.get("frame_width", 256))
-		var fh: int = int(entry.get("frame_height", 256))
-		var fc: int = int(entry.get("frame_count", 4))
-		var fps: float = float(entry.get("fps", 4.0))
-		var loop_flag: bool = bool(entry.get("loop", action not in ["happy", "receive"]))
-		var margin_px: int = int(entry.get("foot_margin_px", default_margin))
-		frames.add_animation(action)
-		frames.set_animation_speed(action, fps)
-		frames.set_animation_loop(action, loop_flag)
-		margins[action] = margin_px
-		for i: int in range(fc):
-			var cell := AtlasTexture.new()
-			cell.atlas = sheet
-			cell.region = Rect2(i * fw, 0, fw, fh)
-			cell.filter_clip = true
-			frames.add_frame(action, cell)
+		_add_sheet(frames, action, entry, sheet)
+		margins[action] = int(entry.get("foot_margin_px", default_margin))
 
 	if not missing_required.is_empty():
 		push_warning("GuestAnimationManifest: Missing required animations for %s: %s" % [species_id, ", ".join(missing_required)])
@@ -247,24 +235,7 @@ static func get_or_build_sprite_frames(species_id: String) -> SpriteFrames:
 		frames.set_animation_loop(&"idle", true)
 		frames.add_frame(&"idle", frames.get_frame_texture(&"walk", 1))
 	else:
-		var cues: Dictionary = {
-			"rest":   [0, 1, 1, 1, 2, 2, 1, 1],
-			"relax":  [0, 1, 2, 1, 1, 1],
-			"greet":  [0, 1, 2, 2, 3, 0],
-			"browse": [0, 2, 2, 3, 0, 1, 0],
-		}
-		for cue: String in cues.keys():
-			if frames.has_animation(cue):
-				continue
-			frames.add_animation(cue)
-			frames.set_animation_speed(cue, 1.6 if cue == "rest" else 2.6)
-			frames.set_animation_loop(cue, true)
-			margins[cue] = default_margin
-			for pose: int in (cues[cue] as Array):
-				frames.add_frame(cue, frames.get_frame_texture(&"idle", pose))
-		var stance: Texture2D = frames.get_frame_texture(&"idle", 0)
-		for _hold: int in range(4):
-			frames.add_frame(&"idle", stance)
+		_add_idle_cues(frames, margins, default_margin)
 	margins["idle"] = default_margin
 
 	_sprite_frames_cache[species_id] = frames
@@ -280,3 +251,109 @@ static func get_cache_stats() -> Dictionary:
 		"cache_builds": _cache_builds,
 		"cache_hits": _cache_hits,
 	}
+
+
+static func _add_sheet(frames: SpriteFrames, action: String, entry: Dictionary, sheet: Texture2D) -> void:
+	var fw: int = int(entry.get("frame_width", 256))
+	var fh: int = int(entry.get("frame_height", 256))
+	var fc: int = int(entry.get("frame_count", 4))
+	var fps: float = float(entry.get("fps", 4.0))
+	var loop_flag: bool = bool(entry.get("loop", action not in ["happy", "receive"]))
+	frames.add_animation(action)
+	frames.set_animation_speed(action, fps)
+	frames.set_animation_loop(action, loop_flag)
+	for i: int in range(fc):
+		var cell := AtlasTexture.new()
+		cell.atlas = sheet
+		cell.region = Rect2(i * fw, 0, fw, fh)
+		cell.filter_clip = true
+		frames.add_frame(action, cell)
+
+
+static func _add_idle_cues(frames: SpriteFrames, margins: Dictionary, default_margin: int) -> void:
+	var cues: Dictionary = {
+		"rest":   [0, 1, 1, 1, 2, 2, 1, 1],
+		"relax":  [0, 1, 2, 1, 1, 1],
+		"greet":  [0, 1, 2, 2, 3, 0],
+		"browse": [0, 2, 2, 3, 0, 1, 0],
+	}
+	for cue: String in cues.keys():
+		if frames.has_animation(cue):
+			continue
+		frames.add_animation(cue)
+		frames.set_animation_speed(cue, 1.6 if cue == "rest" else 2.6)
+		frames.set_animation_loop(cue, true)
+		margins[cue] = default_margin
+		for pose: int in (cues[cue] as Array):
+			frames.add_frame(cue, frames.get_frame_texture(&"idle", pose))
+	var stance: Texture2D = frames.get_frame_texture(&"idle", 0)
+	for _hold: int in range(4):
+		frames.add_frame(&"idle", stance)
+
+
+## Only publish complete variants. Cache failures too so a missing pack warns once.
+static func get_vip_variant(vip_id: String, species_id: String) -> Dictionary:
+	var key := species_id + ":" + vip_id
+	if _vip_variants.has(key):
+		return _vip_variants[key]
+
+	var path := "res://data/%s_animation.json" % vip_id
+	var json := JSON.new()
+	if not vip_id.begins_with("vip_") or not vip_id.is_valid_identifier() \
+			or not FileAccess.file_exists(path) or json.parse(FileAccess.get_file_as_string(path)) != OK \
+			or not json.data is Dictionary:
+		return _vip_failure(key, path)
+	var data: Dictionary = json.data
+	if not is_same(data.get("vip_id"), vip_id) or not is_same(data.get("base_species"), species_id) \
+			or not is_same(data.get("facing_right"), true) or not data.get("animations") is Dictionary:
+		return _vip_failure(key, "identity or metadata")
+
+	var animations: Dictionary = data.animations
+	var sheets := {}
+	var tops := {}
+	for action in REQUIRED_GUEST_ACTIONS:
+		var expected := get_animation_entry(species_id, action).duplicate()
+		var texture_path := "res://assets/vip/%s/chr_%s_%s.png" % [vip_id.trim_prefix("vip_"), vip_id, action]
+		expected.texture_path = texture_path
+		if action == "receive":
+			# All VIPs first show a ticket on F2, including Kaede (ordinary Shiba: F1).
+			expected.events = {"ticket_handover_frame": 2.0}
+		# Includes id, pivot, foot margin, FPS, loop and zero-based handover event.
+		if not animations.get(action) is Dictionary or animations[action] != expected \
+				or expected.get("frame_count") != 4 \
+				or expected.get("frame_width") != 256 or expected.get("frame_height") != 256:
+			return _vip_failure(key, action + ": metadata")
+		var sheet := get_cached_texture(texture_path)
+		if sheet == null or sheet.get_size() != Vector2(1024, 256):
+			return _vip_failure(key, action + ": " + texture_path)
+		# One stable charm anchor per action, including the tallest ears or jump.
+		var image := sheet.get_image()
+		if image == null or image.is_empty() or image.detect_alpha() == Image.ALPHA_NONE:
+			return _vip_failure(key, action + ": alpha")
+		var top := 256
+		for i in 4:
+			var bounds := image.get_region(Rect2i(i * 256, 0, 256, 256)).get_used_rect()
+			if bounds.size == Vector2i.ZERO:
+				return _vip_failure(key, "%s F%d: empty" % [action, i])
+			top = mini(top, bounds.position.y)
+		tops[action] = top
+		sheets[action] = sheet
+	if animations.size() != REQUIRED_GUEST_ACTIONS.size():
+		return _vip_failure(key, "unexpected action")
+
+	var frames := SpriteFrames.new()
+	frames.remove_animation(&"default")
+	for action in REQUIRED_GUEST_ACTIONS:
+		_add_sheet(frames, action, animations[action], sheets[action])
+	# Mirror A2's idle hold indices and derived poses without borrowing any base cell.
+	_add_idle_cues(frames, {}, int(animations.idle.foot_margin_px))
+	data.frames = frames
+	data.tops = tops
+	_vip_variants[key] = data
+	return data
+
+
+static func _vip_failure(key: String, detail: String) -> Dictionary:
+	push_warning("GuestAnimationManifest: %s/%s, using original species" % [key, detail])
+	_vip_variants[key] = {}
+	return {}

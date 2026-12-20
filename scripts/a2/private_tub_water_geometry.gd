@@ -232,6 +232,8 @@ static func get_visible_water_region(vis: Node3D, cam: Camera3D) -> Dictionary:
 		"valid": vis_count > 0,
 		"sample_count": vis_count,
 		"centroid_back_local": centroid_back_local,
+		"water_center_uv": _local_to_card_uv(centroid_back_local, card_w, card_h),
+		"front_to_back_uv": Vector2(-v_local.x / card_w, v_local.y / card_h) * t_front,
 		"centroid_bather_local": centroid_bather_local,
 		"centroid_world": centroid_world,
 		"centroid_screen": centroid_screen,

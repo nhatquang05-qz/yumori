@@ -60,7 +60,7 @@ func align_handover(animal: HybridAnimal3D, at: Vector3) -> void:
 	sprite.flip_h = true
 	var fps := sprite.sprite_frames.get_animation_speed(&"receive")
 	_transfer_seconds = maxf(0.05, animal.get_receive_ticket_frame() / fps)
-	_ticket_target = $LayeredVisuals.to_local(at) + Vector3(-68, 105, 0) * sprite.pixel_size
+	_ticket_target = $LayeredVisuals.to_local(at) + animal.get_ticket_grip_px() * sprite.pixel_size
 
 
 func _animate_clerk() -> void:

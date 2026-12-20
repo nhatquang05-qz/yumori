@@ -8,6 +8,9 @@ render_mode unshaded, cull_disabled;
 
 uniform sampler2D tub_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D water_tex : source_color, filter_linear_mipmap, repeat_disable;
+// Front pass only. Project the same water over the submerged part of a full-body VIP.
+uniform vec2 vip_center = vec2(0.0);
+uniform vec2 front_to_back_uv = vec2(0.0);
 uniform float sim_time = 0.0;
 uniform int layer_mode = 0; // 0 = back+water, 1 = front rim & staves only
 
@@ -21,13 +24,25 @@ uniform vec2 water_center = vec2(0.500, 0.440);
 uniform vec2 water_radii = vec2(0.398, 0.162);
 
 void fragment() {
-	vec4 tub = texture(tub_tex, UV);
+	vec2 uv = UV;
+	vec2 front = (UV - opening_center) / opening_radii;
+	bool vip_water = layer_mode == 1 && vip_center.y > 0.0 && dot(front, front) < 0.95;
+	float edge = 0.0;
+	if (vip_water) {
+		uv += front_to_back_uv;
+		vec2 delta = uv - vip_center;
+		edge = delta.y - 0.015 * (1.0 - smoothstep(0.0, 0.16, abs(delta.x)));
+		if (edge < 0.0 || abs(delta.x) > 0.19) {
+			discard;
+		}
+	}
+	vec4 tub = texture(tub_tex, uv);
 	if (tub.a < 0.35) {
 		discard;
 	}
 
 	// Exact interior opening ellipse distance
-	vec2 d_open = (UV - opening_center) / opening_radii;
+	vec2 d_open = (uv - opening_center) / opening_radii;
 	float open_dist = dot(d_open, d_open);
 	float inside_opening = 1.0 - smoothstep(0.95, 1.00, open_dist);
 
@@ -36,7 +51,7 @@ void fragment() {
 	float front_lip_y = opening_center.y + opening_radii.y * sqrt(max(0.0, 1.0 - dx_clamped * dx_clamped));
 	bool is_front_rim_or_stave = (UV.y >= front_lip_y - 0.014) && (inside_opening < 0.5 || UV.y >= front_lip_y - 0.004);
 
-	if (layer_mode == 1) {
+	if (layer_mode == 1 && !vip_water) {
 		// Front occluder pass: draw ONLY the front cedar rim & exterior wooden staves!
 		if (!is_front_rim_or_stave) {
 			discard;
@@ -45,19 +60,19 @@ void fragment() {
 		ALPHA = tub.a;
 	} else {
 		// Back + interior water pass
-		vec2 d_water = (UV - water_center) / water_radii;
+		vec2 d_water = (uv - water_center) / water_radii;
 		float water_dist = dot(d_water, d_water);
 		float inside_water = 1.0 - smoothstep(0.93, 1.00, water_dist);
 		float fill_mask = inside_opening * inside_water;
 
-		vec2 local_w = (UV - water_center) / (water_radii * 2.0) + vec2(0.5);
+		vec2 local_w = (uv - water_center) / (water_radii * 2.0) + vec2(0.5);
 		vec2 w_uv = vec2(
 			mix(0.26, 0.74, clamp(local_w.x, 0.0, 1.0)),
 			mix(0.36, 0.70, clamp(local_w.y, 0.0, 1.0))
 		);
 		vec2 ripple = vec2(
-			sin(UV.y * 52.0 + sim_time * 1.15) * 0.0032,
-			cos(UV.x * 44.0 + sim_time * 0.92) * 0.0024
+			sin(uv.y * 52.0 + sim_time * 1.15) * 0.0032,
+			cos(uv.x * 44.0 + sim_time * 0.92) * 0.0024
 		);
 		vec3 water_rgb = texture(water_tex, w_uv + ripple).rgb;
 
@@ -71,5 +86,10 @@ void fragment() {
 
 		ALBEDO = mix(tub.rgb, blended_water, fill_mask);
 		ALPHA = tub.a;
+		if (vip_water) {
+			float foam = (1.0 - smoothstep(0.0, 0.009, edge)) * (1.0 - smoothstep(0.12, 0.19, abs(uv.x - vip_center.x)));
+			ALBEDO = mix(ALBEDO, vec3(0.9, 0.99, 1.0), 0.65 * foam);
+			ALPHA *= smoothstep(0.0, 0.006, edge);
+		}
 	}
 }

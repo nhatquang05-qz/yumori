@@ -25,6 +25,8 @@ var is_submerged_in_bath: bool = false
 @onready var contact_shadow: MeshInstance3D = $ContactShadow
 @onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
 
+var _vip_variant: Dictionary = {}
+var _original_frames: SpriteFrames
 var _foot_margins: Dictionary = {}
 var _fps_overrides: Dictionary = {}
 var _velocity: Vector3 = Vector3.ZERO
@@ -37,6 +39,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _waterline_mat: ShaderMaterial = null
 var _badge_sprite: Sprite3D = null
 var _badge_tween: Tween = null
+var _holding_vip_pose := false
 var _one_shot_token: int = 0
 var _one_shot_done_cb: Callable = Callable()
 var _one_shot_frame_cb: Callable = Callable()
@@ -57,6 +60,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	cancel_one_shot()
+	clear_vip_variant()
 
 
 func configure(
@@ -67,6 +71,7 @@ func configure(
 	if p_species_data == null or asset_registry == null:
 		return false
 
+	clear_vip_variant()
 	species_data = p_species_data
 	species_id = p_species_data.id
 	name = "HybridAnimal3D_%s" % species_id
@@ -134,15 +139,84 @@ func _configure_concept_frames() -> bool:
 	return set_state("idle", true)
 
 
+func apply_vip_variant(vip_id: String) -> bool:
+	if not concept_art or sprite_3d == null or sprite_3d.sprite_frames == null:
+		return false
+	var variant := GuestAnimationManifest.get_vip_variant(vip_id, species_id)
+	if variant.is_empty() or not variant.frames.has_animation(sprite_3d.animation):
+		clear_vip_variant()
+		return false
+	if _original_frames == null:
+		_original_frames = sprite_3d.sprite_frames
+	_vip_variant = variant
+	_swap_frames(variant.frames)
+	return true
+
+
+func clear_vip_variant() -> void:
+	if _original_frames == null:
+		return
+	if is_instance_valid(sprite_3d):
+		_swap_frames(_original_frames)
+	_original_frames = null
+	_vip_variant = {}
+
+
+func has_vip_variant() -> bool:
+	return _original_frames != null
+
+
+func _swap_frames(frames: SpriteFrames) -> void:
+	# Replacing SpriteFrames can rewind playback and emit frame_changed. Never
+	# dispatch service callbacks or reset the distance-driven stride here.
+	var sprite := sprite_3d
+	var animation := sprite.animation
+	var index := sprite.frame
+	var progress := sprite.frame_progress
+	var playing := sprite.is_playing()
+	var speed := sprite.speed_scale
+	var blocked := sprite.is_blocking_signals()
+	sprite.set_block_signals(true)
+	sprite.sprite_frames = frames
+	sprite.animation = animation
+	if playing:
+		sprite.play(animation)
+	else:
+		sprite.pause()
+	sprite.speed_scale = speed
+	sprite.set_frame_and_progress(index, progress)
+	sprite.set_block_signals(blocked)
+	_sync_waterline_frame_texture()
+
+
+func get_charm_top_padding() -> float:
+	if _vip_variant.is_empty():
+		return 0.0
+	return float(_vip_variant.tops.get(sprite_3d.animation, _vip_variant.tops.idle))
+
+
+func get_ticket_grip_px() -> Vector3:
+	# Painted ticket center relative to the foot pivot, facing left at reception.
+	const VIP_GRIPS := {
+		"vip_hana": Vector3(-40, 86, 0), "vip_mugi": Vector3(-45, 79, 0),
+		"vip_kaede": Vector3(-46, 79, 0), "vip_akari": Vector3(-46, 74, 0),
+		"vip_yuzu": Vector3(-36, 76, 0), "vip_nagi": Vector3(-32, 72, 0),
+	}
+	return VIP_GRIPS.get(_vip_variant.get("vip_id", ""), Vector3(-68, 105, 0))
+
+
 func get_receive_ticket_frame() -> int:
+	if has_vip_variant():
+		return int(_vip_variant.animations.receive.events.ticket_handover_frame)
 	return GuestAnimationManifest.get_receive_ticket_frame(species_id)
 
 
 func has_baked_bath_ripple() -> bool:
-	return concept_art and GuestAnimationManifest.has_baked_bath_ripple(species_id)
+	return concept_art and not has_vip_variant() and GuestAnimationManifest.has_baked_bath_ripple(species_id)
 
 
 func cancel_one_shot() -> void:
+	_holding_vip_pose = false
 	_one_shot_token += 1
 	_one_shot_done_cb = Callable()
 	_one_shot_frame_cb = Callable()
@@ -189,11 +263,17 @@ func play_once_then(anim_name: String, on_done: Callable, on_frame_cb: Callable 
 
 func _on_one_shot_frame_changed() -> void:
 	if _one_shot_frame_cb.is_valid() and sprite_3d != null and sprite_3d.animation == _one_shot_anim:
+		if _holding_vip_pose:
+			# The souvenir request was superseded by logical idle. Hold the
+			# outstretched hands until its existing timeout starts happy.
+			if _one_shot_anim == &"receive" and sprite_3d.frame >= get_receive_ticket_frame() - 1:
+				sprite_3d.pause()
+			return
 		_one_shot_frame_cb.call(sprite_3d.frame)
 
 
 func _on_one_shot_finished() -> void:
-	if sprite_3d != null and sprite_3d.animation == _one_shot_anim:
+	if sprite_3d != null and sprite_3d.animation == _one_shot_anim and not _holding_vip_pose:
 		_finish_one_shot()
 
 
@@ -214,6 +294,17 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 	if normalized == current_state and sprite_3d.is_playing() and not force_restart:
 		return true
 
+	# On synchronous service completion the controller can request IDLE in
+	# the very tick it started receive/happy. Preserve that logical transition
+	# and its fallback timer, but let the VIP pose remain visible.
+	if has_vip_variant() and normalized == "idle" and not force_restart \
+			and _one_shot_anim in [&"receive", &"happy"] and sprite_3d.animation == _one_shot_anim \
+			and sprite_3d.frame == 0:
+		_holding_vip_pose = true
+		current_state = normalized
+		state_changed.emit(species_id, current_state)
+		return true
+
 	current_state = normalized
 	_walk_stride_driven = false
 	var tex: Texture2D = sprite_3d.sprite_frames.get_frame_texture(anim_name, 0)
@@ -232,7 +323,7 @@ func set_state(state: String, force_restart: bool = false) -> bool:
 	if contact_shadow != null and not is_submerged_in_bath and normalized != "bath":
 		var hide_shadow: bool = concept_art and (
 			normalized in ["sleep", "massage"]
-			or (normalized == "happy" and GuestAnimationManifest.has_baked_happy_shadow(species_id))
+			or (normalized == "happy" and not has_vip_variant() and GuestAnimationManifest.has_baked_happy_shadow(species_id))
 		)
 		contact_shadow.visible = not hide_shadow
 	if is_submerged_in_bath:

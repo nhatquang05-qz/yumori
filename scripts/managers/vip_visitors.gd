@@ -2,6 +2,7 @@ extends RefCounted
 
 ## GameManager owns the journal. Live identities never enter the save.
 signal changed
+signal live_cleared
 signal thanked(message: String)
 
 var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vip_guests.json"))
@@ -177,6 +178,8 @@ func _create_gift(entry: Dictionary, income: BigNumber) -> void:
 
 
 func _clear_live() -> void:
+	if not guest_id.is_empty():
+		live_cleared.emit()
 	guest_id = ""
 	active_id = ""
 	served_this_visit = false
