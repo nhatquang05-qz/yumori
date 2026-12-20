@@ -15,3 +15,13 @@ vec3 valley_water(vec3 pigment, vec2 p, float t, float intensity) {
 	water = mix(water,reflected,sky + sparkle*0.20*intensity);
 	return mix(water,vec3(1.0,0.78,0.40),stripe*night*(0.12+sparkle*0.62+0.08*wave)*intensity);
 }
+
+// The cedar posts illuminate only the rear shallows of the main bath.
+vec3 bath_light(vec3 water, vec2 uv, float t, float main) {
+	float wave = sin(uv.y*104.0 - t*1.72 + sin(uv.x*47.0+t));
+	float dx = abs(uv.x-0.5) - 0.235 + 0.019*wave;
+	float edge = 1.0-smoothstep(0.39,0.55,uv.y);
+	float glint = (1.0-smoothstep(0.006,0.09,abs(dx)))*edge*(0.34+0.26*wave);
+	vec3 jade = water + (1.0-water)*vec3(0.145,0.53,0.27);
+	return mix(water,mix(jade,vec3(1.0,0.83,0.43),glint),main*night);
+}

@@ -26,11 +26,23 @@ func _stamp(image: Image, center: Vector2, radii: Vector2, channel: int,
 			image.set_pixel(x,y,pixel)
 
 
-# These five lanterns previously cost five distances per pixel on every frame.
-func _init() -> void:
-	for uv: Vector2 in [Vector2(3.28,-11.62), Vector2(-4.75,34.1), Vector2(6.32,25.8),
-			Vector2(0.0,31.35), Vector2(-16.0,-27.95)]:
-		_stamp(_base,uv,Vector2.ONE*2.35,2)
+# Fixed lamps are baked once. Lamps owned by a plot follow its built visual.
+var _site_lamps := {}
+
+
+func lamp(uv: Vector2, radius: float, strength: float, site := "", foot := 0.0) -> void:
+	if site.is_empty():
+		_lamp(_base,uv,radius,strength,foot)
+	else:
+		if not _site_lamps.has(site):
+			_site_lamps[site] = []
+		_site_lamps[site].append([uv,radius,strength,foot])
+
+
+func _lamp(image: Image, uv: Vector2, radius: float, strength: float, foot: float) -> void:
+	_stamp(image,uv,Vector2.ONE*radius,2,strength)
+	if foot > 0.0:
+		_stamp(image,uv,Vector2(foot,foot*0.63),0,0.95)
 
 
 func contact(center: Vector2, width: float, depth: float, strength := 1.0) -> void:
@@ -70,16 +82,24 @@ func update(layout: Dictionary, active: Dictionary) -> void:
 		var site: Dictionary = layout.sites[id]
 		var uv := Vector2(site.center[0],site.center[1])
 		var width: float = site.size[0]
+		for mark: Array in _site_lamps.get(id,[]):
+			_lamp(image,mark[0],mark[1],mark[2],mark[3])
 		if id.begins_with("private_bath"):
+			_stamp(image,uv+Vector2(0,1.1),Vector2(2.7,2.3),2,0.25)
 			_stamp(image,uv+Vector2(0,0.04),Vector2(2.13,0.89),0)
 			_stamp(image,uv+Vector2(0.2,0.24),Vector2(2.52,1.52),3,0.68)
 		elif id.begins_with("main_onsen"):
+			if id == "main_onsen":
+				_stamp(image,uv,Vector2(5.4,4.4),2,0.48,0.29)
+			else:
+				_stamp(image,uv,Vector2(4.2,3.1),2,0.33)
 			_stamp(image,uv,Vector2(width*0.59,site.size[1]*0.49),0,0.80)
 			if site.local.has("backdrop"):
 				var backdrop: Array = site.local.backdrop
 				# Transparent padding below the bathhouse stones lifts their painted base.
 				_porch(image,uv+Vector2(backdrop[0],backdrop[1]-0.86),4.5,2.6)
 		else:
+			_stamp(image,uv+Vector2(0,1.2),Vector2(width*0.72,2.8),2,0.4)
 			_porch(image,uv,width,site.size[1])
 	if texture == null:
 		texture = ImageTexture.create_from_image(image)

@@ -14,8 +14,11 @@ extends A1SampleSliceWorld
 
 @onready var bridge_east: MasterBridge3D = get_node_or_null("WaterSystem/Bridges/Bridge_East_Wood") as MasterBridge3D
 
+@onready var _valley_settings := get_node("/root/SettingsManager")
+var _night_garden := preload("res://scripts/a2/night_garden.gd").new()
 var _light_mask := preload("res://scripts/a2/valley_light_mask.gd").new()
 var _light_materials: Array[ShaderMaterial] = []
+var _pool_rim: Array[Sprite3D] = []
 var _unlit_scenery: Array[Sprite3D] = []
 const STATIC_SCENERY := [
 	"sakura_trunk", "maple_trunk", "sakura_branch", "bath_rim_back", "bath_rim_front",
@@ -150,7 +153,7 @@ func _ready() -> void:
 	env_3d.set_time_normalized(start_time)
 	_register_all_facilities_in_registry()
 	_setup_valley_lighting()
-	get_node("/root/SettingsManager").settings_changed.connect(_update_valley_effects)
+	_valley_settings.settings_changed.connect(_update_valley_effects)
 	_update_valley_effects()
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
@@ -420,9 +423,10 @@ func _bank_distance(u: float, v: float) -> float:
 
 
 func _update_valley_effects(_key: String = "", _value: Variant = null) -> void:
-	var settings := get_node("/root/SettingsManager")
+	var settings := _valley_settings
 	var strength := 0.18 if settings.reduced_motion else (0.55 if settings.graphics_quality == "LOW" else 1.0)
 	_rim.water.set_shader_parameter("motion",strength)
+	_night_garden.sync_fireflies(env_3d.night_factor,settings)
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("leaf_motion",not settings.reduced_motion and settings.graphics_quality != "LOW")
 
@@ -431,7 +435,7 @@ func _cache_painted_lighting() -> void:
 	# Only inspect static artwork during setup. Keep character, guest and HUD
 	# materials untouched, and reuse the same shader for repeated lanterns.
 	var materials := {}
-	var kinds := {"bathhouse":1, "ryokan":2, "stone_lantern":3, "lantern_hanging":3,
+	var kinds := {"bathhouse":1, "ryokan":2, "ramen_posts_roof":0, "stone_lantern":3, "lantern_hanging":3,
 		"onsen_lantern":3, "mill_house":0, "reception_roof":0, "tea_pavilion_posts_roof":0}
 	for root_node in [$Buildings,$Vegetation]:
 		for obj: GeometryInstance3D in root_node.find_children("*","GeometryInstance3D",true,false):
@@ -441,6 +445,8 @@ func _cache_painted_lighting() -> void:
 					preload("res://shaders/master_world/concept_bath.gdshader"),
 					preload("res://shaders/master_world/concept_tub_water.gdshader"),
 					preload("res://shaders/master_world/concept_koi_pond.gdshader")]:
+					if mat.shader == preload("res://shaders/master_world/concept_bath.gdshader") and main_onsen.is_ancestor_of(obj):
+						mat.set_shader_parameter("main_pool",1.0)
 					_light_materials.append(mat)
 				continue
 			var tex: Texture2D
@@ -451,10 +457,14 @@ func _cache_painted_lighting() -> void:
 			if tex == null:
 				continue
 			var key := tex.resource_path.get_file().get_basename()
-			if obj is Sprite3D and not obj.shaded and key in STATIC_SCENERY:
+			if obj is Sprite3D and key in ["bath_rim_back","bath_rim_front","bath_spout_bamboo"] and main_onsen.is_ancestor_of(obj):
+				_pool_rim.append(obj)
+			elif obj is Sprite3D and not obj.shaded and key in STATIC_SCENERY:
 				_unlit_scenery.append(obj)
 			if not kinds.has(key):
 				continue
+			if key in ["stone_lantern","onsen_lantern"] and obj.get_parent().name != &"ExpansionPlot":
+				_register_existing_lamp(obj,key)
 			if not materials.has(tex):
 				var lit := ShaderMaterial.new()
 				lit.shader = preload("res://shaders/master_world/valley_facade.gdshader")
@@ -465,7 +475,20 @@ func _cache_painted_lighting() -> void:
 			obj.material_override = materials[tex]
 
 
+func _register_existing_lamp(obj: GeometryInstance3D, key: String) -> void:
+	# The standalone mesh and the three A2.2 lanterns already have shadows.
+	var at: Vector3 = $Vegetation.to_local(obj.global_position)
+	var site := ""
+	for id: String in _facility_nodes:
+		if _facility_nodes[id].root.is_ancestor_of(obj):
+			site = id
+			break
+	var foot := 0.34 if obj is Sprite3D and key == "stone_lantern" else 0.0
+	_light_mask.lamp(Vector2(at.x,at.z),1.88,0.63,site,foot)
+
+
 func _setup_valley_lighting() -> void:
+	_night_garden.build($Vegetation,$Buildings,$WaterSystem/Bridges,_facility_nodes,_ground,_light_mask)
 	_cache_painted_lighting()
 	_light_materials.append(_rim.water)
 	if _terrain_shader_mat != null:
@@ -487,9 +510,15 @@ func _setup_valley_lighting() -> void:
 
 
 func _sync_ground_light(night: float, warmth: float) -> void:
+	_night_garden.sync(night,warmth,_valley_settings)
+	_rim.sync_forest_light(night)
 	for mat in _light_materials:
 		mat.set_shader_parameter("night",night)
 		mat.set_shader_parameter("twilight",warmth)
+	# Keep the bath stones in the pool of warm light between the four posts.
+	var rim_tint := Color.WHITE.lerp(Color(0.91,0.90,0.91),night)
+	for sprite in _pool_rim:
+		sprite.modulate = rim_tint
 	var tint := Color.WHITE.lerp(Color(0.57,0.65,0.80),night)
 	for sprite in _unlit_scenery:
 		sprite.modulate = tint
@@ -500,6 +529,7 @@ func _refresh_light_mask() -> void:
 	for id: String in _facility_nodes:
 		var built := _facility_nodes[id].get("built_vis") as Node3D
 		active[id] = built == null or built.visible
+	_night_garden.update_sites(active)
 	_light_mask.update(_layout,active)
 
 
@@ -1843,7 +1873,6 @@ func _build_shrine_charms_shop(bid: String, node_name: String, uv_pos: Vector2, 
 	chime.position = Vector3(1.88, 2.38, 0.48)
 	vis.add_child(chime)
 	ConceptArt.card(chime, "garden/wind_chime", 0.56, Vector3.ZERO, Vector2(0.5, 0.08))
-	ConceptArt.card(vis, "village/stone_lantern", 1.18, Vector3(-2.12, 0.0, 0.88))
 	ConceptArt.card(vis, "village/stone_lantern", 1.18, Vector3( 2.12, 0.0, 0.88))
 	ConceptArt.blocker(vis, "ShrineCharmsFootprint", Vector3(0.0, 1.0, -0.1), Vector3(3.6, 2.0, 1.95))
 
@@ -2317,8 +2346,6 @@ func _build_south_entrance_and_plaza() -> void:
 	ConceptArt.cloth_or_foliage(vis, "building/noren_red", Vector2(0.70, 0.82), Vector3( 0.46, 2.48, 0.08), true)
 	ConceptArt.blocker(vis, "GatePillarLeft", Vector3(-1.45, 1.2, 0.0), Vector3(0.32, 2.4, 0.32))
 	ConceptArt.blocker(vis, "GatePillarRight", Vector3(1.45, 1.2, 0.0), Vector3(0.32, 2.4, 0.32))
-	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3(-2.35, 0.0, 0.55))
-	ConceptArt.card(vis, "village/stone_lantern", 1.32, Vector3( 2.35, 0.0, 0.55))
 	ConceptArt.card(vis, "garden/bamboo_fence", 2.1, Vector3(-3.85, 0.0, 0.25))
 	# Keep east side of entrance completely open for the relocated South-East Departure Boulevard!
 	ConceptArt.card(vis, "garden/notice_board", 1.78, Vector3(-5.5, 0.0, -1.75))

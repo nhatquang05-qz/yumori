@@ -1,0 +1,86 @@
+{
+  "base": "8068acd",
+  "space": "Vegetation local metres. Bridge anchors use far rail artwork UV. Hooks are in the local frame of each visual.",
+  "types": {
+    "cedar": {"png": "res://assets/night25/cedar.png", "height_m": 1.78, "pivot": [0.5, 0.98], "core": [0.46, 0.35], "radius": 2.26, "strength": 0.78},
+    "chochin": {"png": "res://assets/night25/chochin.png", "height_m": 1.85, "pivot": [0.16, 0.98], "core": [0.63, 0.55], "radius": 1.94, "strength": 0.68},
+    "toro": {"png": "res://assets/night25/toro.png", "height_m": 1.31, "pivot": [0.5, 0.98], "core": [0.48, 0.46], "radius": 1.86, "strength": 0.64},
+    "tripod": {"png": "res://assets/night25/tripod.png", "height_m": 1.25, "pivot": [0.5, 0.98], "core": [0.5, 0.65], "radius": 1.9, "strength": 0.62},
+    "andon": {"png": "res://assets/night25/andon.png", "height_m": 0.77, "pivot": [0.5, 0.98], "core": [0.5, 0.48], "radius": 1.52, "strength": 0.53},
+    "yukimi": {"png": "res://assets/night25/yukimi.png", "height_m": 0.87, "pivot": [0.5, 0.98], "core": [0.5, 0.5], "radius": 1.44, "strength": 0.5},
+    "bamboo": {"png": "res://assets/night25/bamboo.png", "height_m": 0.7, "pivot": [0.5, 0.98], "core": [0.44, 0.5], "radius": 1.24, "strength": 0.43},
+    "bridge": {"png": "res://assets/night25/bridge.png", "height_m": 0.84, "pivot": [0.5, 0.98], "core": [0.5, 0.45], "radius": 1.86, "strength": 0.68},
+    "red": {"png": "res://assets/night25/red.png", "height_m": 0.82, "pivot": [0.5, 0.02], "core": [0.5, 0.47]},
+    "sakura": {"png": "res://assets/night25/sakura.png", "height_m": 0.76, "pivot": [0.5, 0.02], "core": [0.5, 0.47]},
+    "wall": {"png": "res://assets/night25/wall.png", "height_m": 0.78, "pivot": [0.87, 0.65], "core": [0.43, 0.55]},
+    "bronze": {"png": "res://assets/night25/bronze.png", "height_m": 0.79, "pivot": [0.5, 0.02], "core": [0.5, 0.53]}
+  },
+  "pins": [
+    {"zone": "pool", "type": "cedar", "uv": [-5.45, -6.6]},
+    {"zone": "pool", "type": "cedar", "uv": [1.4, -6.6]},
+    {"zone": "pool", "type": "yukimi", "uv": [-2.65, 0.07]},
+    {"zone": "pool", "type": "yukimi", "uv": [1.1, -0.85]},
+    {"zone": "pool", "type": "toro", "uv": [-18.35, -5.9], "site": "main_onsen_2"},
+    {"zone": "pool", "type": "bamboo", "uv": [-12.4, -4.45], "site": "main_onsen_2"},
+    {"zone": "north", "type": "cedar", "uv": [-5.6, -25.55], "site": "reception_2"},
+    {"zone": "north", "type": "bamboo", "uv": [-13.21, -19.1], "site": "private_bath"},
+    {"zone": "north", "type": "bamboo", "uv": [-4.73, -19.03], "site": "private_bath_2"},
+    {"zone": "north", "type": "bamboo", "uv": [3.55, -19.03], "site": "private_bath_3"},
+    {"zone": "north", "type": "toro", "uv": [-18, -14.35]},
+    {"zone": "east", "type": "tripod", "uv": [12.1, -7], "site": "massage_house"},
+    {"zone": "east", "type": "tripod", "uv": [12.2, 5.9], "site": "massage_house_2"},
+    {"zone": "east", "type": "bamboo", "uv": [9, 10]},
+    {"zone": "east", "type": "andon", "uv": [12.0, 14.15], "site": "tea_house"},
+    {"zone": "east", "type": "toro", "uv": [12, 25], "site": "tea_house_2"},
+    {"zone": "east", "type": "yukimi", "uv": [16.95, 31.35], "site": "tea_house_2"},
+    {"zone": "market", "type": "chochin", "uv": [-20.18, 5.52], "site": "food_stall"},
+    {"zone": "market", "type": "chochin", "uv": [-5.28, 5.84], "site": "food_stall_2", "flip": true},
+    {"zone": "market", "type": "andon", "uv": [-14, 9.5]},
+    {"zone": "market", "type": "andon", "uv": [-7.5, 12.65]},
+    {"zone": "market", "type": "cedar", "uv": [-5.3, 16.4], "site": "souvenir_shop"},
+    {"zone": "market", "type": "andon", "uv": [-14, 20.65]},
+    {"zone": "market", "type": "bamboo", "uv": [-10, 23.4]},
+    {"zone": "entry", "type": "chochin", "uv": [2.98, 30.85], "site": "reception", "flip": true},
+    {"zone": "entry", "type": "andon", "uv": [6.2, 29.3]}
+  ],
+  "bridges": [
+    {"bridge": "Bridge_A1_Wood", "end": "A", "type": "bridge", "post_uv": [0.19, 0.048]},
+    {"bridge": "Bridge_A1_Wood", "end": "B", "type": "bridge", "post_uv": [0.81, 0.048]},
+    {"bridge": "Bridge_East_Wood", "end": "A", "type": "bridge", "post_uv": [0.19, 0.048]},
+    {"bridge": "Bridge_East_Wood", "end": "B", "type": "bridge", "post_uv": [0.81, 0.048]}
+  ],
+  "forest": [
+    [-7.56, -37.65],
+    [-25.06, 10.6],
+    [23.35, 13.73],
+    [-24.1, -15.35],
+    [23.02, -21.4],
+    [24.1, 29]
+  ],
+  "porch": {
+    "food_stall": "red",
+    "food_stall_2": "red",
+    "tea_house": "sakura",
+    "tea_house_2": "sakura",
+    "souvenir_shop": "sakura",
+    "souvenir_shop_2": "sakura",
+    "guest_house": "wall",
+    "guest_house_2": "wall",
+    "reception_2": "bronze"
+  },
+  "hooks": {
+    "food_stall": {"hinge": "WalkableKitchenLayout/HangingLanternHinge"},
+    "food_stall_2": {"hinge": "Ramen2Lantern"},
+    "souvenir_shop": {"hinge": "SouvenirLantern"},
+    "guest_house": {"hinge": "RyokanLantern"},
+    "guest_house_2": {"hinge": "RyokanLantern"},
+    "tea_house": {"parent": "WalkableTeaLayout", "at": [1.51, 2.6, 0.79]},
+    "tea_house_2": {"at": [1.29, 2.22, 0.69]},
+    "souvenir_shop_2": {"at": [-1.57, 2.13, 0.58]},
+    "reception_2": {"parent": "LayeredVisuals", "at": [-1.57, 2.25, 0.04]}
+  },
+  "gate": [
+    [-1.23, 2.47, 0.12],
+    [1.23, 2.47, 0.12]
+  ]
+}

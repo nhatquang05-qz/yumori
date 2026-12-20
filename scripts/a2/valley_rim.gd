@@ -172,3 +172,10 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 			trees.multimesh = batch
 			trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			slope.add_child(trees)
+
+
+func sync_forest_light(night: float) -> void:
+	# Tint the handful of shared ridge materials, never the individual trees.
+	var tint := Color.WHITE.lerp(Color(0.82,0.965,1.14),night)
+	for card: QuadMesh in _cards.values():
+		card.material.albedo_color = tint

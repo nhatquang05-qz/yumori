@@ -135,6 +135,7 @@ void fragment() {
 	surface += vec3(0.155,0.138,0.078)*dapples*canopy*(1.0-light.r);
 	surface += twilight*vec3(0.24,0.122,0.027)*dry*(1.0-shade_amount);
 	if (UV.x > 2.5) {
+		surface *= mix(vec3(1.0),vec3(0.85,0.98,1.19),night*smoothstep(0.0,2.5,UV.y));
 		surface = mix(surface,vec3(0.59,0.66,0.62)*mix(1.0,0.43,night),smoothstep(3.0,20.0,UV.y)*0.22);
 	}
 	vec3 lit = vec3(1.0,0.61,0.235)*light.b*(0.035+0.87*night+0.13*twilight);

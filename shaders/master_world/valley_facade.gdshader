@@ -28,7 +28,11 @@ void fragment() {
 		paper = 1.0;
 		glow = 1.0-smoothstep(0.04,0.48,length(UV-0.5));
 	}
+	// Lift the timber and cloth under the eaves, below the roof line.
+	float porch = smoothstep(0.42,0.58,UV.y) * (kind == 1 ? 0.48 : 0.27);
+	if (kind == 3) { porch = 0.0; }
 	vec3 color = ink.rgb*mix(vec3(1.0),vec3(0.53,0.58,0.75),night);
+	color += ink.rgb*vec3(0.98,0.77,0.42)*night*porch;
 	color += ink.rgb*twilight*vec3(0.16,0.058,0.0);
 	float strength = min(1.0,night+0.47*twilight);
 	color = mix(color,ink.rgb*vec3(1.0,0.84,0.56),0.46*glow*strength);
