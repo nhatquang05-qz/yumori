@@ -33,6 +33,7 @@ var _portrait_scale := 1.0
 @export var camera_distance: float = 35.0
 
 var camera: Camera3D = null
+var terrain_mask := 0
 
 var _target_rig_pos: Vector3 = Vector3.ZERO
 var _focus_from := Vector3.ZERO
@@ -189,6 +190,9 @@ func focus_world_position(world_pos: Vector3, instant: bool = false, duration: f
 	_focus_duration = 0.0 if instant else duration
 	_focus_elapsed = 0.0
 	_focus_from = position
+	if terrain_mask != 0 and camera != null:
+		var view := -camera.global_basis.z
+		world_pos -= view * (world_pos.y / view.y)
 	_target_rig_pos = _clamp_rig_position_for_size(Vector3(world_pos.x, 0.0, world_pos.z), _target_ortho_size)
 	if instant:
 		var curr_size: float = camera.size if camera != null else _target_ortho_size
@@ -213,7 +217,13 @@ func focus_xz(target_xz: Vector3, immediate: bool = false) -> void:
 		position = _clamp_rig_position_for_size(_target_rig_pos, curr_size)
 
 
-func screen_to_ground_xz(screen_pos: Vector2, ground_y: float = 0.0) -> Vector3:
+# A world may provide a dedicated interaction surface. Explicit plane heights
+# still serve viewport bounds, panning and screen-space focus offsets.
+func screen_to_ground_xz(screen_pos: Vector2, ground_y: float = NAN) -> Vector3:
+	if is_nan(ground_y):
+		if terrain_mask != 0:
+			return raycast_ground(screen_pos).position
+		ground_y = 0.0
 	if camera == null:
 		return Vector3.ZERO
 	var ray_origin: Vector3 = camera.project_ray_origin(screen_pos)
@@ -232,6 +242,8 @@ func raycast_ground(screen_pos: Vector2) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	if space != null:
 		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 240.0)
+		if terrain_mask != 0:
+			q.collision_mask = terrain_mask
 		var res: Dictionary = space.intersect_ray(q)
 		if not res.is_empty():
 			return {"hit": true, "position": res.get("position", Vector3.ZERO), "collider": res.get("collider", null)}

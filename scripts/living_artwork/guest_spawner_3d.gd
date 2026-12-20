@@ -25,6 +25,7 @@ const CONCEPT_GUESTS: Array[String] = [
 @export var dynamic_demand_enabled: bool = false
 @export_range(4, 24, 1) var dynamic_guest_hard_cap: int = 16
 
+var ground_height: Callable
 var active_animals: Array[HybridAnimal3D] = []
 var active_controllers: Dictionary = {}  # guest_id -> AnimalBehaviorController3D
 var current_demand_score: float = 0.0
@@ -160,6 +161,7 @@ func spawn_guest_at(
 	controller.name = "BehaviorController3D"
 	animal.add_child(controller)
 	controller.set_bridges_provider(_get_cached_bridges)
+	controller.ground_height = ground_height
 	controller.setup(animal, _registry, _get_active_animals_array, guest_id, stagger_idx)
 	controller.guest_departed.connect(_on_guest_departed)
 
@@ -280,13 +282,15 @@ func _get_entrance_position() -> Vector3:
 
 
 func _clamp_to_navmesh(pos: Vector3) -> Vector3:
-	var out: Vector3 = Vector3(pos.x, 0.0, pos.z)
+	var out := Vector3(pos.x, ground_height.call(pos) if ground_height.is_valid() else 0.0, pos.z)
 	if _animals_root != null and _animals_root.is_inside_tree():
 		var nav_map: RID = _animals_root.get_world_3d().navigation_map
 		if nav_map.is_valid() and NavigationServer3D.map_get_iteration_id(nav_map) > 0:
 			var closest: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, out)
 			out.x = closest.x
 			out.z = closest.z
+	if ground_height.is_valid():
+		out.y = ground_height.call(out)
 	return out
 
 

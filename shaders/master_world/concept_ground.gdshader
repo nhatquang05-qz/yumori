@@ -1,10 +1,9 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, cull_disabled;
 uniform sampler2D woodland_texture : source_color, filter_linear_mipmap;
 uniform sampler2D moss_ochre_texture : source_color, filter_linear_mipmap;
 uniform sampler2D layout_mask : filter_linear;
 uniform float mask_world_extent = 32.0;
-uniform bool preview_steps = false;
 uniform float night = 0.0;
 uniform float world_uv_scale = 0.09;
 varying vec2 world_xz;
@@ -80,22 +79,19 @@ void fragment() {
 		plaza = max(plaza, court_mask(p, vec2(-3.6,-6.4), vec2(6.55,5.85)));
 		plaza = max(plaza, court_mask(p, vec2(3.4,-13.0), vec2(0.95,1.22)));
 		vec3 slabs = paving(village, sand);
-		// Flush tread and riser detailing at the openings, keeping foot contact at y=0.
-		float stairs = min(abs(village.x + 11.0), abs(village.x + 3.1));
-		float run = min(abs(village.y + 22.32), abs(village.y + 11.24));
-		if (stairs < 1.38 && run < 0.93 && !(preview_steps && village.x < -8.0 && village.y > -16.0)) {
-			float step_uv = fract((village.y + 0.05) * 2.7);
-			slabs = mix(slabs, sand * vec3(0.96,1.01,1.11), 0.74);
-			slabs *= 1.0 - 0.31 * smoothstep(0.68,0.82,step_uv) + 0.11 * (1.0-smoothstep(0.0,0.15,step_uv));
-		}
 		surface = mix(surface, slabs, plaza * (1.0-mask.b));
 	}
-	if (preview_steps && abs(village.x+11.0)<1.41 && village.y > -15.01 && village.y < -10.43) {
-		float lip = fract((village.y+12.04)*2.5);
-		surface = paving(village,sand)*COLOR.rgb;
-		if (village.y > -12.04) {
-			surface *= 0.88+0.22*smoothstep(0.83,0.98,lip);
-		}
+	// The terrain mesh marks tread tops and vertical faces separately.
+	if (UV.x > 2.5) {
+		// Slope strips use the very same world-space grain and night mask at the toe.
+		vec3 slope = grass * COLOR.rgb * vec3(1.03,1.04,1.17);
+		surface = mix(surface,slope,smoothstep(0.1,2.9,UV.y));
+	} else if (UV.x > 1.5) {
+		surface = sand * mix(vec3(0.44,0.42,0.38),vec3(0.81,0.77,0.70),UV.y);
+	} else if (UV.x > 0.5) {
+		float joint = abs(fract(village.x*0.88 + floor(village.y*2.5)*0.37)-0.5);
+		surface = sand * vec3(0.96,1.02,1.08) * (0.82 + 0.13*smoothstep(0.0,0.025,joint));
+		surface += vec3(0.14,0.13,0.10) * smoothstep(0.80,0.98,UV.y);
 	}
 	vec3 dusk = mix(vec3(0.23, 0.29, 0.51), vec3(0.75, 0.57, 0.45), mask.g);
 	// Soft pools beneath fixed lanterns, without additional lights.

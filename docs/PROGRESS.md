@@ -1205,3 +1205,25 @@ Kiểm tra Godot 4.4.1 Windows GL Compatibility, RTX 3050 Ti Laptop, hồ sơ t�
 - PASS cục bộ — Khách đi hai chiều qua lối thử, đỉnh Y 0,60 m, sai số so với ramp < 0,001 m. FAIL tiêu chí toàn cảnh cao độ, giữ cờ tắt. Chưa xác minh tiếp xúc chân trên từng mép bậc trong mọi hoạt ảnh.
 - Đã render 24 ảnh so sánh thác/cối, C2, hồ và C1/cổng ngày và đêm tại sim_time 0, 30, 3600 s. Các ảnh thay đổi và độ sáng trung bình mỗi nhóm chênh dưới 0,3/255. NOT TESTED — chạy liên tục một giờ, nhấp nháy giữa mọi khung, chạm trên thiết bị và Android thật.
 - Góc hồ 720×1280 cùng zoom, tắt VSync, 45 khung làm nóng và 90 khung đo. Trước → sau lần lượt 233 → 260 draw calls, bộ nhớ tĩnh Godot 71,44 → 72,95 MB, trung vị khoảng thời gian giữa hai process_frame 2,449 → 3,069 ms, p95 12,821 → 13,581 ms. Đây là một lượt đo trên Windows, không đo riêng GPU.
+
+### A2.2.3 R2 · Hai sân phía Bắc trong bản chơi mặc định
+
+Bản sửa trên nhánh dev từ 3785577 thay thế phần thử nghiệm A2.2.3 ở trên. Cảnh chính dùng địa hình mới ngay khi tải, đã bỏ cờ preview và mặt phẳng dẫn đường xuyên dưới hai sân. Giữ UV của 18 công trình, dữ liệu suối 35 điểm, cầu, đường bờ, nhịp chơi, save và giao diện. D5.6 tiếp tục hoãn.
+
+- `terraced_ground.gd` lấy tim lối từ lane_02 và đầu cầu Đông từ layout. Hai lối rộng 3,26 m, bậc sâu 0,40 m. Lối dưới ở UV (−10,4133 / −11,24) có 4 bậc × 0,15 m. Lối trên ở (−11 / −22,32) có 5 bậc × 0,144 m. Đường lane_03 về Y 0 ở U 3,87 trước đầu cầu U 4,20. Mặt bậc và collider trùng nhau. Chân khách đi theo dốc liên tục, chênh tối đa 0,075 m so với từng mặt bậc.
+- `concept_slice.gd` tách tọa độ ngang khỏi cao độ, dùng chung mặt đất cho công trình, ô chưa xây, hàng chờ, điểm phục vụ và đạo cụ. Navmesh dùng ramp, chặn vách, lấy lại Y theo mặt sân sau khi bake với cell_height 0,05 m. Khách và nhân viên dùng truy vấn theo world, giữ độ cao riêng khi trên cầu hoặc sử dụng dịch vụ. Camera bắt tia vào collider địa hình và bù độ cao khi lấy nét.
+- Kè đá xếp lệch có rêu và bóng chân. Phía Nam có đế lát, rãnh và bồn cây thấp ngoài lối. Đã bỏ sọc bậc giả và gò SphereMesh. `valley_rim.gd` nối các dải sườn quanh thung lũng, chừa khoảng ở thác, cửa suối và cổng. Cụm cây và đá a22 dùng MultiMesh theo vùng, chân đặt tại đỉnh lưới trên sườn với bóng cục bộ.
+
+Kiểm tra bằng Godot 4.4.1 Windows GL Compatibility. Khởi động trực tiếp main scene riêng cho save mới 8 công trình và bản sao save tạm A2.2 đủ 18 công trình, cả hai đều chạy không có lỗi. Các lượt đo tiếp theo dùng công cụ ngoài repo để tải cùng cảnh chính, chọn đích, gửi sự kiện chạm và ghi vị trí. Không đổi tốc độ, khoảng kết thúc, góc camera hay zoom chơi.
+
+| Vị trí | Y nền và gốc công trình hoặc ô đất (m) | Y entry, exit, điểm phục vụ (m) |
+| --- | ---: | ---: |
+| main_onsen | 0,00 | 0,00 |
+| private_bath, private_bath_2, private_bath_3 | 0,60 | 0,60 |
+| guest_house, reception_2, guest_house_2 | 1,32 | 1,32 |
+
+- PASS — Theo dõi cùng một thỏ đi từ sân hồ (0,00 m), qua giữa lối dưới (0,299 m), tới private_bath_2 và ra khỏi bồn (0,600 m), qua giữa lối trên (0,953–0,968 m), tới và rời guest_house (1,320 m). Lúc xuống đo được 0,963 m và 0,303 m ở giữa hai lối rồi 0,00 m tại sân hồ. Tắm và ngủ đều hoàn tất. Gốc nhân vật theo tư thế riêng khi tắm (mẫu 2,429 m) và ngủ (1,350 m). Sprite3D của thỏ có Y cục bộ 0 m và offset hình −15 px. Sáu chặng đi bộ kiểm tra riêng đều tới đích.
+- PASS — Mỗi save đạt 70/70 đường từ cổng tới entry, exit và hàng chờ. Sai số ngang cuối lớn nhất lần lượt 0,00161 m và 0,000075 m, giới hạn 0,30 m. Sai số Y cuối của navmesh lần lượt ≤ 0,06781 m và ≤ 0,00436 m. Lấy mẫu dọc đường cách nhau tối đa 0,06 m, không thấy lối ngầm hoặc đường cắt vách. Nội suy của navmesh trên dốc còn lệch mặt đất từ −0,071 tới +0,096 m trên save mới. Chân khách lấy Y từ địa hình. Cả 10 lần mở thêm từng công trình và bake lại đều giữ 70/70.
+- PASS — Bốn khách qua hai cầu theo cả hai chiều, mỗi khách hoàn tất một lượt. Bốn đầu cầu có |Y| < 0,000001 m. Trục cối quay từ 0,264 tới 0,660 rad trong lượt đo.
+- PASS — Chạm bằng InputEventScreenTouch ở 720×1280 và 720×1600. HUD chọn đúng cả hai nhà trọ, private_bath và private_bath_3 trên mỗi kích thước. Nâng guest_house từ cấp 5 lên 6 trong save tạm, lưu và nạp lại đúng cấp, Y cửa vẫn 1,32 m.
+- Ảnh ghép ngoài repo ở `Downloads/Yumori-A2.2.3-R2-Godot.png`. Theo thứ tự đọc là khách đang đi ở bậc dưới và bậc trên, rìa cây và hồ nhìn về chân kè. Cả bốn ảnh dùng camera chơi 720×1280, size 21,5. Nhật ký ở `%TEMP%/yumoriA22check/R2`. Chưa kiểm trên Android thật hoặc chạy hồi quy toàn bộ.

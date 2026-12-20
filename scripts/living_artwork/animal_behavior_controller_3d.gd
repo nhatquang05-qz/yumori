@@ -27,6 +27,7 @@ signal stuck_recovered(guest_id: String, reason: String, pos: Vector3, target: V
 const WALK_ENTER_SPEED_MPS: float = 0.26
 const WALK_EXIT_SPEED_MPS: float = 0.12
 
+var ground_height: Callable
 var guest_id: String = ""
 var fsm: AnimalStateMachine3D = AnimalStateMachine3D.new()
 var current_point: InterestPoint3D = null
@@ -466,6 +467,9 @@ func _tick_precision_step(dt: float) -> void:
 	var step_d: float = minf(_precision_speed_mps * approach_f * dt, dist)
 	var dir: Vector3 = to_t / dist
 	var next_g := Vector3(curr.x + dir.x * step_d, curr.y, curr.z + dir.z * step_d)
+	# Precision steps retain their service offset (rim, seat or bed).
+	if ground_height.is_valid():
+		next_g.y += float(ground_height.call(next_g)) - float(ground_height.call(curr))
 	_animal.global_position = next_g
 	_face_toward_world(_precision_target)
 	_animal.advance_walk_stride(step_d, GUEST_STRIDE_M, "walk")
@@ -635,7 +639,7 @@ func _enter_state(new_state: AnimalStateMachine3D.State, custom_duration: float 
 				# Aim directly at the open Exit Plaza centerline with tiny lateral spread so simultaneous
 				# exiting guests never detour around each other or wander into foreground scenery!
 				var lateral := Vector3(_rng.randf_range(-0.35, 0.35), 0.0, _rng.randf_range(-0.35, 0.35))
-				_set_nav_target(Vector3(exit_pt.global_position.x, 0.0, exit_pt.global_position.z) + lateral)
+				_set_nav_target(exit_pt.global_position + lateral)
 			else:
 				_set_nav_target(Vector3(15.56, 0.0, 9.90))
 
@@ -731,8 +735,6 @@ func _step_movement(dt: float) -> void:
 		_corner_nudge_cooldown = maxf(0.0, _corner_nudge_cooldown - dt)
 	if _nav_agent != null and _is_nav_map_ready(nav_map):
 		var want_path_dist: float = 0.56 if (_active_bridge == null and not _yielding_for_bridge) else 1.15
-		if is_instance_valid(_step_preview) and _step_preview.on_preview_lane(_animal.position):
-			want_path_dist = 0.88
 		if not is_equal_approx(_current_path_desired_dist, want_path_dist):
 			_current_path_desired_dist = want_path_dist
 			_nav_agent.path_desired_distance = want_path_dist
@@ -820,9 +822,17 @@ func _step_movement(dt: float) -> void:
 
 	# Clamp XZ softly onto valid NavigationMesh (skip while actively traversing bridge deck safe corridor!)
 	# A nearest-point query from below the baked ramp pulls feet downhill.
-	var on_steps: bool = is_instance_valid(_step_preview) and _step_preview.on_preview_lane(next_world)
-	if not on_steps and not on_bridge_span and _is_nav_map_ready(nav_map):
+	if ground_height.is_valid():
+		next_world.y = ground_height.call(next_world)
+	if not on_bridge_span and _is_nav_map_ready(nav_map):
 		var clamped: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, next_world)
+		if ground_height.is_valid() and clamped.distance_squared_to(next_world) > 0.000001:
+			# Recast spans can extend a little past the first riser. Project
+			# vertically while over a polygon; only clamp XZ at its boundary.
+			var hit := NavigationServer3D.map_get_closest_point_to_segment(nav_map,
+				next_world + Vector3.UP, next_world - Vector3.UP, true)
+			if not hit.is_zero_approx() and hit.distance_squared_to(next_world) < 1.0:
+				clamped = hit
 		if Vector2(clamped.x - next_world.x, clamped.z - next_world.z).length() <= 1.25:
 			next_world.x = clamped.x
 			next_world.z = clamped.z
@@ -840,7 +850,7 @@ func _step_movement(dt: float) -> void:
 
 	# Sample exact ground / arched bridge deck elevation ONCE (zero double-elevation!)
 	var target_y: float = _sample_walkable_elevation(next_world)
-	if on_steps or (_active_bridge != null and _active_bridge.concept_art):
+	if ground_height.is_valid() or (_active_bridge != null and _active_bridge.concept_art):
 		next_world.y = target_y
 	else:
 		next_world.y = lerpf(_animal.position.y, target_y, 1.0 - exp(-14.0 * dt))
@@ -1003,6 +1013,7 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 					else:
 						var next_sh: Vector3 = curr_pos.move_toward(shoulder, minf(_move_speed * 0.72 * dt, d_sh))
 						var moved_sh: float = Vector2(next_sh.x - curr_pos.x, next_sh.z - curr_pos.z).length()
+						next_sh.y = _sample_walkable_elevation(next_sh)
 						_animal.position = next_sh
 						_animal.advance_walk_stride(moved_sh, GUEST_STRIDE_M, "walk")
 						_face_toward_world(shoulder)
@@ -1050,19 +1061,15 @@ func _release_bridge_lease() -> void:
 	_bridge_timeout_grace_sec = 0.0
 
 
-@onready var _step_preview := get_tree().get_first_node_in_group("north_step_preview")
-
-
 func _sample_walkable_elevation(world_pos: Vector3) -> float:
-	var best_y: float = _step_preview.preview_walk_height(world_pos) if is_instance_valid(_step_preview) else 0.0
 	for node: Variant in _get_world_bridges():
 		if not is_instance_valid(node):
 			continue
 		if (node as Node).has_method("get_deck_elevation_at"):
 			var elev: float = float((node as Node).call("get_deck_elevation_at", world_pos))
-			if elev > best_y:
-				best_y = elev
-	return best_y
+			if elev >= 0.0:
+				return elev
+	return ground_height.call(world_pos) if ground_height.is_valid() else 0.0
 
 
 func _check_navigation_health(tick_dt: float) -> void:

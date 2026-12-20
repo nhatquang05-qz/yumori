@@ -120,7 +120,6 @@ func pick_interaction_duration(rng: RandomNumberGenerator) -> float:
 
 func get_slot_world_position(guest_id: String = "") -> Vector3:
 	var base_pos: Vector3 = global_position
-	base_pos.y = 0.0
 	if capacity <= 1:
 		return base_pos
 
