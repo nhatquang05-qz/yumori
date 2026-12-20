@@ -165,6 +165,7 @@ func _ready() -> void:
 	_update_valley_effects()
 	_setup_bath_staff()
 	_setup_waterfall_and_mill_effects()
+	_wildlife.track_ambient($Buildings, river_3d)
 	_setup_production_integrations()
 	var wallet := get_node_or_null("/root/EconomyManager")
 	if wallet != null and wallet.has_signal("service_paid_at"):
@@ -434,16 +435,22 @@ func _bank_distance(u: float, v: float) -> float:
 	return nearest
 
 
-func _update_valley_effects(_key: String = "", _value: Variant = null) -> void:
+func _update_valley_effects(key: String = "", _value: Variant = null) -> void:
+	if key != "" and key != "graphics_quality" and key != "reduced_motion":
+		return
 	var settings := _valley_settings
-	var strength := 0.18 if settings.reduced_motion else (0.55 if settings.graphics_quality == "LOW" else 1.0)
+	# Same order as SettingsManager.VALID_QUALITIES and the two world shaders.
+	var detail: int = settings.VALID_QUALITIES.find(settings.graphics_quality)
+	var low := detail == 0
+	var strength := 0.18 if settings.reduced_motion else (0.55 if low else 1.0)
 	_rim.water.set_shader_parameter("motion",strength)
-	_wildlife.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
-	_baths.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
-	_moments.settings(settings.graphics_quality=="LOW",settings.reduced_motion)
+	_moments.settings(low,settings.reduced_motion)
+	_baths.settings(low,settings.reduced_motion,detail)
+	_wildlife.settings(low,settings.reduced_motion)
 	_night_garden.sync_fireflies(env_3d.night_factor,settings)
 	if _terrain_shader_mat != null:
-		_terrain_shader_mat.set_shader_parameter("leaf_motion",not settings.reduced_motion and settings.graphics_quality != "LOW")
+		_terrain_shader_mat.set_shader_parameter("detail_level",detail)
+		_terrain_shader_mat.set_shader_parameter("leaf_motion",not settings.reduced_motion and not low)
 
 
 func _cache_painted_lighting() -> void:
@@ -2872,6 +2879,7 @@ func _sync_facility_visual_and_registry(building_id: String, is_active: bool) ->
 		if plot_vis != null:
 			plot_vis.visible = not is_active
 		if changed:
+			_wildlife.sample_timer = 0.0
 			_refresh_light_mask()
 		if plot_vis != null and changed:
 			_queue_nav_rebake()

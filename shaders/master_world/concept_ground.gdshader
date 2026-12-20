@@ -10,6 +10,7 @@ uniform float twilight = 0.0;
 uniform float sim_time = 0.0;
 uniform float wind_strength = 0.55;
 uniform bool leaf_motion = true;
+uniform int detail_level = 2;
 uniform sampler2D light_mask : filter_linear, repeat_disable;
 uniform vec2 light_extent = vec2(64.0,96.0);
 uniform float world_uv_scale = 0.09;
@@ -97,8 +98,10 @@ void fragment() {
 		float plaza = court_mask(p, vec2(-8.1,-22.2), vec2(11.9,10.2));
 		plaza = max(plaza, court_mask(p, vec2(-3.6,-6.4), vec2(6.55,5.85)));
 		plaza = max(plaza, court_mask(p, vec2(3.4,-13.0), vec2(0.95,1.22)));
-		vec3 slabs = paving(village, sand);
-		surface = mix(surface, slabs, plaza * (1.0-mask.b));
+		float weight = plaza * (1.0-mask.b);
+		if (weight > 0.0) {
+			surface = mix(surface, paving(village, sand), weight);
+		}
 	}
 	// The terrain mesh marks tread tops and vertical faces separately.
 	if (UV.x > 2.5) {
@@ -131,7 +134,10 @@ void fragment() {
 			float phase = breeze;
 			p += wind_strength*vec2(0.10*sin(phase),0.075*cos(phase*1.71+0.6));
 		}
-		dapples = leaf_gap(p*1.94) + 0.54*leaf_gap(p*3.65+0.37);
+		dapples = leaf_gap(p*1.94);
+		if (detail_level == 2) {
+			dapples += 0.54*leaf_gap(p*3.65+0.37);
+		}
 	}
 	float shade_amount = max(0.43*light.r,0.25*light.a);
 	shade_amount = max(shade_amount,canopy*(0.24-0.11*dapples));

@@ -11,6 +11,7 @@ var insects := []
 var birds := []
 var wind_materials: Array[ShaderMaterial] = []
 var plumes := []
+var ambient: Array[CPUParticles3D] = []
 var stream: ShaderMaterial
 var river: Array = []
 var flow_speed: float
@@ -87,6 +88,15 @@ func setup(w: Node) -> void:
 		plumes.append({"node":emitter,"at":Vector2(origin.x,origin.z),"base":emitter.gravity})
 	wind_materials.append(w._terrain_shader_mat)
 
+func track_ambient(buildings: Node, river_node: Node) -> void:
+	sample_timer = 0.0
+	for root in [buildings, river_node]:
+		if not root:
+			continue
+		for emitter: CPUParticles3D in root.find_children("*", "CPUParticles3D", true, false):
+			if emitter.emitting and not emitter.one_shot and emitter.process_mode == Node.PROCESS_MODE_INHERIT:
+				ambient.append(emitter)
+
 func add_insect(p: Vector2, dragon: bool) -> void:
 	var key := "dragonfly" if dragon else "butterfly"
 	var y: float = 0.54 if dragon else ground.height(p)+0.93
@@ -140,6 +150,15 @@ func tick(dt: float) -> void:
 		var view := camera.get_viewport().get_visible_rect().grow(160)
 		var pixels_per_m := (viewport_size.x if camera.keep_aspect == Camera3D.KEEP_WIDTH else viewport_size.y) / camera.size
 		var padded := view.grow(pixels_per_m * 3.0)
+		# Freeze particle integration without clearing the plume. A wider exit
+		# margin avoids toggling at the boundary during small camera movements.
+		var outer := padded.grow(pixels_per_m * 1.5)
+		for emitter in ambient:
+			var active := emitter.process_mode == Node.PROCESS_MODE_INHERIT
+			var bounds := outer if active else padded
+			var needed := emitter.is_visible_in_tree() and bounds.has_point(camera.unproject_position(emitter.global_position))
+			if needed != active:
+				emitter.process_mode = Node.PROCESS_MODE_INHERIT if needed else Node.PROCESS_MODE_DISABLED
 		pond_in_view = padded.has_point(camera.unproject_position(pond_position))
 		for bug in insects:
 			bug.in_view = padded.has_point(camera.unproject_position(garden.to_global(bug.base)))

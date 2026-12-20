@@ -9,6 +9,81 @@ const LEGACY_MASTER_WORLD_PATH: String = "res://scenes/master_world/master_onsen
 const LEGACY_2D_MAIN_SCENE_PATH: String = "res://scenes/world/main.tscn"
 const Loading := preload("res://scripts/core/resort_loading.gd")
 
+# Dynamic cards retained by the world after _ready (A2.10.2, all facilities).
+# Paths are relative to assets/concept_a. No runtime dependency on .import listings.
+const STARTUP_ART := {
+	"a22": [
+		"bank_buttercup", "bank_driftwood", "bank_iris", "bank_moss_pair", "bank_pebbles", "bank_root_rock",
+		"bank_slate", "bank_stumps", "edge_azalea", "edge_bamboo", "edge_cedars", "edge_cliff", "edge_gold",
+		"edge_maple", "edge_pine", "edge_sakura", "onsen_firewood", "onsen_geta", "onsen_lantern",
+		"onsen_screen", "onsen_spout", "onsen_towels", "onsen_wash", "onsen_yuzu",
+	],
+	"bridge": [
+		"bridge_abutments", "bridge_rail_far", "bridge_rail_near", "bridge_wood_deck",
+	],
+	"building": [
+		"basket", "building_sliding_door", "entry_frame", "lantern_hanging", "maple_canopy", "maple_trunk",
+		"noren_onsen", "noren_red", "noren_sakura", "private_tub", "reception_desk", "reception_roof",
+		"shelves",
+	],
+	"garden": [
+		"bamboo_fence", "bucket", "cushion", "koi", "noren_flap_01", "noren_flap_02", "noren_flap_03",
+		"noren_flap_04", "notice_board", "pine", "towel", "wind_chime", "yuzu",
+	],
+	"nature": [
+		"bamboo_leaves", "bamboo_stems", "sakura_branch", "sakura_canopy_back", "sakura_canopy_front",
+		"sakura_trunk",
+	],
+	"onsen": [
+		"bath_rim_back", "bath_rim_front", "bath_spout_bamboo", "bath_surface_mask", "bath_surface",
+	],
+	"props": [
+		"prop_mill_grain", "prop_mill_mallet", "prop_mill_oiler", "prop_mill_paddle", "prop_mill_pegs",
+		"prop_mill_toolbox", "prop_onsen_linen_bin", "prop_onsen_locker_key", "prop_onsen_seal",
+		"prop_onsen_soap", "prop_onsen_ticket", "prop_onsen_towel_basket", "prop_ramen_chopsticks",
+		"prop_ramen_clear_tray", "prop_ramen_condiments", "prop_ramen_spoon", "prop_shop_bag",
+		"prop_shop_box", "prop_shop_display", "prop_shop_ema", "prop_shop_furoshiki", "prop_shop_omamori",
+		"prop_spa_bolster", "prop_spa_futon", "prop_spa_mat", "prop_spa_oil", "prop_spa_pillow",
+		"prop_spa_quilt", "prop_tea_canister", "prop_tea_matcha", "prop_tea_scoop", "prop_tea_wagashi",
+		"prop_tea_whisk",
+	],
+	"ramen": [
+		"ramen_back_wall_shelves", "ramen_counter_front", "ramen_floor", "ramen_posts_roof",
+		"ramen_prep_bench", "ramen_stool", "ramen_stove_hearth", "service_table",
+	],
+	"staff": [
+		"chr_staff_bear_spa_clean", "chr_staff_bear_spa_idle", "chr_staff_bear_spa_massage",
+		"chr_staff_bear_spa_towel", "chr_staff_bear_spa_walk", "chr_staff_bear_tea_bow",
+		"chr_staff_bear_tea_brew", "chr_staff_bear_tea_clear", "chr_staff_bear_tea_give",
+		"chr_staff_bear_tea_idle", "chr_staff_bear_tea_pour", "chr_staff_cat_ramen_clear",
+		"chr_staff_cat_ramen_idle", "chr_staff_cat_ramen_pass", "chr_staff_cat_ramen_wipe",
+		"chr_staff_otter_handover", "chr_staff_otter_idle", "chr_staff_otter_mill_idle",
+		"chr_staff_otter_mill_inspect", "chr_staff_otter_mill_oil", "chr_staff_otter_mill_repair",
+		"chr_staff_otter_mill_walk", "chr_staff_otter_shrine_bow", "chr_staff_otter_shrine_give",
+		"chr_staff_otter_shrine_idle", "chr_staff_otter_shrine_walk", "chr_staff_otter_shrine_wrap",
+		"chr_staff_rabbit_care", "chr_staff_rabbit_clean", "chr_staff_rabbit_idle",
+		"chr_staff_rabbit_inn_bed", "chr_staff_rabbit_inn_idle", "chr_staff_rabbit_inn_linen",
+		"chr_staff_rabbit_inn_pillow", "chr_staff_rabbit_inn_walk", "chr_staff_rabbit_prepare",
+		"chr_staff_rabbit_spa_clean", "chr_staff_rabbit_spa_idle", "chr_staff_rabbit_spa_massage",
+		"chr_staff_rabbit_spa_towel", "chr_staff_rabbit_spa_walk", "chr_staff_rabbit_walk",
+		"chr_staff_tanuki_shop_bow", "chr_staff_tanuki_shop_give", "chr_staff_tanuki_shop_idle",
+		"chr_staff_tanuki_shop_walk", "chr_staff_tanuki_shop_wrap",
+	],
+	"terrain": [
+		"azalea", "grass_patch", "lawn", "moss_rock", "sand", "steam", "steps", "stream_bed",
+		"stream_glints",
+	],
+	"village": [
+		"bathhouse", "bench", "koi_pond", "mill_house", "mill_wheel", "reception", "ryokan", "shrine",
+		"stone_lantern", "tea_pavilion_floor", "tea_pavilion_posts_roof", "torii",
+	],
+	"water": [
+		"bank_fern", "falls_rocks_static", "falls_sheet", "falls_spray", "foam", "mist", "ripple",
+		"tea_stream",
+	],
+}
+const MAX_ART_REQUESTS := 48
+
 var _is_transitioning: bool = false
 var _current_scene_path: String = ""
 var _loading: Loading
@@ -32,28 +107,35 @@ func start_resort() -> void:
 		_load_failed()
 		return
 	var progress := []
-	var warm := _request_art()
+	var warm := _startup_paths()
+	var active: Array[String] = []
 	var textures: Array[Resource] = []
 	var total := maxi(1, warm.size())
 	while true:
 		var state := ResourceLoader.load_threaded_get_status(MAIN_SCENE_PATH, progress)
 		# Finish outstanding art requests even on failure so retry can start cleanly.
-		for i in range(warm.size() - 1, -1, -1):
-			var path := warm[i]
+		for i in range(active.size() - 1, -1, -1):
+			var path := active[i]
 			var status := ResourceLoader.load_threaded_get_status(path)
 			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				continue
-			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				textures.append(ResourceLoader.load_threaded_get(path))
-			warm.remove_at(i)
-		if warm.is_empty():
+			var texture := ResourceLoader.load_threaded_get(path)
+			if texture:
+				textures.append(texture)
+			active.remove_at(i)
+		while not warm.is_empty() and active.size() < MAX_ART_REQUESTS:
+			var path: String = warm.pop_back()
+			if not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+				active.append(path)
+		if warm.is_empty() and active.is_empty():
 			if state == ResourceLoader.THREAD_LOAD_LOADED:
 				break
 			if state != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_load_failed()
 				return
 		var scene_fraction := float(progress[0]) if not progress.is_empty() else 0.0
-		_loading.bar.value = maxf(_loading.bar.value, 10 + scene_fraction * 40 + 20 * (1.0 - float(warm.size()) / total))
+		var remaining := warm.size() + active.size()
+		_loading.bar.value = maxf(_loading.bar.value, 10 + scene_fraction * 40 + 20 * (1.0 - float(remaining) / total))
 		await get_tree().process_frame
 	var packed := ResourceLoader.load_threaded_get(MAIN_SCENE_PATH) as PackedScene
 	if packed == null or not packed.can_instantiate():
@@ -81,30 +163,21 @@ func start_resort() -> void:
 	_is_transitioning = false
 
 
-func _request_art() -> Array[String]:
+func _startup_paths() -> Array[String]:
 	# These cards are created dynamically, so the PackedScene cannot prefetch them.
 	var pending: Array[String] = []
-	for folder: String in ["terrain", "onsen", "ramen", "nature", "a22", "village", "bridge", "garden", "building", "staff", "props", "water"]:
-		var base := "res://assets/concept_a/" + folder + "/"
-		for file in DirAccess.get_files_at(base):
-			if not file.ends_with(".png.import"):
-				continue
-			var path: String = base + file.trim_suffix(".import")
-			_request_texture(path, pending)
+	for folder: String in STARTUP_ART:
+		for file: String in STARTUP_ART[folder]:
+			pending.append("res://assets/concept_a/%s/%s.png" % [folder, file])
 	# The first arrival wave uses the manifest order. Keep the normal fallback
 	# for species that are still locked or substituted by the spawner.
 	for species in GuestAnimationManifest.get_all_species_ids().slice(0, 7):
 		for action in GuestAnimationManifest.REQUIRED_GUEST_ACTIONS:
 			var entry := GuestAnimationManifest.get_animation_entry(species, action)
-			_request_texture(entry.get("texture_path", ""), pending)
+			var path: String = entry.get("texture_path", "")
+			if not path.is_empty() and path not in pending:
+				pending.append(path)
 	return pending
-
-
-func _request_texture(path: String, pending: Array[String]) -> void:
-	if path.is_empty() or ResourceLoader.has_cached(path):
-		return
-	if ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
-		pending.append(path)
 
 
 func _load_failed() -> void:

@@ -192,9 +192,25 @@ static func get_or_build_sprite_frames(species_id: String) -> SpriteFrames:
 
 	# 1. Load all 10 manifest guest animations (with strict validation + warning if any required sheet is missing)
 	var missing_required: Array[String] = []
+	# Decode only this arrival's missing sheets together. Consume every request
+	# here, then assemble in manifest order, including the usual fallback paths.
+	var paths: Dictionary = {}
+	var pending: Array[String] = []
 	for action: String in REQUIRED_GUEST_ACTIONS:
 		var entry: Dictionary = anims.get(action, {}) as Dictionary
 		var tpath: String = str(entry.get("texture_path", "res://assets/concept_a/animals/chr_%s_%s.png" % [species_id, action]))
+		paths[action] = tpath
+		if tpath.is_empty() or _texture_cache.has(tpath) or ResourceLoader.has_cached(tpath) or tpath in pending:
+			continue
+		if ResourceLoader.exists(tpath) and ResourceLoader.load_threaded_request(tpath, "Texture2D") == OK:
+			pending.append(tpath)
+	for path in pending:
+		var texture := ResourceLoader.load_threaded_get(path) as Texture2D
+		if texture:
+			_texture_cache[path] = texture
+	for action: String in REQUIRED_GUEST_ACTIONS:
+		var entry: Dictionary = anims.get(action, {}) as Dictionary
+		var tpath: String = paths[action]
 		var sheet: Texture2D = get_cached_texture(tpath)
 		if sheet == null:
 			if not sp.is_empty():

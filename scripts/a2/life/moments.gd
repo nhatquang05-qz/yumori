@@ -63,7 +63,6 @@ func settings(low: bool, reduced: bool) -> void:
 			stop(id)
 	if smoke:
 		smoke.visible = not reduced
-		smoke.emitting = smoke.is_visible_in_tree()
 
 func hook(ctrl: AnimalBehaviorController3D) -> void:
 	var cb := changed.bind(ctrl)
@@ -189,8 +188,6 @@ func available(id: String) -> bool:
 
 func tick(dt: float) -> void:
 	actions.tick(dt)
-	if smoke and smoke.visible:
-		smoke.emitting = smoke.is_visible_in_tree()
 	if actions.reduced:
 		return
 	for site in staff:

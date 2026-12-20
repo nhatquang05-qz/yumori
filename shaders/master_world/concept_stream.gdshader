@@ -12,6 +12,7 @@ uniform sampler2D glints : filter_linear_mipmap, repeat_enable;
 #include "res://shaders/master_world/life_foam.gdshaderinc"
 uniform bool fallback_petals = false;
 uniform bool extra_foam = false;
+uniform int detail_level = 2;
 uniform vec4 eddy_a = vec4(1000.0);
 uniform vec4 eddy_b = vec4(1000.0);
 uniform float sim_time = 0.0;
@@ -63,17 +64,22 @@ void fragment() {
 	water = mix(water,pigment,0.12+0.42*(1.0-smoothstep(0.02,0.19,edge)));
 
 	float g1 = texture(glints,mirror_uv(vec2(x*1.8,phase*0.14))).r;
-	float g2 = texture(glints,mirror_uv(vec2(2.7*x+0.3,(UV2.x-time*0.72)*0.24))).r;
-	float streak = 1.0-smoothstep(0.04,0.21,abs(sin(32.0*x+fine*2.2)));
-	float broken = smoothstep(0.51,0.76,fine)*streak;
-	float froth = (0.40+0.66*speed)*(broken+g1*g2*1.7+smoothstep(0.42,0.82,g1)*0.32);
+	float highlights = g1*0.45;
+	if (detail_level > 0) {
+		float g2 = texture(glints,mirror_uv(vec2(2.7*x+0.3,(UV2.x-time*0.72)*0.24))).r;
+		float streak = 1.0-smoothstep(0.04,0.21,abs(sin(32.0*x+fine*2.2)));
+		highlights = smoothstep(0.51,0.76,fine)*streak + g1*g2*1.7;
+	}
+	float froth = (0.40+0.66*speed)*(highlights+smoothstep(0.42,0.82,g1)*0.32);
 	froth += (1.0-smoothstep(0.06,0.18,edge))*smoothstep(0.53,0.89,fine);
 	float radius = min(distance(world_xz,impacts.xy),distance(world_xz,impacts.zw));
 	float ring = abs(fract(radius*1.65-time*0.86)-0.5);
 	froth += (1.0-smoothstep(0.3,1.4,radius))*(1.0-smoothstep(0.0,0.1,ring))*0.78;
-	vec2 eddy = vec2((UV.x-0.64)*3.0,mod(UV.y*6.25,3.0)-1.5);
-	float whirl = length(eddy)+0.045*sin(atan(eddy.y,eddy.x)*2.0-time*2.0);
-	froth += (1.0-speed)*0.32*(1.0-smoothstep(0.0,0.045,abs(whirl-0.34)))*broad;
+	if (detail_level > 0) {
+		vec2 eddy = vec2((UV.x-0.64)*3.0,mod(UV.y*6.25,3.0)-1.5);
+		float whirl = length(eddy)+0.045*sin(atan(eddy.y,eddy.x)*2.0-time*2.0);
+		froth += (1.0-speed)*0.32*(1.0-smoothstep(0.0,0.045,abs(whirl-0.34)))*broad;
+	}
 	if (extra_foam) {
 		vec2 a = world_xz-eddy_a.xy;
 		vec2 b = world_xz-eddy_b.xy;

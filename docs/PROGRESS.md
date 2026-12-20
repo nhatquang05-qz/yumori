@@ -1340,3 +1340,63 @@ Mỗi lượt bắt đầu với 33 khách. Khi kéo ban đêm ở 720×1280, l�
 - PASS test_resort_crowd, test_valley_life và test_save_migration. Cả bản trước và sau đều gặp ba nhóm lỗi có sẵn. test_offline_progress sai khoản thưởng quảng cáo ×2, test_hold_upgrade_ui dừng ở T8 vì nút nâng nhanh bị ẩn khi chưa xong tutorial, test_quick_upgrade_and_completion có cùng 26 lỗi mở khóa, UI và lượt khách. Có log khách tự tìm lại đường và cảnh báo ObjectDB khi thoát bài đo tự động ở cả hai bản. Không sửa luật mở khóa, trả thưởng hay hành trình khách để ép test qua.
 - Bản sao bài test giữ nâng cấp đặt đúng điều kiện đã hoàn tất tutorial chạy qua T1–T9 với 0 lỗi. Giả lập lỗi yêu cầu tải một lần trong bản sao khác, bấm thử lại vào được ConceptASlice, một lần khởi tạo, HUD hiện và nav iteration 1. Các cảnh báo tài nguyên khi thoát tự động chưa được xử lý.
 - Kết quả cục bộ trong `builds/performance/A2.10.1/benchmark.csv`, cùng log, profiler và ảnh. Tên biến `Ready_ms` đo từ đồng hồ Godot, `FromAutoload_ms` từ probe. Cột draw calls, objects và Godot_MiB là trung vị qua từng cửa sổ. Dùng kích thước PNG đọc lại để xác nhận framebuffer vì ViewportTexture.get_size() của lượt 1080 báo giá trị đã nhân tỷ lệ canvas.
+
+## A2.10.2 — Chi phí mỗi khung hình ở LOW trên PC
+
+Đo trên Windows với Godot 4.4.1 GL Compatibility, RTX 3050 Ti Laptop, bản sao riêng từ `acc6f92` và code mới. Không chạy Android. Hai bản cùng seed 2102, 18 công trình, HUD bật, 40 khung trước và 40 khung sau khi lấp khách, thêm 20 khung trước khi đo. Camera chạy hai vòng sân Bắc → hồ → cầu → sân Bắc, zoom 21,5–14,5. Mỗi cửa sổ ngày (0,35) và đêm (0,93) dài 8 giây theo đồng hồ thực. Tắt VSync trong bản đo, đặt max_fps = 0 sau khi áp dụng cấu hình cho lượt chẩn đoán. Các lượt có giới hạn dùng chính setter FPS. Đếm khách D1 + phụ mỗi khung.
+
+### 1080×1920
+
+Mỗi ô thời gian ghi p50 / p95 / p99 tính bằng ms. Render CPU và GPU là trung vị do RenderingServer đo trên viewport. Cột script chỉ tính `_process` của gốc A2, không đại diện toàn bộ script. Không cộng các bộ đếm này vào thời gian giữa hai khung. Lượt HIGH trước dùng probe ban đầu, chưa bật ba đồng hồ riêng.
+
+| Bản, cấu hình | Buổi | Khách | FPS | Khung ms | >50 / >100 | Script | CPU / GPU | Draw calls / primitives | Texture MiB |
+|---|---|---|---:|---|---|---:|---|---|---:|
+| Cũ LOW mở | Ngày | 16 + 6 | 263.74 | 3.595 / 4.963 / 7.611 | 0 / 0 | 0.206 | 1.330 / 0.803 | 239 / 60190 | 599.4 |
+| Cũ LOW mở | Đêm | 16 + 6 | 278.79 | 3.419 / 4.575 / 6.598 | 0 / 0 | 0.161 | 1.314 / 0.778 | 229 / 57790 | 600.3 |
+| Mới LOW mở | Ngày | 16 + 6 | 269.65 | 3.572 / 4.777 / 7.140 | 0 / 0 | 0.212 | 1.312 / 0.802 | 239 / 60408 | 599.4 |
+| Mới LOW mở | Đêm | 16 + 6 | 279.49 | 3.398 / 4.497 / 6.731 | 0 / 0 | 0.167 | 1.343 / 0.766 | 228 / 57794 | 600.3 |
+| Cũ LOW 30 | Ngày | 16 + 6 | 30.12 | 33.337 / 33.519 / 33.623 | 0 / 0 | 0.256 | 1.372 / 2.165 | 240 / 60392 | 599.7 |
+| Cũ LOW 30 | Đêm | 16 + 6 | 30.01 | 33.329 / 33.561 / 33.654 | 0 / 0 | 0.207 | 1.358 / 2.231 | 231 / 57970 | 600.3 |
+| Mới LOW 30 | Ngày | 16 + 6 | 30.12 | 33.334 / 33.457 / 33.558 | 0 / 0 | 0.271 | 1.466 / 2.137 | 239 / 60366 | 599.7 |
+| Mới LOW 30 | Đêm | 16 + 6 | 30.01 | 33.329 / 33.483 / 33.604 | 0 / 0 | 0.217 | 1.467 / 2.262 | 234 / 57974 | 600.3 |
+| Mới MEDIUM 60 | Ngày | 16 + 17 | 60.13 | 16.665 / 16.785 / 17.112 | 0 / 0 | 0.414 | 1.481 / 1.575 | 250 / 60444 | 626.0 |
+| Mới MEDIUM 60 | Đêm | 16 + 17 | 60.02 | 16.663 / 16.770 / 17.024 | 0 / 0 | 0.325 | 1.395 / 1.641 | 238 / 58042 | 627.0 |
+| Cũ HIGH 60 | Ngày | 16 + 17 | 60.13 | 16.663 / 16.798 / 16.969 | 0 / 0 | N/A | N/A | 249 / 60452 | 626.0 |
+| Cũ HIGH 60 | Đêm | 16 + 17 | 60.02 | 16.665 / 16.848 / 17.006 | 0 / 0 | N/A | N/A | 237 / 57942 | 627.0 |
+| Mới HIGH 60 | Ngày | 16 + 17 | 60.13 | 16.666 / 16.779 / 16.994 | 0 / 0 | 0.381 | 1.397 / 1.506 | 249 / 60452 | 626.0 |
+| Mới HIGH 60 | Đêm | 16 + 17 | 60.02 | 16.664 / 16.801 / 16.960 | 0 / 0 | 0.313 | 1.377 / 1.571 | 237 / 57942 | 627.0 |
+
+- LOW không giới hạn giảm p95 khoảng 3,7% ban ngày và 1,7% ban đêm. P50 giảm chưa tới 1%. P99 ban đêm tăng 0,133 ms. Lượt thử trước khi chốt thứ tự khởi tạo có p95 đêm 6,53 ms. Một lượt thăm dò cũ gặp một khung >100 ms khi sang đêm. Dao động giữa các lượt lớn hơn một số chênh lệch đo được. Chưa đủ bằng chứng kết luận hết giật.
+- Trên bản mới, p50 từ sân tới hồ, từ hồ tới cầu và lúc quay về là 3,55 / 3,75 / 3,34 ms ở vòng ngày đầu và 3,10 / 3,72 / 3,94 ms khi lặp. Ban đêm lần lượt 3,51 / 3,36 / 3,47 và 3,99 / 3,03 / 3,29 ms. Không thấy lần kéo đầu luôn chậm hơn.
+- Đối chiếu LOW cũ 720×1280 và 1080×1920 cùng probe ban đầu cho p50 ngày 3,44 và 3,60 ms, đêm 3,06 và 3,44 ms. Không giảm độ phân giải 3D. Chưa có bằng chứng cần chia MultiMesh, đổi số hạt hoặc giãn cập nhật khách phụ. Trong một mẫu Godot Script Profiler, sáu lần `resort_crowd.advance` tốn tổng 0,122 ms, riêng hàm 0,033 ms. Giữ nguyên hành trình, nhịp di chuyển, số khách và ưu tiên D1.
+
+### Thay đổi và phép kiểm tra
+
+- Bộ đếm ghi nhận 0 lần cập nhật thung lũng cho 20 lần chỉnh âm lượng. LOW → MEDIUM → HIGH → LOW, bật và tắt giảm chuyển động đều cập nhật đúng một lần mỗi thao tác. Không chặn tín hiệu chung hoặc đổi khóa save.
+- Dùng vùng nhìn có đệm và hai ngưỡng ra vào để tạm dừng xử lý hạt bằng process_mode. Trung vị giảm từ 27 xuống 8 bộ phát đang chạy. Khi ẩn rồi hiện built_vis của hồ riêng, hơi nước nghỉ rồi chạy lại. Nhảy nhanh giữa thác và hồ hai vòng, cả sương thác và hơi hồ đều hoạt động khi tới nơi. Hơi hồ chạy lại sau pause.
+- Sân bỏ tính lát đá khi trọng số bằng 0. LOW giữ một lớp bóng lá tĩnh, MEDIUM giữ một lớp chuyển động. LOW dùng một mẫu phản sáng dòng nước, bỏ vệt và xoáy phụ. MEDIUM giữ hai mẫu, bớt bọt. HIGH giữ nguyên các lớp. Kiểm tra ảnh thực tế ban ngày, đêm, hồ và thác trên GL.
+- A/B riêng từng shader trong cùng cảnh LOW, cố định camera và tạm dừng mô phỏng với 16 + 6 khách. Đổi code cũ → mới → mới → cũ, bỏ 36 khung mỗi lượt rồi đo 160 khung. GPU p50 toàn viewport ở sân ngày 0,778 → 0,771 ms, đêm 0,769 → 0,765 ms. Ở thác ngày 0,863 → 0,855 ms, đêm 0,860 → 0,849 ms. Mức giảm nhỏ, chưa có lý do bake texture mới.
+
+### Khởi động và bộ nhớ
+
+Thời điểm sẵn sàng tính khi màn tải đóng và bản đồ điều hướng có iteration. Working set của tiến trình Windows lấy mẫu mỗi 100 ms. Đỉnh trước khi kéo gồm cả khởi động, lấp khách và làm nóng. Cột cuối là trung bình lúc kéo, bỏ năm mẫu cuối. Không so trực tiếp working set với bộ nhớ texture.
+
+| Bản, cấu hình | Từ lúc Godot chạy (ms) | Từ autoload (ms) | Đỉnh trước kéo (MiB) | Khi kéo (MiB) |
+|---|---:|---:|---:|---:|
+| Cũ LOW mở | 5238 | 2550 | 370.8 | 376.0 |
+| Mới LOW mở | 4936 | 2481 | 367.5 | 374.7 |
+| Cũ LOW 30 | 5136 | 2450 | 371.1 | 363.4 |
+| Mới LOW 30 | 4889 | 2499 | 381.2 | 371.8 |
+| Mới MEDIUM 60 | 4818 | 2535 | 371.8 | 377.6 |
+| Cũ HIGH 60 | 4891 | 2454 | 370.6 | 368.3 |
+| Mới HIGH 60 | 5038 | 2359 | 373.6 | 371.7 |
+
+- Cặp LOW mở giới hạn dùng `old1080` và `new1080`. Đọc save và chuẩn bị tới lúc xếp danh sách mất 235 → 226 ms từ autoload. Từ đó tới khi PackedScene sẵn sàng mất 1.669 → 1.601 ms. Cả hai còn 0 request chờ, kiểm tra hàng đợi mất 1,76 → 1,90 ms. Từ lúc xong hàng đợi tới khi có world mất 581 → 590 ms. Bước “Chuẩn bị đón khách” tới lúc ẩn màn tải mất 32,4 → 31,9 ms. Không đổi điều kiện mở input, khởi tạo offline hay cache mask.
+- Bản cũ yêu cầu 264 đường dẫn khác nhau, còn 252 texture có tham chiếu sau khi xóa mảng và vẽ. Đây là số còn sống, không phải bộ đếm mọi lần đọc. Bản mới liệt kê 182 ảnh dựng cảnh lúc chạy theo đường dẫn cùng 70 sheet của 7 loài đầu, tối đa 48 yêu cầu ảnh đồng thời. 252 yêu cầu và 252 ảnh còn sống trong lượt đo, bỏ qua ảnh có sẵn trong cache. Bộ nhớ tĩnh Godot trước khi clear và sau khi vẽ là 81,975 → 81,962 MiB ở bản cũ và 82,059 → 82,056 MiB ở bản mới. Chưa thấy RAM hoặc thời gian mở giảm ổn định giữa các lượt.
+- Giả lập thư mục không trả về .import trên bản cũ chỉ nạp trước 70 ảnh, mất 1.207 ms từ lúc xong hàng đợi tới khi có world. Danh sách mới độc lập với phép quét này. Khi thay asset cần kiểm lại danh sách. Các đạo cụ dùng sau bữa ăn vốn đã mất tham chiếu khi màn tải đóng.
+- Đo riêng lần đầu dựng SpriteFrames cho 9 loài kế tiếp, ngoài cửa sổ kéo. Nạp song song tối đa 10 sheet của đúng loài được yêu cầu, nhận hết kết quả rồi ghép theo thứ tự manifest. Trung vị giảm từ 37,43 xuống 10,40 ms, khoảng đo từ 34,81–39,92 xuống 8,49–12,21 ms. Đây vẫn là chi phí chờ trên luồng chính.
+
+### Kiểm thử và phạm vi
+
+- PASS `test_valley_life`, `test_resort_crowd`. Xây công trình thứ 18, nav 1 → 2, ô đất ẩn. Giữ nâng cấp lễ tân 3 giây tăng từ 20 lên 46 trong hồ sơ thử. Reload trả OK, vào lại ConceptASlice với nav 3. Giả lập một lỗi sau khi thu hết yêu cầu, bấm thử lại thành công, chỉ khởi tạo ứng dụng một lần. Cảnh báo ObjectDB khi thoát tự động và log khách tìm lại đường có từ trước, chưa xác định chủ sở hữu để sửa.
+- Log, ảnh, probe và `benchmark.csv` ở `builds/performance/A2.10.2/` trên máy thử. MEDIUM đo trên lượt trước khi chuyển đăng ký hạt xuống sau khi tạo thác để giữ thứ tự khởi tạo cũ. Máy còn chạy editor và một phiên game khác. Kết quả tương đối trên PC, chưa xác nhận 30 FPS trên thiết bị yếu hoặc Android. Không chạy toàn bộ regression.

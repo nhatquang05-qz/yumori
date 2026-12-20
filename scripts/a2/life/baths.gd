@@ -51,11 +51,12 @@ func setup(w: Node) -> void:
 		emitter.color_ramp = Gradient.new()
 		emitter.color_ramp.offsets = PackedFloat32Array([0,0.18,0.38,0.63,1])
 
-func settings(is_low: bool, still: bool) -> void:
+func settings(is_low: bool, still: bool, detail: int = 2) -> void:
 	low = is_low
 	reduced = still
 	if stream:
-		stream.set_shader_parameter("extra_foam",not low and not still)
+		stream.set_shader_parameter("detail_level",0 if low else detail)
+		stream.set_shader_parameter("extra_foam",detail == 2 and not low and not still)
 	for emitter in steam:
 		var high := 0.0 if low or still else 0.32
 		emitter.color_ramp.colors = PackedColorArray([Color.TRANSPARENT,Color(1,1,1,0.52),Color(1,1,1,0.09),Color(1,1,1,high),Color(1,1,1,0)])
