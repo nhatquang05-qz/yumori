@@ -60,6 +60,10 @@ var _target_pos: Vector3 = Vector3.ZERO
 var _ai_tick_accum: float = 0.0
 var allow_long_routes := false
 var _measure_route := false
+var _route_start := Vector3.ZERO
+var _route_length := 0.0
+var _route_wait := 0.0
+var _reported_recoveries := 0
 var _path_wait_frames: int = 0
 var _stuck_timer: float = 0.0
 var _last_progress_pos: Vector3 = Vector3.ZERO
@@ -747,7 +751,13 @@ func _step_movement(dt: float) -> void:
 			var length := 0.0
 			for i in range(1, route.size()):
 				length += route[i - 1].distance_to(route[i])
-			fsm.state_duration_sec = maxf(fsm.state_duration_sec, length / _move_speed * 1.25 + 4.0)
+			_route_length = length
+			var travel_limit := length / _move_speed * 1.25 + 4.0
+			if not allow_long_routes:
+				# Unplanned A2 strolls can still span both banks. Keep the
+				# 26 s minimum, and never extend the fallback past two minutes.
+				travel_limit = minf(travel_limit, 120.0)
+			fsm.state_duration_sec = maxf(fsm.state_duration_sec, travel_limit)
 
 	# Gentle riverbank corner recovery: if slow-progressing off-bridge, briefly steer through previous waypoint i-1.
 	if _active_bridge != null or _yielding_for_bridge:
@@ -1086,6 +1096,7 @@ func _check_navigation_health(tick_dt: float) -> void:
 	)
 	if valid_wait_progressing:
 		_valid_bridge_wait_sec += tick_dt
+		_route_wait += tick_dt
 		_stuck_timer = 0.0
 		_slow_progress_sec = 0.0
 		if fsm.state_duration_sec > 0.0:
@@ -1125,6 +1136,19 @@ func _check_navigation_health(tick_dt: float) -> void:
 
 
 func _recover_from_stuck(reason: String = "no_progress") -> void:
+	if OS.is_debug_build() and _reported_recoveries < 3 and _nav_agent and _animal:
+		_reported_recoveries += 1
+		var route := _nav_agent.get_current_navigation_path()
+		var remaining := 0.0
+		var last := _animal.position
+		for i in range(maxi(0, _nav_agent.get_current_navigation_path_index()), route.size()):
+			remaining += last.distance_to(route[i])
+			last = route[i]
+		print("Recovery %s %s %s start=%s target=%s remaining=%.2f progress=%.2f moved=%.2f wait=%.2f elapsed=%.2f limit=%.2f" % [
+			guest_id, get_state_name(), reason, _route_start, _target_pos, remaining,
+			_route_length - remaining if _route_length > 0 else _route_start.distance_to(_animal.position),
+			_animal.position.distance_to(_last_progress_pos),
+			_route_wait, fsm.state_elapsed_sec, fsm.state_duration_sec])
 	stuck_recoveries += 1
 	_stuck_timer = 0.0
 	_velocity = Vector3.ZERO
@@ -1291,7 +1315,12 @@ func _set_nav_target(world_target: Vector3) -> void:
 	if _nav_agent != null:
 		_nav_agent.target_position = _target_pos
 		_path_wait_frames = 1
-		_measure_route = allow_long_routes
+		_measure_route = allow_long_routes or (
+			_animal.concept_art and fsm.current_state == AnimalStateMachine3D.State.WANDERING
+		)
+		_route_start = _animal.position
+		_route_wait = 0.0
+		_route_length = 0.0
 
 
 func _is_nav_map_ready(nav_map: RID) -> bool:

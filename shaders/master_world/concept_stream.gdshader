@@ -88,6 +88,8 @@ void fragment() {
 		float fade = smoothstep(0.0,0.22,sin(time*0.7+cell))*smoothstep(0.0,0.2,UV.y);
 		water = mix(water,vec3(1.0,0.71,0.76),fade*(1.0-smoothstep(0.04,0.075,length(petal*vec2(1.5,1.0)))));
 	}
-	ALBEDO = valley_water(water,vec2(UV.x-0.37,UV2.x*0.62),sim_time,0.64);
+	// Break up reflections along the current instead of repeating across the river.
+	float reflection = broad*0.045 + fine*0.025;
+	ALBEDO = valley_water(water,vec2(x-0.37,reflection),sim_time,0.14+0.16*fine);
 	ALPHA = smoothstep(0.0,0.085,edge)*0.93;
 }

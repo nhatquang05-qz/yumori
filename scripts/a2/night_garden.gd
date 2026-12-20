@@ -13,6 +13,11 @@ var _flies: Fireflies
 var _glows: Array[GeometryInstance3D] = []
 
 
+# Floor positions only. Rail-mounted and hanging lamps leave the path open.
+func standing_lamps() -> Array:
+	return _data.pins
+
+
 func build(garden: Node3D, buildings: Node3D, bridges: Node3D, sites: Dictionary,
 		ground: RefCounted, mask: RefCounted) -> void:
 	var glow := ShaderMaterial.new()

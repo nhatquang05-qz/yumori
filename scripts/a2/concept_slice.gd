@@ -17,6 +17,7 @@ extends A1SampleSliceWorld
 @onready var _valley_settings := get_node("/root/SettingsManager")
 var _wildlife := preload("res://scripts/a2/life/wildlife.gd").new()
 var _baths := preload("res://scripts/a2/life/baths.gd").new()
+var _crowd := preload("res://scripts/a2/life/resort_crowd.gd").new()
 var _moments := preload("res://scripts/a2/life/moments.gd").new()
 var _night_garden := preload("res://scripts/a2/night_garden.gd").new()
 var _light_mask := preload("res://scripts/a2/valley_light_mask.gd").new()
@@ -41,6 +42,7 @@ var tub_water_debug_overlay: PrivateTubWaterDebugOverlay = null
 
 var _koi_entries: Array[Dictionary] = []
 var _koi_time: float = 0.0
+var _scenery_bases: Array[Rect2] = [] # UV footprints without overhanging branches.
 var _nav_carve_circles: Array[Dictionary] = [] # { pos: Vector3, radius: float }
 var _landmark_nodes: Dictionary = {}           # key -> Node3D
 var _facility_nodes: Dictionary = {}           # building_id -> { root, plot_vis, built_vis, pos, type, soak_pos }
@@ -154,6 +156,7 @@ func _ready() -> void:
 	env_3d.set_time_normalized(start_time)
 	_register_all_facilities_in_registry()
 	_moments.setup(self)
+	_crowd.setup(self)
 	_baths.setup(self)
 	main_onsen.surface_contact.connect(func(pos: Vector3, entering: bool): _baths.touch(true,pos,entering))
 	_setup_valley_lighting()
@@ -240,6 +243,7 @@ func _process(delta: float) -> void:
 	_wildlife.tick(dt)
 	_baths.advance(delta)
 	_moments.tick(delta)
+	_crowd.tick(delta)
 	_koi_time += dt
 	_update_tea2_pour_stream()
 	_update_dining_guests(dt)
@@ -648,6 +652,7 @@ func _exclude_footprint(source: NavigationMeshSourceGeometryData3D, center: Vect
 
 
 func _exit_tree() -> void:
+	_crowd.clear()
 	if _previous_cell_height > 0.0:
 		NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, _previous_cell_height)
 
@@ -699,7 +704,8 @@ func _bake_slice_navigation() -> void:
 	for id: String in _layout.sites:
 		var plot := _facility_nodes.get(id, {}).get("plot_vis") as Node3D
 		if is_instance_valid(plot) and plot.visible:
-			_carve_circle(source, _on_ground(_site(id)), 0.95)
+			_exclude_footprint(source, _site(id) + Vector2(0, -0.35), Vector2(1.05, 0.65))
+			_carve_circle(source, _world(_site(id) + Vector2(1.15, 0.25)), 0.73)
 			continue
 		var half := _uv(_layout.sites[id].size) * 0.5 + Vector2(0.32, 0.32)
 		if id == "main_onsen":
@@ -711,8 +717,24 @@ func _bake_slice_navigation() -> void:
 	for u in [-1.15, 0.85]:
 		_carve_circle(source, _world(_land("shrine") + Vector2(u, 2.55)), 0.46)
 	for side in [-1, 1]:
-		_carve_circle(source, _world(_land("entrance") + Vector2(side * 1.45, 0)), 0.24)
+		_carve_circle(source, _world(_land("entrance") + Vector2(side * 1.45, 0)), 0.50)
 
+	# Props use the same screen-aligned axes as their artwork. Fixed cuts are
+	# baked once per layout, shared by D1 and the sightseeing route cache.
+	for base in _scenery_bases:
+		_exclude_footprint(source, base.get_center(), base.size * 0.5)
+	for pin: Dictionary in _night_garden.standing_lamps():
+		var site: String = pin.get("site", "")
+		var built := _facility_nodes.get(site, {}).get("built_vis") as Node3D
+		if built == null or built.visible:
+			_carve_circle(source, _world(_uv(pin.uv)), 0.68)
+	_carve_circle(source, _world(_land("lantern")), 0.75)
+	_exclude_footprint(source, _land("entrance") + Vector2(-3.85, 0.25), Vector2(1.4, 0.64))
+	_exclude_footprint(source, _land("entrance") + Vector2(-5.5, -1.75), Vector2(1.12, 0.64))
+	for side in [-1, 1]:
+		_carve_circle(source, _world(_land("exit") + Vector2(side * 2.15, 0.25)), 0.75)
+	_exclude_footprint(source, _land("exit") + Vector2(2.85, -0.55), Vector2(0.98, 0.68))
+	_carve_circle(source, _world(_land("east_bench") + Vector2(1.5, -0.3)), 0.72)
 	for c: Dictionary in _nav_carve_circles:
 		_carve_circle(source, c["pos"] as Vector3, float(c["radius"]))
 	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source)
@@ -743,6 +765,7 @@ func _flush_nav_rebake() -> void:
 
 func _build_landscape() -> void:
 	_nav_carve_circles.clear()
+	_scenery_bases.clear()
 	_koi_entries.clear()
 	_landmark_nodes.clear()
 	_facility_nodes.clear()
@@ -855,8 +878,8 @@ func _add_valley_details(garden: Node3D) -> void:
 		ConceptPropsCatalog.add_contact_shadow(prop,item[3])
 		if item[0] == "lantern":
 			prop.shaded = false
-		if item[0] in ["firewood","towels","lantern"]:
-			_register_uv_obstacle(at.x,at.z,item[3]*0.34+0.22)
+		if item[0] in ["firewood","towels","lantern","wash","geta","yuzu"]:
+			_register_uv_obstacle(at.x,at.z,item[3]*0.34+0.39)
 	var jet := _make_a2_particle_emitter("BambooJet","water/falls_spray",
 		Vector3(0.97,0.56,-4.55),Vector3.ONE*0.016,12,0.43,
 		Vector3(-0.72,-0.1,0.28),Vector3(0,-5.7,0),Vector2(0.14,0.21),0.74)
@@ -1036,7 +1059,8 @@ func _build_valley_edges(garden: Node3D) -> void:
 			["gold",-22,5,10.42],["sakura",-22,6,18.23],["azalea",-21,3,20.43],
 			["bamboo",21,5,-28.62],["maple",23,6,-15.78],["bamboo",22,6,-4.74],
 			["gold",21.6,5,11.31],["maple",22,5,24.79],["sakura",-17,7,36.12],
-			["azalea",6,2.7,36.12],["azalea",-4,2.3,37.65],["sakura",21.2,5.4,39.44],
+			# Keep the departure point at (6, 36) clear.
+			["azalea",6,2.7,38.55],["azalea",-4,2.3,37.65],["sakura",21.2,5.4,39.44],
 			["bamboo",13.9,3.7,-23.84],["azalea",14,2,-21.53],
 			["maple",8.35,4.3,22.84]]:
 		var key: String = "a22/edge_" + item[0]
@@ -1065,6 +1089,13 @@ func _build_valley_edges(garden: Node3D) -> void:
 		batch.instance_count = layers[key].size()
 		for i in batch.instance_count:
 			var p: Vector3 = layers[key][i]
+			# MultiMesh cutouts have no physics bodies. Block the rock bed,
+			# not the transparent margins or the entire canopy.
+			if key.begins_with("a22/edge_") or key == "terrain/azalea":
+				var spread := 0.29 if key.ends_with("maple") or key.ends_with("sakura") else 0.39
+				var half := Vector2(p.y * spread + 0.42, clampf(p.y * 0.18 + 0.4, 0.72, 1.6))
+				var foot := Vector2(p.x, p.z - half.y * 0.32)
+				_scenery_bases.append(Rect2(foot - half, half * 2.0))
 			var size := Vector3(p.y, p.y * aspect, 1)
 			batch.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(size), Vector3(p.x, _ground.height(Vector2(p.x,p.z)) + size.y * (0.5 if key.begins_with("a22/") else 0.44), p.z)))
 		var group := MultiMeshInstance3D.new()
@@ -1092,7 +1123,7 @@ func _add_sakura_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_
 		canopy.add_to_group(&"sakura_canopies")
 		foliage.append(canopy)
 	if carve_radius > 0.0:
-		_register_uv_obstacle(trunk_pos.x, trunk_pos.z, carve_radius)
+		_register_uv_obstacle(trunk_pos.x, trunk_pos.z, carve_radius + 0.30)
 
 
 func _add_maple_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_radius: float) -> void:
@@ -1101,7 +1132,7 @@ func _add_maple_tree(parent: Node3D, trunk_pos: Vector3, scale_f: float, carve_r
 	ConceptArt.card(parent, "building/maple_trunk", 4.4 * scale_f, trunk_pos)
 	foliage.append(ConceptArt.cloth_or_foliage(parent, "building/maple_canopy", Vector2(4.9, 3.6) * scale_f, trunk_pos + Vector3(0.0, 2.25, 0.08) * scale_f))
 	if carve_radius > 0.0:
-		_register_uv_obstacle(trunk_pos.x, trunk_pos.z, carve_radius)
+		_register_uv_obstacle(trunk_pos.x, trunk_pos.z, carve_radius + 0.30)
 
 
 func _build_bathhouse_details() -> void:
@@ -2785,6 +2816,7 @@ func _sync_progression_guest_demand() -> void:
 				var o_e: Dictionary = facility_registry.get_occupancy_info(iid_e)
 				if int(o_e.get("occupied", 0)) + int(o_e.get("reserved", 0)) == 0:
 					empty_n += 1
+	_crowd.open_count = unlocked_cnt
 	guest_spawner.apply_progression_demand(unlocked_cnt, total_cap, total_lvls, occ_ratio, q_pressure, staff_ratio, empty_n)
 
 
@@ -2917,6 +2949,8 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 				if not entry.is_empty():
 					_mark_vip(guest_id, animal_s, entry)
 					yumori_ui.call("show_vip_arrival", entry, guest_id)
+		if guest_spawner.natural_arrival and animal_s != _vip_animal:
+			_crowd.invite(animal_s)
 		_plan_autonomous_step(guest_id, ctrl)
 
 

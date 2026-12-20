@@ -149,12 +149,8 @@ func spawn_guest_at(
 	var stagger_idx: int = _next_guest_seq
 	_next_guest_seq += 1
 
-	var animal: HybridAnimal3D = _animal_packed.instantiate() as HybridAnimal3D
-	animal.position = _clamp_to_navmesh(world_pos)
-	_animals_root.add_child(animal)
-	animal.concept_art = concept_art
-	if not animal.configure(sp, _asset_registry, "idle"):
-		animal.queue_free()
+	var animal := _create_actor(sp, world_pos)
+	if animal == null:
 		return null
 
 	var controller := AnimalBehaviorController3D.new()
@@ -171,6 +167,26 @@ func spawn_guest_at(
 	controller.start_lifecycle(initial_state)
 
 	guest_spawned.emit(guest_id, sp_id)
+	return animal
+
+
+# Artwork only. No lifecycle, D1 counters, reservations or arrival signals.
+func create_sightseer(world_pos: Vector3, rng: RandomNumberGenerator) -> HybridAnimal3D:
+	if not _is_setup or _animal_packed == null or not concept_art:
+		return null
+	var pool := _get_unlocked_concept_guests()
+	var species := _animal_database.get_species(pool[rng.randi_range(0, pool.size() - 1)])
+	return _create_actor(species, world_pos) if species else null
+
+
+func _create_actor(sp: AnimalSpeciesData, world_pos: Vector3) -> HybridAnimal3D:
+	var animal: HybridAnimal3D = _animal_packed.instantiate() as HybridAnimal3D
+	animal.position = _clamp_to_navmesh(world_pos)
+	_animals_root.add_child(animal)
+	animal.concept_art = concept_art
+	if not animal.configure(sp, _asset_registry, "idle"):
+		animal.queue_free()
+		return null
 	return animal
 
 

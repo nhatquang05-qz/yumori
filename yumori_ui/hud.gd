@@ -2848,7 +2848,7 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			var st_txt: String = "Sẵn sàng xây" if can_c else ("Thiếu xu" if prereqs_ok else "Chưa mở khóa")
 			var st_bg: String = "dcefd8" if can_c else ("f9e4c8" if prereqs_ok else "efe0c4")
 			var st_col: String = "2e6b34" if can_c else ("a8551a" if prereqs_ok else "7c5230")
-			hdr.add_child(_make_shop_soft_badge(st_txt, st_bg, "bfa07a", st_col, 12))
+			hdr.add_child(_make_shop_soft_badge(st_txt, st_bg, "bfa07a", st_col, 12, true))
 
 			var lvl_ref: Dictionary = {}
 			if req_l > 1:
@@ -2875,6 +2875,9 @@ func _render_page_1_buildings(body: VBoxContainer) -> void:
 			if miss_z:
 				var z_link: Button = _make_styled_button("Tới trang Mở khu", "cream", _focus_expansion_goal.bind("zone", req_z), true, 13, Vector2(0, 32))
 				z_link.name = "GotoZoneBtn_" + bid
+				z_link.clip_text = false
+				z_link.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+				z_link.custom_minimum_size.x = 146
 				z_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 				info.add_child(z_link)
 
@@ -5124,7 +5127,7 @@ func _attach_shop_press_feedback(btn: BaseButton) -> void:
 	)
 
 
-func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_hex: String = "bfa07a", text_hex: String = "6e4c2e", fs: int = 12) -> PanelContainer:
+func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_hex: String = "bfa07a", text_hex: String = "6e4c2e", fs: int = 12, fit_text: bool = false) -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -5139,6 +5142,9 @@ func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_h
 	sb.content_margin_bottom = 3
 	pc.add_theme_stylebox_override("panel", sb)
 	var lbl: Label = _make_flow_label(text_val, fs, HORIZONTAL_ALIGNMENT_CENTER, text_hex, false)
+	if fit_text:
+		lbl.clip_text = false
+		lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	pc.add_child(lbl)
 	return pc
 
@@ -6284,6 +6290,8 @@ func _make_req_progress_row(parent_vb: VBoxContainer, title: String, cur_val: in
 	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t_lbl)
 	var v_lbl: Label = _make_flow_label("%d / %d" % [cur_val, req_val], 13, HORIZONTAL_ALIGNMENT_RIGHT, "386c2a" if met else "b55622", false)
+	v_lbl.clip_text = false
+	v_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	top.add_child(v_lbl)
 
 	var ratio: float = clampf(float(cur_val) / float(maxi(1, req_val)), 0.0, 1.0)
@@ -6473,6 +6481,11 @@ func _show_unlock_toast(msg: String, target_type: String, target_id: String, ded
 
 	var pc: PanelContainer = _make_panel_container("cream", 18, 12, 8)
 	pc.name = "UnlockNotificationToast"
+	# Give the wrapped label its available width before the first container sort.
+	var toast_w: float = minf(640.0, BASE_W - 40.0)
+	pc.custom_minimum_size = Vector2(toast_w, 68.0)
+	pc.reset_size()
+	pc.minimum_size_changed.connect(pc.reset_size, CONNECT_DEFERRED)
 	pc.z_index = 90
 	pc.mouse_filter = Control.MOUSE_FILTER_STOP
 	canvas.add_child(pc)
@@ -6513,9 +6526,6 @@ func _show_unlock_toast(msg: String, target_type: String, target_id: String, ded
 	pc.add_child(tap_btn)
 
 	# Position cleanly below TopHUDGroup inside safe area
-	var toast_w: float = minf(640.0, BASE_W - 40.0)
-	pc.custom_minimum_size = Vector2(toast_w, 68.0)
-	pc.size = Vector2(toast_w, 68.0)
 	var top_y: float = (_top_group.position.y + 132.0) if is_instance_valid(_top_group) else 156.0
 	pc.position = Vector2((BASE_W - toast_w) * 0.5, top_y)
 
