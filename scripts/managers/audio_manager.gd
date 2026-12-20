@@ -9,6 +9,7 @@ extends Node
 ## - Silent-safe fallback: missing audio files never spam warnings or crash; zero placeholder beeps
 ## - Automatically pauses audio when app goes to background and resumes on foreground
 
+signal shutdown_started
 signal music_state_changed(state_name: String)
 signal sfx_triggered(event_id: String, stream_loaded: bool)
 signal sound_toggle_changed(toggle_key: String, enabled: bool)
@@ -65,6 +66,7 @@ var _ui_cursor: int = 0
 
 var _is_background_paused: bool = false
 var _tearing_down: bool = false
+var _stopping_voices: Array[WeakRef] = []
 var _signals_bound: bool = false
 var _last_sfx_time_ms: Dictionary = {}        # event_id -> ticks_msec (anti-overlap throttle)
 var _last_coins_burst_ms: int = -1000         # REWARD_COALESCE_MS burst coalesce for coins
@@ -243,7 +245,7 @@ func _notification(what: int) -> void:
 			set_background_paused(true)
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			set_background_paused(false)
-		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_PREDELETE:
+		NOTIFICATION_PREDELETE:
 			shutdown_all_audio()
 
 
@@ -256,7 +258,29 @@ func cleanup_world_sfx() -> void:
 	_hearts_timer_gen += 1
 	_service_sfx_fired.clear()
 	_step_recent_actors.clear()
-	_stop_pool_players(_sfx_players, true)
+	_stop_pool_players(_sfx_players)
+
+
+func stop_and_release_player(player: Node) -> void:
+	# The mixer may still own a playback after the player drops its stream.
+	if _tearing_down and player.has_stream_playback():
+		_stopping_voices.append(weakref(player.get_stream_playback()))
+	player.stop()
+	player.stream = null
+
+
+func finish_shutdown() -> void:
+	shutdown_all_audio()
+	# Keep processing frames so the audio server can retire stopped playbacks.
+	# A suspended audio driver must never prevent the application from closing.
+	var deadline := Time.get_ticks_msec() + 500
+	while not _stopping_voices.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		for i in range(_stopping_voices.size() - 1, -1, -1):
+			if _stopping_voices[i].get_ref() == null:
+				_stopping_voices.remove_at(i)
+	if not _stopping_voices.is_empty():
+		push_warning("Audio shutdown timed out with %d pending playbacks" % _stopping_voices.size())
 
 
 func shutdown_all_audio() -> void:
@@ -264,19 +288,19 @@ func shutdown_all_audio() -> void:
 	if _tearing_down:
 		return
 	_tearing_down = true
+	shutdown_started.emit()
 	_hearts_timer_gen += 1
 	_kill_music_tween()
 	for deck: AudioStreamPlayer in [_music_a, _music_b]:
 		if deck != null and is_instance_valid(deck):
-			deck.stop()
-			deck.stream = null
-	_stop_pool_players(_sfx_players, true)
-	_stop_pool_players(_ui_players, true)
+			stop_and_release_player(deck)
+	_stop_pool_players(_sfx_players)
+	_stop_pool_players(_ui_players)
 	_player_meta.clear()
 	_stream_cache.clear()
 
 
-func _stop_pool_players(pool: Array[AudioStreamPlayer], clear_stream: bool) -> void:
+func _stop_pool_players(pool: Array[AudioStreamPlayer]) -> void:
 	for p: AudioStreamPlayer in pool:
 		if p == null or not is_instance_valid(p):
 			continue
@@ -286,9 +310,7 @@ func _stop_pool_players(pool: Array[AudioStreamPlayer], clear_stream: bool) -> v
 		if tw != null and is_instance_valid(tw):
 			tw.kill()
 		_player_meta.erase(pid)
-		p.stop()
-		if clear_stream:
-			p.stream = null
+		stop_and_release_player(p)
 
 
 func load_catalog(path: String = AUDIO_CATALOG_PATH) -> bool:
@@ -350,7 +372,7 @@ func play_music_state(state_name: String, crossfade_sec: float = 1.4) -> void:
 	## Plays day / night / menu music with seamless looping & crossfade.
 	## Calling again with the same state NEVER restarts the track (safe when opening modals!).
 	var norm: String = state_name.to_lower()
-	if _current_music_state == norm:
+	if _tearing_down or _current_music_state == norm:
 		return
 	_current_music_state = norm
 	music_state_changed.emit(norm)
@@ -374,7 +396,7 @@ func get_current_music_state() -> String:
 
 
 func crossfade_music_stream(stream: AudioStream, target_db: float = 0.0, crossfade_sec: float = 1.4) -> void:
-	if stream == null:
+	if _tearing_down or stream == null:
 		return
 	var cur: AudioStreamPlayer = _music_a if _active_music_deck == 0 else _music_b
 	var nxt: AudioStreamPlayer = _music_b if _active_music_deck == 0 else _music_a
@@ -413,9 +435,10 @@ func stop_bgm(fade_out_sec: float = 0.0) -> void:
 		if deck == null or not deck.playing:
 			continue
 		if fade_out_sec > 0.05:
-			var tw: Tween = create_tween()
-			tw.tween_property(deck, "volume_db", -40.0, fade_out_sec)
-			tw.tween_callback(deck.stop)
+			if _music_tween == null:
+				_music_tween = create_tween().set_parallel(true)
+			_music_tween.tween_property(deck, "volume_db", -40.0, fade_out_sec)
+			_music_tween.tween_callback(deck.stop).set_delay(fade_out_sec)
 		else:
 			deck.stop()
 
@@ -522,7 +545,7 @@ func _get_listener_world_pos() -> Vector3:
 
 
 func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
-	if stream == null or _sfx_players.is_empty() or _is_background_paused:
+	if _tearing_down or stream == null or _sfx_players.is_empty() or _is_background_paused:
 		return
 	var player: AudioStreamPlayer = _acquire_player(_sfx_players, false)
 	player.stream = stream

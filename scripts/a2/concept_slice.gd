@@ -214,6 +214,7 @@ func _process(delta: float) -> void:
 		_vip.tick(delta)
 	_koi_time += dt
 	_update_tea2_pour_stream()
+	_update_dining_guests(dt)
 	_update_swimming_koi()
 	_update_tub_bather_bob()
 	if _vip_marker != null:
@@ -979,60 +980,107 @@ func _update_tea2_pour_stream() -> void:
 		_tea2_stream_mesh.scale.y = maxf(delta_to_lip.length(), 0.05)
 
 
+# A single cook/server can prepare both occupied seats in one batch. Only
+# presentation lives here. The controller still owns the original service clock.
+const DINING_BRANCHES := ["food_stall_2", "tea_house_2"]
+
+
+func _reset_tea2_station() -> void:
+	_set_tea2_pouring(false)
+	if is_instance_valid(_tea2_vis):
+		for prop_name: String in ["Tea2Prop_Whisk", "Tea2Prop_Matcha"]:
+			var prop := _tea2_vis.get_node_or_null(prop_name) as Node3D
+			if prop != null:
+				prop.visible = true
+
+
+func _handover_meals(bid: String, batch: String) -> void:
+	for visit: Dictionary in _facility_active_visits.get(bid, []):
+		if visit.batch == batch:
+			visit.ready = true
+
+
+func _update_dining_guests(dt: float) -> void:
+	for bid: String in DINING_BRANCHES:
+		if not _facility_active_visits.has(bid):
+			continue
+		for visit: Dictionary in _facility_active_visits[bid]:
+			if visit.consuming:
+				continue
+			visit.until_handover -= dt
+			# A hidden or interrupted server must not strand the seated guest.
+			if not visit.ready:
+				if visit.until_handover > 0.0:
+					continue
+				# Invalidate a stalled sequence before it can resume with stale props.
+				var server := facility_staff_actors.get(bid) as FacilityStaffActor3D
+				if is_instance_valid(server):
+					server.cancel_if_visit(visit.batch)
+				if bid == "tea_house_2":
+					_reset_tea2_station()
+				_handover_meals(bid, visit.batch)
+			var plan: Dictionary = _guest_active_plan.get(visit.guest_id, {})
+			if plan.get("visit_id") != visit.visit_id or not plan.get("seated", false):
+				continue
+			var guest := visit.animal.get_ref() as HybridAnimal3D
+			if not is_instance_valid(guest) or guest.is_queued_for_deletion():
+				continue
+			visit.consuming = true
+			var tea := bid == "tea_house_2"
+			var room := _facility_nodes.get(bid, {}).get("built_vis") as Node3D
+			if is_instance_valid(room):
+				var prop := room.get_node_or_null("Tea2Cup_0" if tea else "Ramen2Bowl_%d" % visit.slot_idx) as Node3D
+				if prop != null:
+					prop.visible = false
+			guest.set_state("drink" if tea else "eat", true)
+
+
 func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, visit_id: String, slot_idx: int, dur: float, animal: HybridAnimal3D) -> void:
 	var actor: FacilityStaffActor3D = facility_staff_actors.get(bid, null) as FacilityStaffActor3D
-	if actor == null or not is_instance_valid(actor):
+	if not is_instance_valid(actor) and bid not in DINING_BRANCHES:
 		return
 	var list: Array = _facility_active_visits.get(bid, []) as Array
 	for i: int in range(list.size() - 1, -1, -1):
 		if str((list[i] as Dictionary).get("guest_id", "")) == guest_id:
 			list.remove_at(i)
-	list.append({"guest_id": guest_id, "visit_id": visit_id, "slot_idx": slot_idx, "animal": weakref(animal)})
+	var visit := {"guest_id": guest_id, "visit_id": visit_id, "slot_idx": slot_idx, "animal": weakref(animal)}
+	if bid in DINING_BRANCHES:
+		# Reserve the last third of the service clock for the guest even if staff is unavailable.
+		visit.merge({"batch": visit_id, "ready": false, "consuming": false, "until_handover": dur * 2.0 / 3.0})
+		for other: Dictionary in list:
+			if not other.ready and not other.consuming and is_instance_valid(actor) and actor.active_visit_id == other.batch:
+				visit.batch = other.batch
+				break
+	list.append(visit)
 	_facility_active_visits[bid] = list
+	if not is_instance_valid(actor) or (bid in DINING_BRANCHES and visit.batch != visit_id):
+		return
 
 	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
 	match bid:
 		"food_stall_2":
-			var bowl_name: String = "Ramen2Bowl_%d" % (slot_idx % 2)
 			var pass_x: float = -0.82 if (slot_idx % 2) == 0 else 0.82
-			var b_node: Sprite3D = vis.get_node_or_null(bowl_name) as Sprite3D if is_instance_valid(vis) else null
-			if b_node != null:
-				b_node.visible = false
-			var r2_pass_frame := func(f_idx: int) -> void:
-				if f_idx >= 3 and actor.active_visit_id == visit_id and b_node != null and is_instance_valid(b_node):
-					var ftex: Texture2D = ConceptArt.texture("food/food_ramen")
-					b_node.texture = ftex
-					b_node.pixel_size = 0.44 / maxf(float(ftex.get_width()), 1.0)
-					b_node.visible = true
-			var r2_pass_done := func() -> void:
-				if actor.active_visit_id == visit_id and is_instance_valid(animal):
-					animal.set_state("eat", true)
-					if b_node != null and is_instance_valid(b_node):
-						if animal.current_state == "eat":
-							b_node.visible = false # Guest eat sprite paints bowl -> avoid double bowl!
-						else:
-							var htex: Texture2D = ConceptPropsCatalog.get_texture("prop_ramen_half")
-							b_node.texture = htex
-							b_node.pixel_size = 0.44 / maxf(float(htex.get_width()), 1.0)
-							b_node.visible = true
+			# A new order can interrupt the previous clear step at either seat.
+			for bowl_name: String in ["Ramen2Bowl_0", "Ramen2Bowl_1"]:
+				var bowl := vis.get_node_or_null(bowl_name) as Sprite3D if is_instance_valid(vis) else null
+				if bowl != null:
+					bowl.visible = false
 			actor.start_sequence(visit_id, guest_id, [
-				{"action": "prep", "duration": 0.46, "local_pos": Vector3(-0.92, 0.06, -0.45), "flip_h": true,  "walk_anim": "walk"},
-				{"action": "work", "duration": 0.48, "local_pos": Vector3( 0.74, 0.06, -0.45), "flip_h": false, "walk_anim": "walk"},
-				{
-					"action": "pass",
-					"duration": 0.54,
-					"local_pos": Vector3(pass_x, 0.06, 0.05),
-					"flip_h": false,
-					"walk_anim": "serve",
-					"on_frame": r2_pass_frame,
-					"on_done": r2_pass_done,
-				},
+				{"action": "prep", "duration": 0.32, "local_pos": Vector3(-0.54, 0.06, -0.45), "flip_h": true, "walk_seconds": 0.26},
+				{"action": "work", "duration": 0.34, "local_pos": Vector3(0.43, 0.06, -0.45), "flip_h": false, "walk_seconds": 0.36},
+				{"action": "pass", "duration": 0.42, "local_pos": Vector3(pass_x, 0.06, 0.05),
+					"flip_h": false, "walk_anim": "serve", "walk_seconds": 0.36,
+					"on_done": _handover_meals.bind(bid, visit_id)},
 			])
 		"tea_house_2":
 			var cup_node: Node3D = vis.get_node_or_null("Tea2Cup_0") as Node3D if is_instance_valid(vis) else null
 			var sw2_node: Sprite3D = vis.get_node_or_null("Tea2SweetsPlate_0") as Sprite3D if is_instance_valid(vis) else null
 			var w2_prop: Node3D = vis.get_node_or_null("Tea2Prop_Whisk") as Node3D if is_instance_valid(vis) else null
 			var m2_prop: Node3D = vis.get_node_or_null("Tea2Prop_Matcha") as Node3D if is_instance_valid(vis) else null
+			if cup_node != null:
+				cup_node.visible = false
+			if sw2_node != null:
+				sw2_node.visible = false
 			_tea2_pour_target = Vector3(0.98, 0.54, 0.11)
 			var t2_brew_start := func() -> void:
 				if w2_prop != null and is_instance_valid(w2_prop): w2_prop.visible = false
@@ -1061,16 +1109,12 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 						sw2_node.texture = wtex
 						sw2_node.pixel_size = 0.34 / maxf(float(wtex.get_width()), 1.0)
 						sw2_node.visible = true
-			var t2_bow_done := func() -> void:
-				if actor.active_visit_id == visit_id and is_instance_valid(animal):
-					animal.set_state("drink", true)
-					if cup_node != null and is_instance_valid(cup_node):
-						cup_node.visible = false
 			actor.start_sequence(visit_id, guest_id, [
-				{"action": "brew", "duration": 0.55, "local_pos": Vector3(-0.62, 0.06, -0.25), "flip_h": true, "walk_anim": "walk", "on_start": t2_brew_start, "on_done": t2_brew_done},
+				{"action": "brew", "duration": 0.36, "walk_seconds": 0.28, "local_pos": Vector3(-0.62, 0.06, -0.25), "flip_h": true, "walk_anim": "walk", "on_start": t2_brew_start, "on_done": t2_brew_done},
 				{
 					"action": "pour",
-					"duration": 0.65,
+					"duration": 0.42,
+					"walk_seconds": 0.42,
 					"local_pos": Vector3(0.32, 0.06, 0.36),
 					"flip_h": false,
 					"walk_anim": "serve",
@@ -1079,18 +1123,18 @@ func _start_facility_staff_visit(bid: String, ftype: String, guest_id: String, v
 				},
 				{
 					"action": "give",
-					"duration": 0.58,
+					"duration": 0.46,
 					"local_pos": Vector3(0.32, 0.06, 0.36),
 					"flip_h": false,
 					"on_start": t2_give_start,
 					"on_frame": t2_give_frame,
+					"on_done": _handover_meals.bind(bid, visit_id),
 				},
 				{
 					"action": "bow",
 					"duration": 0.72,
 					"local_pos": Vector3(0.32, 0.06, 0.36),
 					"flip_h": false,
-					"on_done": t2_bow_done,
 				},
 			])
 		"massage_house", "massage_house_2":
@@ -1190,13 +1234,13 @@ func _finish_facility_staff_visit(bid: String, guest_id: String, visit_id: Strin
 	_facility_active_visits[bid] = list
 	var vis: Node3D = _facility_nodes.get(bid, {}).get("built_vis", null) as Node3D
 
+	# A departing seat must not cancel another seat's preparation or start
+	# a competing cleanup animation on the shared staff actor.
+	if bid in DINING_BRANCHES and (not had_entry or not list.is_empty()):
+		return
+
 	if bid == "tea_house_2":
-		_set_tea2_pouring(false)
-		if is_instance_valid(vis):
-			var w2_r: Node3D = vis.get_node_or_null("Tea2Prop_Whisk") as Node3D
-			var m2_r: Node3D = vis.get_node_or_null("Tea2Prop_Matcha") as Node3D
-			if w2_r != null: w2_r.visible = true
-			if m2_r != null: m2_r.visible = true
+		_reset_tea2_station()
 	if bid in ["massage_house", "massage_house_2"] and is_instance_valid(vis):
 		var am_mc: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 		if am_mc != null and am_mc.has_method("clear_service_sfx_prefix"):
@@ -1234,7 +1278,7 @@ func _finish_facility_staff_visit(bid: String, guest_id: String, visit_id: Strin
 			var sw_c: Node3D = vis.get_node_or_null("Tea2SweetsPlate_0") as Node3D
 			if sw_c != null:
 				sw_c.visible = false
-		if actor.active_visit_id == visit_id or actor.active_guest_id == guest_id:
+		if bid in DINING_BRANCHES or actor.active_visit_id == visit_id or actor.active_guest_id == guest_id:
 			if bid in ["massage_house", "massage_house_2"]:
 				if not list.is_empty():
 					var nxt: Dictionary = list[0] as Dictionary
@@ -2729,7 +2773,7 @@ func _begin_facility_service(
 	var rec: Dictionary = facility_registry.get_facility(bid)
 	var dur: float = float(rec.get("service_duration", 4.0))
 
-	if ftype in ["reception", "public_onsen", "private_bath"]:
+	if bid in DINING_BRANCHES or ftype in ["reception", "public_onsen", "private_bath"]:
 		var release := _on_staff_guest_exit.bind(guest_id)
 		if not animal.tree_exiting.is_connected(release):
 			animal.tree_exiting.connect(release, CONNECT_ONE_SHOT)
@@ -2897,6 +2941,8 @@ func _begin_facility_service(
 		elif bid == "tea_house_2":
 			spot_marker = counter.get_node_or_null("Tea2Seat_%d" % (s_idx % 2)) as Node3D
 
+	if bid in DINING_BRANCHES:
+		plan["seated"] = spot_marker == null
 	_guest_active_plan[guest_id] = plan
 	if spot_marker != null:
 		plan["return_pos"] = animal.global_position
@@ -2928,12 +2974,14 @@ func _begin_facility_service(
 					bolster.visible = false
 					_guest_active_plan[guest_id]["hidden_prop"] = bolster
 			a_m.set_state(action, true)
+			if bid == "tea_house_2":
+				_guest_active_plan[guest_id]["seated"] = true
 		var on_at_mat_xz := func() -> void:
 			var c_o: Object = instance_from_id(ctrl_id_m)
 			if str(_guest_active_plan.get(guest_id, {}).get("visit_id", "")) != vid or c_o == null or not is_instance_valid(c_o):
 				return
 			(c_o as AnimalBehaviorController3D).command_vertical_transition(settled_y, 1.1, on_at_mat)
-		ctrl.command_step_to_world_position(Vector3(spot_pos.x, 0.0, spot_pos.z), on_at_mat_xz, 0.85)
+		ctrl.command_step_to_world_position(Vector3(spot_pos.x, 0.0, spot_pos.z), on_at_mat_xz, 0.85, dur * 0.52 if bid == "tea_house_2" else 0.0)
 		return
 
 	_start_facility_staff_visit(bid, ftype, guest_id, vid, s_idx, dur, animal)
@@ -3020,7 +3068,7 @@ func _on_autonomous_interaction_completed(guest_id: String, point_id: String) ->
 		_remove_tub_bather(guest_id)
 		if bath_attendants.has(bid):
 			bath_attendants[bid].depart(guest_id)
-		if facility_staff_actors.has(bid):
+		if facility_staff_actors.has(bid) or bid in DINING_BRANCHES:
 			_finish_facility_staff_visit(bid, guest_id, vid, int(plan.get("slot_index", 0)), true)
 		var h_prop: Node3D = plan.get("hidden_prop", null) as Node3D
 		if h_prop != null and is_instance_valid(h_prop):
@@ -3196,7 +3244,7 @@ func _cleanup_autonomous_visit(guest_id: String, completed: bool) -> void:
 	if bath_attendants.has(bid):
 		bath_attendants[bid].depart(guest_id)
 	var vid: String = str(plan.get("visit_id", ""))
-	if facility_staff_actors.has(bid) and not completed:
+	if (facility_staff_actors.has(bid) or bid in DINING_BRANCHES) and not completed:
 		_finish_facility_staff_visit(bid, guest_id, vid, int(plan.get("slot_index", 0)), false)
 	var h_prop_c: Node3D = plan.get("hidden_prop", null) as Node3D
 	if h_prop_c != null and is_instance_valid(h_prop_c):

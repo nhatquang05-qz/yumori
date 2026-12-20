@@ -206,7 +206,8 @@ func is_precision_moving() -> bool:
 func command_step_to_world_position(
 	world_pos: Vector3,
 	on_arrived: Callable = Callable(),
-	speed_scale: float = 0.85
+	speed_scale: float = 0.85,
+	max_step_seconds: float = 0.0
 ) -> int:
 	## Single-owner physical step-based locomotion for short/precision movements (e.g. approach seat/counter/rim).
 	## Enters walk pose BEFORE moving horizontally, scales stride & speed for ultra-short steps,
@@ -233,6 +234,9 @@ func command_step_to_world_position(
 	_precision_stride_m = clampf(d_xz * 0.62, 0.08, 0.78)
 	var base_spd: float = clampf(_move_speed * speed_scale, 0.48, 1.12)
 	_precision_speed_mps = clampf(base_spd * clampf(d_xz / 0.42, 0.42, 1.0), 0.34, base_spd)
+	if max_step_seconds > 0.0:
+		# Include room for the final 30 cm of deceleration on a timed seat approach.
+		_precision_speed_mps = maxf(_precision_speed_mps, (d_xz + 0.30) / max_step_seconds)
 	_precision_on_arrived = on_arrived
 	_precision_step_active = true
 	_precision_pose_ready = false

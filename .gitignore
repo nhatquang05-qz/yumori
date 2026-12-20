@@ -36,3 +36,6 @@ desktop.ini
 .idea/
 
 /Yumori-Resort/
+
+# Extracted D5 delivery packages at any depth
+Yumori-D5.*/

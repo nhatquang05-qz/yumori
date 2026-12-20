@@ -11,11 +11,13 @@ enum AppState {
 
 var app_state: AppState = AppState.BOOTING
 var is_initialized: bool = false
+var _closing := false
 var vip := preload("res://scripts/managers/vip_visitors.gd").new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
 	vip.setup(get_tree().root)
 
 
@@ -151,5 +153,13 @@ func _notification(what: int) -> void:
 			EventBus.app_focus_changed.emit(false)
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			EventBus.app_focus_changed.emit(true)
-		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
 			save_current_state()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			if _closing:
+				return
+			_closing = true
+			save_current_state()
+			get_tree().paused = true
+			await AudioManager.finish_shutdown()
+			get_tree().quit()

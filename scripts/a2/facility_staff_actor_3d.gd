@@ -135,6 +135,10 @@ func _start_physical_walk(target_local: Vector3, anim_name: String, pending_step
 	_walk_target_local = target_clean
 	_walk_stride_m = clampf(d_xz * 0.62, 0.10, 0.80)
 	_walk_speed_mps = clampf(1.15 * clampf(d_xz / 0.40, 0.48, 1.0), 0.38, 1.15)
+	var walk_budget := float(pending_step.get("walk_seconds", 0.0))
+	if walk_budget > 0.0:
+		# Keep the approach and its final slowdown inside this work step's budget.
+		_walk_speed_mps = maxf(_walk_speed_mps, (d_xz + 0.20) / walk_budget)
 	_walk_anim_name = use_anim
 	_walk_pending_step = pending_step
 	_walk_returning_home = returning_home

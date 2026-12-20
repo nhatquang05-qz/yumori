@@ -33,6 +33,8 @@ func setup(world: Node3D) -> void:
 	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 	if am != null and am.has_signal("sound_toggle_changed") and not am.is_connected("sound_toggle_changed", _on_sound_toggle_changed):
 		am.connect("sound_toggle_changed", _on_sound_toggle_changed)
+	if am != null and not am.shutdown_started.is_connected(teardown):
+		am.shutdown_started.connect(teardown)
 	_sync_time_phase()
 	_refresh_active_voices()
 
@@ -48,6 +50,8 @@ func teardown() -> void:
 	set_process(false)
 	var am: Node = get_tree().get_root().get_node_or_null("AudioManager") if get_tree() != null else null
 	if am != null:
+		if am.shutdown_started.is_connected(teardown):
+			am.shutdown_started.disconnect(teardown)
 		if am.has_signal("sound_toggle_changed") and am.is_connected("sound_toggle_changed", _on_sound_toggle_changed):
 			am.disconnect("sound_toggle_changed", _on_sound_toggle_changed)
 		if am.has_method("cleanup_world_sfx"):
@@ -60,8 +64,11 @@ func teardown() -> void:
 		s["fading_out"] = false
 		var p: AudioStreamPlayer3D = s.get("player", null) as AudioStreamPlayer3D
 		if p != null and is_instance_valid(p):
-			p.stop()
-			p.stream = null
+			if am != null:
+				am.stop_and_release_player(p)
+			else:
+				p.stop()
+				p.stream = null
 	_sources.clear()
 	if listener != null and is_instance_valid(listener):
 		listener.clear_current()

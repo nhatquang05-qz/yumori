@@ -255,7 +255,6 @@ var _dismissed_red_dot_targets: Dictionary = {}
 var _pending_focus_target_type: String = ""
 var _pending_focus_target_id: String = ""
 var _unlock_toast_panel: PanelContainer = null
-var _unlock_toast_timer: SceneTreeTimer = null
 var _unlock_toast_active_key: String = ""
 var _unlock_toast_count_shown: int = 0
 
@@ -2162,7 +2161,7 @@ func render(animate_open: bool = false) -> void:
 	_last_rendered_tut_fallback = bool(tutorial_vm.get("step_fallback_ready", false))
 
 	for c: Node in canvas.get_children():
-		if c == _medal_banner:
+		if c == _medal_banner or c == _unlock_toast_panel:
 			continue
 		canvas.remove_child(c)
 		c.queue_free()
@@ -6184,16 +6183,20 @@ func _show_unlock_toast(msg: String, target_type: String, target_id: String, ded
 	if am != null and am.has_method("play_ui_sfx"):
 		am.call("play_ui_sfx", "ui_click")
 
-	if get_tree() != null:
-		var t_ref: PanelContainer = pc
-		_unlock_toast_timer = get_tree().create_timer(3.0)
-		_unlock_toast_timer.timeout.connect(func() -> void:
-			if is_instance_valid(t_ref):
-				t_ref.queue_free()
-			if _unlock_toast_panel == t_ref:
-				_unlock_toast_panel = null
-				_unlock_toast_active_key = ""
-		)
+	# Replacement, tap or HUD teardown also frees the timer with its panel.
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	pc.add_child(timer)
+	timer.timeout.connect(pc.queue_free)
+	pc.tree_exiting.connect(_on_unlock_toast_exiting.bind(pc.get_instance_id()), CONNECT_ONE_SHOT)
+	timer.start(3.0)
+
+
+func _on_unlock_toast_exiting(panel_id: int) -> void:
+	if is_instance_valid(_unlock_toast_panel) and _unlock_toast_panel.get_instance_id() == panel_id:
+		_unlock_toast_panel = null
+		_unlock_toast_active_key = ""
 
 
 # ==============================================================================
