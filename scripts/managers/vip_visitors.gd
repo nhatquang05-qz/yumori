@@ -12,6 +12,8 @@ var guest_id := ""
 var _visit := ""
 var _service := ""
 var served_this_visit := false
+var greeted := false
+var service_status := ""
 var _claiming := false
 var _retry := 0.0
 var _thanks := ""
@@ -177,7 +179,16 @@ func _create_gift(entry: Dictionary, income: BigNumber) -> void:
 	state.pending["vip:%d" % int(state.serial)] = gift
 
 
+func greet(gid: String) -> void:
+	if gid.is_empty() or gid != guest_id or greeted:
+		return
+	greeted = true
+	changed.emit()
+
+
 func _clear_live() -> void:
+	greeted = false
+	service_status = ""
 	if not guest_id.is_empty():
 		live_cleared.emit()
 	guest_id = ""

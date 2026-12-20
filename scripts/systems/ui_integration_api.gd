@@ -146,6 +146,10 @@ static func _vip_collection(root: Node) -> Dictionary:
 		var record: Dictionary = vip.state.records[entry.id]
 		var card := entry.duplicate()
 		card.merge(record)
+		card.live_guest = vip.guest_id if entry.id == vip.active_id else ""
+		if not card.live_guest.is_empty():
+			card.greeted = vip.greeted
+			card.status = "Đã hài lòng" if vip.served_this_visit else vip.service_status
 		card.gifts = []
 		served += int(record.served > 0)
 		var rewards: Array[String] = []

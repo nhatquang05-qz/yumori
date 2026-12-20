@@ -1074,3 +1074,23 @@ Godot 4.4.1 on Windows, isolated APPDATA and saves, verbose logs enabled.
 - PASS — Repeated Back from the world during music fade, another shutdown request, close and pause yielded one successful save and one audio shutdown. A fresh process loaded the saved 37% music volume. Native Windows WM_CLOSE during fade with pending settings also saved once, drained once and exited with code 0. No leaked instances, audio resources, orphan names or timeout warnings in the final probes.
 - PASS — Medals 104/104 and weekly quests 96/96. Four intentional temporary-file failures from save rollback tests remained visible. The UI integration assertions passed using an external copy that omitted deletion of test files. Initial direct test exits retained audio resources. All three managed reruns finished without resource warnings.
 - NOT TESTED — Physical Android, device Back gestures, real Home/background/resume, full regression and APK export.
+
+## D5.5.7 — VIP Discovery & Interaction (dev, base 7755206)
+
+### Changes
+
+- A2 shows one portrait notice after a successful natural VIP selection. Its six-second timer pauses behind a popup or tutorial and survives HUD redraws. The existing charm remains available through the scenic leg until departure. Tap handling uses the camera's ground tap, checks the billboard frame alpha and tests nearer guests only on a VIP pixel hit.
+- Find closes the collection if needed and targets the live guest position once. HybridCamera3D adds an optional 0.65 s smooth transition within existing bounds. Pan, pinch, zoom or departure cancels it. Existing focus calls retain their defaults.
+- The VIP journal keeps greeting and service status in memory only. The collection shows the active plan outside reception and uses the existing successful payment flag for satisfaction. Greeting displays a happy frame and the guest's line from data/vip_guests.json in the card. It never changes actor playback, controllers, service callbacks or rewards.
+- Bound the modal opening tween to the modal and the shared thanks/medal expiry timer to its panel. This resolved freed tween targets during immediate Back and a retained SceneTreeTimer on teardown during a departure notice. No changes to managed shutdown, save schema, spawn rules, pity, cooldown, caps or payment logic.
+
+### Targeted verification
+
+Godot 4.4.1 Windows headless, isolated APPDATA and saves, fixed 60 FPS, verbose logs. Probes stayed outside the repository.
+
+- PASS — All six variants at both 720×1280 and 720×1600 with simulated safe insets. Verified arrival bounds against HUD groups, redraw identity, offscreen find, zoom and bounds, pan/pinch interruption, body and charm taps, popup priority, simulated OS Back, repeated find and greeting, disabled second greeting, dialogue, unchanged economy export and VIP journal, collection close and departure cleanup. Also tested a nearer overlapping rabbit and the main onsen tap.
+- PASS — Forced arrivals, demo suppression, live state cleared on load, stale find feedback and teardown with a notice visible. Final input tests used Godot input parsing for touch-to-mouse emulation on buttons. Direct viewport touch injection alone bypassed that emulation.
+- PASS — Natural Akari route, seed 101 with facilities unlocked. Arrival lasted 361 physics ticks. Observed seeking and in-service states, greeted during drink and retried on the bridge. One tea payment of 355, one private bath payment of 348, one VIP gift, duplicate claim rejected and departure at 94.75 s. A separate ungreeted run also granted one gift.
+- PASS — Final managed exits had empty stderr and no freed captures, tween warnings, leaked instances or orphan names. Git diff whitespace check passed.
+- FAIL — No outstanding failures in the targeted checks.
+- NOT TESTED — Physical Android, visual review on a rendered device, natural selection of each of the other five VIPs, full regression and APK export.

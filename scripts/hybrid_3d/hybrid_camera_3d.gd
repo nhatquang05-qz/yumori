@@ -32,6 +32,9 @@ signal camera_interacted(kind: String)
 var camera: Camera3D = null
 
 var _target_rig_pos: Vector3 = Vector3.ZERO
+var _focus_from := Vector3.ZERO
+var _focus_duration := 0.0
+var _focus_elapsed := 0.0
 var _target_ortho_size: float = 16.0
 
 var _emulate_touch_from_mouse: bool = false
@@ -93,7 +96,13 @@ func _process(delta: float) -> void:
 	camera.size = clampf(lerpf(camera.size, _target_ortho_size, zoom_alpha), eff_min, eff_max)
 
 	_target_rig_pos = _clamp_rig_position_for_size(_target_rig_pos, _target_ortho_size)
-	position = position.lerp(_target_rig_pos, pan_alpha)
+	if _focus_duration > 0.0:
+		_focus_elapsed += delta
+		position = _focus_from.lerp(_target_rig_pos, smoothstep(0.0, _focus_duration, _focus_elapsed))
+		if _focus_elapsed >= _focus_duration:
+			_focus_duration = 0.0
+	else:
+		position = position.lerp(_target_rig_pos, pan_alpha)
 	position = _clamp_rig_position_for_size(position, camera.size)
 
 
@@ -121,6 +130,7 @@ func _is_ui_modal_blocking() -> bool:
 func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false, from_user_input: bool = false) -> void:
 	if camera == null:
 		return
+	cancel_timed_focus()
 	var vp_size: Vector2 = _get_viewport_size()
 	var units_per_px: float = camera.size / maxf(vp_size.y, 1.0)
 
@@ -148,7 +158,16 @@ func pan_by_screen_delta(screen_delta: Vector2, immediate: bool = false, from_us
 		camera_interacted.emit("pan")
 
 
-func focus_world_position(world_pos: Vector3, instant: bool = false) -> void:
+func cancel_timed_focus() -> void:
+	if _focus_duration > 0.0:
+		_focus_duration = 0.0
+		_target_rig_pos = position
+
+
+func focus_world_position(world_pos: Vector3, instant: bool = false, duration: float = 0.0) -> void:
+	_focus_duration = 0.0 if instant else duration
+	_focus_elapsed = 0.0
+	_focus_from = position
 	_target_rig_pos = _clamp_rig_position_for_size(Vector3(world_pos.x, 0.0, world_pos.z), _target_ortho_size)
 	if instant:
 		var curr_size: float = camera.size if camera != null else _target_ortho_size
@@ -156,6 +175,7 @@ func focus_world_position(world_pos: Vector3, instant: bool = false) -> void:
 
 
 func zoom_to_size(new_size: float, immediate: bool = false) -> void:
+	cancel_timed_focus()
 	var eff_max: float = get_effective_max_ortho_size()
 	var eff_min: float = minf(min_ortho_size, eff_max)
 	_target_ortho_size = clampf(new_size, eff_min, eff_max)
@@ -388,6 +408,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 			_is_pinching = false
 			_moved_past_threshold = false
 		elif _active_touches.size() >= 2:
+			cancel_timed_focus()
 			_is_pinching = true
 			_is_dragging = false
 			_moved_past_threshold = true
@@ -397,6 +418,8 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 			and _active_touches.size() == 1
 			and not _is_pinching
 			and not _moved_past_threshold
+			and not event.canceled
+			and event.position.distance_to(_primary_touch_start) < drag_threshold_px
 		)
 		_active_touches.erase(idx)
 		if was_tap:
@@ -453,7 +476,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			_mouse_start = event.position
 			_mouse_moved = false
 		else:
-			var was_tap: bool = _mouse_dragging and not _mouse_moved
+			var was_tap: bool = _mouse_dragging and not _mouse_moved \
+				and not event.canceled and event.position.distance_to(_mouse_start) < drag_threshold_px
 			_mouse_dragging = false
 			if was_tap:
 				ground_tapped.emit(screen_to_ground_xz(event.position), event.position)

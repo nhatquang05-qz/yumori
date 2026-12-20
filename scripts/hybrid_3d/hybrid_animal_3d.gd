@@ -189,6 +189,30 @@ func _swap_frames(frames: SpriteFrames) -> void:
 	_sync_waterline_frame_texture()
 
 
+# Fixed-Y billboard, bottom origin. Only sample the current frame on a tap.
+func hits_visible_pixel(cam: Camera3D, screen: Vector2) -> bool:
+	var s := sprite_3d
+	if not is_instance_valid(s) or not s.is_visible_in_tree() or cam.is_position_behind(s.global_position):
+		return false
+	var tex := s.sprite_frames.get_frame_texture(s.animation, s.frame)
+	var origin := cam.unproject_position(s.global_position)
+	var right := cam.global_basis.x * s.pixel_size * s.global_basis.x.length()
+	var up := Vector3.UP * s.pixel_size * s.global_basis.y.length()
+	var dx := cam.unproject_position(s.global_position + right) - origin
+	var dy := cam.unproject_position(s.global_position + up) - origin
+	var local := Transform2D(dx, dy, origin).affine_inverse() * screen - s.offset
+	var pixel := Vector2i(floori(local.x), tex.get_height() - 1 - floori(local.y))
+	if not Rect2i(Vector2i.ZERO, tex.get_size()).has_point(pixel):
+		return false
+	if s.flip_h:
+		pixel.x = tex.get_width() - 1 - pixel.x
+	if tex is AtlasTexture:
+		pixel += Vector2i(tex.region.position)
+		tex = tex.atlas
+	var image := tex.get_image()
+	return image != null and not image.is_empty() and image.get_pixelv(pixel).a > 0.2
+
+
 func get_charm_top_padding() -> float:
 	if _vip_variant.is_empty():
 		return 0.0

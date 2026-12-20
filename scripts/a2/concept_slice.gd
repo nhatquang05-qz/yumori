@@ -219,6 +219,7 @@ func _process(delta: float) -> void:
 	_update_tub_bather_bob()
 	if _vip_marker != null:
 		_position_vip_marker()
+		_sync_vip_status()
 	_demand_sync_timer += dt
 	if _demand_sync_timer >= 2.0:
 		_demand_sync_timer = 0.0
@@ -236,7 +237,7 @@ func _make_guest(species: String) -> HybridAnimal3D:
 func _on_ground_tapped(world_pos: Vector3, _screen: Vector2) -> void:
 	if yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open")):
 		return
-	if is_instance_valid(_vip_marker) and _vip_marker.visible and _vip_marker.get_rect().grow(6).has_point(_screen):
+	if _hits_vip(_screen):
 		yumori_ui.call("open_vip_card", _vip.active_id)
 		return
 	# Find closest interactive facility within tap radius and open its direct upgrade/unlock card
@@ -2506,6 +2507,7 @@ func _on_autonomous_guest_spawned(guest_id: String, species_id: String) -> void:
 				var entry: Dictionary = _vip.consider(guest_id, species_id, facility_registry)
 				if not entry.is_empty():
 					_mark_vip(guest_id, animal_s, entry)
+					yumori_ui.call("show_vip_arrival", entry, guest_id)
 		_plan_autonomous_step(guest_id, ctrl)
 
 
@@ -2523,6 +2525,44 @@ func _mark_vip(gid: String, animal: HybridAnimal3D, entry: Dictionary) -> void:
 	_vip_marker.texture = load(entry.charm)
 	_ensure_reward_overlay_layer().add_child(_vip_marker)
 	_position_vip_marker()
+
+
+func focus_vip(gid: String) -> bool:
+	if _vip == null or gid != _vip.guest_id or not is_instance_valid(_vip_animal) \
+			or not _vip_animal.is_inside_tree() or _vip_animal.is_queued_for_deletion() \
+			or not is_instance_valid(camera_rig):
+		return false
+	camera_rig.focus_world_position(_vip_animal.global_position, false, 0.65)
+	return true
+
+
+func _hits_vip(screen: Vector2) -> bool:
+	if not is_instance_valid(_vip_marker) or not _vip_marker.visible or not is_instance_valid(_vip_animal):
+		return false
+	if _vip_marker.get_rect().has_point(screen):
+		return true
+	var cam := camera_rig.camera
+	if not _vip_animal.hits_visible_pixel(cam, screen):
+		return false
+	# An overlapping guest closer to the camera keeps the original tap path.
+	var depth := cam.global_basis.z.dot(_vip_animal.sprite_3d.global_position)
+	for other: HybridAnimal3D in guest_spawner.active_animals:
+		if is_instance_valid(other) and other != _vip_animal and cam.global_basis.z.dot(other.sprite_3d.global_position) > depth:
+			if other.hits_visible_pixel(cam, screen):
+				return false
+	return true
+
+
+func _sync_vip_status() -> void:
+	var status := ""
+	if not _vip.served_this_visit and _guest_active_plan.has(_vip.guest_id):
+		var plan: Dictionary = _guest_active_plan[_vip.guest_id]
+		if plan.facility_type != "reception":
+			status = "Đang trải nghiệm" if plan.started_service else "Đang tìm dịch vụ"
+	if _vip.service_status != status:
+		_vip.service_status = status
+		if yumori_ui.page == 3:
+			yumori_ui.call("schedule_refresh", true)
 
 
 func _position_vip_marker() -> void:
@@ -2552,6 +2592,12 @@ func _release_vip(gid: String) -> void:
 
 func _clear_vip_visuals() -> void:
 	# Loading a save clears live identity even if the old world still exists.
+	if is_instance_valid(camera_rig):
+		camera_rig.cancel_timed_focus()
+	if is_instance_valid(yumori_ui):
+		yumori_ui.call("dismiss_vip_arrival")
+		if yumori_ui.page == 3:
+			yumori_ui.call("schedule_refresh", true)
 	_hide_vip_marker(_vip.guest_id)
 	_clear_vip_water(_vip.guest_id)
 	if is_instance_valid(_vip_animal):
@@ -2645,8 +2691,6 @@ func _plan_autonomous_step(guest_id: String, ctrl: AnimalBehaviorController3D) -
 			_guest_stage[guest_id] = 3
 			return _plan_autonomous_step(guest_id, ctrl)
 		3: # REST_OR_EXPLORE scenic spots (including across BOTH bridges!)
-			if _vip != null and not _vip.served_this_visit:
-				_hide_vip_marker(guest_id)
 			var scenic_pool: Array[String] = [
 				"scenic_east_garden", "rest_koi_bench", "scenic_fox_shrine",
 				"rest_west_sakura", "scenic_waterfall", "wander_a1_west", "wander_a1_east",

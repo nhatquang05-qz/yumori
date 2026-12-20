@@ -11,6 +11,7 @@
     {
       "id": "vip_hana",
       "name": "Hana",
+      "greeting": "Hôm nay hoa anh đào đẹp quá nhỉ!",
       "species_id": "rabbit",
       "building_family": "main_onsen",
       "charm_name": "Hoa anh đào",
@@ -25,6 +26,7 @@
     {
       "id": "vip_mugi",
       "name": "Mugi",
+      "greeting": "Meo~ Mùi trà thơm thật đấy!",
       "species_id": "cat",
       "building_family": "tea_house",
       "charm_name": "Ấm trà ngọc",
@@ -39,6 +41,7 @@
     {
       "id": "vip_kaede",
       "name": "Kaede",
+      "greeting": "Gặp bạn là mình vui rồi!",
       "species_id": "shiba",
       "building_family": "main_onsen",
       "charm_name": "Lá phong",
@@ -53,6 +56,7 @@
     {
       "id": "vip_akari",
       "name": "Akari",
+      "greeting": "Một buổi chiều thật bình yên.",
       "species_id": "fox",
       "building_family": "tea_house",
       "charm_name": "Đèn lồng",
@@ -67,6 +71,7 @@
     {
       "id": "vip_yuzu",
       "name": "Yuzu",
+      "greeting": "Ở đây dễ chịu đến mức mình muốn ngủ luôn...",
       "species_id": "capybara",
       "building_family": "main_onsen",
       "charm_name": "Khăn yuzu",
@@ -81,6 +86,7 @@
     {
       "id": "vip_nagi",
       "name": "Nagi",
+      "greeting": "Ấm hơn quê mình nhiều lắm!",
       "species_id": "penguin",
       "building_family": "souvenir_shop",
       "charm_name": "Vỏ sò vàng",

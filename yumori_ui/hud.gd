@@ -131,6 +131,7 @@ var quests_vm: Dictionary = {}
 var _vip_tab := false
 var _vip_scroll := 0
 var _vip_detail := ""
+var _vip_arrival: PanelContainer
 var _weekly_tab := false
 var _weekly_detail := ""
 var _weekly_scroll := 0
@@ -853,6 +854,8 @@ func _apply_responsive_layout() -> void:
 	var center_x: float = (cw - BASE_W) * 0.5
 	if is_instance_valid(_medal_banner):
 		_position_notice(center_x)
+	if is_instance_valid(_vip_arrival):
+		_layout_vip_arrival(center_x)
 	var grid := _live_refs.get("medal_grid") as GridContainer
 	if is_instance_valid(grid):
 		grid.columns = 3 if _usable_rect_vp.size.x < 600 else 4
@@ -2095,7 +2098,7 @@ func _animate_modal_open() -> void:
 	modal.pivot_offset = _modal_panel_rect.get_center()
 	modal.scale = Vector2(0.95, 0.95)
 	modal.modulate.a = 0.0
-	var tw: Tween = create_tween()
+	var tw: Tween = modal.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(modal, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(modal, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -2152,7 +2155,7 @@ func render(animate_open: bool = false) -> void:
 	_last_rendered_tut_fallback = bool(tutorial_vm.get("step_fallback_ready", false))
 
 	for c: Node in canvas.get_children():
-		if c == _medal_banner or c == _unlock_toast_panel:
+		if c == _medal_banner or c == _unlock_toast_panel or c == _vip_arrival:
 			continue
 		canvas.remove_child(c)
 		c.queue_free()
@@ -3198,6 +3201,62 @@ func _render_page_2_staff(body: VBoxContainer) -> void:
 	_sync_shop_cooldown_timer()
 
 
+func _layout_vip_arrival(center_x: float) -> void:
+	_vip_arrival.position = Vector2(center_x + 28, EDGE_PAD_TOP + TOP_HUD_HEIGHT + 104)
+	_vip_arrival.visible = not is_popup_open() and not _last_rendered_tut_vis
+	_vip_arrival.get_node("Expiry").paused = not _vip_arrival.visible
+
+
+func show_vip_arrival(entry: Dictionary, gid: String) -> void:
+	if demo or not is_instance_valid(canvas):
+		return
+	dismiss_vip_arrival()
+	_vip_arrival = _make_panel_container("cream", 18, 12, 8)
+	_vip_arrival.name = "VIPArrival"
+	_vip_arrival.mouse_filter = Control.MOUSE_FILTER_STOP
+	_vip_arrival.size = Vector2(554, 88)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_vip_arrival.get_node("Margin").add_child(row)
+	row.add_child(_vip_art(entry.portrait, 66))
+	var label := _make_flow_label(entry.name + " vừa ghé thăm Yumori!", 20, HORIZONTAL_ALIGNMENT_LEFT, "5c3a22", true)
+	label.size.x = 280
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var find := _make_styled_button("Tìm khách", "green", _find_vip.bind(gid, false), true, 19, Vector2(136, 54))
+	find.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(find)
+	canvas.add_child(_vip_arrival)
+	var timer := Timer.new()
+	timer.name = "Expiry"
+	timer.one_shot = true
+	timer.timeout.connect(dismiss_vip_arrival)
+	_vip_arrival.add_child(timer)
+	timer.start(6.0)
+	_layout_vip_arrival((canvas.size.x - BASE_W) * 0.5)
+
+
+func dismiss_vip_arrival() -> void:
+	if is_instance_valid(_vip_arrival):
+		_vip_arrival.get_node("Expiry").stop()
+		_vip_arrival.hide()
+		_vip_arrival.queue_free()
+		_vip_arrival = null
+
+
+func _find_vip(gid: String, from_book: bool) -> void:
+	if from_book:
+		if page != 3:
+			return
+		show_page(-1)
+	elif is_popup_open():
+		return
+	dismiss_vip_arrival()
+	var world := get_parent()
+	if not world.has_method("focus_vip") or not world.call("focus_vip", gid):
+		_vip_thanks("Khách đã rời khu nghỉ dưỡng rồi.")
+
+
 func _vip_thanks(message: String) -> void:
 	_medal_toasts.append({"thanks": message})
 	if _medal_toasts.size() == 1:
@@ -3252,7 +3311,12 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		frame.get_node("Margin").add_child(row)
-		row.add_child(_vip_art(card.portrait, 150 if detail else 106, card.met))
+		var portrait := _vip_art(card.portrait, 150 if detail else 106, card.met)
+		row.add_child(portrait)
+		if card.get("greeted", false):
+			var variant := GuestAnimationManifest.get_vip_variant(card.id, card.species_id)
+			if not variant.is_empty():
+				portrait.texture = variant.frames.get_frame_texture("happy", 2)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3268,6 +3332,23 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 			var stamp := _make_flow_label("Đã phục vụ ×%d" % card.served, 16, HORIZONTAL_ALIGNMENT_RIGHT, "386c2a")
 			stamp.custom_minimum_size.x = 150
 			title.add_child(stamp)
+		if not card.get("live_guest", "").is_empty():
+			var presence := "Đang ghé thăm"
+			if not card.status.is_empty():
+				presence += " · " + card.status
+			info.add_child(_make_flow_label(presence, 17, HORIZONTAL_ALIGNMENT_LEFT, "386c2a", true))
+			if card.greeted:
+				info.add_child(_make_flow_label("“%s”" % card.greeting, 19, HORIZONTAL_ALIGNMENT_LEFT, "90412d", true))
+			var actions := HBoxContainer.new()
+			actions.add_theme_constant_override("separation", 8)
+			info.add_child(actions)
+			var find := _make_styled_button("Tìm khách", "green", _find_vip.bind(card.live_guest, true), true, 18, Vector2(0, 52))
+			find.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			actions.add_child(find)
+			var vip: RefCounted = _bound_root.get_node("GameManager").vip
+			var greet := _make_styled_button("Đã chào" if card.greeted else "Chào hỏi", "cream", vip.greet.bind(card.live_guest), not card.greeted, 18, Vector2(0, 52))
+			greet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			actions.add_child(greet)
 		var message: String = card.request if card.met else "Chưa gặp"
 		info.add_child(_make_flow_label(message, 18, HORIZONTAL_ALIGNMENT_LEFT, "64432c", true))
 		if card.met:
@@ -3674,7 +3755,14 @@ func _show_next_medal() -> void:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	canvas.add_child(_medal_banner)
-	await get_tree().create_timer(3.0).timeout
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.timeout.connect(_finish_notice)
+	_medal_banner.add_child(timer)
+	timer.start(3.0)
+
+
+func _finish_notice() -> void:
 	_medal_banner.queue_free()
 	_medal_banner = null
 	_medal_toasts.pop_front()
