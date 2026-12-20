@@ -1113,3 +1113,23 @@ Windows desktop, Godot 4.4.1, isolated APPDATA, verbose logs and external probes
 - PASS — Both simulated safe areas, list scroll restoration, close and Back, marker → memory → card → world, guest departure while reading, and the D5.5.7 discovery input probe. Reviewed OpenGL desktop captures of the list, Hana letter and active card at 720×1280. Verified 3:2 layout for all six images at both sizes.
 - FAIL — No outstanding failures in the executed game checks.
 - NOT TESTED — Interactive Preview.html controls. Browser policy blocked file:// navigation. Inspected the HTML source and exercised the thresholds in Godot. No physical Android, full regression, long benchmark, APK export or release.
+
+## D5.5.9 — VIP postcard album and profile covers (dev, base f27442b)
+
+### Changes
+
+- Added data/vip_album.json and assets/vip/postcards/festival.png with its Godot .import sidecar. Verified both source hashes against the package. The 1536×1024 image uses the same lossless parameters as Hana. Both export presets already include data/*.json. The six personal postcards and friendship text are unchanged.
+- scripts/managers/vip_visitors.gd validates the six distinct catalog IDs once, resolves artwork from committed friendship tiers and normalizes the optional state.vip.featured_postcard_id on load. A cover change uses one existing GameManager save, restores the previous ID on failure and only signals success after the write. No save version change, bonus flag, new VIP or additional reward.
+- scripts/systems/ui_integration_api.gd builds the ordered tiles from unlocked memories, exposes the shared letter at 6/6, resolves the profile cover and routes selection through the VIP manager.
+- yumori_ui/hud.gd adds the album inside the existing collection or profile panel, reuses the reader and keeps the default guest house when there is no usable cover. Back and Quay lại share navigation. Defer redraw until the touch finishes and restore scroll after proportional images have acquired their layout heights.
+
+### Targeted verification
+
+Godot 4.4.1 on Windows with isolated APPDATA and saves, external probes and verbose logging.
+
+- PASS — Headless 92/92 at each of 720×1280 and 720×1600 at both 60 and 30 fixed FPS. Legacy 0/6, 5/6 and 6/6, all six at three successes, invalid cover types and IDs, reversed ordering, missing, malformed, empty and duplicate catalogs, hidden guests and lock guidance. Missing texture fixture kept the default profile image and disabled selection.
+- PASS — Nagi 2→3 remained at 5/6 through failed save and departure. Retry and reload gave 6/6 with one ordinary gift. A pending gift allowed selection. Tested claim guard, duplicate taps, Hana → festival → reload → remove → reload, one save per change, cache and UI rollback and unchanged featured medal. Each album run intentionally failed four temporary-file writes. No unexpected errors or leaks at managed shutdown.
+- PASS — Simulated touch input reached the last tile, cover and profile controls. Verified Back from album, profile and marker, clearing the stack on close, and returning to list offset 250 and album offsets 425/282 after a failed save and reopening. Earlier synchronous redraw and premature scroll restoration failed these probes. Final reruns passed. D5.5.8 data and layout probe passed 368/368 at 720×1280.
+- PASS — Reviewed desktop OpenGL captures at 720×1280 for locked and complete grids, festival artwork, letter and profile. Static export-filter check only.
+- FAIL — No outstanding failures in the executed checks.
+- NOT TESTED — Android emulator, physical Android, full regression or packaged APK. No release or video.

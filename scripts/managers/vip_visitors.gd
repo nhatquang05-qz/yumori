@@ -9,6 +9,8 @@ enum Bond { NEW, REGULAR, FRIEND, CLOSE }
 
 var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vip_guests.json"))
 var friendship: Dictionary = _load_friendship()
+var album: Dictionary = _load_album()
+var _setting_cover := false
 var arrival_tier := Bond.NEW
 # The existing save retry blocks further arrivals, so only one increment can be pending.
 var _unsaved_guest := ""
@@ -59,6 +61,70 @@ func _load_friendship() -> Dictionary:
 	return config
 
 
+func _load_album() -> Dictionary:
+	const PATH := "res://data/vip_album.json"
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(PATH)) != OK or not json.data is Dictionary:
+		return {}
+	var catalog: Dictionary = json.data
+	if not catalog.get("required_guest_ids") is Array or not catalog.get("bonus") is Dictionary:
+		return {}
+	var ids: Array = catalog.required_guest_ids
+	if ids.size() != 6 or ids.size() != rules.guests.size():
+		return {}
+	for entry: Dictionary in rules.guests:
+		if ids.count(entry.id) != 1:
+			return {}
+	var bonus: Dictionary = catalog.bonus
+	if bonus.get("id") != "festival" or bonus.get("postcard") != "res://assets/vip/postcards/festival.png":
+		return {}
+	for key in ["title", "letter", "signature"]:
+		if not bonus.get(key) is String or bonus[key].is_empty():
+			return {}
+	return catalog
+
+
+func personal_postcard(id: String) -> String:
+	if friendship.is_empty() or not friendship.guests.has(id) or not state.records.has(id) \
+			or not state.records[id].met or entry_for(id).is_empty():
+		return ""
+	if tier_for(journal_served(id)) < Bond.FRIEND:
+		return ""
+	return friendship.guests[id].postcard
+
+
+func postcard_path(id: String) -> String:
+	if not album.is_empty() and id == album.bonus.id:
+		for required: String in album.required_guest_ids:
+			if personal_postcard(required).is_empty():
+				return ""
+		return album.bonus.postcard
+	return personal_postcard(id)
+
+
+func set_featured_postcard(id: String) -> String:
+	var previous: String = state.featured_postcard_id
+	if previous == id:
+		return ""
+	if _setting_cover or _claiming or _retry > 0 or not _unsaved_guest.is_empty():
+		return "Đang lưu tiến độ. Thử lại nhé."
+	if not id.is_empty():
+		var path := postcard_path(id)
+		if path.is_empty() or not ResourceLoader.exists(path, "Texture2D") or not load(path) is Texture2D:
+			return "Bưu thiếp này chưa sẵn sàng."
+	_setting_cover = true
+	state.featured_postcard_id = id
+	var ok: bool = _root.get_node("GameManager").save_current_state()
+	if not ok:
+		state.featured_postcard_id = previous
+	else:
+		changed.emit()
+	_setting_cover = false
+	return "" if ok else "Chưa lưu được ảnh bìa. Thử lại nhé."
+
+
 func journal_served(id: String) -> int:
 	return maxi(0, int(state.records[id].served) - int(id == _unsaved_guest))
 
@@ -82,7 +148,7 @@ func setup(root: Window) -> void:
 
 func load_state(saved: Dictionary) -> void:
 	state = {"version": int(rules.version), "day": "", "today": 0, "pity": 0,
-		"cooldown": 0.0, "records": {}, "pending": {}, "serial": 0}
+		"cooldown": 0.0, "records": {}, "pending": {}, "serial": 0, "featured_postcard_id": ""}
 	state.merge(saved.duplicate(true), true)
 	for entry: Dictionary in rules.guests:
 		if not state.records.has(entry.id):
@@ -91,6 +157,9 @@ func load_state(saved: Dictionary) -> void:
 	_retry = 0
 	_thanks = ""
 	_unsaved_guest = ""
+	var cover = state.featured_postcard_id
+	if not cover is String or postcard_path(cover).is_empty():
+		state.featured_postcard_id = ""
 
 
 func export_state() -> Dictionary:
@@ -268,7 +337,7 @@ func leave(gid: String) -> void:
 
 func claim(id: String) -> String:
 	var gm := _root.get_node("GameManager")
-	if _claiming or not gm.is_initialized or not state.pending.has(id):
+	if _setting_cover or _claiming or not gm.is_initialized or not state.pending.has(id):
 		return "Quà đã nhận hoặc đang xử lý."
 	if _retry > 0:
 		return "Đang thử lưu lại tiến độ."

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "required_guest_ids": ["vip_hana", "vip_mugi", "vip_kaede", "vip_akari", "vip_yuzu", "vip_nagi"],
+  "bonus": {
+    "id": "festival",
+    "title": "Đêm hội bên suối",
+    "postcard": "res://assets/vip/postcards/festival.png",
+    "letter": "Pháo hoa vừa sáng lên thì Nagi hắt hơi. Cả nhóm cười đúng lúc bạn bấm máy.\n\nLần sau đặt hẹn giờ nhé. Tụi mình để dành chỗ ở giữa cho bạn đấy!",
+    "signature": "Hana, Mugi, Kaede, Akari, Yuzu và Nagi"
+  }
+}

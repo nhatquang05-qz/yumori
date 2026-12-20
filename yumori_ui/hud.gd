@@ -133,6 +133,10 @@ var _vip_scroll := 0
 var _vip_detail := ""
 var _vip_memory := ""
 var _vip_memory_scroll := 0
+var _vip_album_open := false
+var _vip_album_scroll := 0
+var _vip_album_hint := ""
+var _cover_ready_ms := 0
 var _vip_detail_scroll := 0
 var _vip_arrival: PanelContainer
 var _weekly_tab := false
@@ -682,8 +686,10 @@ func consume_back() -> bool:
 		_close_shop_popup()
 	elif page == 2 and not _mastery_popup_staff_id.is_empty():
 		_close_mastery_popup()
-	elif page == 3 and not _vip_memory.is_empty():
+	elif not _vip_memory.is_empty():
 		_open_vip_memory("")
+	elif _vip_album_open:
+		_show_vip_album(false)
 	elif page == 4 and not _weekly_detail.is_empty():
 		_open_weekly_chest("")
 	elif page == 5 and not _medal_detail_id.is_empty():
@@ -1136,6 +1142,8 @@ func refresh(root: Node) -> void:
 		match page:
 			0:
 				profile_data = UIIntegrationAPI.get_resort_profile_view_model(root)
+				if _vip_album_open:
+					collection_vm = UIIntegrationAPI.get_collection_view_model(root)
 			1:
 				buildings_vm = UIIntegrationAPI.get_all_buildings_view_model(root, upgrade_mode)
 				next_goal_vm = UIIntegrationAPI.get_next_expansion_goal(root)
@@ -1379,6 +1387,13 @@ func show_page(n: int) -> void:
 	if p_prev == 7 and n != 7:
 		_flush_pending_volume_commits()
 	_save_current_scroll()
+	if _vip_album_open or not _vip_memory.is_empty():
+		_active_scroll = null
+		_vip_album_open = false
+		_vip_album_scroll = 0
+		_vip_album_hint = ""
+		_vip_memory = ""
+		_vip_memory_scroll = 0
 	var opening_new: bool = (n >= 0 and page != n)
 	if page == 10 and n != 10:
 		_shop_popup_mode = ""
@@ -1432,8 +1447,10 @@ func _save_current_scroll() -> void:
 	if _scroll_restore_pending:
 		return
 	if page >= 0 and _active_scroll != null and is_instance_valid(_active_scroll):
-		if page == 3 and not _vip_memory.is_empty():
+		if not _vip_memory.is_empty():
 			_vip_memory_scroll = _active_scroll.scroll_vertical
+		elif _vip_album_open:
+			_vip_album_scroll = _active_scroll.scroll_vertical
 		elif page == 3 and not _vip_detail.is_empty():
 			_vip_detail_scroll = _active_scroll.scroll_vertical
 		elif page == 3 and _vip_tab:
@@ -2418,9 +2435,11 @@ func render(animate_open: bool = false) -> void:
 	var close_action := show_page.bind(-1) if _medal_detail_id.is_empty() else _open_medal.bind("")
 	if not _weekly_detail.is_empty():
 		close_action = _open_weekly_chest.bind("")
-	if page == 3 and not _vip_memory.is_empty():
-		close_action = _open_vip_memory.bind("")
-	var close_btn: Button = _make_styled_button("×", "rose", close_action, true, 26, Vector2(62, 62), true)
+	var nested := _vip_album_open or not _vip_memory.is_empty()
+	if nested:
+		close_action = consume_back
+	var close_btn: Button = _make_styled_button("Quay lại" if nested else "×", "rose", close_action,
+		true, 19 if nested else 26, Vector2(130 if nested else 62, 62), true)
 	close_btn.name = "ModalCloseButton"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(close_btn)
@@ -2629,10 +2648,27 @@ func _apply_restored_scroll(sc: ScrollContainer, saved_v: int) -> void:
 
 
 func _render_page_0_profile(body: VBoxContainer) -> void:
+	if _vip_album_open:
+		_render_page_3_collection(body)
+		return
 	var sc: ScrollContainer = _make_scroll_in(body)
 	var vb: VBoxContainer = _make_scroll_list(sc, 14)
 
-	var hero: Control = _make_facility_thumb("guest_house", 200.0)
+	var cover := _postcard_texture(profile_data.get("featured_postcard", ""))
+	var hero: Control
+	if cover != null:
+		var button := Button.new()
+		button.name = "ProfileCover"
+		button.flat = true
+		button.custom_minimum_size = Vector2(300, 200)
+		button.pressed.connect(_show_vip_album.bind(true))
+		var art := _postcard_art(cover)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		button.add_child(art)
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		hero = button
+	else:
+		hero = _make_facility_thumb("guest_house", 200.0)
 	hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(hero)
 
@@ -3307,21 +3343,157 @@ func _claim_vip(id: String) -> void:
 	schedule_refresh(true)
 
 
+func _postcard_texture(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	return load(path) as Texture2D
+
+
+func _postcard_art(texture: Texture2D) -> TextureRect:
+	var art := TextureRect.new()
+	art.name = "VIPPostcard"
+	art.texture = texture
+	art.expand_mode = TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
+func _show_vip_album(open: bool) -> void:
+	# Keep the originating page in place, including its own scroll and VIP tab.
+	_save_current_scroll()
+	_active_scroll = null
+	_vip_album_open = open
+	_vip_album_scroll = 0
+	_vip_album_hint = ""
+	_toast_text = ""
+	# Let the releasing touch finish propagating before replacing the scroll contents.
+	schedule_refresh(true)
+
+
+func _album_guide(message: String) -> void:
+	_vip_album_hint = message
+	if _live_refs.has("album_hint"):
+		_live_refs.album_hint.text = message
+
+
+func _album_tile(parent: Container, tile: Dictionary, cover: String) -> void:
+	var unlocked := tile.has("postcard")
+	var selected: bool = unlocked and tile.id == cover
+	var frame := _make_panel_container("green" if selected else "cream", 16, 10, 10)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(frame)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	frame.get_node("Margin").add_child(content)
+	var caption: String = tile.name
+	var action: Callable
+	if unlocked:
+		var texture := _postcard_texture(tile.postcard)
+		if texture != null:
+			content.add_child(_postcard_art(texture))
+		else:
+			var missing := _make_flow_label("Ảnh tạm thời không có", 17, HORIZONTAL_ALIGNMENT_CENTER)
+			missing.custom_minimum_size.y = 160
+			content.add_child(missing)
+		if selected:
+			caption += "  ·  Ảnh bìa"
+		action = _open_vip_memory.bind(tile.id)
+	else:
+		var center := CenterContainer.new()
+		center.custom_minimum_size.y = 180
+		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		content.add_child(center)
+		if tile.met:
+			center.add_child(_make_attendance_art_rect("lock", 56))
+			if tile.has("progress"):
+				caption += "  ·  " + tile.progress
+			action = _album_guide.bind("Hoàn thành yêu cầu của %s để mở bưu thiếp." % tile.name)
+		else:
+			var unknown := _make_flow_label("?", 48, HORIZONTAL_ALIGNMENT_CENTER, "865114")
+			unknown.custom_minimum_size.x = 64
+			center.add_child(unknown)
+			action = _album_guide.bind("Hãy gặp vị khách này trước nhé!")
+	content.add_child(_make_flow_label(caption, 18, HORIZONTAL_ALIGNMENT_CENTER, "503429", true))
+	var tap := Button.new()
+	tap.flat = true
+	tap.pressed.connect(action)
+	frame.add_child(tap)
+
+
+func _render_vip_album(body: VBoxContainer, vm: Dictionary) -> void:
+	_live_refs.modal_title.text = "Bưu thiếp"
+	var count := "%d/%d" % [vm.postcards, vm.tiles.size()]
+	var hint := _make_flow_label(_vip_album_hint if not _vip_album_hint.is_empty() else "Chạm bưu thiếp để đọc thư.", 18, HORIZONTAL_ALIGNMENT_CENTER)
+	_live_refs.album_hint = hint
+	var row := HBoxContainer.new()
+	body.add_child(row)
+	var total := _make_flow_label(count, 21, HORIZONTAL_ALIGNMENT_CENTER, "386c2a")
+	total.custom_minimum_size.x = 80
+	row.add_child(total)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(hint)
+	var sc := _make_scroll_in(body)
+	var stack := _make_scroll_list(sc, 14)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	stack.add_child(grid)
+	for tile: Dictionary in vm.tiles:
+		_album_tile(grid, tile, vm.cover)
+	if not vm.bonus.is_empty():
+		_album_tile(stack, {"id": vm.bonus.id, "name": vm.bonus.name, "postcard": vm.bonus.memory.postcard}, vm.cover)
+	else:
+		var locked := _make_panel_container("cream", 16, 14, 20)
+		stack.add_child(locked)
+		var message := "Sưu tập đủ 6 bưu thiếp để mở ảnh chung" if vm.postcards < vm.tiles.size() else "Ảnh chung chưa sẵn sàng"
+		locked.get_node("Margin").add_child(_make_flow_label(message + "  ·  " + count, 19, HORIZONTAL_ALIGNMENT_CENTER, "865114", true))
+	_restore_postcard_scroll(sc.get_instance_id(), _vip_album_scroll)
+
+
+func _restore_postcard_scroll(scroll_id: int, offset: int) -> void:
+	# Proportional textures acquire their heights after the containers assign widths.
+	# Restoring during the first sort can clamp the offset to a shorter, partial grid.
+	_scroll_restore_pending = true
+	await get_tree().process_frame
+	if is_instance_valid(_active_scroll) and _active_scroll.get_instance_id() == scroll_id:
+		_apply_restored_scroll(_active_scroll, offset)
+	elif not _vip_album_open and _vip_memory.is_empty():
+		_scroll_restore_pending = false
+
+
+func _choose_postcard(id: String) -> void:
+	if _vip_memory.is_empty() or Time.get_ticks_msec() < _cover_ready_ms:
+		return
+	_cover_ready_ms = Time.get_ticks_msec() + 350
+	var error := UIIntegrationAPI.set_featured_postcard(_bound_root, id)
+	if not error.is_empty():
+		_toast_text = error
+		_toast_ok = false
+		schedule_refresh(true)
+	else:
+		_toast_text = ""
+
+
 func _open_vip_memory(id: String) -> void:
 	_save_current_scroll()
 	_active_scroll = null
 	_vip_memory = id
 	_vip_memory_scroll = 0
-	_hud_structure_dirty = true
-	refresh(_bound_root)
+	_vip_album_hint = ""
+	_cover_ready_ms = 0
+	_toast_text = ""
+	schedule_refresh(true)
 
 
 func _render_vip_memory(body: VBoxContainer, card: Dictionary) -> void:
-	_live_refs.modal_title.text = "Kỷ niệm · " + card.name
+	_live_refs.modal_title.text = "Bưu thiếp chung" if card.memory.has("signature") else "Kỷ niệm · " + card.name
 	var sc := _make_scroll_in(body)
 	var stack := _make_scroll_list(sc, 14)
 	var memory: Dictionary = card.memory
-	stack.add_child(_make_flow_label("%s  ·  Đã phục vụ %d lần" % [memory.label, card.served], 20, HORIZONTAL_ALIGNMENT_CENTER, "386c2a"))
+	if memory.has("label"):
+		stack.add_child(_make_flow_label("%s  ·  Đã phục vụ %d lần" % [memory.label, card.served], 20, HORIZONTAL_ALIGNMENT_CENTER, "386c2a"))
 	if memory.has("note"):
 		var note := _make_panel_container("cream", 18, 18, 14)
 		stack.add_child(note)
@@ -3332,30 +3504,39 @@ func _render_vip_memory(body: VBoxContainer, card: Dictionary) -> void:
 		var letter := VBoxContainer.new()
 		letter.add_theme_constant_override("separation", 14)
 		paper.get_node("Margin").add_child(letter)
-		if ResourceLoader.exists(memory.postcard):
-			var art := TextureRect.new()
-			art.name = "VIPPostcard"
-			art.texture = load(memory.postcard)
-			art.expand_mode = TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
-			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			letter.add_child(art)
+		var texture := _postcard_texture(memory.postcard)
+		if texture != null:
+			letter.add_child(_postcard_art(texture))
+		else:
+			letter.add_child(_make_flow_label("Ảnh tạm thời không có. Bạn vẫn có thể đọc thư.", 18, HORIZONTAL_ALIGNMENT_CENTER, "90412d", true))
 		letter.add_child(_make_flow_label(memory.title, 25, HORIZONTAL_ALIGNMENT_CENTER, "90412d", true))
 		letter.add_child(_make_flow_label(memory.letter, 21, HORIZONTAL_ALIGNMENT_LEFT, "503429", true))
 		if memory.has("ps"):
 			letter.add_child(_make_flow_label("Tái bút · " + memory.ps, 20, HORIZONTAL_ALIGNMENT_LEFT, "865114", true))
-	for goal: Dictionary in memory.goals:
+		if memory.has("signature"):
+			letter.add_child(_make_flow_label(memory.signature, 20, HORIZONTAL_ALIGNMENT_RIGHT, "865114", true))
+		var selected: bool = collection_vm.vip.cover == card.id
+		var title := "Gỡ ảnh bìa" if selected else "Đặt làm ảnh bìa"
+		letter.add_child(_make_styled_button(title, "cream" if selected else "green",
+			_choose_postcard.bind("" if selected else card.id), selected or texture != null, 19, Vector2(0, 56)))
+	for goal: Dictionary in memory.get("goals", []):
 		var line := "%s · Còn %d lần để mở %s" % [goal.label, goal.remaining, goal.content]
 		stack.add_child(_make_flow_label(line, 19, HORIZONTAL_ALIGNMENT_CENTER, "64432c", true))
-	_scroll_restore_pending = true
-	call_deferred("_apply_restored_scroll", sc, _vip_memory_scroll)
+	_restore_postcard_scroll(sc.get_instance_id(), _vip_memory_scroll)
 
 
 func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 	var detail := not _vip_detail.is_empty()
 	if not detail:
-		var summary := "Đã phục vụ %d / %d VIP     ·     Bưu thiếp %d / %d" % [vm.served, vm.cards.size(), vm.postcards, vm.cards.size()]
-		body.add_child(_make_flow_label(summary, 19, HORIZONTAL_ALIGNMENT_CENTER))
+		var summary := HBoxContainer.new()
+		body.add_child(summary)
+		var served := _make_flow_label("Đã phục vụ %d / %d VIP" % [vm.served, vm.cards.size()], 19, HORIZONTAL_ALIGNMENT_CENTER)
+		served.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		summary.add_child(served)
+		var album := _make_styled_button("Album · %d/%d" % [vm.postcards, vm.tiles.size()], "green",
+			_show_vip_album.bind(true), true, 19, Vector2(0, 54))
+		album.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		summary.add_child(album)
 	var sc := _make_scroll_in(body)
 	var stack := _make_scroll_list(sc, 12)
 	for card: Dictionary in vm.cards:
@@ -3429,11 +3610,18 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 func _render_page_3_collection(body: VBoxContainer) -> void:
 	if collection_vm.has("vip"):
 		if not _vip_memory.is_empty():
+			var bonus: Dictionary = collection_vm.vip.bonus
+			if _vip_album_open and bonus.get("id") == _vip_memory:
+				_render_vip_memory(body, bonus)
+				return
 			for card: Dictionary in collection_vm.vip.cards:
 				if card.id == _vip_memory and not card.memory.is_empty():
 					_render_vip_memory(body, card)
 					return
 			_vip_memory = ""
+		if _vip_album_open:
+			_render_vip_album(body, collection_vm.vip)
+			return
 		if _vip_detail.is_empty():
 			var tabs := HBoxContainer.new()
 			body.add_child(tabs)

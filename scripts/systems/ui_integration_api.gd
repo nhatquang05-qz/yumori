@@ -150,10 +150,11 @@ static func _vip_friendship(vip: RefCounted, card: Dictionary) -> Dictionary:
 			"content": ["", "lời nhắn", "bưu thiếp", "tái bút"][i]})
 	if level >= vip.Bond.REGULAR:
 		memory.note = text.note
-	if level >= vip.Bond.FRIEND:
+	var path: String = vip.personal_postcard(card.id)
+	if not path.is_empty():
 		memory.title = text.title
 		memory.letter = text.letter
-		memory.postcard = text.postcard
+		memory.postcard = path
 	if level >= vip.Bond.CLOSE:
 		memory.ps = text.ps
 	if card.get("greeted", false) and vip.arrival_tier >= vip.Bond.CLOSE:
@@ -165,7 +166,6 @@ static func _vip_collection(root: Node) -> Dictionary:
 	var vip: RefCounted = root.get_node("GameManager").vip
 	var cards := {}
 	var served := 0
-	var postcards := 0
 	var shop := root.get_node("ShopManager")
 	for entry: Dictionary in vip.rules.guests:
 		var record: Dictionary = vip.state.records[entry.id]
@@ -179,7 +179,6 @@ static func _vip_collection(root: Node) -> Dictionary:
 		card.served = vip.journal_served(entry.id)
 		card.memory = _vip_friendship(vip, card)
 		served += int(card.served > 0)
-		postcards += int(card.memory.has("postcard"))
 		var rewards: Array[String] = []
 		for key: String in entry.reward:
 			if key == "coins_seconds":
@@ -200,7 +199,30 @@ static func _vip_collection(root: Node) -> Dictionary:
 		if gift.gems > 0:
 			parts.append("%d đá quý" % gift.gems)
 		cards[gift.vip].gifts.append({"id": id, "label": " + ".join(parts)})
-	return {"cards": cards.values(), "served": served, "postcards": postcards}
+	# A rejected catalog still leaves the six individual keepsakes readable.
+	var catalog: Dictionary = vip.album
+	var ids: Array = cards.keys() if catalog.is_empty() else catalog.required_guest_ids
+	var tiles: Array[Dictionary] = []
+	var postcards := 0
+	for id: String in ids:
+		var card: Dictionary = cards[id]
+		var tile := {"id": id, "met": card.met, "name": card.name if card.met else "Chưa gặp"}
+		if card.met and card.memory.has("postcard"):
+			tile.postcard = card.memory.postcard
+			postcards += 1
+		elif card.met and not card.memory.is_empty():
+			var target: int = vip.friendship.tiers[vip.Bond.FRIEND].min_served
+			tile.progress = "%d/%d" % [card.served, target]
+		tiles.append(tile)
+	var bonus := {}
+	if not catalog.is_empty() and postcards == ids.size():
+		bonus = {"id": catalog.bonus.id, "name": catalog.bonus.title, "memory": catalog.bonus}
+	return {"cards": cards.values(), "served": served, "postcards": postcards, "tiles": tiles,
+		"bonus": bonus, "cover": vip.state.featured_postcard_id}
+
+
+static func set_featured_postcard(root: Node, id: String) -> String:
+	return root.get_node("GameManager").vip.set_featured_postcard(id)
 
 
 static func get_collection_view_model(root: Node) -> Dictionary:
@@ -230,6 +252,7 @@ static func get_quests_view_model(root: Node) -> Dictionary:
 
 
 static func get_resort_profile_view_model(root: Node) -> Dictionary:
+	var vip: RefCounted = root.get_node("GameManager").vip
 	var qm := root.get_node_or_null("QuestManager")
 	var featured: Dictionary = {}
 	if qm != null and not qm.featured_achievement_id.is_empty():
@@ -249,6 +272,7 @@ static func get_resort_profile_view_model(root: Node) -> Dictionary:
 		"exp_required": int(rp.call("get_exp_required")) if rp else 100,
 		"fame_score": int(rp.call("get_fame_score")) if rp else 0,
 		"featured_achievement": featured,
+		"featured_postcard": vip.postcard_path(vip.state.featured_postcard_id),
 		"unlocked_title": qm.get_unlocked_title() if qm else "",
 		"zones_unlocked": int(rp.call("get_unlocked_zone_count")) if rp else 0,
 		"zones_total": int(rp.call("get_total_zone_count")) if rp else 9,
