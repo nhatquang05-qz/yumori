@@ -1565,3 +1565,12 @@ Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OU
 - Ca 3 PASS thứ tự shown → earned → closed → loaded demo cho 3 lượt trên. Giờ earned tương ứng 19:29:28.667, 19:29:53.975 và 19:30:19.862. Đối chiếu dữ liệu save đã lọc trong builds/performance/D5.6.6.1/oppo/rewards.log.
 - Ca 5 PASS sau khởi động nguội lại. Vẫn 25 đá, 2 vé xu 1 giờ, 3 giao dịch video. Lượt dùng và thời điểm hết chờ không đổi. Không cấp trùng. Tiến trình mới báo loaded demo lúc 19:31:31.603.
 - CHỜ THỬ video xu và Sakura (ca 2), nhãn demo trên màn hình, bấm nhanh, âm thanh, cảm ứng, Back, vùng an toàn và chuyển nền thủ công (ca 3), ngắt mạng trước khi tải và kết nối lại (ca 4). Không tự bấm quảng cáo hay thay đổi mạng điện thoại.
+
+## D5.6.6.2 · Đối chiếu video trên OPPO và dung lượng APK
+
+- 21/12/2026, từ 20:23 giờ Việt Nam. CPH2363 kết nối ADB không dây. SHA-256 của base.apk trùng bản AdMob Test D5.6.6.1. Chỉ đọc logcat và save, không build, cài lại, ghi save, bấm quảng cáo hay đổi mạng. Bằng chứng lọc lưu tại `builds/performance/D5.6.6.2/` (before.json, save.jsonl, bridge.log).
+- Mốc ban đầu có 179.551 xu, 337 tim, 25 đá quý, 6 cánh Sakura và 3 giao dịch video đã xử lý.
+- **Xác nhận số tim lượt cũ** lúc 19:30:19. Giao dịch `shop:ad:gift_video_hearts:134236494:3` có delta +169 và balance_after 292, tức 123 → 292. Mốc 294 trước đây bao gồm 2 tim ngoài giao dịch. Chưa có ảnh hoặc số hiển thị để so khớp. Lượt mới phụ thuộc tốc độ tim tại thời điểm tính thưởng × 1.200 giây.
+- **Chờ thử xu và Sakura.** Tám công trình ACTIVE cấp 1, nhân viên cấp 1, tốc độ cơ bản 89,5 xu/giây. Nếu giữ nguyên, dự kiến +161.100 xu (× 1.800 giây, không nhân buff), chờ 900 giây, tối đa 8 lượt/ngày. Sakura dự kiến +5 (6 → 11 nếu không phát sinh khoản khác), tối đa 2 lượt/ngày, không chờ. Đối chiếu từng earned với giao dịch và số lượt để tránh tính cả thu nhập nền.
+- **Chờ thử mất mạng và giao diện.** Mã đặt thời gian thử lại 3, 6, 12, 24, 48 rồi 60 giây sau lỗi tải. Cần quan sát load_error → requesting loadTest → loaded demo khi mạng trở lại. Chưa xác nhận chuyển nền, âm thanh, Back, cảm ứng và vùng an toàn sau quảng cáo trên máy.
+- **Đã kiểm tra APK** 297.198.505 byte. Texture chiếm 198,55 MB. 30 tài nguyên lớn nhất chiếm 48,41 MB. Có 55 cặp trùng nội dung import (6,48 MB bản lặp), 57 nhóm trùng tại nguồn và 7 ứng viên chưa thấy tham chiếu (1,31 MB). Các nhóm có thể giao nhau. Chưa xóa hay giảm chất lượng asset. Xem [báo cáo](D5.6.6.2-APK.md) và [danh mục 1.110 tài nguyên](D5.6.6.2-assets.csv).
