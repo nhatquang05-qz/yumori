@@ -3,7 +3,7 @@ extends Node
 ## Rewarded Ads Architecture Manager (D5.4.4).
 ## Decouples ad lifecycle from ShopManager and HUD.
 ## - Single active request enforcement.
-## - Release builds NEVER attach MockRewardedAdProvider (stays UNAVAILABLE until real AdMob provider is added).
+## The Android demo preset uses Google sample IDs. Release stays unavailable.
 
 signal reward_earned(request_id: String)
 signal ad_closed(request_id: String)
@@ -26,12 +26,26 @@ var _active_placement_id: String = ""
 var _allow_mock_in_this_build: bool = false
 
 
+const TestAds := preload("res://scripts/systems/yumori_admob_test.gd")
+var _retry_seconds := 3.0
+var _retry_token := 0
+
 func _ready() -> void:
 	_allow_mock_in_this_build = OS.is_debug_build()
 	_init_default_provider()
 
 
 func _init_default_provider() -> void:
+	if OS.has_feature("yumori_admob_test"):
+		if OS.has_feature("android") and OS.is_debug_build() and _allow_mock_in_this_build:
+			set_provider(TestAds.new())
+			if _provider.is_available():
+				preload_rewarded()
+			else:
+				push_error("YumoriTestAds missing. Check Gradle and merged manifest.")
+		else:
+			set_provider(null)
+		return
 	if _allow_mock_in_this_build:
 		set_provider(MockRewardedAdProvider.new())
 		preload_rewarded()
@@ -49,6 +63,8 @@ func configure_release_simulation_for_test(is_release: bool) -> void:
 
 
 func set_provider(provider: RewardedAdProvider) -> void:
+	_retry_token += 1
+	_retry_seconds = 3.0
 	if _provider != null:
 		if _provider.ad_loaded.is_connected(_on_provider_loaded):
 			_provider.ad_loaded.disconnect(_on_provider_loaded)
@@ -148,6 +164,8 @@ func _set_state(new_state: State) -> void:
 func _on_provider_loaded() -> void:
 	if _state == State.SHOWING:
 		return
+	_retry_token += 1
+	_retry_seconds = 3.0
 	_set_state(State.READY)
 	ad_loaded.emit()
 
@@ -159,6 +177,15 @@ func _on_provider_failed(request_id: String, reason: String) -> void:
 		_active_placement_id = ""
 	_set_state(State.UNAVAILABLE if (_provider == null or not _provider.is_available()) else State.FAILED)
 	ad_failed.emit(rid, reason)
+	if _provider is TestAds and _state == State.FAILED and is_inside_tree():
+		_retry_token += 1
+		get_tree().create_timer(_retry_seconds, false, false, true).timeout.connect(_retry_test_load.bind(_retry_token))
+		_retry_seconds = minf(60.0, _retry_seconds * 2.0)
+
+
+func _retry_test_load(token: int) -> void:
+	if token == _retry_token and _provider is TestAds and _state == State.FAILED:
+		preload_rewarded()
 
 
 func _on_provider_reward_earned(request_id: String) -> void:
