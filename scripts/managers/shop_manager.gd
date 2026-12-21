@@ -64,6 +64,8 @@ var _reward_states: Dictionary = {} # reward_id -> { last_claim_timestamp, next_
 var _highest_seen_unix: int = 0
 var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, granted, created_unix, closed_unix }
 var _active_ad_request_id: String = ""
+# Presentation only. Existing purchases still publish inventory changes on a failed write.
+var unsaved_reward_tx := ""
 
 # D5.4.5 Special offers & Starter chest state
 var _offer_defs_list: Array[Dictionary] = []
@@ -573,7 +575,7 @@ func use_ticket(ticket_id: String, quantity: int, tx_id: String = "") -> Diction
 	else:
 		_inventory.erase(ticket_id)
 	_register_tx_id(final_tx)
-	_persist_save()
+	_persist_save(final_tx)
 	_tx_in_flight = false
 
 	ticket_used.emit(ticket_id, quantity, res_type, reward_bn.clone(), final_tx)
@@ -609,11 +611,13 @@ func _register_tx_id(tx_id: String) -> void:
 		_processed_tx_ids.erase(oldest)
 
 
-func _persist_save() -> void:
+func _persist_save(reward_tx := "") -> void:
 	var root: Node = get_tree().get_root() if get_tree() != null else null
 	var gm: Node = root.get_node_or_null("GameManager") if root != null else null
 	if gm != null and bool(gm.get("is_initialized")) and gm.has_method("save_current_state"):
-		gm.call("save_current_state")
+		var saved: bool = gm.call("save_current_state")
+		if not reward_tx.is_empty():
+			unsaved_reward_tx = "" if saved else reward_tx
 
 
 func export_save_data() -> Dictionary:
@@ -1056,7 +1060,7 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 			return {"ok": false, "reason": "Đang thử lưu lại Sakura"}
 		_earned_sakura.clear()
 	else:
-		_persist_save()
+		_persist_save(tx_id)
 	_tx_in_flight = false
 
 	gift_reward_claimed.emit(reward_id, res_type, rew_str, rew_icon, tx_id)
@@ -1336,6 +1340,7 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 	var granted_items: Array[Dictionary] = []
 	if gems_amt > 0:
 		granted_items.append({
+			"amount": gems_amt,
 			"icon_id": "reward_gems",
 			"resource_type": "gems",
 			"label": "+%d đá quý" % gems_amt,
@@ -1351,6 +1356,7 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 			_inventory[tid] = get_ticket_count(tid) + qty
 			var tdef: Dictionary = get_ticket_def(tid)
 			granted_items.append({
+				"ticket_id": tid, "quantity": qty,
 				"icon_id": str(tdef.get("icon_id", tid)),
 				"resource_type": str(tdef.get("resource_type", "coins")),
 				"label": "×%d %s" % [qty, str(tdef.get("display_name", tid))],
@@ -1359,7 +1365,7 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 
 	_starter_chest_claimed = true
 	_register_tx_id(final_tx)
-	_persist_save()
+	_persist_save(final_tx)
 	_tx_in_flight = false
 
 	starter_chest_claimed.emit(granted_items, final_tx)

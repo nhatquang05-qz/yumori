@@ -1518,3 +1518,10 @@ Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OU
 - **Xây dựng → Công trình** hiển thị cả xây mới lẫn nâng cấp. Thẻ trên bản đồ và mục tiêu mở rộng dùng lại luồng xây dựng.
 - **Tiệm tạp hóa → Trang trí** bán đồ bằng Sakura. **Xây dựng → Trang trí** giữ Kho, Bộ sưu tập, thao tác đặt, di chuyển và cất đồ. Nút Đến Tiệm mở danh mục mua.
 - Kiểm tra trên PC với hồ sơ riêng ở 720×1280 và 720×1600. Ảnh và nhật ký tại `builds/performance/D5.6.4/shop-1797849125716/`.
+
+### D5.6.4.1 · Hiệu ứng nhận thưởng, hồ sơ và huy chương
+
+- Dùng lớp RewardFlights riêng cho quà đã nhận, lưu tâm nguồn trước khi dựng lại HUD, tìm lại đích theo từng khung hình. Vé còn nguyên về avatar, dùng vé về ô tiền tương ứng. Bỏ thông báo thành công trùng lặp, giữ lỗi và banner mở khóa. Căn lại avatar, bìa, chỉ số hồ sơ và chi tiết huy chương.
+- PC Godot 4.4.1, APPDATA và OUT cùng trỏ tới thư mục mới cho mỗi lần chạy. test_reward_hud.gd chạy cửa sổ 720×1280 và 720×1600 với --fixed-fps 30, 0 lỗi kiểm tra. Tiêu đề lệch 0 px, 45 icon kết thúc cách tâm đích 0 px. Đã thử ach_species_20, sunrise, điểm danh ngày 30, rương tân thủ, VIP, quà miễn phí, vé tim, xu offline, hủy và lặp earned video mock, bấm nhanh, đổi trang, refresh, lỗi ghi, giảm chuyển động và mất focus.
+- test_a2_garden.gd (GARDEN_UI_ONLY=1, GARDEN_CAPTURE=1) đạt, gồm thư trên map, nhận tất cả và tự thu. Huy chương 104/104, tuần 96/96, Sakura 42/42, điểm danh 189/189, test_quests.gd đạt.
+- Các lỗi ghi tệp tạm trong fixture là chủ động. Giữ hành vi lưu hiện có của Tiệm, lỗi ghi sau khi dùng vé vẫn có thể để lại thay đổi trong bộ nhớ, HUD báo lỗi và bỏ hiệu ứng. Một số lượt headless còn cảnh báo ObjectDB khi thoát. Chưa thử điện thoại hoặc quảng cáo thật.

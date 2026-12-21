@@ -305,24 +305,13 @@ func _make_attendance_art_rect(asset_id: String, size_px: float) -> TextureRect:
 	return art
 
 
-func _claim_weekly(id: String, key: String, quote: String) -> void:
-	var result: Dictionary = _bound_root.get_node("QuestManager").claim_weekly_chest(id, key, quote)
-	if result.ok:
-		_bound_root.get_node("AudioManager").play_ui_sfx("ui_click")
-		_show_toast("Đã nhận quà tuần!  " + result.items.back().label, true)
-	else:
-		_show_toast(result.reason, false)
-	schedule_refresh(true)
-
-
-func _render_page_4_quests(body: VBoxContainer) -> void:
-	super._render_page_4_quests(body)
-	if _toast_text.begins_with("Đã nhận quà tuần!"):
-		body.add_child(_make_attendance_art_rect("petal_bundle", 42))
-
-
 func _garden_button(parent: Control, caption: String, action: Callable, style := "cream", active := true, icon := "", leading: Texture2D = null) -> Button:
-	var button := _make_styled_button(caption if icon.is_empty() and not leading else "", style, action, active, 18, Vector2(0, 52))
+	var text := caption if icon.is_empty() and not leading else ""
+	var button: Button
+	if action == _collect_letters or action == _watch_petals:
+		button = _make_reward_button(text, style, action, active, 18, Vector2(0, 52))
+	else:
+		button = _make_styled_button(text, style, action, active, 18, Vector2(0, 52))
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(button)
 	if icon.is_empty() and not leading:
@@ -347,6 +336,8 @@ func _garden_button(parent: Control, caption: String, action: Callable, style :=
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(art)
+	if icon == "thank_you":
+		button.set_meta("reward_sources", {"sakura_petals": art})
 	if leading:
 		row.move_child(art, 0)
 	if not active:
@@ -752,12 +743,14 @@ func _render_sources(list: Control, wallet: RefCounted) -> void:
 		if st.visits >= milestone:
 			earned += int(r.garden.petals_each)
 	list.add_child(_make_flow_label("Thư khách hôm nay   %d / %d" % [earned, r.garden.daily_cap], 18))
-	_garden_button(list, "Nhận tất cả (%d)" % st.letters.size(), _collect_letters, "green", not st.letters.is_empty(), "thank_you")
+	var collect := _garden_button(list, "Nhận tất cả (%d)" % st.letters.size(), _collect_letters, "green", not st.letters.is_empty(), "thank_you")
+	collect.name = "CollectLetters"
 	var ad: Dictionary = r.rewarded
 	var left: int = shop.get_reward_daily_remaining(ad.id)
 	var row := HBoxContainer.new()
 	list.add_child(row)
 	var play := _garden_button(row, "▶", _watch_petals, "green", left > 0 and ads.is_available() and not shop.has_pending_sakura())
+	play.name = "WatchPetals"
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.custom_minimum_size = Vector2(56, 56)
 	var circle := play.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
@@ -780,7 +773,12 @@ func _render_sources(list: Control, wallet: RefCounted) -> void:
 
 func _collect_letters() -> void:
 	var amount: int = _get_decor_manager().wallet.collect()
-	_show_toast("+%d Sakura" % amount if amount else "Chưa lưu được thư", amount > 0)
+	if amount > 0:
+		_toast_text = ""
+		_reward_sound()
+		_fx.play([{"kind": "sakura_petals", "amount": amount}])
+	else:
+		_show_toast("Chưa lưu được thư", false)
 	render(false)
 
 
@@ -791,17 +789,10 @@ func _quests_for_petals(week: bool) -> void:
 
 
 func _watch_petals() -> void:
-	var result: Dictionary = get_node("/root/ShopManager").request_ad_reward("gift_video_sakura")
+	var result := _request_reward_ad(get_node("/root/ShopManager"), "gift_video_sakura")
 	if not result.ok:
 		_show_toast(result.reason, false)
 	render(false)
-
-
-func _on_shop_gift_reward_claimed(id: String, kind: String, amount: String, art: String, tx: String) -> void:
-	if kind == "sakura_petals":
-		_show_toast(amount, true)
-		return
-	super._on_shop_gift_reward_claimed(id, kind, amount, art, tx)
 
 
 func _garden_changed() -> void:

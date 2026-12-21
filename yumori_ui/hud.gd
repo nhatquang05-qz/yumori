@@ -38,7 +38,7 @@ const PETS: PackedStringArray = [
 ]
 
 const TITLES: PackedStringArray = [
-	"Khu nghỉ dưỡng",
+	"Hồ sơ khu nghỉ",
 	"Công trình",
 	"Nhân viên",
 	"Sổ khách",
@@ -130,6 +130,7 @@ var staff_vm: Array[Dictionary] = []
 var collection_vm: Dictionary = {}
 var quests_vm: Dictionary = {}
 var _vip_tab := false
+var _vip_claimed_rows := {}
 var _vip_scroll := 0
 var _vip_detail := ""
 var _vip_memory := ""
@@ -248,11 +249,10 @@ var _buff_hud_timer: Timer = null
 var _buff_hud_labels: Dictionary = {} # "gold" | "heart" -> Label
 var _buff_hud_slots: Dictionary = {} # "gold" | "heart" -> Control
 var _buff_info_type: String = "" # "" | "gold" | "heart"
-var _shop_popup_mode: String = "" # "" | "buy" | "use" | "reward" | "mock_ad" | "offer_buy" | "chest_preview" | "chest_reward" | "buff_info"
+var _shop_popup_mode: String = "" # "" | "buy" | "use" | "mock_ad" | "offer_buy" | "chest_preview" | "buff_info"
 var _shop_popup_ticket_id: String = ""
 var _shop_popup_qty: int = 1
-var _shop_reward_popup_data: Dictionary = {}
-var _shop_chest_reward_items: Array[Dictionary] = []
+var _fx := preload("res://yumori_ui/reward_flights.gd").new()
 var _shop_popup_overlay: Control = null
 
 # D5.5.1 Progression & Expansion UX state (zero per-frame polling, save-safe dedupe)
@@ -277,7 +277,6 @@ var _mastery_just_promoted_rank: int = 0
 var _attendance_popup_open: bool = false
 var _attendance_preview_day: int = 0
 var _attendance_just_claimed_day: int = 0
-var _attendance_reward_popup_data: Dictionary = {}
 var _attendance_scroll_to_today: bool = false
 var _attendance_countdown_lbl: Label = null
 var _attendance_overlay: Control = null
@@ -292,6 +291,7 @@ func _ready() -> void:
 	canvas.size = Vector2(BASE_W, BASE_H)
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(canvas)
+	add_child(_fx)
 
 	get_viewport().size_changed.connect(fit)
 	fit()
@@ -306,6 +306,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		cancel_hold_upgrade(true)
+		if is_instance_valid(_fx):
+			_fx.clear()
 		_flush_pending_volume_commits()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		call_deferred("fit")
@@ -677,15 +679,7 @@ func consume_back() -> bool:
 	elif page == 9 and _zones_from_build:
 		show_page(1)
 	elif page == 10 and _attendance_popup_open:
-		if _attendance_reward_popup_data.is_empty():
-			_close_attendance_popup()
-		else:
-			_attendance_reward_popup_data.clear()
-			_hud_structure_dirty = true
-			if not demo and _bound_root != null:
-				refresh(_bound_root)
-			else:
-				render(false)
+		_close_attendance_popup()
 	elif (page == 10 or page < 0) and not _shop_popup_mode.is_empty():
 		_close_shop_popup()
 	elif page == 2 and not _mastery_popup_staff_id.is_empty():
@@ -965,7 +959,13 @@ func _apply_responsive_layout() -> void:
 		var modal_bottom_limit: float = bottom_nav_y - 12.0
 		var avail_modal_h: float = maxf(MODAL_MIN_HEIGHT, modal_bottom_limit - modal_top_limit)
 		var modal_h: float = clampf(avail_modal_h, MODAL_MIN_HEIGHT, minf(MODAL_MAX_HEIGHT, ch - EDGE_PAD_TOP - EDGE_PAD_BOTTOM))
-		if not _vip_detail.is_empty() and _vip_memory.is_empty():
+		if page == 5 and not _medal_detail_id.is_empty():
+			modal_h = minf(modal_h, 980)
+		if page == 0 and not _vip_album_open:
+			modal_h = minf(modal_h, 800 if profile_data.get("featured_achievement", {}).is_empty() else 860)
+		if _vip_album_open and _vip_memory.is_empty():
+			modal_h = minf(modal_h, 994)
+		elif not _vip_detail.is_empty() and _vip_memory.is_empty():
 			modal_h = minf(modal_h, 490.0)
 			modal_w = minf(modal_w, 614.0)
 		var modal_x: float = (cw - modal_w) * 0.5
@@ -1039,7 +1039,9 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "AnimalCollectionManager", "collection_updated", _on_any_0)
 	_connect_sig(root, "QuestManager", "quest_progress_updated", _on_quest_progress)
 	_connect_sig(root, "QuestManager", "quest_completed", _on_quest_completed)
-	_connect_sig(root, "QuestManager", "quest_reward_claimed", _on_any_4)
+	_connect_sig(root, "QuestManager", "quest_reward_claimed", _quest_paid)
+	_connect_sig(root, "AnimalCollectionManager", "collection_reward_claimed", _collection_paid)
+	_connect_sig(root, "ShopManager", "ticket_used", _ticket_used)
 	_connect_sig(root, "QuestManager", "daily_quests_refreshed", _on_any_1)
 	_connect_sig(root, "QuestManager", "weekly_changed", _on_weekly_changed)
 	_connect_sig(root, "StaffManager", "staff_exp_changed", _on_any_3)
@@ -1098,8 +1100,17 @@ func _on_settings_changed(key: Variant, val: Variant) -> void:
 func _on_any_3(_a: Variant, _b: Variant, _c: Variant) -> void:
 	schedule_refresh(true)
 
-func _on_any_4(_a: Variant, _b: Variant, _c: Variant, _d: Variant) -> void:
+func _quest_paid(_category: String, id: String, coins: int, gems: int) -> void:
+	_collection_paid(id, coins, gems)
+
+
+func _collection_paid(_id: String, coins: int, gems: int) -> void:
+	_fx.play([{"kind": "coins", "amount": coins}, {"kind": "gems", "amount": gems}])
 	schedule_refresh(true)
+
+
+func _ticket_used(_id: String, _quantity: int, kind: String, amount: BigNumber, tx: String) -> void:
+	_shop_paid(tx, [{"kind": kind, "amount_bn": amount}], _fx.origins)
 
 
 func schedule_refresh(structural: bool = true) -> void:
@@ -1447,13 +1458,13 @@ func show_page(n: int) -> void:
 	if page == 10 and n != 10:
 		_shop_popup_mode = ""
 		_shop_popup_ticket_id = ""
-		_shop_reward_popup_data.clear()
 	if page == 2 and n != 2:
 		_mastery_popup_staff_id = ""
 		_mastery_preview_rank = 0
 		_mastery_just_promoted_rank = 0
 	selected_building_id = ""
 	if n != 3:
+		_vip_claimed_rows.clear()
 		_vip_detail = ""
 		_vip_memory = ""
 	page = n
@@ -1504,6 +1515,8 @@ func _save_current_scroll() -> void:
 			_vip_detail_scroll = _active_scroll.scroll_vertical
 		elif page == 3 and _vip_tab:
 			_vip_scroll = _active_scroll.scroll_vertical
+		elif page == 5 and not _medal_detail_id.is_empty():
+			_scroll_positions["medal_detail"] = _active_scroll.scroll_vertical
 		elif page == 4 and _weekly_tab:
 			_weekly_scroll = _active_scroll.scroll_vertical
 		elif page == 1 and build_subtab == 1:
@@ -1549,13 +1562,15 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 	_action_in_flight = true
 	requested.emit(action, id)
 	var quest_claim := action in ["quest_daily_claim", "quest_prog_claim", "achievement_claim"]
+	var shop_reward := action in ["shop_confirm_use", "shop_confirm_chest", "shop_claim_free", "shop_watch_ad", "attendance_claim"]
+	var direct_claim := quest_claim or action in ["collection_claim", "offline_claim", "attendance_claim"]
 	var am_act: Node = _bound_root.get_node_or_null("AudioManager") if _bound_root != null else null
 	var is_purchase_action: bool = action in [
 		"building_upgrade", "building_upgrade_bulk", "quick_upgrade", "staff_upgrade", "building_construct", "zone_unlock",
 		"setting_master", "setting_music", "setting_ambience", "setting_sfx", "setting_ui", "setting_muted",
 		"setting_quiet_mode", "setting_sound_toggle",
 	]
-	if not quest_claim and not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
+	if not shop_reward and not quest_claim and not _hold_silent_dispatch and not is_purchase_action and am_act != null and am_act.has_method("play_ui_sfx"):
 		am_act.call("play_ui_sfx", "ui_click")
 
 	var ok: bool = false
@@ -1642,10 +1657,14 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				if off != null and off.has_method("claim_offline_rewards_bn"):
 					var paid_bn: BigNumber = off.call("claim_offline_rewards_bn", false) as BigNumber
 					ok = paid_bn != null and paid_bn.is_positive()
+					if ok:
+						_fx.play([{"kind": "coins", "amount": paid_bn}])
 					msg = ("Đã nhận +%s xu!" % paid_bn.format()) if ok else "Không có thưởng vắng mặt"
 				else:
 					var paid: int = int(off.call("claim_offline_rewards", false)) if off != null else 0
 					ok = paid > 0
+					if ok:
+						_fx.play([{"kind": "coins", "amount": paid}])
 					msg = ("Đã nhận +%s xu!" % fmt_num(paid)) if ok else "Không có thưởng vắng mặt"
 			"zone_unlock":
 				ok = rp != null and bool(rp.call("unlock_zone", id))
@@ -1786,22 +1805,8 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 					var res_u: Dictionary = sm_cu.call("use_ticket", id, use_qty) as Dictionary
 					ok = bool(res_u.get("ok", false))
 					if ok:
-						var res_type: String = str(res_u.get("resource_type", "coins"))
-						var rew_str: String = str(res_u.get("reward_str", ""))
-						_shop_popup_mode = "reward"
-						_shop_reward_popup_data = {
-							"resource_type": res_type,
-							"reward_str": rew_str,
-							"ticket_id": id,
-							"quantity": use_qty,
-						}
+						_shop_popup_mode = ""
 						_hud_structure_dirty = true
-						if am_act != null:
-							if am_act.has_method("play_gameplay_sfx"):
-								am_act.call("play_gameplay_sfx", "coin_collect")
-							elif am_act.has_method("play_ui_sfx"):
-								am_act.call("play_ui_sfx", "ui_click")
-						call_deferred("_spawn_shop_reward_fly_icons", res_type)
 					else:
 						msg = str(res_u.get("reason", "Không thể sử dụng vé"))
 			"shop_claim_free":
@@ -1814,7 +1819,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 			"shop_watch_ad":
 				var sm_ad: Node = root.get_node_or_null("ShopManager") if root != null else null
 				if sm_ad != null and sm_ad.has_method("request_ad_reward"):
-					var res_ad: Dictionary = sm_ad.call("request_ad_reward", id) as Dictionary
+					var res_ad: Dictionary = _request_reward_ad(sm_ad, id)
 					ok = bool(res_ad.get("ok", false))
 					if ok:
 						var ads_m: Node = root.get_node_or_null("RewardedAdsManager") if root != null else null
@@ -1880,28 +1885,8 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 						_attendance_just_claimed_day = cday
 						_attendance_preview_day = cday
 						_hud_structure_dirty = true
-						if am_act != null:
-							if am_act.has_method("play_gameplay_sfx"):
-								am_act.call("play_gameplay_sfx", "coin_collect")
-							elif am_act.has_method("play_ui_sfx"):
-								am_act.call("play_ui_sfx", "ui_click")
-						var ritems: Array = res_att.get("items", []) as Array
-						if bool(res_att.get("is_final_chest", false)) or ritems.size() > 1:
-							_attendance_reward_popup_data = res_att.duplicate(true)
-						else:
-							var sum_parts: PackedStringArray = PackedStringArray()
-							for ri: Variant in ritems:
-								if ri is Dictionary:
-									sum_parts.append(str((ri as Dictionary).get("label", "")))
-							msg = "Đã đóng dấu Ngày %d: %s!" % [cday, ", ".join(sum_parts)]
-						var fly_kind: String = "coins"
-						if not ritems.is_empty() and ritems[0] is Dictionary:
-							var k0: String = str((ritems[0] as Dictionary).get("kind", "coins_seconds"))
-							if k0 == "hearts":
-								fly_kind = "hearts"
-							elif k0 == "gems":
-								fly_kind = "gems"
-						call_deferred("_spawn_shop_reward_fly_icons", fly_kind)
+						_reward_sound()
+						_fx.play(res_att.items)
 					else:
 						msg = str(res_att.get("reason", "Không thể nhận dấu hôm nay"))
 
@@ -1909,7 +1894,9 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 		_failed_reward_id = "" if ok else id
 		if ok and am_act != null:
 			am_act.call("play_ui_sfx", "ui_click")
-	if not msg.is_empty() and not _hold_silent_dispatch and (not quest_claim or ok):
+	if ok and direct_claim:
+		_toast_text = ""
+	elif not msg.is_empty() and not _hold_silent_dispatch and not quest_claim:
 		_show_toast(msg, ok)
 
 	action_feedback.emit(action, id, ok, msg)
@@ -2066,6 +2053,13 @@ func _make_styled_button(
 	if enabled and cb.is_valid():
 		b.pressed.connect(cb)
 	return b
+
+
+func _make_reward_button(caption: String, style: String, action: Callable, enabled: bool, fs: int, minimum: Vector2) -> Button:
+	var button := _make_styled_button(caption, style, Callable(), enabled, fs, minimum)
+	if enabled:
+		button.pressed.connect(_fx.invoke.bind(button, action))
+	return button
 
 
 func _make_flow_label(
@@ -2244,23 +2238,38 @@ func render(animate_open: bool = false) -> void:
 	# --- 1. TOP HUD GROUP (anchored to top of usable safe area; internal coordinates shifted by -22 so y=0 is top edge) ---
 	_top_group = _make_hud_group("TopHUDGroup")
 	var tg: Control = _top_group
-	_skin(tg, "cream", 26, 22, 178, 66)
-	_skin(tg, "avatar", 12, 0, 96, 96)
-	_icon(tg, "capybara", 24, 9, 72, 74)
+	var profile := _put(tg, Control.new(), 0, 0, 206, 98)
+	profile.z_index = 2
+	var base := Panel.new()
+	var plate := _make_box_style("cream", 16).duplicate() as StyleBoxFlat
+	plate.corner_radius_top_left = 0
+	plate.corner_radius_bottom_left = 0
+	base.add_theme_stylebox_override("panel", plate)
+	_put(profile, base, 60, 15, 144, 66)
+	var avatar := TextureRect.new()
+	avatar.name = "TopProfileAvatar"
+	var face := AtlasTexture.new()
+	face.atlas = ConceptArt.texture("ui/portrait")
+	# Exclude the portrait's transparent padding.
+	face.region = Rect2(18, 17, 219, 223)
+	avatar.texture = face
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_live_refs.avatar = _put(profile, avatar, 12, 0, 96, 96)
 	_hit(tg, 12, 0, 194, 98, show_page.bind(0))
-	_live_refs["top_level_lbl"] = _label(tg, "Cấp %d" % int(data.get("resort_level", 1)), 104, 25, 94, 32, 18)
-	_skin(tg, "bar", 109, 60, 84, 15)
+	_live_refs["top_level_lbl"] = _label(profile, "Cấp %d" % int(data.get("resort_level", 1)), 104, 25, 94, 32, 18)
+	_skin(profile, "bar", 109, 60, 84, 15)
 	var exp_ratio: float = clampf(
 		float(data.get("resort_exp", 0)) / maxf(1.0, float(data.get("resort_exp_required", 1))),
 		0.0,
 		1.0
 	)
-	var exp_fill: Control = _skin(tg, "green", 110, 61, maxf(8.0, 82.0 * exp_ratio), 12)
+	var exp_fill: Control = _skin(profile, "green", 110, 61, maxf(8.0, 82.0 * exp_ratio), 12)
 	exp_fill.visible = exp_ratio > 0.02
 	_live_refs["top_exp_fill"] = exp_fill
 
 	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
-	# Draw only the wallet above modal shading. Input still belongs to the modal.
+	# Keep wallet and portrait above modal shading. Input still belongs to the modal.
 	var strip := Control.new()
 	strip.name = "CurrencyStrip"
 	_put(tg, strip, 0, 0, BASE_W, TOP_HUD_HEIGHT)
@@ -2494,18 +2503,23 @@ func render(animate_open: bool = false) -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
 	body_vbox.add_child(header)
 
-	if page == 10:
+	# Give the two ends equal space, even when only one has a control.
+	var nested := _vip_album_open or not _vip_memory.is_empty()
+	var zones_back := page == 9 and _zones_from_build
+	var left := HBoxContainer.new()
+	left.custom_minimum_size.x = 62
+	header.add_child(left)
+	if nested or zones_back:
+		var back := _make_styled_button("Quay lại", "cream", consume_back, true, 18, Vector2(112, 62))
+		back.name = "ZonesBack" if zones_back else "ModalBackButton"
+		left.add_child(back)
+	elif page == 10:
 		var merchant_pc: PanelContainer = _make_panel_container("cream", 18, 4, 4)
 		merchant_pc.name = "ShopMerchantFrame"
 		merchant_pc.custom_minimum_size = Vector2(76, 76)
 		merchant_pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		merchant_pc.get_node("Margin").add_child(_make_shop_art_rect("merchant_tanuki", 66.0))
-		header.add_child(merchant_pc)
-
-	if page == 9 and _zones_from_build:
-		var back := _make_styled_button("Quay lại", "cream", consume_back, true, 17, Vector2(112, 62))
-		back.name = "ZonesBack"
-		header.add_child(back)
+		left.add_child(merchant_pc)
 
 	var title_box: PanelContainer = _make_panel_container("plank", 18, 14, 8)
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2521,14 +2535,14 @@ func render(animate_open: bool = false) -> void:
 	var close_action := show_page.bind(-1) if _medal_detail_id.is_empty() else _open_medal.bind("")
 	if not _weekly_detail.is_empty():
 		close_action = _open_weekly_chest.bind("")
-	var nested := _vip_album_open or not _vip_memory.is_empty()
-	if nested:
-		close_action = consume_back
-	var close_btn: Button = _make_styled_button("Quay lại" if nested else "×", "rose", close_action,
-		true, 19 if nested else 26, Vector2(130 if nested else 62, 62), true)
+	var right := HBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.custom_minimum_size.x = left.get_combined_minimum_size().x
+	header.add_child(right)
+	var close_btn := _make_styled_button("×", "rose", close_action, true, 26, Vector2(62, 62), true)
 	close_btn.name = "ModalCloseButton"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(close_btn)
+	right.add_child(close_btn)
 
 	# 2. PAGE CONTENT (fills all remaining vertical space cleanly!)
 	match page:
@@ -2721,7 +2735,7 @@ func _restore_scroll(sc: ScrollContainer) -> void:
 			_scroll_restore_pending = true
 			call_deferred("_apply_restored_scroll", sc, saved_s)
 		return
-	var key: Variant = page
+	var key: Variant = "medal_detail" if page == 5 and not _medal_detail_id.is_empty() else page
 	if page == 1 and build_subtab == 1:
 		key = "decor"
 	if _scroll_positions.has(key):
@@ -2736,30 +2750,56 @@ func _apply_restored_scroll(sc: ScrollContainer, saved_v: int) -> void:
 	_scroll_restore_pending = false
 
 
+func _scenery(parent: Control, path: String, area: Rect2, mirror := false) -> void:
+	var art := _postcard_art(ConceptArt.texture(path))
+	art.name = "Landscape"
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.flip_h = mirror
+	parent.add_child(art)
+	art.anchor_left = area.position.x
+	art.anchor_top = area.position.y
+	art.anchor_right = area.end.x
+	art.anchor_bottom = area.end.y
+
+
+func _blossoms(parent: Control) -> void:
+	_scenery(parent, "nature/sakura_branch", Rect2(0, 0, 0.25, 0.42))
+	_scenery(parent, "nature/sakura_branch", Rect2(0.75, 0, 0.25, 0.42), true)
+
+
 func _render_page_0_profile(body: VBoxContainer) -> void:
 	if _vip_album_open:
 		_render_page_3_collection(body)
 		return
-	var sc: ScrollContainer = _make_scroll_in(body)
-	var vb: VBoxContainer = _make_scroll_list(sc, 14)
-
+	var sc := _make_scroll_in(body)
+	var vb := _make_scroll_list(sc, 12)
+	vb.get_parent().add_theme_constant_override("margin_right", 0)
 	var cover := _postcard_texture(profile_data.get("featured_postcard", ""))
-	var hero: Control
-	if cover != null:
-		var button := Button.new()
-		button.name = "ProfileCover"
-		button.flat = true
-		button.custom_minimum_size = Vector2(300, 200)
-		button.pressed.connect(_show_vip_album.bind(true))
+	var hero := Button.new()
+	hero.name = "ProfileCover"
+	hero.custom_minimum_size.y = 238
+	hero.pressed.connect(_show_vip_album.bind(true))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		hero.add_theme_stylebox_override(state, _make_box_style("cream", 22))
+	var landscape := Control.new()
+	landscape.custom_minimum_size.y = 282
+	vb.add_child(landscape)
+	landscape.add_child(hero)
+	hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hero.offset_bottom = -44
+	_scenery(hero, "garden/pine", Rect2(0.70, 0.19, 0.30, 0.76))
+	_scenery(hero, "nature/sakura_trunk", Rect2(0, 0.2, 0.21, 0.74))
+	_scenery(hero, "nature/sakura_canopy_front", Rect2(0, 0.04, 0.30, 0.60))
+	_scenery(hero, "terrain/azalea", Rect2(0.01, 0.63, 0.30, 0.37))
+	_scenery(hero, "terrain/azalea", Rect2(0.71, 0.62, 0.28, 0.38), true)
+	_blossoms(hero)
+	if cover:
 		var art := _postcard_art(cover)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		button.add_child(art)
+		hero.add_child(art)
 		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hero = button
 	else:
-		hero = _make_facility_thumb("guest_house", 200.0)
-	hero.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(hero)
+		_scenery(hero, "village/ryokan", Rect2(0.21, 0.02, 0.58, 0.95))
 
 	var lvl: int = int(profile_data.get("resort_level", data.get("resort_level", 1)))
 	var exp_cur: int = int(profile_data.get("resort_exp", data.get("resort_exp", 0)))
@@ -2771,56 +2811,69 @@ func _render_page_0_profile(body: VBoxContainer) -> void:
 	var z_open: int = int(profile_data.get("zones_unlocked", 0))
 	var z_tot: int = int(profile_data.get("zones_total", 9))
 
-	vb.add_child(_make_flow_label("Yumori  •  Cấp %d" % lvl, 26, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
-
-	var bar_pc: PanelContainer = _make_panel_container("bar", 10, 4, 4)
-	bar_pc.custom_minimum_size = Vector2(440, 28)
-	bar_pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var pb := ProgressBar.new()
-	pb.min_value = 0.0
-	pb.max_value = maxf(1.0, float(exp_req))
-	pb.value = clampf(float(exp_cur), 0.0, pb.max_value)
-	pb.show_percentage = false
-	pb.custom_minimum_size = Vector2(430, 18)
-	pb.add_theme_stylebox_override("background", StyleBoxEmpty.new())
-	pb.add_theme_stylebox_override("fill", _make_box_style("green", 8))
-	bar_pc.get_node("Margin").add_child(pb)
-	vb.add_child(bar_pc)
-
-	vb.add_child(_make_flow_label("Kinh nghiệm: %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", false))
-
-	var stats_card: PanelContainer = _make_panel_container("paper", 16, 18, 14)
-	var svb := VBoxContainer.new()
-	svb.add_theme_constant_override("separation", 10)
-	stats_card.get_node("Margin").add_child(svb)
-	svb.add_child(_make_flow_label("Danh tiếng: %s   •   Khu vực: %d / %d" % [fmt_num(fame), z_open, z_tot], 18, HORIZONTAL_ALIGNMENT_CENTER, "4a2b18", true))
-	svb.add_child(_make_flow_label("Khách hiện tại: %d   •   Đã phục vụ: %s" % [guests_now, fmt_num(guests_total)], 18, HORIZONTAL_ALIGNMENT_CENTER, "4a2b18", true))
-	var rev_s: String = str(profile_data.get("total_revenue_str", fmt_num(rev_total)))
-	var ips_s: String = str(profile_data.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
-	svb.add_child(_make_flow_label("Tổng doanh thu: %s xu  •  +%s" % [rev_s, ips_s], 18, HORIZONTAL_ALIGNMENT_CENTER, "386c2a", true))
-	vb.add_child(stats_card)
+	var badge := _make_panel_container("plank", 20, 28, 9)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var caption := _make_flow_label("Yumori   •   Cấp %d" % lvl, 24, HORIZONTAL_ALIGNMENT_CENTER, "fff6da")
+	caption.clip_text = false
+	caption.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	badge.get_node("Margin").add_child(caption)
+	var center := CenterContainer.new()
+	landscape.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	center.offset_top = -58
+	center.add_child(badge)
 	var title := str(profile_data.get("unlocked_title", ""))
 	if not title.is_empty():
-		vb.add_child(_make_flow_label("Danh hiệu • " + title, 22, HORIZONTAL_ALIGNMENT_CENTER, "96571e"))
-	var medal: Dictionary = profile_data.get("featured_achievement", {})
-	var featured_row := HBoxContainer.new()
-	featured_row.name = "FeaturedMedal"
-	featured_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	featured_row.add_theme_constant_override("separation", 12)
-	vb.add_child(featured_row)
-	if not medal.is_empty():
-		featured_row.add_child(_medal_art(medal, 90))
-		var medal_name := _make_flow_label(medal.title, 18, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true)
-		medal_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		featured_row.add_child(medal_name)
-		featured_row.add_child(_make_styled_button("Bỏ ghim", "cream", dispatch_action.bind("achievement_feature", ""), true, 17, Vector2(108, 58)))
-	var choose := _make_styled_button("Chọn huy chương" if medal.is_empty() else "Đổi", "gold", show_page.bind(5), true, 18, Vector2(250 if medal.is_empty() else 88, 58))
-	choose.name = "ChooseMedal"
-	featured_row.add_child(choose)
+		vb.add_child(_make_flow_label(title, 20, HORIZONTAL_ALIGNMENT_CENTER, "96571e", true))
+	vb.add_child(_make_flow_label("Kinh nghiệm   %s / %s" % [fmt_num(exp_cur), fmt_num(exp_req)], 18, HORIZONTAL_ALIGNMENT_CENTER))
+	var bar := _make_a2_progress_bar(float(exp_cur) / maxi(1, exp_req), true)
+	bar.custom_minimum_size.y = 20
+	vb.add_child(bar)
 
-	var map_btn: Button = _make_styled_button("Mở bản đồ khu vực", "green", show_page.bind(9), true, 20, Vector2(320, 68), false)
-	map_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(map_btn)
+	var grid := GridContainer.new()
+	grid.name = "ProfileStats"
+	grid.columns = 3
+	grid.resized.connect(func(): grid.columns = 2 if grid.size.x < 465 or grid.get_global_rect().size.x < 450 else 3)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 8)
+	vb.add_child(grid)
+	var revenue := str(profile_data.get("total_revenue_str", fmt_num(rev_total)))
+	var income := str(profile_data.get("income_per_sec_str", data.get("income_per_sec_str", "0/s")))
+	if not income.begins_with("+"):
+		income = "+" + income
+	var values := [fmt_num(fame), "%d / %d" % [z_open, z_tot], str(guests_now), fmt_num(guests_total), revenue, income]
+	var names := ["Danh tiếng", "Khu vực", "Khách hiện tại", "Đã phục vụ", "Tổng doanh thu", "Thu nhập mỗi giây"]
+	for i in values.size():
+		var tile := _make_panel_container("paper", 16, 6, 14)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(tile)
+		var info := VBoxContainer.new()
+		tile.get_node("Margin").add_child(info)
+		info.add_child(_make_flow_label(values[i], 24 if str(values[i]).length() < 11 else 18, HORIZONTAL_ALIGNMENT_CENTER, "386c2a" if i == 5 else "4a2b18", true))
+		info.add_child(_make_flow_label(names[i], 16, HORIZONTAL_ALIGNMENT_CENTER, "845235"))
+	var medal: Dictionary = profile_data.get("featured_achievement", {})
+	var card := _make_panel_container("gold", 22, 18, 14)
+	card.name = "FeaturedMedal"
+	vb.add_child(card)
+	var row := HBoxContainer.new()
+	card.get_node("Margin").add_child(row)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not medal.is_empty():
+		row.add_child(_medal_art(medal, 118))
+		details.add_child(_make_flow_label("Huy chương đã ghim", 16, HORIZONTAL_ALIGNMENT_CENTER))
+		details.add_child(_make_flow_label(medal.title, 22, HORIZONTAL_ALIGNMENT_CENTER, "5c3a22", true))
+	row.add_child(details)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	details.add_child(actions)
+	var choose := _make_styled_button("Chọn huy chương" if medal.is_empty() else "Đổi", "cream", show_page.bind(5), true, 18, Vector2(250 if medal.is_empty() else 110, 56))
+	choose.name = "ChooseMedal"
+	actions.add_child(choose)
+	if not medal.is_empty():
+		actions.add_child(_make_styled_button("Bỏ ghim", "cream", dispatch_action.bind("achievement_feature", ""), true, 17, Vector2(120, 56)))
+
 	_restore_scroll(sc)
 	_sync_shop_cooldown_timer()
 
@@ -3446,8 +3499,22 @@ func _vip_art(path: String, side: float, met: bool = true) -> TextureRect:
 
 
 func _claim_vip(id: String) -> void:
-	var error: String = _bound_root.get_node("GameManager").vip.claim(id)
-	_show_toast("Đã nhận quà của khách quý!" if error.is_empty() else error, error.is_empty())
+	var vip = _bound_root.get_node("GameManager").vip
+	var gift: Dictionary = vip.state.pending.get(id, {}).duplicate(true)
+	var error: String = vip.claim(id)
+	if error.is_empty():
+		_vip_claimed_rows[gift.vip] = int(_vip_claimed_rows.get(gift.vip, 0)) + 1
+		var items: Array = gift.tickets
+		for ticket in items:
+			ticket.icon_id = _bound_root.get_node("ShopManager").get_ticket_def(ticket.ticket_id).get("icon_id", ticket.ticket_id)
+		items.append({"kind": "gems", "amount": gift.gems})
+		if not gift.coins.is_empty():
+			items.append({"kind": "coins", "amount_bn": BigNumber.from_dict(gift.coins)})
+		_toast_text = ""
+		_fx.play(items)
+		_reward_sound()
+	else:
+		_show_toast(error, false)
 	schedule_refresh(true)
 
 
@@ -3509,7 +3576,7 @@ func _album_tile(parent: Container, tile: Dictionary, cover: String) -> void:
 		action = _open_vip_memory.bind(tile.id)
 	else:
 		var center := CenterContainer.new()
-		center.custom_minimum_size.y = 180
+		center.custom_minimum_size.y = 166
 		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		content.add_child(center)
 		if tile.met:
@@ -3534,7 +3601,7 @@ func _render_vip_album(body: VBoxContainer, vm: Dictionary) -> void:
 	_live_refs.modal_title.text = "Bưu thiếp"
 	_live_refs.album_content = [vm.tiles, vm.bonus, vm.cover]
 	var count := "%d/%d" % [vm.postcards, vm.tiles.size()]
-	var hint := _make_flow_label(_vip_album_hint if not _vip_album_hint.is_empty() else "Chạm bưu thiếp để đọc thư.", 18, HORIZONTAL_ALIGNMENT_CENTER)
+	var hint := _make_flow_label(_vip_album_hint if not _vip_album_hint.is_empty() else "Chạm bưu thiếp để đọc thư.", 18, HORIZONTAL_ALIGNMENT_CENTER, "4a2b18", true)
 	_live_refs.album_hint = hint
 	var row := HBoxContainer.new()
 	body.add_child(row)
@@ -3543,8 +3610,12 @@ func _render_vip_album(body: VBoxContainer, vm: Dictionary) -> void:
 	row.add_child(total)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(hint)
+	var balance := Control.new()
+	balance.custom_minimum_size.x = total.custom_minimum_size.x
+	row.add_child(balance)
 	var sc := _make_scroll_in(body)
 	var stack := _make_scroll_list(sc, 14)
+	stack.get_parent().add_theme_constant_override("margin_right", 0)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -3715,7 +3786,11 @@ func _render_vip(body: VBoxContainer, vm: Dictionary) -> void:
 		if card.met:
 			info.add_child(_make_flow_label(card.reward_text, 16, HORIZONTAL_ALIGNMENT_LEFT, "865114", true))
 		for gift: Dictionary in card.gifts:
-			info.add_child(_make_styled_button("Nhận  ·  " + gift.label, "green", _claim_vip.bind(gift.id), true, 17, Vector2(0, 50)))
+			var take := _make_reward_button("Nhận  ·  " + gift.label, "green", _claim_vip.bind(gift.id), true, 17, Vector2(0, 50))
+			take.name = "ClaimVIP"
+			info.add_child(take)
+		for i in int(_vip_claimed_rows.get(card.id, 0)):
+			info.add_child(_make_styled_button("Đã nhận", "cream", Callable(), false, 17, Vector2(0, 50)))
 	_scroll_restore_pending = true
 	call_deferred("_apply_restored_scroll", sc, _vip_detail_scroll if detail else _vip_scroll)
 
@@ -3794,8 +3869,8 @@ func _render_page_3_collection(body: VBoxContainer) -> void:
 		var disp: String = str(a.get("display_name", "Chưa rõ")) if found else "???"
 		tvb.add_child(_make_flow_label(disp, 14, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
 		tvb.add_child(_make_flow_label("%d lượt" % visits if found else "Chưa gặp", 13, HORIZONTAL_ALIGNMENT_CENTER, "7a5538", false))
-		if found and not claimed:
-			tvb.add_child(_make_styled_button("Nhận", "gold", dispatch_action.bind("collection_claim", sp_id), true, 14, Vector2(0, 32)))
+		if found:
+			tvb.add_child(_make_reward_button("Đã nhận" if claimed else "Nhận", "gold", dispatch_action.bind("collection_claim", sp_id), not claimed, 14, Vector2(0, 32)))
 
 	_restore_scroll(sc)
 	_sync_shop_cooldown_timer()
@@ -3979,11 +4054,14 @@ func _render_weekly_detail(body: VBoxContainer, chest: Dictionary, key: String) 
 	panel.get_node("Margin").add_child(stack)
 	stack.add_child(_make_flow_label("%s · %d điểm" % [chest.title, chest.threshold], 24, HORIZONTAL_ALIGNMENT_CENTER))
 	stack.add_child(_weekly_chest_art(chest, 156))
+	var sources := {}
 	for item: Dictionary in preview.items:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		stack.add_child(row)
-		row.add_child(_make_attendance_art_rect(item.icon_id, 50))
+		var icon := _make_attendance_art_rect(item.icon_id, 50)
+		sources[_fx.key(item)] = icon
+		row.add_child(icon)
 		var label := _make_flow_label(item.label, 20, HORIZONTAL_ALIGNMENT_LEFT, "573920")
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
@@ -3992,8 +4070,9 @@ func _render_weekly_detail(body: VBoxContainer, chest: Dictionary, key: String) 
 		var reason := _make_flow_label(preview.reason, 17, HORIZONTAL_ALIGNMENT_CENTER, "913c29", true)
 		reason.size.x = 480
 		stack.add_child(reason)
-	var claim := _make_styled_button(caption, "green", _claim_weekly.bind(chest.id, key, preview.quote_sig), chest.available and preview.valid, 21, Vector2(0, 60))
+	var claim := _make_reward_button(caption, "green", _claim_weekly.bind(chest.id, key, preview.quote_sig), chest.available and preview.valid, 21, Vector2(0, 60))
 	claim.name = "ClaimWeekly"
+	claim.set_meta("reward_sources", sources)
 	stack.add_child(claim)
 	stack.add_child(_make_styled_button("Quay lại", "cream", _open_weekly_chest.bind(""), true, 19, Vector2(0, 54)))
 
@@ -4002,7 +4081,8 @@ func _claim_weekly(id: String, key: String, quote: String) -> void:
 	var result: Dictionary = _bound_root.get_node("QuestManager").claim_weekly_chest(id, key, quote)
 	if result.ok:
 		_bound_root.get_node("AudioManager").play_ui_sfx("ui_click")
-		_show_toast("Đã nhận quà tuần!", true)
+		_toast_text = ""
+		_fx.play(result.items)
 	else:
 		_show_toast(result.reason, false)
 	schedule_refresh(true)
@@ -4075,7 +4155,7 @@ func _render_page_4_quests(body: VBoxContainer) -> void:
 		if _failed_reward_id == qid and done and not claimed:
 			b_lbl = "Thử lại"
 		var b_skin: String = "green" if (done and not claimed) else "gold"
-		var qb: Button = _make_styled_button(b_lbl, b_skin, dispatch_action.bind(act_code, qid), done and not claimed, 16, Vector2(138, 60))
+		var qb: Button = _make_reward_button(b_lbl, b_skin, dispatch_action.bind(act_code, qid), done and not claimed, 16, Vector2(138, 60))
 		qb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(qb)
 
@@ -4159,6 +4239,9 @@ func _medal_art(medal: Dictionary, side: float) -> TextureRect:
 
 
 func _open_medal(id: String) -> void:
+	_save_current_scroll()
+	_active_scroll = null
+	_scroll_positions.erase("medal_detail")
 	_medal_detail_id = id
 	_failed_reward_id = ""
 	_toast_text = ""
@@ -4228,21 +4311,34 @@ func _render_page_5_achievements(body: VBoxContainer) -> void:
 
 
 func _render_medal_detail(body: VBoxContainer, medal: Dictionary) -> void:
-	var panel := _make_panel_container("paper", 22, 32, 20)
-	panel.name = "MedalDetail"
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(panel)
-	var stack := VBoxContainer.new()
+	var sc := _make_scroll_in(body)
+	var stack := _make_scroll_list(sc, 16)
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_theme_constant_override("separation", 16)
-	panel.get_node("Margin").add_child(stack)
-	stack.add_child(_medal_art(medal, 206))
-	# Give wrapping labels a width before the first minimum-size pass of the modal.
+	stack.get_parent().add_theme_constant_override("margin_right", 0)
+	stack.name = "MedalDetail"
+	var scene := Panel.new()
+	scene.custom_minimum_size.y = 306
+	scene.add_theme_stylebox_override("panel", _make_box_style("cream", 22))
+	stack.add_child(scene)
+	_blossoms(scene)
+	var halo := Panel.new()
+	var glow := StyleBoxFlat.new()
+	glow.bg_color = Color("fff3bd")
+	glow.border_color = Color("eab35c")
+	glow.set_border_width_all(3)
+	glow.set_corner_radius_all(144)
+	glow.shadow_size = 12
+	glow.shadow_color = Color("ffcc5944")
+	halo.add_theme_stylebox_override("panel", glow)
+	scene.add_child(halo)
+	halo.size = Vector2.ONE * 278
+	halo.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	var art := _medal_art(medal, 256)
+	halo.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title := _make_flow_label(medal.title, 25, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", true)
-	title.size.x = 560
 	stack.add_child(title)
 	var goal := _make_flow_label(medal.goal, 20, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true)
-	goal.size.x = 560
 	stack.add_child(goal)
 	_live_refs.medal_bar = _make_a2_progress_bar(0, medal.completed)
 	_live_refs.medal_bar.custom_minimum_size.y = 18
@@ -4250,22 +4346,57 @@ func _render_medal_detail(body: VBoxContainer, medal: Dictionary) -> void:
 	_live_refs.medal_value = _make_flow_label("", 19, HORIZONTAL_ALIGNMENT_CENTER)
 	stack.add_child(_live_refs.medal_value)
 	_patch_medal_progress()
-	var reward := "%d đá quý" % medal.reward_gems
-	if medal.reward_coins > 0:
-		reward = "%d xu • " % medal.reward_coins + reward
-	stack.add_child(_make_flow_label("Thưởng • " + reward, 21, HORIZONTAL_ALIGNMENT_CENTER, "96571e"))
+	stack.add_child(_make_flow_label("Phần thưởng", 21, HORIZONTAL_ALIGNMENT_CENTER, "96571e"))
+	var rewards := HBoxContainer.new()
+	rewards.alignment = BoxContainer.ALIGNMENT_CENTER
+	rewards.add_theme_constant_override("separation", 16)
+	stack.add_child(rewards)
+	var sources := {}
+	for kind in ["coins", "gems"]:
+		var amount := int(medal["reward_" + kind])
+		if amount <= 0:
+			continue
+		var tile := _make_panel_container("paper", 16, 10, 10)
+		tile.custom_minimum_size.x = 210
+		rewards.add_child(tile)
+		var column := VBoxContainer.new()
+		tile.get_node("Margin").add_child(column)
+		var icon := TextureRect.new()
+		icon.texture = _live_refs["val_" + kind].get_meta("currency_icon").texture
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2.ONE * 58
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(icon)
+		sources[kind] = icon
+		column.add_child(_make_flow_label(fmt_num(amount) + (" xu" if kind == "coins" else " đá quý"), 20, HORIZONTAL_ALIGNMENT_CENTER))
 	var caption := "Đã nhận" if medal.claimed else ("Nhận thưởng" if medal.completed else "Chưa đạt")
 	if _failed_reward_id == medal.id and medal.completed and not medal.claimed:
 		caption = "Chưa nhận được • Thử lại"
-	var claim := _make_styled_button(caption, "green", dispatch_action.bind("achievement_claim", medal.id), medal.completed and not medal.claimed, 20, Vector2(0, 64))
+	var claim: Button
+	if medal.claimed:
+		claim = _make_styled_button("✓  Đã nhận", "cream", Callable(), false, 20)
+		claim.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+		claim.add_theme_color_override("font_disabled_color", Color("83512c"))
+		claim.custom_minimum_size.y = 72
+	else:
+		claim = _make_reward_button(caption, "green", dispatch_action.bind("achievement_claim", medal.id), medal.completed, 22, Vector2(0, 72))
+		claim.set_meta("reward_sources", sources)
 	claim.name = "ClaimMedal"
 	stack.add_child(claim)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 14)
+	stack.add_child(actions)
 	if medal.completed:
 		var pinned: bool = quests_vm.get("featured_achievement_id", "") == medal.id
-		var feature := _make_styled_button("Bỏ ghim" if pinned else "Ghim vào hồ sơ", "gold", dispatch_action.bind("achievement_feature", "" if pinned else medal.id), true, 19, Vector2(0, 58))
+		var feature := _make_styled_button("Bỏ ghim" if pinned else "Ghim vào hồ sơ", "gold", dispatch_action.bind("achievement_feature", "" if pinned else medal.id), true, 19, Vector2(0, 62))
 		feature.name = "PinMedal"
-		stack.add_child(feature)
-	stack.add_child(_make_styled_button("Về bộ sưu tập", "cream", _open_medal.bind(""), true, 18, Vector2(0, 54)))
+		feature.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(feature)
+	var back := _make_styled_button("Về bộ sưu tập", "cream", _open_medal.bind(""), true, 19, Vector2(0, 62))
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(back)
+	_restore_scroll(sc)
 
 
 func _patch_medal_progress() -> void:
@@ -4288,7 +4419,7 @@ func _render_page_6_offline(body: VBoxContainer) -> void:
 
 	var eligible: bool = bool(offline_vm.get("eligible", false))
 	var claimed: bool = bool(offline_vm.get("claimed", false))
-	if not eligible or claimed:
+	if not eligible:
 		vb.add_child(_make_flow_label("Chưa có thu nhập vắng mặt", 24, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
 		vb.add_child(_make_flow_label("Khu nghỉ dưỡng vẫn tiếp tục hoạt động tối đa 8 giờ khi bạn vắng mặt.", 18, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
 		return
@@ -4305,7 +4436,9 @@ func _render_page_6_offline(body: VBoxContainer) -> void:
 	cvb.add_child(_make_flow_label("Tốc độ làng: +%s (60%% khi vắng mặt)" % ips_str, 16, HORIZONTAL_ALIGNMENT_CENTER, "6e472b", true))
 	vb.add_child(card)
 
-	var claim_btn: Button = _make_styled_button("Nhận • %s xu" % coins_str, "green", dispatch_action.bind("offline_claim", "offline"), true, 21, Vector2(360, 74))
+	var claim_btn: Button = _make_reward_button("Đã nhận" if claimed else "Nhận • %s xu" % coins_str, "green", dispatch_action.bind("offline_claim", "offline"), not claimed, 21, Vector2(360, 74))
+	claim_btn.name = "ClaimOffline"
+	claim_btn.set_meta("reward_sources", {"coins": gift_ico})
 	claim_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(claim_btn)
 
@@ -5366,7 +5499,10 @@ func _add_shop_item_card(list: VBoxContainer, item: Dictionary, narrow_layout: b
 		info.add_child(cs_tag)
 
 	# Right: Transaction-specific action control (Play circle, Gem pill, Use pill, Cooldown clock, or badge)
-	var act_ctrl: Control = _make_shop_action_button(item, dispatch_action.bind(action_type, iid), narrow_layout)
+	var action := dispatch_action.bind(action_type, iid)
+	if action_type in ["shop_claim_free", "shop_watch_ad"]:
+		action = _fx.invoke.bind(art_tr, action)
+	var act_ctrl: Control = _make_shop_action_button(item, action, narrow_layout)
 	act_ctrl.name = "ShopActionBtn_" + iid
 	var is_circular_ad: bool = (tx_kind == "ad" and cooldown_sec <= 0)
 	if narrow_layout and not is_circular_ad and cooldown_sec <= 0 and tx_kind != "coming_soon" and tx_kind != "daily_exhausted":
@@ -5543,7 +5679,6 @@ func _render_shop_empty_inventory(list: VBoxContainer) -> void:
 func _close_shop_popup() -> void:
 	_shop_popup_mode = ""
 	_shop_popup_ticket_id = ""
-	_shop_reward_popup_data.clear()
 	_hud_structure_dirty = true
 	if not demo and _bound_root != null:
 		refresh(_bound_root)
@@ -5609,16 +5744,12 @@ func _render_shop_sub_popup(parent_layer: Control) -> void:
 			_render_shop_buy_popup(vb)
 		"use":
 			_render_shop_use_popup(vb)
-		"reward":
-			_render_shop_reward_popup(vb)
 		"mock_ad":
 			_render_shop_mock_ad_popup(vb)
 		"offer_buy":
 			_render_shop_offer_popup(vb)
 		"chest_preview":
 			_render_shop_chest_popup(vb)
-		"chest_reward":
-			_render_shop_chest_reward_popup(vb)
 		"buff_info":
 			_render_buff_info_popup(vb)
 
@@ -5781,29 +5912,11 @@ func _render_shop_use_popup(vb: VBoxContainer) -> void:
 	var cancel_btn: Button = _make_styled_button("Hủy", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arow.add_child(cancel_btn)
-	var confirm_btn: Button = _make_styled_button("Sử dụng ngay", "green", dispatch_action.bind("shop_confirm_use", _shop_popup_ticket_id, qty), valid_rew, 16, Vector2(0, 52))
+	var confirm_btn: Button = _make_reward_button("Sử dụng ngay", "green", dispatch_action.bind("shop_confirm_use", _shop_popup_ticket_id, qty), valid_rew, 16, Vector2(0, 52))
 	confirm_btn.name = "ShopConfirmUseButton"
+	confirm_btn.set_meta("reward_sources", {str(calc.get("resource_type", "")): art_box.get_node("Margin").get_child(0)})
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arow.add_child(confirm_btn)
-
-
-func _render_shop_reward_popup(vb: VBoxContainer) -> void:
-	var res_type: String = str(_shop_reward_popup_data.get("resource_type", "coins"))
-	var rew_str: String = str(_shop_reward_popup_data.get("reward_str", ""))
-	var art_id: String = str(_shop_reward_popup_data.get("reward_icon_id", ""))
-	if art_id.is_empty():
-		art_id = "reward_hearts" if res_type == "hearts" else ("reward_gems" if res_type == "gems" else "reward_gold")
-
-	vb.add_child(_make_flow_label("Nhận thưởng thành công!", 22, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
-	var ico: TextureRect = _make_shop_art_rect(art_id, 118.0)
-	ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(ico)
-	vb.add_child(_make_flow_label("+%s" % rew_str, 26, HORIZONTAL_ALIGNMENT_CENTER, _shop_resource_color_hex(res_type), false))
-
-	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", _close_shop_popup, true, 17, Vector2(200, 52))
-	ok_btn.name = "ShopRewardCloseButton"
-	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(ok_btn)
 
 
 func _render_shop_mock_ad_popup(vb: VBoxContainer) -> void:
@@ -5844,24 +5957,42 @@ func _render_shop_mock_ad_popup(vb: VBoxContainer) -> void:
 	arow.add_child(done_btn)
 
 
-func _on_shop_gift_reward_claimed(reward_id: String, res_type: String, rew_str: String, rew_icon: String, _tx_id: String) -> void:
-	_shop_popup_mode = "reward"
-	_shop_reward_popup_data = {
-		"reward_id": reward_id,
-		"resource_type": res_type,
-		"reward_str": rew_str,
-		"reward_icon_id": rew_icon,
-	}
-	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
-	var am: Node = root.get_node_or_null("AudioManager") if root != null else null
+func _request_reward_ad(shop: Node, id: String) -> Dictionary:
+	var result: Dictionary = shop.request_ad_reward(id)
+	if result.ok and result.has("request_id"):
+		_fx.ads[result.request_id] = _fx.origins
+		if _fx.ads.size() > 16:
+			_fx.ads.erase(_fx.ads.keys().front())
+	return result
+
+
+func _on_shop_gift_reward_claimed(_reward_id: String, res_type: String, _amount: String, art: String, tx: String) -> void:
+	var points: Dictionary = _fx.ads.get(tx, _fx.origins)
+	_fx.ads.erase(tx)
+	if _shop_popup_mode == "mock_ad":
+		_shop_popup_mode = ""
+	_shop_paid(tx, [{"kind": res_type, "icon_id": art}], points)
+
+
+func _shop_paid(tx: String, items: Array, points: Dictionary) -> void:
+	if not _fx.accept_transaction(tx):
+		return
+	schedule_refresh(true)
+	if _bound_root.get_node("ShopManager").unsaved_reward_tx == tx:
+		_show_toast("Chưa lưu được phần thưởng.", false)
+		return
+	_toast_text = ""
+	_fx.play(items, points)
+	_reward_sound()
+
+
+func _reward_sound() -> void:
+	var am := _bound_root.get_node_or_null("AudioManager")
 	if am != null:
 		if am.has_method("play_gameplay_sfx"):
 			am.call("play_gameplay_sfx", "coin_collect")
 		elif am.has_method("play_ui_sfx"):
 			am.call("play_ui_sfx", "ui_click")
-	_hud_structure_dirty = true
-	schedule_refresh(true)
-	call_deferred("_spawn_shop_reward_fly_icons", res_type, rew_icon)
 
 
 func _on_shop_ad_not_earned(_reward_id: String, reason: String) -> void:
@@ -5943,33 +6074,6 @@ static func _format_countdown_hms(seconds: int) -> String:
 	if h > 0:
 		return "%02d:%02d:%02d" % [h, m, sec]
 	return "%02d:%02d" % [m, sec]
-
-
-func _spawn_shop_reward_fly_icons(resource_type: String, custom_art_id: String = "") -> void:
-	## Lightweight non-blocking fly-to-HUD feedback (5 icons max, respects reduced_motion).
-	if canvas == null or bool(settings_vm.get("reduced_motion", false)):
-		return
-	var art_id: String = custom_art_id if not custom_art_id.is_empty() else ("reward_hearts" if resource_type == "hearts" else ("reward_gems" if resource_type == "gems" else "reward_gold"))
-	var target_key: String = "val_hearts" if resource_type == "hearts" else ("val_gems" if resource_type == "gems" else "val_coins")
-	var target_node: Control = _live_refs.get(target_key, null) as Control
-	var start_pos: Vector2 = canvas.size * 0.5
-	var end_pos: Vector2 = Vector2(280.0, 52.0) if resource_type == "coins" else Vector2(560.0, 52.0)
-	if target_node != null and is_instance_valid(target_node) and _top_group != null and is_instance_valid(_top_group):
-		end_pos = _top_group.position + target_node.position + target_node.size * 0.5
-
-	for i: int in range(5):
-		var fly: TextureRect = _make_shop_art_rect(art_id, 38.0)
-		fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var jitter := Vector2(float(i - 2) * 26.0, float((i % 2) * 20 - 10))
-		fly.position = start_pos + jitter - Vector2(19.0, 19.0)
-		fly.size = Vector2(38.0, 38.0)
-		canvas.add_child(fly)
-		var tw: Tween = fly.create_tween()
-		tw.tween_interval(0.05 * float(i))
-		tw.tween_property(fly, "position", end_pos - Vector2(19.0, 19.0), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-		tw.parallel().tween_property(fly, "scale", Vector2(0.55, 0.55), 0.48)
-		tw.parallel().tween_property(fly, "modulate:a", 0.0, 0.48).set_delay(0.28)
-		tw.tween_callback(fly.queue_free)
 
 
 func _render_active_buff_hud_group() -> void:
@@ -6106,22 +6210,9 @@ func _on_buff_expired(buff_type: String) -> void:
 		schedule_refresh(true)
 
 
-func _on_shop_starter_chest_claimed(rewards_list: Array, _tx_id: String) -> void:
-	_shop_chest_reward_items.clear()
-	for r: Variant in rewards_list:
-		if r is Dictionary:
-			_shop_chest_reward_items.append(r as Dictionary)
-	_shop_popup_mode = "chest_reward"
-	var root: Node = _bound_root if _bound_root != null else (get_tree().root if get_tree() != null else null)
-	var am: Node = root.get_node_or_null("AudioManager") if root != null else null
-	if am != null:
-		if am.has_method("play_gameplay_sfx"):
-			am.call("play_gameplay_sfx", "coin_collect")
-		elif am.has_method("play_ui_sfx"):
-			am.call("play_ui_sfx", "ui_click")
-	_hud_structure_dirty = true
-	schedule_refresh(true)
-	call_deferred("_spawn_shop_reward_fly_icons", "gems", "reward_gems")
+func _on_shop_starter_chest_claimed(rewards_list: Array, tx: String) -> void:
+	_shop_popup_mode = ""
+	_shop_paid(tx, rewards_list, _fx.origins)
 
 
 func _render_shop_offer_popup(vb: VBoxContainer) -> void:
@@ -6218,10 +6309,12 @@ func _render_shop_chest_popup(vb: VBoxContainer) -> void:
 	list_pc.get_node("Margin").add_child(rvb)
 
 	var g_amt: int = int(rew_cfg.get("gems", 0))
+	var sources := {}
 	if g_amt > 0:
 		var gr := HBoxContainer.new()
 		gr.add_theme_constant_override("separation", 10)
 		gr.add_child(_make_shop_art_rect("reward_gems", 36.0))
+		sources["gems"] = gr.get_child(0)
 		gr.add_child(_make_flow_label("+%d đá quý" % g_amt, 16, HORIZONTAL_ALIGNMENT_LEFT, "7a44a8", false))
 		rvb.add_child(gr)
 	for raw_t: Variant in (rew_cfg.get("tickets", []) as Array):
@@ -6233,6 +6326,7 @@ func _render_shop_chest_popup(vb: VBoxContainer) -> void:
 			var tr := HBoxContainer.new()
 			tr.add_theme_constant_override("separation", 10)
 			tr.add_child(_make_shop_art_rect(str(tdef.get("icon_id", tid)), 36.0))
+			sources["ticket:" + tid] = tr.get_child(0)
 			tr.add_child(_make_flow_label("×%d %s" % [qty, str(tdef.get("display_name", tid))], 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
 			rvb.add_child(tr)
 
@@ -6245,30 +6339,11 @@ func _render_shop_chest_popup(vb: VBoxContainer) -> void:
 	var cancel_btn: Button = _make_styled_button("Đóng", "cream", _close_shop_popup, true, 16, Vector2(0, 52))
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arow.add_child(cancel_btn)
-	var claim_btn: Button = _make_styled_button("Nhận ngay", "green", dispatch_action.bind("shop_confirm_chest", "chest_starter"), can_claim, 16, Vector2(0, 52))
+	var claim_btn: Button = _make_reward_button("Nhận ngay", "green", dispatch_action.bind("shop_confirm_chest", "chest_starter"), can_claim, 16, Vector2(0, 52))
 	claim_btn.name = "ShopConfirmChestButton"
+	claim_btn.set_meta("reward_sources", sources)
 	claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arow.add_child(claim_btn)
-
-
-func _render_shop_chest_reward_popup(vb: VBoxContainer) -> void:
-	vb.add_child(_make_flow_label("Mở Rương tân thủ thành công!", 21, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", false))
-	var list_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
-	vb.add_child(list_pc)
-	var rvb := VBoxContainer.new()
-	rvb.add_theme_constant_override("separation", 8)
-	list_pc.get_node("Margin").add_child(rvb)
-	for item: Dictionary in _shop_chest_reward_items:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.add_child(_make_shop_art_rect(str(item.get("icon_id", "reward_gems")), 42.0))
-		row.add_child(_make_flow_label(str(item.get("label", "")), 17, HORIZONTAL_ALIGNMENT_LEFT, _shop_resource_color_hex(str(item.get("resource_type", "buff"))), false))
-		rvb.add_child(row)
-
-	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", _close_shop_popup, true, 17, Vector2(200, 52))
-	ok_btn.name = "ShopChestRewardCloseButton"
-	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(ok_btn)
 
 
 func _render_buff_info_popup(vb: VBoxContainer) -> void:
@@ -6967,7 +7042,6 @@ func _make_attendance_art_rect(asset_id: String, size_px: float) -> TextureRect:
 func _close_attendance_popup() -> void:
 	_attendance_popup_open = false
 	_attendance_just_claimed_day = 0
-	_attendance_reward_popup_data.clear()
 	_attendance_countdown_lbl = null
 	_attendance_overlay = null
 	_hud_structure_dirty = true
@@ -7329,6 +7403,7 @@ func _render_attendance_popup(parent: Control) -> void:
 	var items_row := HBoxContainer.new()
 	items_row.add_theme_constant_override("separation", 12)
 	fvb.add_child(items_row)
+	var sources := {}
 	for raw_pi: Variant in (sel_preview.get("items", []) as Array):
 		if not (raw_pi is Dictionary):
 			continue
@@ -7336,6 +7411,8 @@ func _render_attendance_popup(parent: Control) -> void:
 		var item_box := HBoxContainer.new()
 		item_box.add_theme_constant_override("separation", 5)
 		item_box.add_child(_make_attendance_art_rect(str(pi.get("icon_id", "reward_gold")), 28.0))
+		if _attendance_preview_day == next_day:
+			sources[_fx.key(pi)] = item_box.get_child(0)
 		var col_h: String = _shop_resource_color_hex("coins" if str(pi.get("kind", "")) == "coins_seconds" else str(pi.get("kind", "buff")))
 		item_box.add_child(_make_flow_label(str(pi.get("label", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, col_h, false))
 		items_row.add_child(item_box)
@@ -7346,13 +7423,14 @@ func _render_attendance_popup(parent: Control) -> void:
 		if not claim_ok:
 			fvb.add_child(_make_flow_label(str(today_preview.get("reason", "Chưa thể nhận dấu lúc này")), 13, HORIZONTAL_ALIGNMENT_LEFT, "b33b2e", true))
 		var btn_txt: String = "Nhận dấu hôm nay (Ngày %d)" % next_day
-		var claim_btn: Button = _make_styled_button(btn_txt, "green", dispatch_action.bind("attendance_claim", str(next_day), q_sig), claim_ok, 17, Vector2(0, 54))
+		var claim_btn: Button = _make_reward_button(btn_txt, "green", dispatch_action.bind("attendance_claim", str(next_day), q_sig), claim_ok, 17, Vector2(0, 54))
 		claim_btn.name = "AttendanceClaimBtn"
+		claim_btn.set_meta("reward_sources", sources)
 		claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fvb.add_child(claim_btn)
 		_attendance_countdown_lbl = null
 	else:
-		var done_btn: Button = _make_styled_button("Đã nhận hôm nay", "muted", func() -> void: pass, false, 16, Vector2(0, 48))
+		var done_btn: Button = _make_styled_button("Đã nhận hôm nay", "muted", Callable(), false, 16, Vector2(0, 54))
 		done_btn.name = "AttendanceClaimBtn"
 		done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fvb.add_child(done_btn)
@@ -7361,66 +7439,7 @@ func _render_attendance_popup(parent: Control) -> void:
 		fvb.add_child(cd_lbl)
 		_attendance_countdown_lbl = cd_lbl
 
-	# 4. Optional Day 30 Final Chest Multi-Item Reward Overlay
-	if not _attendance_reward_popup_data.is_empty():
-		_render_attendance_reward_popup(overlay, cw, ch)
-
 	_sync_shop_cooldown_timer()
-
-
-func _render_attendance_reward_popup(parent: Control, cw: float, ch: float) -> void:
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.05, 0.03, 0.02, 0.55)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	parent.add_child(dim)
-
-	var pw: float = minf(560.0, cw - 48.0)
-	var pc: PanelContainer = _make_panel_container("panel", 22, 18, 16)
-	pc.name = "AttendanceRewardPopup"
-	pc.position = Vector2((cw - pw) * 0.5, maxf(140.0, (ch - 480.0) * 0.5))
-	pc.custom_minimum_size = Vector2(pw, 0)
-	pc.mouse_filter = Control.MOUSE_FILTER_STOP
-	parent.add_child(pc)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	pc.get_node("Margin").add_child(vb)
-
-	var cday: int = int(_attendance_reward_popup_data.get("day", 30))
-	vb.add_child(_make_flow_label("Chúc mừng nhận Rương Ngày %d!" % cday, 21, HORIZONTAL_ALIGNMENT_CENTER, "4c2c1a", true))
-	var chest_tr: TextureRect = _make_attendance_art_rect("chest_open", 112.0)
-	chest_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(chest_tr)
-
-	var list_pc: PanelContainer = _make_panel_container("paper", 14, 14, 10)
-	vb.add_child(list_pc)
-	var rvb := VBoxContainer.new()
-	rvb.add_theme_constant_override("separation", 8)
-	list_pc.get_node("Margin").add_child(rvb)
-
-	for raw_it: Variant in (_attendance_reward_popup_data.get("items", []) as Array):
-		if not (raw_it is Dictionary):
-			continue
-		var it: Dictionary = raw_it as Dictionary
-		var rrow := HBoxContainer.new()
-		rrow.add_theme_constant_override("separation", 10)
-		rrow.add_child(_make_attendance_art_rect(str(it.get("icon_id", "reward_gold")), 36.0))
-		var col_h: String = _shop_resource_color_hex("coins" if str(it.get("kind", "")) == "coins_seconds" else str(it.get("kind", "buff")))
-		rrow.add_child(_make_flow_label(str(it.get("label", "")), 16, HORIZONTAL_ALIGNMENT_LEFT, col_h, false))
-		rvb.add_child(rrow)
-
-	var ok_btn: Button = _make_styled_button("Tuyệt vời", "green", func() -> void:
-		_attendance_reward_popup_data.clear()
-		_hud_structure_dirty = true
-		if not demo and _bound_root != null:
-			refresh(_bound_root)
-		else:
-			render(false)
-	, true, 17, Vector2(0, 52))
-	ok_btn.name = "AttendanceRewardOkBtn"
-	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_child(ok_btn)
 
 
 func _scroll_attendance_grid_to_cell(sc: ScrollContainer, cell: Control) -> void:

@@ -80,8 +80,15 @@ func _click(button: TextureButton) -> void:
 
 
 func _claim(button: TextureButton, ids: Array) -> void:
+	var hud = manager.host.yumori_ui
+	var source: Vector2 = hud._fx.center(button)
 	var amount: int = wallet.collect(ids)
-	feedback.text = "+%d Sakura" % amount if amount else "Chưa lưu được thư"
+	if amount > 0:
+		feedback.hide()
+		hud._reward_sound()
+		hud._fx.play([{"kind": "sakura_petals", "amount": amount}], {"": source})
+		return
+	feedback.text = "Chưa lưu được thư"
 	feedback.position = button.position - Vector2(28, 20)
 	feedback.show()
 	get_tree().create_timer(1.5).timeout.connect(feedback.hide)

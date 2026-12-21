@@ -166,7 +166,7 @@ func run():
 					for frame in 4:
 						await process_frame
 					shot("%d_prices" % height)
-		hud._watch_petals()
+		hud._active_scroll.find_child("WatchPetals", true, false).pressed.emit()
 		await process_frame
 		var mock = root.get_node("RewardedAdsManager").get_provider()
 		ck(mock.is_showing(), "mock from sources")
@@ -177,6 +177,7 @@ func run():
 		for frame in 4:
 			await process_frame
 		ck(dm.wallet.state.balance == 123456789017, "source earned")
+		ck(not hud._fx.flights.is_empty() and hud._fx.flights.front().id == "sakura_petals" and hud._toast_text.is_empty(), "video petals")
 		hud._garden_view(0, "pond")
 		hud._buy_copy("pond", dm.wallet.state.next_seq)
 		var bought = hud._garden_stock
@@ -230,10 +231,22 @@ func run():
 		touch(0, center, false)
 		await process_frame
 		ck(dm.wallet.state.letters.is_empty(), "tap map letter")
+		ck(not hud._fx.flights.is_empty() and hud._fx.flights.front().source.distance_to(center) < 2, "map letter origin")
+		var manual_count = hud._fx.flights.size()
 		dm.wallet.visit(iid)
 		root.get_node("ShopManager").clock_override_unix = dm.wallet.shop.get_effective_now_unix() + 46
 		dm.mail._expire()
 		ck(dm.wallet.state.letters.is_empty(), "auto collect")
+		ck(hud._fx.flights.size() == manual_count, "auto collect has no flights")
+		for frame in 35:
+			await process_frame
+		dm.wallet.visit(iid)
+		dm.wallet.visit(iid)
+		hud._garden_view(0, "sources")
+		for frame in 4:
+			await process_frame
+		hud._active_scroll.find_child("CollectLetters", true, false).pressed.emit()
+		ck(dm.wallet.state.letters.is_empty() and not hud._fx.flights.is_empty() and hud._toast_text.is_empty(), "manual collect all")
 		hud.show_page(1)
 		hud._set_build_subtab(1)
 		var store_btn = hud._active_scroll.find_child("Garden_store", true, false)
