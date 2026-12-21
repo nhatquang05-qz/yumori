@@ -27,8 +27,11 @@ signal camera_interacted(kind: String)
 @export_group("Isometric Angle")
 @export var isometric_pitch_deg: float = -35.264
 @export var isometric_yaw_deg: float = 45.0
-## Optional A2 camera travel limits, independent of the padded terrain footprint.
+## A2 close-zoom centres, scenery footprint and projected landmarks (metres).
 @export var playable_uv := Rect2()
+@export var landscape_uv := Rect2()
+var scenic_areas_uv: Array[Rect2] = []
+const SCENIC_MARGIN := Vector2(1.5, 4.0)
 var _portrait_scale := 1.0
 @export var camera_distance: float = 35.0
 
@@ -328,8 +331,9 @@ func get_effective_max_ortho_size(vp_size: Vector2 = Vector2.ZERO) -> float:
 		limit = minf(limit, maxf(minf(max_by_x, max_by_z) - 0.05, 1.0))
 	if rendered_world_bounds_uv.size.x > 0.0 and rendered_world_bounds_uv.size.y > 0.0:
 		var unit_uv: Vector2 = get_uv_half_extents_for_size(1.0, vp_size)
-		var max_by_u: float = (rendered_world_bounds_uv.size.x * 0.5) / maxf(unit_uv.x, 0.0001)
-		var max_by_v: float = (rendered_world_bounds_uv.size.y * 0.5) / maxf(unit_uv.y, 0.0001)
+		var bounds := landscape_uv if landscape_uv.has_area() else rendered_world_bounds_uv
+		var max_by_u: float = (bounds.size.x * 0.5) / maxf(unit_uv.x, 0.0001)
+		var max_by_v: float = (bounds.size.y * 0.5) / maxf(unit_uv.y, 0.0001)
 		limit = minf(limit, maxf(minf(max_by_u, max_by_v) - 0.05, 1.0))
 	return limit
 
@@ -525,6 +529,44 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 		pan_by_screen_delta(event.relative, false, true)
 
 
+func height_to_uv() -> float:
+	return 1.0 / tan(deg_to_rad(absf(isometric_pitch_deg)))
+
+
+# Union of the reachable footprints. Also used before allocating scenery,
+# so changing aspect ratio or zoom never needs a rebuild of the valley.
+func landscape_bounds_uv() -> Rect2:
+	var bounds := landscape_uv
+	for area in scenic_areas_uv:
+		bounds = bounds.expand(area.position - SCENIC_MARGIN).expand(area.end + Vector2(SCENIC_MARGIN.x, 0.0))
+	return bounds.intersection(rendered_world_bounds_uv)
+
+
+func _clamp_landscape(uv: Vector2, half_uv: Vector2) -> Vector2:
+	# Constrain both centre and footprint. Allow extra travel only while
+	# the corresponding spring or waterfall can still be in the frame.
+	var lo := playable_uv.position.max(landscape_uv.position + half_uv)
+	var hi := playable_uv.end.min(landscape_uv.end - half_uv)
+	# Round off the empty corners past the last service lanes.
+	var edge := absf(uv.y - playable_uv.get_center().y) / (playable_uv.size.y * 0.5)
+	var inset := 3.1 * smoothstep(0.68, 1.0, edge)
+	lo.x = maxf(lo.x, playable_uv.position.x + inset)
+	hi.x = minf(hi.x, playable_uv.end.x - inset)
+	# The last paths stop earlier at the west outlet and the east shrine.
+	hi.y = minf(hi.y, playable_uv.end.y - 6.0 * smoothstep(6.0, 15.0, -uv.x))
+	lo.y = maxf(lo.y, playable_uv.position.y + 3.0 * smoothstep(10.0, 16.0, uv.x))
+	for area in scenic_areas_uv:
+		var offset := (uv.clamp(area.position, area.end) - uv).abs()
+		if area.position.y < playable_uv.position.y:
+			var weight := 1.0 - smoothstep(half_uv.x * 0.55, half_uv.x, offset.x)
+			lo.y = lerpf(lo.y, minf(lo.y, area.position.y - SCENIC_MARGIN.y + half_uv.y), weight)
+		else:
+			var weight := 1.0 - smoothstep(half_uv.y * 0.42, half_uv.y * 0.94, offset.y)
+			lo.x = lerpf(lo.x, minf(lo.x, area.position.x - SCENIC_MARGIN.x + half_uv.x), weight)
+			hi.x = lerpf(hi.x, maxf(hi.x, area.end.x + SCENIC_MARGIN.x - half_uv.x), weight)
+	return uv.clamp(lo, hi)
+
+
 func _clamp_rig_position(pos: Vector3) -> Vector3:
 	var curr_size: float = camera.size if camera != null else _target_ortho_size
 	return _clamp_rig_position_for_size(pos, curr_size)
@@ -540,7 +582,7 @@ func _clamp_rig_position_for_size(pos: Vector3, ortho_size: float) -> Vector3:
 		var v_max: float = rendered_world_bounds_uv.end.y - half_uv.y
 		var uv: Vector2 = _world_to_camera_uv(out)
 		if playable_uv.has_area():
-			uv = uv.clamp(playable_uv.position, playable_uv.end)
+			uv = _clamp_landscape(uv, half_uv) if landscape_uv.has_area() else uv.clamp(playable_uv.position, playable_uv.end)
 		uv.x = rendered_world_bounds_uv.get_center().x if u_min > u_max else clampf(uv.x, u_min, u_max)
 		uv.y = rendered_world_bounds_uv.get_center().y if v_min > v_max else clampf(uv.y, v_min, v_max)
 		out = _camera_uv_to_world(uv)

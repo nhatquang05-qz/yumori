@@ -8,12 +8,12 @@ const EAST := 1
 const SOUTH := 2
 const WEST := 3
 const DEPTHS := [-0.32, 0.65, 1.65, 2.9, 4.6, 6.7, 9.0, 12.0, 15.4, 19.0, 23.0, 27.0, 32.0, 37.0, 42.0]
-const TREES := [
-	["cedars", "pine", "cedars", "gold"],
-	["bamboo", "maple", "bamboo", "gold"],
-	["sakura", "gold", "azalea"],
-	["sakura", "pine", "sakura", "maple"]
-]
+# DEPTHS describes the continuous slope, including the spring cuts. Only
+# the front and transition rows need foliage. South can project back over
+# the valley because the camera looks across its high crowns.
+const BACK_ROW := [12.0, 12.0, 27.0, 12.0]
+var _view: Rect2
+var _rise_scale: float
 
 var _rng := RandomNumberGenerator.new()
 var _cards := {}
@@ -80,16 +80,43 @@ func _card(key: String) -> QuadMesh:
 	return _cards[key]
 
 
-func _species(side: int, d: float, previous: String) -> String:
-	if d < 2.0:
-		return "bank_root_rock" if _rng.randf() < 0.47 else "bank_moss_pair"
-	if d < 5.0 and side != SOUTH and _rng.randf() < 0.53:
+func configure_view(rig: HybridCamera3D, falls: Vector2) -> void:
+	_rise_scale = rig.height_to_uv()
+	# Project the source surveys and the waterfall crest to the rig's Y=0 plane.
+	rig.scenic_areas_uv = [Rect2(falls - Vector2(0, 3.6 * _rise_scale), Vector2.ZERO)]
+	for spring in springs.values():
+		var extent := Rect2(spring.points[0], Vector2.ZERO)
+		for point: Array in spring.spec.path:
+			extent = extent.expand(Vector2(point[0], point[1] - point[2] * _rise_scale))
+		rig.scenic_areas_uv.append(extent)
+	_view = rig.landscape_bounds_uv().grow(0.85)
+
+
+func card_visible(center: Vector3, width: float, height: float) -> bool:
+	var projected := Vector2(center.x, center.z - center.y * _rise_scale)
+	var size := Vector2(width, height * _rise_scale)
+	return _view.intersects(Rect2(projected - size * 0.5, size))
+
+
+func _species(side: int, p: Vector2, depth: float, previous: String) -> String:
+	if depth < 2.0:
+		if sin(p.x*0.7+p.y*0.42) > 0.22:
+			return "bank_buttercup"
+		return "bank_root_rock" if previous == "bank_moss_pair" else "bank_moss_pair"
+	if side == SOUTH and depth < 5.0:
+		return "edge_azalea" if previous != "edge_azalea" else "bank_buttercup"
+	if depth < 5.0 and previous != "edge_cliff" and _rng.randf() < 0.40:
 		return "edge_cliff"
-	if side == SOUTH and d < 6.0:
-		return "edge_azalea"
-	var choices: Array = TREES[side].duplicate()
-	choices.erase(previous.trim_prefix("edge_"))
-	return "edge_" + choices[_rng.randi_range(0,choices.size()-1)]
+	# Echo the groves on the near bank, with an evergreen between groups.
+	var key := "cedars"
+	match side:
+		WEST: key = "sakura" if p.y < -18.0 or absf(p.y + 5.0) < 6.0 or p.y > 14.0 else "pine"
+		EAST: key = "maple" if absf(p.y + 16.0) < 6.0 or p.y > 18.0 else "bamboo"
+		SOUTH: key = "sakura" if absf(p.x) > 11.0 else "gold"
+		NORTH: key = "pine" if p.x < -13.0 or p.x > 13.0 else "cedars"
+	if previous == "edge_" + key:
+		key = "pine" if key in ["cedars", "sakura"] else "gold" if key != "gold" else "cedars"
+	return "edge_" + key
 
 
 func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
@@ -111,6 +138,7 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 		for depth: float in DEPTHS:
 			var row := PackedVector3Array()
 			var colors := PackedColorArray()
+			var cover: bool = depth >= 1.65 and depth <= BACK_ROW[side]
 			var spacing := _rng.randf_range(0.0,3.0)
 			for i in range(count+1):
 				var t := float(i)/count
@@ -126,37 +154,32 @@ func build(parent: Node3D, ground: RefCounted, earth: ShaderMaterial) -> void:
 				var color := Color("fff1cc").lerp(Color("bddcc2"),moss)
 				if i > 0:
 					spacing -= at.distance_to(row[-1])
-				if depth >= 1.65 and spacing <= 0 and i > 0 and i < count and _clearance(p) > 0.52:
-					var key := _species(side,depth,previous)
-					if key == previous:
-						key = "edge_azalea" if previous != "edge_azalea" else "bank_root_rock"
+				if cover and spacing <= 0 and i > 0 and i < count and _clearance(p) > 0.52:
+					var key := _species(side,p,depth,previous)
 					previous = key
-					var width := _rng.randf_range(0.87,1.14) * (2.1 if depth < 2 else 5.6 if depth < 6 else 8.4)
+					var width := _rng.randf_range(0.92,1.08) * (2.1 if depth < 2 else 5.3 if depth < 6 else 7.6)
 					if side == SOUTH and depth < 6:
 						width *= 0.62
-					var h := _card(key).size.y*width
-					# Keep every RNG draw, even for cards inside a sightline.
-					if spring == null or not spring.covers(at,width,h):
+					var h := _card(key).size.y * width
+					spacing = width * _rng.randf_range(1.02,1.85)
+					if depth < 2.0:
+						spacing *= 1.28
+					# Preserve the pond and bench sightline before testing the projected extent.
+					var size := 1.0
+					if side in [SOUTH,EAST] and at.z > 37.5 and absf(at.x-15.3) < 3.6+width*0.5:
+						size = clampf(((at.z-38.0)*sqrt(0.5)-at.y)/h,0.0,1.0)
+					var center := at + Vector3.UP * h * 0.46 * size
+					if size > 0.18 and card_visible(center,width*size,h*size) and (spring == null or not spring.covers(at,width,h)):
 						if not clusters.has(key):
 							clusters[key] = []
-						var center := at + Vector3.UP*h*0.46
 						var plane := roundi(at.z*1000.0)
 						while planes.has(plane):
 							plane -= 8
 						planes[plane] = true
 						var dz := (plane-roundi(at.z*1000.0))*0.001
-						center += Vector3(0,dz*sqrt(0.5),dz)
-						# Keep the sightline to the koi pond and its bench clear.
-						# Only trim foreground foliage, preserving spacing and RNG.
-						var size := 1.0
-						if side in [SOUTH,EAST] and at.z>37.5 and absf(at.x-15.3)<3.6+width*0.5:
-							var room := (at.z-38.0)*sqrt(0.5)-at.y
-							size = clampf(room/h,0.0,1.0)
-						if size>0.18:
-							center.y -= h*0.46*(1.0-size)
-							clusters[key].append(Transform3D(Basis.from_scale(Vector3(width*size,width*size,1)),center))
+						center += Vector3(0,dz/_rise_scale,dz)
+						clusters[key].append(Transform3D(Basis.from_scale(Vector3(width*size,width*size,1)),center))
 						color = color.darkened(0.15)
-					spacing = width * _rng.randf_range(0.94,1.82)
 				row.append(at)
 				colors.append(color)
 				if i > 0 and not last_row.is_empty():

@@ -147,8 +147,10 @@ func _ready() -> void:
 
 	guest_spawner.ground_height = _ground.world_height
 	camera_rig.terrain_mask = _ground.TERRAIN_LAYER
+	river_3d.bank_height = _ground.world_height
 	river_3d.profile = _layout.river if _layout.river[0].size() == 4 else []
 	river_3d.river_waypoints = _stream_waypoints()
+	_rim.configure_view(camera_rig, _uv(_layout.river[0]))
 	_build_landscape()
 	var start_time := env_3d.time_normalized
 	super._ready()
@@ -641,7 +643,7 @@ func _build_slice_layout_mask() -> ImageTexture:
 		for i: int in range(samples.size() - 1):
 			var p0: Vector3 = samples[i]["world_pos"]
 			var p1: Vector3 = samples[i + 1]["world_pos"]
-			var w: float = float(samples[i]["width"]) * 0.5 + 0.23
+			var w: float = float(samples[i]["width"]) * 0.5 + 0.53
 			lines.append([Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), w, 2])
 
 	const CACHE := "user://valley_layout_v1.rgba"
@@ -1103,11 +1105,32 @@ func _build_valley_edges(garden: Node3D) -> void:
 	# Broad painted boulders only block the ground at their base.
 	for rock: Vector3 in layers["terrain/moss_rock"]:
 		_register_uv_obstacle(rock.x, rock.z, rock.y * 0.23 + 0.32)
-		_light_mask.contact(Vector2(rock.x,rock.z),rock.y,rock.y*0.37)
+
 	for key: String in layers:
 		var texture := ConceptArt.texture(key)
 		var aspect := float(texture.get_height()) / texture.get_width()
-		if layers[key].is_empty():
+		var transforms: Array[Transform3D] = []
+		for p: Vector3 in layers[key]:
+			# MultiMesh cutouts have no physics bodies. Block the rock bed,
+			# not the transparent margins or the entire canopy.
+			if key.begins_with("a22/edge_") or key == "terrain/azalea":
+				var spread := 0.29 if key.ends_with("maple") or key.ends_with("sakura") else 0.39
+				var half := Vector2(p.y * spread + 0.42, clampf(p.y * 0.18 + 0.4, 0.72, 1.6))
+				var foot := Vector2(p.x, p.z - half.y * 0.32)
+				_scenery_bases.append(Rect2(foot - half, half * 2.0))
+			# Keep navigation footprints independent of art size and camera travel.
+			var uv := Vector2(p.x,p.z)
+			var width := p.y
+			if key == "terrain/moss_rock":
+				width = minf(width, 5.3 if p.z < -32.0 else 4.2)
+			var size := Vector3(width, width * aspect, 1)
+			var center := Vector3(p.x, _ground.height(uv) + size.y * (0.5 if key.begins_with("a22/") else 0.44), p.z)
+			if not _rim.card_visible(center, size.x, size.y):
+				continue
+			if key == "terrain/moss_rock":
+				_light_mask.contact(uv,width,width*0.37)
+			transforms.append(Transform3D(Basis.from_scale(size), center))
+		if transforms.is_empty():
 			continue
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = texture
@@ -1118,18 +1141,9 @@ func _build_valley_edges(garden: Node3D) -> void:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = quad
-		batch.instance_count = layers[key].size()
-		for i in batch.instance_count:
-			var p: Vector3 = layers[key][i]
-			# MultiMesh cutouts have no physics bodies. Block the rock bed,
-			# not the transparent margins or the entire canopy.
-			if key.begins_with("a22/edge_") or key == "terrain/azalea":
-				var spread := 0.29 if key.ends_with("maple") or key.ends_with("sakura") else 0.39
-				var half := Vector2(p.y * spread + 0.42, clampf(p.y * 0.18 + 0.4, 0.72, 1.6))
-				var foot := Vector2(p.x, p.z - half.y * 0.32)
-				_scenery_bases.append(Rect2(foot - half, half * 2.0))
-			var size := Vector3(p.y, p.y * aspect, 1)
-			batch.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(size), Vector3(p.x, _ground.height(Vector2(p.x,p.z)) + size.y * (0.5 if key.begins_with("a22/") else 0.44), p.z)))
+		batch.instance_count = transforms.size()
+		for i in transforms.size():
+			batch.set_instance_transform(i, transforms[i])
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = batch
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -33,7 +33,8 @@ moss_ochre_texture = "res://assets/concept_a/terrain/sand.png"
 [node name="HybridCamera3D" type="Node3D" parent="."]
 script = ExtResource("2_cam")
 default_ortho_size = 21.5
-playable_uv = Rect2(-26, -40, 52, 82)
+playable_uv = Rect2(-21, -31, 40, 64)
+landscape_uv = Rect2(-27.5, -43.5, 53, 90.5)
 camera_distance = 55.0
 min_ortho_size = 7.5
 world_bounds_xz = Rect2(-52, -52, 104, 104)

@@ -41,6 +41,7 @@ var river_mesh_instance: MeshInstance3D = null
 var river_collision_body: StaticBody3D = null
 var _plunge_mist: CPUParticles3D = null
 var _bank_props_root: Node3D = null
+var bank_height: Callable
 
 
 func _ready() -> void:
@@ -281,34 +282,82 @@ func _separate_bank_card(pos: Vector3, axis: Vector3, depths: Array[float]) -> V
 	return pos + axis * (depth - pos.dot(axis))
 
 
+# A2 foam belongs to the stream, independent of the decoration RNG. Surveyed
+# stations (metres along the centreline, lateral and downstream offsets)
+# retain the original twelve emitters and the two current directions.
+const FOAM_STATIONS := [
+	Vector3(3.176,-1.18095,0.08952), Vector3(10.767,-0.90465,0.39950),
+	Vector3(26.325,-0.60571,0.38099), Vector3(38.886,-0.71286,0.36107),
+	Vector3(48.514,-0.81544,0.41485), Vector3(71.393,-0.85530,0.38527),
+	Vector3(89.604,-1.12009,0.20511), Vector3(2.186,1.15746,0.36342),
+	Vector3(30.627,1.18331,0.39932), Vector3(55.108,0.57434,0.42477),
+	Vector3(79.771,0.82302,0.45406), Vector3(100.241,0.99135,0.43099)
+]
+
+
+func _build_bank_foam(samples: Array[Dictionary]) -> void:
+	var water := river_mesh_instance.material_override as ShaderMaterial
+	var distances := PackedFloat32Array()
+	for sample in samples:
+		distances.append(sample.dist)
+	for station: Vector3 in FOAM_STATIONS:
+		var i := mini(distances.bsearch(station.x), samples.size()-1)
+		if i > 0 and station.x - distances[i-1] < distances[i] - station.x:
+			i -= 1
+		var s := samples[i]
+		var foam: Vector3 = s.pos + s.right * station.y + s.tangent * station.z
+		_bank_props_root.add_child(_create_rock_collision_foam(foam + Vector3.UP * 0.04))
+		if water and (station == FOAM_STATIONS[0] or station == FOAM_STATIONS[6]):
+			var spot := to_global(foam - s.tangent * 0.42 - s.right * 0.04)
+			var axis := (global_basis * (s.tangent as Vector3)).normalized()
+			water.set_shader_parameter("eddy_a" if station == FOAM_STATIONS[0] else "eddy_b",
+				Vector4(spot.x,spot.z,axis.x,axis.z))
+
+
+const BANK_WIDTHS := {
+	"moss_pair": 1.42, "slate": 1.20, "root_rock": 1.38, "pebbles": 1.04,
+	"driftwood": 1.12, "buttercup": 0.81, "iris": 0.86, "fern": 0.90,
+}
+const ROCK_GROUPS := [
+	["root_rock", "fern", "slate"], ["slate", "moss_pair", "iris", "pebbles"],
+	["moss_pair", "buttercup", "root_rock"], ["root_rock", "slate"],
+]
+const SHELF_GROUPS := [
+	["pebbles", "buttercup"], ["fern", "slate", "pebbles"],
+	["driftwood", "pebbles", "iris"], ["slate", "buttercup", "pebbles", "fern"],
+	["pebbles", "iris", "slate"], ["buttercup", "driftwood", "fern"],
+]
+
+
 func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
-	# Follow the same two edge polylines as the water mesh. Space stones by
-	# distance along each edge so the outside of a bend stays covered too.
 	var samples := get_dense_river_samples(10)
+	_build_bank_foam(samples)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 214
-	var batches := {"terrain/moss_rock": [], "water/falls_rocks_static": [], "water/bank_fern": [], "terrain/azalea": []}
+	var batches := {"terrain/moss_rock": []}
+	var paths := {}
 	var aspects := {}
-	for kind in ["moss_pair", "slate", "root_rock", "pebbles", "iris", "buttercup", "driftwood", "stumps"]:
-		var path: String = "a22/bank_" + kind
+	for kind: String in BANK_WIDTHS:
+		var path := "water/bank_fern" if kind == "fern" else "a22/bank_" + kind
+		paths[kind] = path
 		batches[path] = []
 		var tex := ConceptArt.texture(path)
 		aspects[path] = float(tex.get_height()) / tex.get_width()
 	var facing := Basis(Vector3.UP, PI / 4.0)
-	var eddies: Array[Vector4] = []
-	var last_foam := -10.0
-	for side in [-1.0, 1.0]:
-		var previous := Vector3.ZERO
-		var remaining := 0.27
+	var mill := to_local(mill_axle.global_position) if mill_axle else Vector3.INF
+	for side: float in [-1.0, 1.0]:
+		rng.seed = 214 if side < 0 else 773
+		var previous: Vector3 = samples[0].pos + samples[0].right * side * samples[0].width * 0.5
+		var remaining := 0.32 if side < 0 else 0.73
 		var recent_depths: Array[float] = []
-		var prev_dir: Vector3 = samples[0].tangent
-		var quiet_until := -1.0
-		for sample in samples:
+		var group: Array = []
+		var member := 0
+		var first := Transform3D.IDENTITY
+		var gap := 0.0
+		var low_shelf := false
+		for i in range(1, samples.size()):
+			var sample := samples[i]
 			var normal: Vector3 = sample.right * side
 			var edge: Vector3 = sample.pos + normal * sample.width * 0.5
-			if sample.dist == 0.0:
-				previous = edge
-				continue
 			var length := previous.distance_to(edge)
 			while remaining < length:
 				var anchor := previous.lerp(edge, remaining / length)
@@ -319,57 +368,55 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 					clearance = minf(clearance, delta.length())
 					if delta.length() < 3.0:
 						deck_distance = minf(deck_distance, absf(delta.dot(global_basis * (sample.tangent as Vector3))))
-				var width := rng.randf_range(0.98, 1.78)
+				if clearance < 1.55 or deck_distance < 1.04:
+					member = 0
+					remaining += 0.28
+					continue
+				if member == 0:
+					# Compare tangents over two metres, independently of card spacing.
+					var turn: Vector3 = samples[mini(i+4,samples.size()-1)].tangent - samples[maxi(0,i-4)].tangent
+					var bend := turn.dot(normal)
+					low_shelf = sample.dist > 4.8 and anchor.distance_to(mill) > 2.9 and bend > -0.14
+					var choices := SHELF_GROUPS if low_shelf else ROCK_GROUPS
+					var next: Array = choices[rng.randi_range(0,choices.size()-1)]
+					if next == group:
+						next = choices[(choices.find(next)+1) % choices.size()]
+					group = next
+					gap = rng.randf_range(1.09,2.04) if low_shelf else rng.randf_range(0.80,1.38)
+					if side > 0:
+						gap += 0.46
+				var kind: String = group[member]
+				var plant := kind in ["fern", "buttercup", "iris"]
+				var key: String = paths[kind]
+				var width: float = BANK_WIDTHS[kind] * rng.randf_range(0.95,1.05)
 				if clearance < 2.45:
 					width *= 0.74
-				if sample.dist > quiet_until + 3.0 and rng.randf() < 0.22:
-					quiet_until = sample.dist + rng.randf_range(1.1, 2.45)
-				var low_shelf: bool = sample.dist < quiet_until
-				remaining += width * rng.randf_range(0.48, 0.66)
-				if clearance < 1.55:
-					continue
-				var pos := anchor + normal * rng.randf_range(-0.15, 0.22)
-				# Separate overlapping parallel cards, including where the river runs
-				# horizontally. The first stone also starts forward of the falls.
+				elif low_shelf and not plant:
+					width *= 0.87
+				var height: float = width * aspects[key]
+				var offset := rng.randf_range(0.26,0.51) if plant else rng.randf_range(-0.12,0.12)
+				var pos := anchor + normal * offset
+				if bank_height.is_valid():
+					pos.y = maxf(pos.y, bank_height.call(to_global(pos)))
 				pos = _separate_bank_card(pos, facing.z, recent_depths)
-				var bend := (sample.tangent as Vector3).dot(normal) - prev_dir.dot(normal)
-				prev_dir = sample.tangent
-				var key := "terrain/moss_rock"
-				if low_shelf:
-					key = "a22/bank_pebbles"
-				elif bend < -0.055:
-					key = "a22/bank_root_rock" if rng.randf() < 0.65 else "water/falls_rocks_static"
-				elif bend > 0.04:
-					key = "a22/bank_pebbles"
-				elif rng.randf() < 0.74:
-					key = ["a22/bank_slate","a22/bank_moss_pair","a22/bank_pebbles","a22/bank_driftwood","a22/bank_stumps"][rng.randi_range(0,4)]
-				var height := width * rng.randf_range(0.85, 1.15)
 				var flip := -1.0 if rng.randf() < 0.5 else 1.0
-				# Keep the diagonal bridge deck clear even on the wider lower reach.
-				if deck_distance < 1.04:
-					continue
-				height = width * aspects[key] if aspects.has(key) else height * smoothstep(0.65, 1.86, deck_distance)
 				var basis := facing * Basis.from_scale(Vector3(width * flip, height, flip))
-				batches[key].append(Transform3D(basis, pos + Vector3.UP * height * (0.5 if aspects.has(key) else 0.43)))
-				if not low_shelf and clearance > 2.8 and rng.randf() < 0.29:
-					var plant := "a22/bank_iris" if bend > 0.04 else ("a22/bank_buttercup" if rng.randf() < 0.55 else "water/bank_fern")
-					var size := rng.randf_range(0.65, 1.09)
-					var base := pos + normal * 0.49 + facing.z * 0.24
-					base = _separate_bank_card(base, facing.z, recent_depths)
-					var h: float = size * aspects.get(plant, 1.0)
-					batches[plant].append(Transform3D(facing * Basis.from_scale(Vector3(size,h,1)), base + Vector3.UP * h * 0.5))
-				if not low_shelf and bend < -0.055 and clearance > 2.8 and absf(sample.dist - last_foam) > 6.0:
-					last_foam = sample.dist
-					var spot := to_global(pos-normal*0.54)
-					var axis := (global_basis * (sample.tangent as Vector3)).normalized()
-					eddies.append(Vector4(spot.x,spot.z,axis.x,axis.z))
-					_bank_props_root.add_child(_create_rock_collision_foam(pos + sample.tangent * 0.42 - normal * 0.58 + Vector3.UP * 0.04))
+				var card := Transform3D(basis, pos + Vector3.UP * height * 0.5)
+				# A deck cut or the outlet can interrupt a group. Commit only pairs or larger.
+				if member == 0:
+					first = card
+				else:
+					if member == 1:
+						batches[paths[group[0]]].append(first)
+					batches[key].append(card)
+				member = (member + 1) % group.size()
+				remaining += gap + 0.30 if member == 0 else (0.46 if plant else 0.63)
 			remaining -= length
 			previous = edge
 
 	if mill_axle != null:
 		# Use smaller stones at the mill footing without flattening the artwork.
-		var axle := to_local(mill_axle.global_position)
+		var axle := mill
 		var to_bank := facing.inverse()
 		for group: Array in batches.values():
 			for i in group.size():
@@ -383,16 +430,12 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 				rock.origin.y *= factor
 				rock.origin += facing.x * (0.27 - offset.x) * weight
 				group[i] = rock
-		var foot := Vector3(axle.x, 0.24, axle.z) + facing * Vector3(0.43, 0, 0.79)
-		batches["terrain/moss_rock"].append(Transform3D(facing.scaled(Vector3.ONE * 0.62), foot))
+		var foot := Vector3(axle.x, 0.31, axle.z) + facing * Vector3(0.43, 0, 0.79)
+		batches["terrain/moss_rock"].append(Transform3D(facing.scaled(Vector3.ONE * 0.79), foot))
 
-	var water := river_mesh_instance.material_override as ShaderMaterial
-	if water and not eddies.is_empty():
-		water.set_shader_parameter("eddy_a",eddies.front())
-		if eddies.size()>1:
-			var middle := eddies.size() >> 1
-			water.set_shader_parameter("eddy_b",eddies[middle])
 	for key: String in batches:
+		if batches[key].is_empty():
+			continue
 		var material := StandardMaterial3D.new()
 		material.albedo_texture = ConceptArt.texture(key)
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

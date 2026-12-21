@@ -1,0 +1,13 @@
+# Yumori A3.3.1 · Cozy Onsen
+Dùng nền và mask cùng bản A3.3.1. Rìa tranh rộng thêm cho camera. Giữ nguyên kích thước công trình trong world, không scale gameplay theo preview. Chỉ căn UV và giới hạn camera sau khi kiểm tra viewport dọc.
+Làm trên dev Godot 4.4.1. Đọc AGENTS.md nếu có, docs/PROGRESS.md và git status. So diff layout với f66ac2c. Không commit, push, reset, xóa dữ liệu hoặc xuất APK. Tích hợp nhánh thử --a33-cozy mặc định tắt. Nếu asset lỗi giữ nguyên A2. Không import preview hay chép nguyên ZIP vào repo.
+
+## Căn nền
+ground.png là nền 1024x1536, mặt nước có màu gốc. Chỉ import tài nguyên dùng thật. Dùng material sàn hiện có và biến village = (world_x-world_z,world_x+world_z)*0.70710678. layout.json chứa u,v theo mét và px là điểm đáy ảnh trong bản vẽ. Không đặt nhân vật theo pixel preview. Dùng tọa độ từ scene làm chuẩn. Phần trước của nhà có thể che hàng chờ, cần kiểm tra thực tế. Giữ địa hình cao thấp R2 và collision. Lập lưới UV một lần theo các điểm neo, ưu tiên mép sông và tâm 2 cầu theo master_river_3d, căn bậc thang (-11,-22.32) và (-10.4133,-11.24) vào khoảng (220,307) và (284,510). Ánh xạ từng tam giác, kiểm tra không lật mặt. Dùng thêm centerline_px và hai mép thật để uốn riêng UV lòng suối. Không ép vị trí shrine và watermill thành cặp neo cứng vì thứ tự trong tranh khác layout thật. Không thay tọa độ công trình hoặc graph. Nếu sai lệch không xử lý được, báo vị trí lệch và giữ chế độ thử.
+
+## Lớp động
+Dùng mask nước gợi ý, kiểm tra lại viền bọt trắng và thác. Giữ mesh nước động, thác, hồ, khe suối, âm thanh và phản chiếu. Cắt phần màu nước trên nền theo bờ thật để không có hai dòng chảy. Không kéo giãn tranh giả animation. Giữ light_mask ban đêm, bóng, đèn, hơi nước, đom đóm. Chỉ bỏ visual tĩnh đã trùng khi bật A3.3. Giới hạn camera theo vùng có tranh, tránh lộ rìa ở zoom xa. Không thêm rừng lặp.
+15 PNG là phần vỏ minh họa. Không ghi đè công trình có tương tác. Tách tiền cảnh cần che khách bằng region/mask. Giữ cầu thật và hướng cầu chéo, bánh xe động, mặt hồ, nhân viên, trạng thái xây dựng, nâng cấp. Không nhân đôi bánh xe và lan can. Dùng vỏ gốc cho đến khi xác nhận bám chân đúng. Giữ save, kinh tế, spawn, tốc độ và UI.
+Kiểm tra ngắn PC hai cầu, bậc, lối chờ hồ, pan/zoom và ban đêm. Đối chiếu chi phí render và bộ nhớ khi bật/tắt. Cập nhật docs/PROGRESS.md chỉ theo kết quả đã chạy.
+Commit gợi ý
+feat(world): add opt-in compact onsen garden terrain and building skins

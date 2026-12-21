@@ -14,7 +14,7 @@ const Loading := preload("res://scripts/core/resort_loading.gd")
 const STARTUP_ART := {
 	"a22": [
 		"bank_buttercup", "bank_driftwood", "bank_iris", "bank_moss_pair", "bank_pebbles", "bank_root_rock",
-		"bank_slate", "bank_stumps", "edge_azalea", "edge_bamboo", "edge_cedars", "edge_cliff", "edge_gold",
+		"bank_slate", "edge_azalea", "edge_bamboo", "edge_cedars", "edge_cliff", "edge_gold",
 		"edge_maple", "edge_pine", "edge_sakura", "onsen_firewood", "onsen_geta", "onsen_lantern",
 		"onsen_screen", "onsen_spout", "onsen_towels", "onsen_wash", "onsen_yuzu",
 	],

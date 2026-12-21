@@ -90,7 +90,15 @@ void fragment() {
 	vec3 sand = texture(moss_ochre_texture, tile).rgb;
 	vec3 court = sand * mix(vec3(1.0, 0.88, 0.82), vec3(0.78, 0.87, 0.98), smoothstep(-5.0, 12.0, village.x));
 	vec3 ground = mix(grass, court, mask.g);
-	ground = mix(ground, sand * vec3(0.58, 0.63, 0.53), mask.b);
+	// The blue stroke continues beneath the alpha-faded stream. Break up
+	// its dry edge with the existing lawn grain, leaving the wet core solid.
+	if (mask.b > 0.0) {
+		float grain = (grass.g - 0.64) * 0.9 + (sand.r - 0.86) * 0.63;
+		float clumps = sin(village.x * 3.1 + village.y * 4.5) * cos(village.y * 6.3 - village.x * 4.6);
+		float bank = mask.b * (1.24 + grain + 0.53 * clumps + 0.28 * sin(village.x * 3.4 + village.y * 2.2));
+		vec3 earth = mix(sand * vec3(0.83,0.87,0.69), sand * vec3(0.51,0.62,0.55), smoothstep(0.19,0.86,bank));
+		ground = mix(ground, earth, smoothstep(0.0,0.52,bank));
+	}
 	vec3 surface = mix(ground, sand, mask.r);
 	// North pilot only. Keep the riverbed and the southern village intact.
 	if (village.x < 5.6 && village.x > -22.5 && village.y < 1.6 && village.y > -34.5) {

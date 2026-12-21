@@ -1400,3 +1400,41 @@ Thời điểm sẵn sàng tính khi màn tải đóng và bản đồ điều h
 
 - PASS `test_valley_life`, `test_resort_crowd`. Xây công trình thứ 18, nav 1 → 2, ô đất ẩn. Giữ nâng cấp lễ tân 3 giây tăng từ 20 lên 46 trong hồ sơ thử. Reload trả OK, vào lại ConceptASlice với nav 3. Giả lập một lỗi sau khi thu hết yêu cầu, bấm thử lại thành công, chỉ khởi tạo ứng dụng một lần. Cảnh báo ObjectDB khi thoát tự động và log khách tìm lại đường có từ trước, chưa xác định chủ sở hữu để sửa.
 - Log, ảnh, probe và `benchmark.csv` ở `builds/performance/A2.10.2/` trên máy thử. MEDIUM đo trên lượt trước khi chuyển đăng ký hạt xuống sau khi tạo thác để giữ thứ tự khởi tạo cũ. Máy còn chạy editor và một phiên game khác. Kết quả tương đối trên PC, chưa xác nhận 30 FPS trên thiết bị yếu hoặc Android. Không chạy toàn bộ regression.
+
+## A2.10.4 — Tinh chỉnh cảnh quan thung lũng
+
+Đối chiếu với `f66ac2c` trên Windows, Godot 4.4.1 GL Compatibility, RTX 3050 Ti Laptop. Boot vẫn chạy `scenes/a2/concept_a_slice.tscn` và chu kỳ tự động 900 giây. Không có đường chạy A3 trong bản gốc. Giữ nguyên gói A3 cục bộ. Dùng hồ sơ thử riêng, không export APK.
+
+### Cảnh quan và camera
+
+- Hai bờ dùng seed riêng và cụm 2–4 vật thể. Đá lớn ở cua ngoài, thác và cối. Các đoạn thoáng xen sỏi, gỗ, hoa và dương xỉ. Dùng chiều cao mặt đất, tỷ lệ gốc của ảnh và mặt nạ đất ướt trên mesh sẵn có. Tách 12 vị trí bọt khỏi RNG trang trí, giữ hai hướng xoáy và shader dòng nước. Bỏ nạp trước `bank_stumps` đã hết dùng.
+- Giới hạn tâm ở zoom gần theo khu hoạt động, thu góc phía cửa sông và đền. Tính phần khung nhìn bằng `get_uv_half_extents_for_size()`, mở thêm tại thác và ba khe suối theo hình chiếu cao độ. Giữ zoom cơ sở 7,5 / 21,5 / 28 và hệ số màn hình dọc. Lọc hình chữ nhật chiếu của từng tán cây, bụi hoa và đá theo vùng camera có đệm 0,85 m. Giữ đủ các hàng mesh đến 42 m, gồm cả các tam giác dùng cho suối và đom đóm.
+
+| Số instance khởi tạo | Trước | Sau | Giảm |
+|---|---:|---:|---:|
+| Đá và sỏi sông chính | 230 | 117 | 49,1% |
+| Riêng `bank_pebbles` | 134 | 45 | 66,4% |
+| Toàn bộ trang trí hai bờ sông chính | 329 | 210 | 36,2% |
+| MultiMesh trên bốn sườn núi | 476 | 187 | 60,7% |
+| Tổng rìa gồm 58 hình cố định và 2 Sprite3D phía tây | 536 | 247 | 53,9% |
+
+Đếm từng hình trong MultiMesh, loại hạt, đom đóm và lá bay khỏi bảng. Nhóm đá gồm đá rêu, đá thác, đá cặp, đá phiến, đá rễ và sỏi. Các hàng con đã tính trong tổng.
+
+### Đo trực tiếp trên PC
+
+HIGH, 720×1280, HUD bật, 18 công trình, 16 khách chính và 15–17 khách phụ. Thứ tự cũ → mới → mới → cũ. Tắt VSync và giới hạn FPS, bước mô phỏng cố định 1/60 giây, đo thời gian thực giữa các khung. Mỗi buổi bỏ 120 khung, đo 1.400 khung qua hai vòng từ cối qua hai cầu, cửa sông, bờ tây và sân Bắc, zoom 14,5–21,5. Dùng cùng lệnh lấy nét, giới hạn pan khác nhau giữa hai bản.
+
+| Lượt | Draw calls ngày p50 | Khung ngày p50 / p95 (ms) | Draw calls đêm p50 | Khung đêm p50 / p95 (ms) |
+|---|---:|---:|---:|---:|
+| Cũ a1 | 227 | 4,543 / 8,824 | 217 | 4,098 / 8,793 |
+| Mới b1 | 222 | 4,446 / 6,741 | 211 | 5,740 / 11,587 |
+| Mới b2 | 219 | 4,781 / 7,390 | 210 | 4,172 / 9,101 |
+| Cũ a2 | 231 | 5,034 / 7,633 | 217 | 4,154 / 7,965 |
+
+Draw calls trung vị giảm cả ngày lẫn đêm. P95 ban ngày giảm, p95 ban đêm tăng ở cả hai lượt mới. Chưa thể kết luận thời gian khung hình cải thiện chung. Đo trực tiếp cảnh A2, kiểm tra riêng đường boot sau khi bỏ nạp trước ảnh gốc cây. Log cục bộ ở `builds/performance/A2.10.4/`.
+
+### Kiểm tra và giới hạn
+
+- 72/72 tổ hợp bốn cạnh và bốn góc × ba mức zoom × 720×1280, 720×1560 và 720×1600 nằm trong vùng dựng. Không thấy nền trống. Kiểm tra hình chiếu tâm 18 công trình, các mốc và từng điểm suối. Xem ảnh hai cầu, thác, cối, cổng, hồ koi, đền và hai bờ. Thử thêm kéo và cuộn zoom qua boot. Cối quay, đồng hồ nước chạy, ba nguồn âm phát đúng khe suối, đom đóm ẩn ban ngày và hiện ban đêm.
+- Hash mặt sông, 417 khối va chạm, đỉnh và đa giác điều hướng trùng với bản gốc. Khách qua hai cầu hai chiều 4/4, 22 phép kiểm đặt chỗ và hàng chờ đạt. Một khách hoàn tất tắm ở `private_bath_2` rồi ngủ ở `guest_house` và quay về. Cả hai bản đạt 69/70 đích với ngưỡng 0,30 m. Điểm chờ thứ hai của `souvenir_shop_2` lệch khoảng 0,384 m. Không đổi đường hoặc tọa độ để bù.
+- Trên cả hai bản, lần đầu nhảy tức thời từ cổng tới thác có vệt đen tại chân thác ở khung 1, 5 và 15, đã hết ở khung 60 và 89. Không thấy ở lượt nhảy thứ hai hay ảnh sau khi pan mượt. Giữ nguyên hiệu ứng nước. Vẫn có log khách tự tìm lại đường và cảnh báo ObjectDB khi thoát một số bài thử. Chưa chạy toàn bộ hồi quy.
