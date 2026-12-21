@@ -1543,3 +1543,25 @@ Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OU
 - Xuất debug thành công tại builds/android/Yumori-AdMob-Test.apk, 297.198.001 byte. SHA-256 `23F2DF659EB5831D520DB7EB5D5D80107B7391F53711087EBA2C73926CF5C159`. Godot chọn Build Tools 35.0.0 và bỏ qua project con cũ. Gradle đóng gói nguyên hai thư viện native do không strip được.
 - apksigner xác nhận chữ ký v2. aapt xác nhận Yumori Ad Test 0.1.0 (1), com.yumori.resort.adtest, debuggable, arm64-v8a, min 24, target 35, INTERNET, ACCESS_NETWORK_STATE, plugin v2 YumoriTestAds và app ID mẫu ca-app-pub-3940256099942544~3347511713. DEX có đúng một định nghĩa mỗi lớp YumoriTestAds và MobileAds cùng ID video mẫu ca-app-pub-3940256099942544/5224354917. Đã kiểm tra CRC, cờ tính năng và loại thư mục kiểm thử khỏi APK.
 - adb devices -l không có thiết bị. Chưa cài hay chạy trên điện thoại. Cần thử video demo Google, nhận thưởng từng loại, đóng sớm, bấm liên tiếp, đổi trang, chuyển nền, mất mạng và kết nối lại, âm thanh, input, safe area và lưu trên máy. Chỉ dùng APK này để thử nội bộ.
+
+## D5.6.6 · Thử AdMob trên OPPO CPH2363
+
+- PASS kết nối ADB Wi-Fi, Android 13 (API 33), arm64-v8a. APK com.yumori.resort.adtest phiên bản 1 đã cài trùng SHA-256 với bản debug D5.6.5 đã kiểm chữ ký v2 và ID mẫu. Không cài lại. SHA-256 `23F2DF659EB5831D520DB7EB5D5D80107B7391F53711087EBA2C73926CF5C159`.
+- PASS khởi động nguội từ launcher. FAIL khởi tạo provider trong game. Mở Yumori Ad Test và theo dõi log của tiến trình. Lúc 19:19:26.304 có “Completed initialization for Godot plugin YumoriTestAds”, sau đó 19:19:28.718 có “YumoriTestAds missing. Check Gradle and merged manifest.” Không thấy callback loaded. Log đã lọc ở builds/performance/D5.6.6/20261221-191919/bridge.log.
+- Nghi vấn cần kiểm chứng bằng bản debug mới là has_method trong scripts/systems/yumori_admob_test.gd. Godot 4.4.1 tra phương thức JNI qua method_map trong callp. Log hiện tại chưa phân biệt được nhánh kiểm tra singleton, signal hay method thất bại.
+- Ca 1 CHƯA THỬ đóng trước earned. Ca 2 CHƯA THỬ xu, tim, đá quý, vé xu 1 giờ và Sakura.
+- Ca 3 FAIL ở bước sẵn sàng tải quảng cáo. CHƯA THỬ hiển thị demo, earned, đóng, tải tiếp, bấm nhanh, âm thanh, Back, cảm ứng, vùng an toàn và chuyển nền.
+- Ca 4 CHƯA THỬ mất mạng và tải lại. Ca 5 CHƯA THỬ lưu và mở lại sau nhận quà. Không bấm quảng cáo hoặc thay đổi mạng.
+
+## D5.6.6.1 · Kết nối AdMob trên OPPO CPH2363
+
+- scripts/systems/yumori_admob_test.gd chỉ kiểm tra has_method với đối tượng thử được truyền vào. Với singleton của engine, kiểm tra đối tượng, signal test_ads_event và kết quả connect. scripts/managers/rewarded_ads_manager.gd báo rõ nguyên nhân khi khởi tạo lỗi. Mở rộng tests/test_yumori_admob_bridge.gd. Giữ nguyên Java, template, ID mẫu và luồng cấp quà.
+- PC PASS với Godot 4.4.1 và hồ sơ riêng. Bridge 21/21 gồm mô phỏng Node, hai cảnh báo fixture có chủ đích. Hoàn tác phần thưởng 110/110. Log trong builds/performance/D5.6.6.1/.
+- APK debug builds/android/Yumori-AdMob-Test-D5.6.6.1.apk, 297.198.505 byte, SHA-256 `FD9816D69F97EE6E16D57D4903C2FAC250ABD3A47DE936274CF89B8220ED1C4B`. PASS chữ ký v2, cùng chứng thư D5.6.5, com.yumori.resort.adtest, arm64-v8a, min 24, target 35, cờ yumori_admob_test, plugin và hai ID mẫu Google.
+- OPPO CPH2363 Android 13 PASS cập nhật giữ dữ liệu qua adb install -r. Hash APK đã cài khớp bản mới. PASS khởi động nguội, gọi JNI và tải quảng cáo demo. Log lọc ở builds/performance/D5.6.6.1/oppo/bridge-7528.log. Lúc 19:28:00.778 có “bridge connected class=JNISingleton” và “requesting loadTest”, lúc 19:28:12.341 có “loaded demo”. Không còn lỗi missing.
+- Trước thao tác video, save có 20 đá quý và chưa ghi lượt video. Túi đá quý dự kiến cộng 5, dùng 1/3 lượt và chờ 3.600 giây.
+- Ca 1 PASS đóng sớm. Lúc 19:30:23.204 có shown, 19:30:30.308 closed, không có earned. Qua thời gian chờ 15 giây vẫn chỉ 3 giao dịch video, không trừ thêm lượt. Đã tải video mới lúc 19:30:32.068.
+- Ca 2 PASS đá quý 20 → 25, 1/3 lượt đã dùng, chờ 3.600 giây. PASS vé xu 1 giờ trong túi 1 → 2, dùng 1/1 lượt. Tim có 1 earned, lưu 1/6 lượt, chờ 1.200 giây, số dư 123 → 294 gồm cả thu nhập nền. Chưa đối chiếu riêng giá trị tim hiển thị trước khi xem.
+- Ca 3 PASS thứ tự shown → earned → closed → loaded demo cho 3 lượt trên. Giờ earned tương ứng 19:29:28.667, 19:29:53.975 và 19:30:19.862. Đối chiếu dữ liệu save đã lọc trong builds/performance/D5.6.6.1/oppo/rewards.log.
+- Ca 5 PASS sau khởi động nguội lại. Vẫn 25 đá, 2 vé xu 1 giờ, 3 giao dịch video. Lượt dùng và thời điểm hết chờ không đổi. Không cấp trùng. Tiến trình mới báo loaded demo lúc 19:31:31.603.
+- CHỜ THỬ video xu và Sakura (ca 2), nhãn demo trên màn hình, bấm nhanh, âm thanh, cảm ứng, Back, vùng an toàn và chuyển nền thủ công (ca 3), ngắt mạng trước khi tải và kết nối lại (ca 4). Không tự bấm quảng cáo hay thay đổi mạng điện thoại.

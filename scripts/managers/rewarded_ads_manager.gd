@@ -38,11 +38,12 @@ func _ready() -> void:
 func _init_default_provider() -> void:
 	if OS.has_feature("yumori_admob_test"):
 		if OS.has_feature("android") and OS.is_debug_build() and _allow_mock_in_this_build:
-			set_provider(TestAds.new())
+			var adapter := TestAds.new()
+			set_provider(adapter)
 			if _provider.is_available():
 				preload_rewarded()
 			else:
-				push_error("YumoriTestAds missing. Check Gradle and merged manifest.")
+				push_error("YumoriTestAds startup failed: " + adapter.startup_error)
 		else:
 			set_provider(null)
 		return

@@ -32,7 +32,22 @@ func run() -> void:
 	check(m.is_mock_mode(), "PC debug default")
 	m.configure_release_simulation_for_test(true)
 	check(not m.is_available() and not m.is_mock_mode(), "release disabled")
-	check(not Adapter.new().is_available(), "bridge absent")
+	var missing := Adapter.new()
+	check(not missing.is_available() and missing.startup_error == "singleton absent", "bridge absent")
+	var no_signal := Adapter.new(RefCounted.new())
+	check(not no_signal.is_available() and no_signal.startup_error.contains("test_ads_event"), "missing signal")
+	# Simulate signal discovery without reflected Java methods. Never call
+	# Java on this fixture. The actual invocation needs an Android device.
+	var opaque := Node.new()
+	opaque.add_user_signal("test_ads_event", [{"name":"kind","type":TYPE_STRING}, {"name":"token","type":TYPE_STRING}, {"name":"detail","type":TYPE_STRING}])
+	check(not Adapter.new(opaque).is_available(), "reject incomplete injected double")
+	if not Engine.has_singleton(Adapter.SINGLETON):
+		Engine.register_singleton(Adapter.SINGLETON, opaque)
+		var plugin := Adapter.new()
+		check(plugin.is_available() and plugin.startup_error.is_empty(), "native methods need not be reflected")
+		check(opaque.is_connected("test_ads_event", plugin._event), "signal connected")
+		Engine.unregister_singleton(Adapter.SINGLETON)
+	opaque.free()
 	var b := Bridge.new()
 	m.set_provider(Adapter.new(b))
 	m.reward_earned.connect(func(id: String): awards.append(id))

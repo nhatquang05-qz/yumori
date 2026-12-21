@@ -8,15 +8,33 @@ var _active := ""
 var _eligible := {}
 var _seq := 0
 
+var startup_error := ""
+
 func _init(bridge: Object = null) -> void:
-	if bridge == null and Engine.has_singleton(SINGLETON):
+	var from_engine := bridge == null
+	if from_engine:
+		if not Engine.has_singleton(SINGLETON):
+			startup_error = "singleton absent"
+			return
 		bridge = Engine.get_singleton(SINGLETON)
-	if bridge == null or not bridge.has_signal("test_ads_event"):
+	if not is_instance_valid(bridge):
+		startup_error = "invalid singleton"
 		return
-	if not bridge.has_method("loadTest") or not bridge.has_method("showTest"):
+	if not bridge.has_signal("test_ads_event"):
+		startup_error = "test_ads_event absent on " + bridge.get_class()
+		return
+	# Godot 4.4.1 JNISingleton::callp uses a private method_map, invisible
+	# to Object.has_method(). Only introspect explicitly injected test doubles.
+	if not from_engine and (not bridge.has_method("loadTest") or not bridge.has_method("showTest")):
+		startup_error = "invalid injected bridge"
+		return
+	var err := bridge.connect("test_ads_event", _event)
+	if err != OK:
+		startup_error = "test_ads_event connection failed: " + error_string(err)
 		return
 	_bridge = bridge
-	_bridge.connect("test_ads_event", _event)
+	if from_engine:
+		print("YumoriTestAds bridge connected class=", bridge.get_class())
 
 func is_available() -> bool:
 	return is_instance_valid(_bridge)
@@ -26,6 +44,7 @@ func preload_ad() -> void:
 		return
 	_seq += 1
 	_loading = "%d-%d" % [get_instance_id(), _seq]
+	print("YumoriTestAds requesting loadTest")
 	_bridge.call("loadTest", _loading)
 
 func show_ad(_placement_id: String, request_id: String) -> bool:
