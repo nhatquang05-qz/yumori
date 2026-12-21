@@ -54,6 +54,12 @@ func run():
 		await process_frame
 	var n = w.garden_bakes
 	ck(w.yumori_ui._get_decor_manager() == w.garden and w.garden._loaded, "A2 HUD manager ready")
+	if OS.get_environment("GARDEN_SURVEY") == "1":
+		survey()
+		w.queue_free()
+		await process_frame
+		await gm.request_shutdown(1 if errors else 0)
+		return
 	persistence()
 	await ui_test()
 	placements()
@@ -62,7 +68,7 @@ func run():
 	await connections()
 	await visit_tests()
 	var visits = w.garden.visits
-	ck(not w.garden.place_decor("tea_table", at(20.5, 33.25)).is_empty(), "place during visit")
+	ck(not w.garden.place_decor("tea_table", at(16, -15)).is_empty(), "place in new area during visit")
 	var ids = w.garden.records.keys()
 	w.garden.start_placement_preview("bonsai")
 	w.garden.update_preview_world_pos(at(15, -30))
@@ -101,6 +107,33 @@ func ck(ok, label):
 
 func at(x, y):
 	return w.garden.layout.ground(Vector2(x, y))
+
+
+func survey():
+	var dm = w.garden
+	for bed in dm.layout.beds:
+		root.get_node("ResortProgressionManager")._unlocked_zones[bed.zone] = true
+	var test_routes = OS.get_environment("GARDEN_ROUTES") == "1"
+	for id in ["bonsai", "bench", "tea_table", "sakura", "torii"]:
+		var count = 0
+		var reasons = {}
+		var regions = {}
+		var start = Time.get_ticks_msec()
+		for y in range(-37, 40):
+			for x in range(-24, 23):
+				var r = dm.validate_placement(id, at(x, y))
+				if r.valid and test_routes and not dm.layout.prepare({"sample": r}):
+					r = {"valid": false, "reason": "Cần chừa lối"}
+				if r.valid:
+					count += 1
+					var region = Vector2i(floori((x + 24) / 12.0), floori((y + 37) / 13.0))
+					regions[region] = true
+				else:
+					reasons[r.reason] = reasons.get(r.reason, 0) + 1
+		print("GRID ", id, " ", count, " sectors ", regions.size(), " ms ", Time.get_ticks_msec() - start, " ", reasons)
+		ck(count > 100, "free placement coverage " + id)
+		if id == "bonsai":
+			ck(regions.size() == 24, "placement in every sector")
 
 
 func persistence():
@@ -232,12 +265,14 @@ func ui_test():
 	var ed = h._garden_editor
 	shot("preview")
 	var p = ed._project(dm._preview_prop.global_position)
-	var end = ed._project(dm.layout.ground(Vector2(2, 5)))
+	var end = ed._project(at(1, 7))
 	touch(0, p, true)
 	drag(0, p, end)
 	touch(0, end, false)
-	print("TEST ", dm._last_validation.get("uv"), " ", dm.message)
-	ck(dm._last_validation.get("uv") == Vector2(2, 5), "drag")
+	if capture:
+		await RenderingServer.frame_post_draw
+		shot("free_placement")
+	ck(dm._last_validation.get("uv") == Vector2(1, 7), "drag")
 	var a = Vector2(140, 200)
 	var b = Vector2(480, 300)
 	var old = cam._target_rig_pos
@@ -255,7 +290,7 @@ func ui_test():
 		(
 			not is_equal_approx(cam._target_ortho_size, zoom)
 			and dm.records.is_empty()
-			and dm._last_validation.get("uv") == Vector2(2, 5)
+			and dm._last_validation.get("uv") == Vector2(1, 7)
 		),
 		"pinch"
 	)
@@ -342,7 +377,7 @@ func placements():
 		l.ground(w._site("reception", "Q1")),
 		l.ground(w._site("tea_house")),
 		at(15, -30),
-		at(3.25, 5)
+		at(-3, 7) # actual dirt road
 	]
 	for p in tests:
 		var result = dm.validate_placement("bench", p)
@@ -361,12 +396,26 @@ func placements():
 	dm.cancel_preview()
 	for bed in l.beds:
 		root.get_node("ResortProgressionManager")._unlocked_zones[bed.zone] = true
+	for p in [Vector2(3.25, 5), Vector2(1, 7), Vector2(0, 11), Vector2(18, -31),
+			Vector2(16, -15), Vector2(-18, 31), Vector2(20, -22), Vector2(-22, -4), Vector2(7, 18), Vector2(1, 26)]:
+		var site = dm.validate_placement("bench", l.ground(p))
+		print("OPEN ", p, " ", site.valid, " ", site.reason)
+		ck(site.valid, "open grass " + str(p))
+		var iid = dm.place_decor("bench", l.ground(p))
+		ck(not iid.is_empty(), "place on grass " + str(p) + " " + dm.message)
+		if not iid.is_empty():
+			ck(not l._on_nav(l.ground(p)), "solid footprint " + str(p))
+			ck(l.usable(dm.sites[iid].slots[0]), "accessible seat " + str(p))
+			ck(dm.recall_decor(iid) and w.nav_region.navigation_mesh == l.navigation.base, "restore terrain")
+	var bench = dm.place_decor("bench", at(1, 7))
+	ck(dm.move_decor(bench, at(1, 6)) and l._on_nav(at(1, 7)), "move over own old footprint")
+	ck(dm.recall_decor(bench), "clear moving bench")
 	for id in l.specs:
 		ck(dm.start_placement_preview(id), "preview " + id)
 		var opts = dm.suggestions()
 		ck(not opts.is_empty(), "garden available " + id)
 		if id in ["bench", "tea_table"]:
-			ck(opts.size() == 10, "ten beds " + id)
+			ck(opts.size() >= 10, "suggestions " + id)
 			print("BEDS ", id, " ", opts.map(func(s): return s.bed.id))
 		if not opts.is_empty():
 			var site = opts[0]
@@ -404,26 +453,9 @@ func chime_test():
 
 func connections():
 	var dm = w.garden
-	# Compare the garden bake to the same populated village with no reserved beds.
-	var saved_beds = dm.layout.beds
-	dm.layout.beds = []
-	w._flush_nav_rebake()
-	for i in 8:
-		await physics_frame
-	var baseline = paths()
-	var walkers = crowd_routes()
-	dm.layout.beds = saved_beds
-	w._flush_nav_rebake()
-	for i in 8:
-		await physics_frame
 	var before = paths()
-	ck(baseline.size() == 70 and before.size() == 70, "all service endpoints")
-	for k in baseline:
-		ck(before.has(k) and before[k] <= maxf(0.30, baseline[k] + 0.00001), "bed carve " + k)
-	var current_routes = crowd_routes()
-	for k in walkers:
-		ck(current_routes.has(k), "crowd route " + k)
-	print("ROUTES ", walkers.size(), " -> ", current_routes.size())
+	var walkers = crowd_routes()
+	ck(before.size() == 70 and walkers.size() == 494, "baseline endpoints and crowd routes")
 	var n = w.garden_bakes
 	for bed in [dm.layout.beds[-1]] + dm.layout.beds.slice(0, -1):
 		var id = (

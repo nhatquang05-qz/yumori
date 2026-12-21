@@ -1,6 +1,5 @@
 extends RefCounted
-## UV metres in the village axes. The placement test and the one A2 bake
-## share these bed boundaries. No saved or preview transform enters the bake.
+## Free placement in village UV metres. The named gardens are camera shortcuts.
 const CONFIG := "res://data/garden_a2.json"
 const CLEARANCE := 0.50
 const PILLAR := 1.05
@@ -16,8 +15,19 @@ var masks := {}
 var _blocked: Array[Rect2] = []
 var _views: Array[Rect2] = []
 var _bridges: Array[Rect2] = []
-var _water: Array[Rect2] = []
-var _triangles := {}
+var _water: Array[PackedVector2Array] = []
+var _water_bounds: Array[Rect2] = []
+var navigation := preload("res://scripts/a2/garden_navigation.gd").new()
+var _roads: Array[Array] = []
+var _origins := {"west": [], "east": []}
+var _points: Array[Vector3] = []
+var _planner: RID
+var _region: RID
+var _planned_mesh: NavigationMesh
+var _start: Vector3
+var _tolerance: Array[float] = []
+var _previous_merge := 1.0
+var _previous_async := false
 var _bank_line: Array[Dictionary]
 var _catalog := ResortCatalog.new()
 
@@ -26,29 +36,13 @@ func _init() -> void:
 	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CONFIG))
 	specs = config.items
 	for bed: Dictionary in config.beds:
-		var poly := PackedVector2Array()
-		for xy in bed.polygon:
-			poly.append(Vector2(xy[0], xy[1]))
-		var bounds := Rect2(poly[0], Vector2.ZERO)
-		for pt in poly:
-			bounds = bounds.expand(pt)
-		bed.poly = poly
-		bed.bounds = bounds
+		bed.center = Vector2(bed.center[0], bed.center[1])
 		beds.append(bed)
 
 
-func reserve(w: A1SampleSliceWorld, source: NavigationMeshSourceGeometryData3D) -> void:
+func begin_bake(w: A1SampleSliceWorld) -> void:
 	synced = false
 	version = NavigationServer3D.map_get_iteration_id(w.get_world_3d().navigation_map)
-	for bed in beds:
-		var rect: Rect2 = bed.bounds
-		if bed.id == "gate":
-			for side in [-1, 1]:
-				# Leave one narrow continuous strip along the axis of the arch.
-				var center := rect.get_center() + Vector2(side * 1.20, 0)
-				w._ground._block(source, center.x - 0.99, center.x + 0.99, center.y - 1.1, center.y + 1.1)
-		else:
-			w._exclude_footprint(source, rect.get_center(), rect.size * 0.5 + Vector2.ONE * 0.76)
 
 
 func uv(p: Vector3) -> Vector2:
@@ -71,24 +65,41 @@ func _protect(rect: Rect2) -> void:
 	_blocked.append(rect)
 	var screen := rect
 	screen.position = _project(rect.position)
-	_views.append(screen.grow_individual(0.1, 1.35, 0.1, 0.05))
+	_views.append(screen.grow_individual(0.04, 0.0, 0.04, 0.05))
 
 
 func setup(w: A1SampleSliceWorld) -> void:
 	world = w
 	nav = w.get_world_3d().navigation_map
+	_previous_merge = NavigationServer3D.map_get_merge_rasterizer_cell_scale(nav)
+	_previous_async = NavigationServer3D.map_get_use_async_iterations(nav)
 	_bank_line = w.river_3d.get_dense_river_samples()
-	for s in _bank_line:
-		_water.append(box(uv(s.world_pos), Vector2.ONE * (s.width + 0.95)))
+	_start = ground(w._land("entrance"))
+	for segment in w._walkway_segments:
+		var a := uv(segment[0])
+		var b := uv(segment[1])
+		_roads.append([a, b, segment[2]])
+	# Follow the river bends, including the narrow lawns along each bank.
+	for quad in w.river_3d.get_water_exclusion_polygons([], 0.0, 0.25):
+		var poly := PackedVector2Array()
+		var bounds := Rect2(uv(quad[0]), Vector2.ZERO)
+		for pt in quad:
+			poly.append(uv(pt))
+			bounds = bounds.expand(uv(pt))
+		_water.append(poly)
+		_water_bounds.append(bounds)
 	for bid: String in w._layout.sites:
 		var site: Dictionary = w._layout.sites[bid]
 		var c: Vector2 = w._site(bid)
 		_protect(box(c, w._uv(site.size)).grow(0.16))
-		for key in ["service", "sight", "fx"]:
-			var r: Array = site[key]
-			_protect(Rect2(c.x + r[0], c.y + r[1], r[2] - r[0], r[3] - r[1]))
+		# The long sight/fx rectangles extend behind the roof. They do
+		# not occupy the grass. Protect the floor and working counter.
+		var r: Array = site.service
+		var work := Rect2(c.x + r[0], c.y + r[1], r[2] - r[0], r[3] - r[1])
+		_protect(work.intersection(box(c, w._uv(site.size) + Vector2(0.45, 1.0))))
 		for key in site.local:
-			_protect(box(w._site(bid, key), Vector2(1.55, 1.55)))
+			_protect(box(w._site(bid, key), Vector2(1.35, 1.35)))
+			_points.append(ground(w._site(bid, key)))
 	for bridge: Dictionary in w._layout.bridges.values():
 		var a: Vector2 = w._uv(bridge.A)
 		var b: Vector2 = w._uv(bridge.B)
@@ -107,11 +118,15 @@ func setup(w: A1SampleSliceWorld) -> void:
 	for pt in w.get_node("InterestPoints").get_children():
 		if pt is Node3D:
 			_blocked.append(box(uv(pt.global_position), Vector2(1.4, 1.4)))
+			_points.append(pt.global_position)
 	for district in Crowd.DISTRICTS:
 		for offset in district[2]:
-			_blocked.append(box(w._site(district[0]) + w._uv(offset), Vector2(1.6, 1.6)))
+			var stop: Vector2 = w._site(district[0]) + w._uv(offset)
+			_blocked.append(box(stop, Vector2(1.14, 1.14)))
+			_points.append(ground(stop))
 		for gate in district[3]:
-			_blocked.append(box(w._uv(gate), Vector2(1.5, 1.5)))
+			_blocked.append(box(w._uv(gate), Vector2(1.14, 1.14)))
+			_points.append(ground(w._uv(gate)))
 	for side in [-1, 1]:
 		var hook := Marker3D.new()
 		hook.name = "FurinLeft" if side < 0 else "FurinRight"
@@ -151,38 +166,87 @@ func region_ready() -> bool:
 	return NavigationServer3D.map_get_closest_point_owner(nav, sample) == world.nav_region.get_rid()
 
 
+func _configure_map(map: RID) -> void:
+	# Cut vertices are shared by index. Do not weld distinct corners in
+	# the same 25 cm Recast cell or query last frame's arrangement.
+	NavigationServer3D.map_set_merge_rasterizer_cell_scale(map, navigation.MERGE_SCALE)
+	NavigationServer3D.map_set_use_async_iterations(map, false)
+
+
 func sync_nav() -> void:
-	var mesh := world.nav_region.navigation_mesh
-	var vertices := mesh.vertices
-	_triangles.clear()
-	for i in mesh.get_polygon_count():
-		var poly := PackedVector2Array()
-		for idx in mesh.get_polygon(i):
-			poly.append(uv(vertices[idx]))
-		var area := Rect2(poly[0], Vector2.ZERO)
-		for p in poly:
-			area = area.expand(p)
-		for bed in beds:
-			if area.intersects(bed.bounds.grow(CLEARANCE)):
-				if not _triangles.has(bed.id):
-					_triangles[bed.id] = []
-				_triangles[bed.id].append([area, poly])
+	# Allow a pending asynchronous scene transition to finish first.
+	_configure_map(nav)
+	navigation.reset(world.nav_region.navigation_mesh, uv)
+	if not _planner.is_valid():
+		_planner = NavigationServer3D.map_create()
+		_configure_map(_planner)
+		_region = NavigationServer3D.region_create()
+		NavigationServer3D.map_set_cell_size(_planner, NavigationServer3D.map_get_cell_size(nav))
+		NavigationServer3D.map_set_cell_height(_planner, NavigationServer3D.map_get_cell_height(nav))
+		NavigationServer3D.region_set_map(_region, _planner)
+	for points in _origins.values():
+		points.clear()
+	for segment in _roads:
+		if segment[2] <= 1.0:
+			continue
+		for p in [segment[0], segment[1]]:
+			var point := ground(p)
+			if _on_nav(point):
+				var points: Array = _origins[bank(point)]
+				if not points.has(point):
+					points.append(point)
+	_tolerance.clear()
+	for pt in _points:
+		var d := _path_error(nav, pt)
+		_tolerance.append(maxf(0.30, d + 0.0001) if d < 1.0 else INF)
 	version = NavigationServer3D.map_get_iteration_id(nav)
 	synced = true
 
 
-func _hits_nav(rect: Rect2, bed: Dictionary) -> bool:
-	var padded := rect.grow(CLEARANCE)
-	for pair in _triangles.get(bed.id, []):
-		if not padded.intersects(pair[0]):
-			continue
-		var poly: PackedVector2Array = pair[1]
-		if Geometry2D.is_point_in_polygon(padded.get_center(), poly):
-			return true
-		for i in poly.size():
-			if _cross(padded, poly[i - 1], poly[i]):
-				return true
-	return false
+func release() -> void:
+	NavigationServer3D.map_set_merge_rasterizer_cell_scale(nav, _previous_merge)
+	NavigationServer3D.map_set_use_async_iterations(nav, _previous_async)
+	if _region.is_valid():
+		NavigationServer3D.free_rid(_region)
+		NavigationServer3D.free_rid(_planner)
+		_region = RID()
+		_planner = RID()
+
+
+func _path_error(map: RID, pt: Vector3) -> float:
+	var path := NavigationServer3D.map_get_path(map, _start, pt, true)
+	return INF if path.is_empty() else pt.distance_to(path[-1])
+
+
+func _planning_map(mesh: NavigationMesh) -> RID:
+	if _planned_mesh != mesh:
+		_planned_mesh = mesh
+		NavigationServer3D.region_set_navigation_mesh(_region, mesh)
+		NavigationServer3D.map_force_update(_planner)
+	return _planner
+
+
+# Test the complete arrangement on an isolated map before writing the save.
+func prepare(sites: Dictionary) -> NavigationMesh:
+	var mesh := navigation.clipped(sites)
+	if mesh == navigation.base:
+		return mesh
+	_planning_map(mesh)
+	for i in _points.size():
+		if is_finite(_tolerance[i]) and _path_error(_planner, _points[i]) > _tolerance[i]:
+			return null
+	for site in sites.values():
+		for slot in site.slots:
+			if not usable(slot, _planner):
+				return null
+	return mesh
+
+
+func install(mesh: NavigationMesh) -> void:
+	if mesh == world.nav_region.navigation_mesh:
+		return
+	world.nav_region.navigation_mesh = mesh
+	NavigationServer3D.map_force_update(nav)
 
 
 func _corners(r: Rect2) -> PackedVector2Array:
@@ -199,6 +263,27 @@ func _cross(rect: Rect2, a: Vector2, b: Vector2) -> bool:
 	var corners := _corners(rect)
 	for i in 4:
 		if Geometry2D.segment_intersects_segment(a, b, corners[i - 1], corners[i]) != null:
+			return true
+	return false
+
+
+func _over_water(rect: Rect2) -> bool:
+	for i in _water_bounds.size():
+		if _water_bounds[i].intersects(rect):
+			if not Geometry2D.intersect_polygons(_water[i], _corners(rect)).is_empty():
+				return true
+	return false
+
+
+func _over_road(rect: Rect2, a: Vector2, b: Vector2, radius: float) -> bool:
+	if not rect.grow(radius).intersects(Rect2(a, b - a).abs(), true):
+		return false
+	if rect.has_point(a) or rect.has_point(b):
+		return true
+	var corners := _corners(rect)
+	for i in 4:
+		var pair := Geometry2D.get_closest_points_between_segments(a, b, corners[i - 1], corners[i])
+		if pair[0].distance_squared_to(pair[1]) <= radius * radius:
 			return true
 	return false
 
@@ -229,17 +314,17 @@ func _flat(rect: Rect2, y: float) -> bool:
 	return true
 
 
-func bed_at(rect: Rect2, gate: bool) -> Dictionary:
+func area_at(p: Vector2, shore: String) -> Dictionary:
+	var best := INF
+	var closest := {}
 	for bed in beds:
-		if (bed.id == "gate") != gate or not bed.bounds.encloses(rect):
+		if bed.bank != shore:
 			continue
-		var fits := true
-		for corner in _corners(rect):
-			if not Geometry2D.is_point_in_polygon(corner, bed.poly):
-				fits = false
-		if fits:
-			return bed
-	return {}
+		var distance := p.distance_squared_to(bed.center)
+		if distance < best:
+			closest = bed
+			best = distance
+	return closest
 
 
 func bank(p: Vector3) -> String:
@@ -253,8 +338,8 @@ func bank(p: Vector3) -> String:
 	return side
 
 
-func route(a: Vector3, b: Vector3) -> float:
-	var path := NavigationServer3D.map_get_path(nav, a, b, true)
+func route(a: Vector3, b: Vector3, map := nav) -> float:
+	var path := NavigationServer3D.map_get_path(map, a, b, true)
 	if path.is_empty() or path[0].distance_to(a) > 0.24 or path[-1].distance_to(b) > 0.16:
 		return INF
 	var length := 0.0
@@ -268,55 +353,66 @@ func route(a: Vector3, b: Vector3) -> float:
 	return length
 
 
-func _on_nav(point: Vector3) -> bool:
-	return point.distance_to(NavigationServer3D.map_get_closest_point(nav, point)) < 0.12
+func _on_nav(point: Vector3, map := nav) -> bool:
+	return point.distance_to(NavigationServer3D.map_get_closest_point(map, point)) < 0.12
 
 
-func usable(slot: Dictionary) -> bool:
-	if not synced or not _on_nav(slot.approach) or not _on_nav(slot.origin):
+func usable(slot: Dictionary, map := nav) -> bool:
+	if not synced or not _on_nav(slot.approach, map) or not _on_nav(slot.origin, map):
 		return false
 	for i in 7:
 		var p: Vector3 = slot.stop.lerp(slot.exit, i / 6.0)
-		if not _on_nav(p) or absf(ground(uv(p)).y - p.y) > 0.025:
+		if not _on_nav(p, map) or absf(ground(uv(p)).y - p.y) > 0.025:
 			return false
 	return (
-		is_finite(route(slot.origin, slot.approach))
-		and route(slot.approach, slot.stop) < 0.45
-		and route(slot.stop, slot.exit) < 0.85
-		and is_finite(route(slot.exit, slot.origin))
+		is_finite(route(slot.origin, slot.approach, map))
+		and route(slot.approach, slot.stop, map) < 0.45
+		and route(slot.stop, slot.exit, map) < 0.85
+		and is_finite(route(slot.exit, slot.origin, map))
 	)
 
 
-func _slots(data: Dictionary, bed: Dictionary, p: Vector2, flip: bool) -> Array:
+func _slots(data: Dictionary, bed: Dictionary, p: Vector2, flip: bool, map: RID) -> Array:
 	var result := []
 	var origin := ground(world._uv(bed.route))
-	var front: float = bed.bounds.end.y
+	var nearest := INF
+	for path_point: Vector3 in _origins[bed.bank]:
+		var d := p.distance_squared_to(uv(path_point))
+		if d < nearest:
+			nearest = d
+			origin = path_point
+	var front: float = p.y + data.feet.y * 0.5
 	for index in data.slots.size():
 		var target: Vector2 = world._uv(data.slots[index])
 		if flip:
 			target.x = 1.0 - target.x
 		var x: float = p.x + (target.x - 0.5) * data.size.x
-		var slot := {
-			"id": index,
-			"origin": origin,
-			"target": target,
-			"face": data.face * (-1 if target.x > 0.5 else 1),
-			"approach": ground(Vector2(x, front + data.approach)),
-			"stop": ground(Vector2(x, front + data.stop)),
-			"exit": ground(Vector2(x, front + data.exit))
-		}
-		# Reserve the entire walk onto the cushion, not just the two points
-		# on the navmesh. This also protects the return walk after mirroring.
-		var start: float = front + data.stop - 0.16
-		if data.clip != "idle" or data.id == "parasol":
-			start = p.y
-		slot.lane = Rect2(x - 0.52, start, 1.04, front + data.exit + 0.48 - start)
-		if _touches(slot.lane, _blocked) or _touches(slot.lane, _water) or not _flat(slot.lane, ground(p).y):
-			continue
-		if not result.is_empty() and result[0].lane.intersects(slot.lane):
-			continue
-		if bank(origin) == bed.bank and bank(slot.exit) == bed.bank and usable(slot):
-			result.append(slot)
+		# A shorter final step also fits narrow lawns next to a wall or a bank.
+		for compact in [false, true]:
+			var stop: float = front + (0.68 if compact else data.stop - 0.35)
+			var approach: float = front + (0.81 if compact else data.approach - 0.35)
+			var departure: float = front + (0.97 if compact else data.exit - 0.35)
+			var start := stop - 0.16
+			if data.clip != "idle" or data.id == "parasol":
+				start = p.y
+			var lane := Rect2(x - 0.52, start, 1.04, departure + 0.48 - start)
+			if _touches(lane, _blocked) or _over_water(lane) or not _flat(lane, ground(p).y):
+				continue
+			if not result.is_empty() and result[0].lane.intersects(lane):
+				continue
+			var slot := {
+				"id": index,
+				"origin": origin,
+				"target": target,
+				"face": data.face * (-1 if target.x > 0.5 else 1),
+				"approach": ground(Vector2(x, approach)),
+				"stop": ground(Vector2(x, stop)),
+				"exit": ground(Vector2(x, departure)),
+				"lane": lane
+			}
+			if bank(slot.exit) == bed.bank and usable(slot, map):
+				result.append(slot)
+				break
 	return result
 
 
@@ -368,49 +464,62 @@ func check(
 		return result
 	var rect := box(p, data.feet)
 	var margin := rect.grow(0.07)
+	if not Rect2(-24, -37, 47, 77).encloses(margin):
+		return _reject(pos, "Ngoài rìa khu nghỉ")
 	if _touches(margin, _bridges):
 		return _reject(pos, "Chắn lối vào cầu")
 	if not _flat(margin, pos.y):
 		return _reject(pos, "Dốc quá")
-	if _touches(margin, _water):
+	if _over_water(margin):
 		return _reject(pos, "Quá gần mặt nước")
 	var view := view_rect(data, p, flip)
 	if _touches(view, _views):
 		return _reject(pos, "Che quầy phục vụ hoặc lối đi")
 	if _touches(margin, _blocked):
 		return _reject(pos, "Vướng công trình hoặc chỗ chờ")
-	for segment in world._walkway_segments:
-		if _cross(margin.grow(segment[2]), uv(segment[0]), uv(segment[1])):
-			return _reject(pos, "Chắn đường đi")
-	var bed := bed_at(margin, data.dual_pillar)
+	for segment in _roads:
+		if _over_road(margin, segment[0], segment[1], segment[2]):
+			return _reject(pos, "Chắn đường đất")
+	if margin.get_center().distance_to(world._site("reception", "entry")) < 3.0:
+		return _reject(pos, "Chắn sân đón khách")
+	var bed := area_at(p, bank(pos))
 	if bed.is_empty():
-		return _reject(pos, "Chọn khoảng vườn được tô sáng")
+		return _reject(pos, "Ngoài khu nghỉ")
 	if not world.get_node("/root/ResortProgressionManager").is_zone_unlocked(bed.zone):
 		return _reject(pos, "Khu vườn chưa mở")
+	# Moving and restoring must not collide with the item's own old footprint.
+	# The final arrangement is always routed together in prepare().
+	var map := nav
+	if not ignore.is_empty() and world.nav_region.navigation_mesh != navigation.base:
+		map = _planning_map(navigation.base)
+	result.cuts = []
 	if data.dual_pillar:
 		for side in [-1, 1]:
 			var pillar := box(p + Vector2(side * PILLAR, 0), Vector2(0.56, 0.47))
-			if not _flat(pillar, pos.y) or _hits_nav(pillar, bed):
+			result.cuts.append(pillar.grow(CLEARANCE + 0.05))
+			if not _flat(pillar, pos.y):
 				return _reject(pos, "Chân cổng chắn đường")
 		for i in range(-4, 5):
-			if not _on_nav(ground(p + Vector2(0, i * 0.25))):
+			if not _on_nav(ground(p + Vector2(0, i * 0.25)), map):
 				return _reject(pos, "Lối qua cổng không thông")
-		if route(ground(p - Vector2.DOWN * 1.5), ground(p + Vector2.DOWN * 1.5)) > 3.2:
+		if route(ground(p - Vector2.DOWN * 1.5), ground(p + Vector2.DOWN * 1.5), map) > 3.2:
 			return _reject(pos, "Lối qua cổng không thông")
-	elif (data.blocks_nav or id == "zen") and _hits_nav(rect, bed):
-		return _reject(pos, "Chắn đường khách")
+	elif data.blocks_nav or id == "zen":
+		result.cuts.append(rect.grow(CLEARANCE + 0.05))
 	result.rect = margin
 	result.view = view
 	result.bed = bed
 	if data.has("slots"):
-		result.slots = _slots(data, bed, p, flip)
+		result.slots = _slots(data, bed, p, flip, map)
 		if result.slots.is_empty():
 			return _reject(pos, "Khách không tới được")
 	for iid in others:
 		var other: Dictionary = others[iid]
 		if iid == ignore or not other.has("rect"):
 			continue
-		if other.rect.intersects(margin) or other.view.intersects(view):
+		# Leaves and transparent sprite margins can slightly overlap.
+		var overlap := view.intersection(other.view).get_area()
+		if other.rect.intersects(margin) or overlap > 0.25 * minf(view.get_area(), other.view.get_area()):
 			return _reject(pos, "Trùng vị trí trang trí")
 		for slot in other.slots:
 			if (

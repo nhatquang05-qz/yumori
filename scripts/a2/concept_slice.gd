@@ -791,7 +791,7 @@ func _bake_slice_navigation() -> void:
 	_carve_circle(source, _world(_land("east_bench") + Vector2(1.5, -0.3)), 0.72)
 	for c: Dictionary in _nav_carve_circles:
 		_carve_circle(source, c["pos"] as Vector3, float(c["radius"]))
-	garden_layout.reserve(self, source)
+	garden_layout.begin_bake(self)
 	garden_bakes += 1
 	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source)
 	# Remove the Recast voxel offset, including at the ends of a ramp. Deck

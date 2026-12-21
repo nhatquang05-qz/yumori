@@ -61,6 +61,8 @@ func _exit_tree() -> void:
 	_refresh_token += 1
 	if visits:
 		visits.clear()
+	if layout:
+		layout.release()
 	cancel_preview()
 	for pair in [
 		["SettingsManager", "settings_changed", _on_settings_changed],
@@ -255,8 +257,15 @@ func _put(id: String, pos: Vector3, iid: String, mirror: bool, hook: String) -> 
 	item.erase("reason")
 	var next := records.duplicate()
 	next[iid] = item
+	var planned := sites.duplicate()
+	planned[iid] = site
+	var mesh := layout.prepare(planned)
+	if not mesh:
+		message = "Cần chừa lối cho khách"
+		return ""
 	if not _save(next, inventory):
 		return ""
+	layout.install(mesh)
 	_next_seq = seq
 	_replace(iid, item, site)
 	_recalled_inventory = inventory
@@ -278,6 +287,7 @@ func recall_decor(iid: String) -> bool:
 		return false
 	visits.invalidate(iid)
 	_remove(iid)
+	layout.install(layout.navigation.clipped(sites))
 	_recalled_inventory = inventory
 	if _moving_instance_id == iid:
 		cancel_preview()
@@ -406,6 +416,24 @@ func load_from_save(save_data: Dictionary) -> void:
 				item.reason = check.reason
 				inventory.append(item)
 				migrated = true
+	var mesh := layout.prepare(valid)
+	if not mesh:
+		# A building change may invalidate only one route. Keep the other
+		# items in place and return the incompatible ones in the same save.
+		var accepted := {}
+		mesh = layout.navigation.base
+		for iid in valid:
+			accepted[iid] = valid[iid]
+			var candidate := layout.prepare(accepted)
+			if candidate:
+				mesh = candidate
+				continue
+			accepted.erase(iid)
+			next[iid].reason = "Cần chừa lối cho khách"
+			inventory.append(next[iid])
+			next.erase(iid)
+			migrated = true
+		valid = accepted
 	if migrated and not _save(next, inventory):
 		_restore_pending = true
 		_retry.start(3.0)
@@ -413,6 +441,7 @@ func load_from_save(save_data: Dictionary) -> void:
 		return
 	_retry.stop()
 	_restore_pending = false
+	layout.install(mesh)
 	for iid in records.keys():
 		if not next.has(iid):
 			visits.invalidate(iid)
@@ -446,24 +475,16 @@ func suggestions() -> Array:
 			if r.valid:
 				options.append(r)
 		return options
-	for bed in layout.beds:
-		if (
-			data.dual_pillar != (bed.id == "gate")
-			or not get_node("/root/ResortProgressionManager").is_zone_unlocked(bed.zone)
-		):
+	var anchors := layout.beds.duplicate()
+	if data.dual_pillar:
+		anchors.push_front(anchors.pop_back())
+	for bed in anchors:
+		if not get_node("/root/ResortProgressionManager").is_zone_unlocked(bed.zone):
 			continue
-		var inner: Rect2 = bed.bounds.grow_individual(
-			-data.feet.x / 2 - 0.07, -data.feet.y / 2 - 0.07, -data.feet.x / 2 - 0.07, -data.feet.y / 2 - 0.07
-		)
-		var cells: Array[Vector2] = []
-		for x in range(ceili(inner.position.x * 4), floori(inner.end.x * 4) + 1):
-			for y in range(ceili(inner.position.y * 4), floori(inner.end.y * 4) + 1):
-				cells.append(Vector2(x, y) * 0.25)
-		var center := inner.get_center()
-		cells.sort_custom(func(a, b): return a.distance_squared_to(center) < b.distance_squared_to(center))
-		for cell in cells:
-			var r := validate_placement(id, layout.ground(cell), _moving_instance_id)
-			if r.valid:
+		for offset in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
+				Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			var r := validate_placement(id, layout.ground(bed.center + offset), _moving_instance_id)
+			if r.valid and r.bed == bed:
 				options.append(r)
 				break
 	return options

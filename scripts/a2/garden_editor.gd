@@ -126,7 +126,7 @@ func _update_options() -> void:
 
 func _next() -> void:
 	if options.is_empty():
-		dm.message = "Không còn chỗ phù hợp trong khu đã mở"
+		dm.message = "Hết móc treo" if item == "chime" else "Chạm bãi cỏ để chọn vị trí"
 	else:
 		cursor = (cursor + 1) % options.size()
 		var p: Vector3 = options[cursor].snapped_pos
@@ -181,7 +181,7 @@ func _build() -> void:
 	var spec: Dictionary = dm.layout.specs[item]
 	var title: String = spec.display_name
 	if dm.is_preview_active():
-		title += "   ·   " + ("Chạm móc treo" if spec.attach_hook else "Chạm đất hoặc kéo món để chỉnh")
+		title += "   ·   " + ("Chạm móc treo" if spec.attach_hook else "Chạm bãi cỏ hoặc kéo món để chỉnh")
 	else:
 		title += "   ·   Chạm món khác để chọn"
 	stack.add_child(hud._make_flow_label(title, 19, HORIZONTAL_ALIGNMENT_CENTER))
@@ -193,7 +193,7 @@ func _build() -> void:
 	_button(row, "Hủy", "muted", hud._close_garden)
 	if dm.is_preview_active():
 		if options.size() > 1 or spec.flip:
-			_button(row, "Móc khác" if spec.attach_hook else "Vườn khác", "gold", _next)
+			_button(row, "Móc khác" if spec.attach_hook else "Gợi ý", "gold", _next)
 		if spec.flip:
 			_button(row, "Lật", "gold", _flip)
 		accept = _button(row, "Đặt" if selected.is_empty() else "Xác nhận", "green", _commit)
@@ -272,17 +272,9 @@ func _draw() -> void:
 	if not dm or _closing:
 		return
 	var preview := dm.is_preview_active()
-	if preview:
+	if preview and dm.layout.specs[item].attach_hook:
 		for option in options:
-			if option.hook_id != "":
-				draw_arc(_project(option.snapped_pos), 19, 0, TAU, 32, Color("fff1b2"), 4, true)
-				continue
-			var poly := PackedVector2Array()
-			for p in option.bed.poly:
-				poly.append(_project(dm.layout.ground(p)))
-			draw_colored_polygon(poly, Color(0.63, 0.94, 0.46, 0.22))
-			poly.append(poly[0])
-			draw_polyline(poly, Color("fff4b6"), 2, true)
+			draw_arc(_project(option.snapped_pos), 19, 0, TAU, 32, Color("fff1b2"), 4, true)
 	var result: Dictionary = dm._last_validation if preview else dm.sites.get(selected, {})
 	if not result.has("snapped_pos"):
 		return
