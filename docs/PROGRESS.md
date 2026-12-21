@@ -1601,3 +1601,10 @@ Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OU
 - Tách lý do show_error, làm mới quảng cáo hết hạn khi READY và resume, khóa nút Sakura khi tải/lỗi. Sửa HUD gỡ nút giữa lần nhả tay. PC 17/17 cả full và cut, bridge 21/21, rollback 110/110, HUD, Sakura 42/42, Garden 887/887, cầu hai đợt 4/4 và 20/20 mỗi hướng. Nhấn giữ không lỗi, Sổ tay nghề 46/46.
 - OPPO D5.6.6.1 có lỗi show gộp. Size đầu xác nhận ngày đêm, quán mì, cầu và người chơi tự xem +5 Sakura, 6 → 11, còn 1/2, không cooldown, không thu thư, một giao dịch. Đường vào là Tiệm → Trang trí → Nhận Sakura. R2 mở lại giữ 11 Sakura, Đội ngũ, Tiệm, Trang trí, album VIP, Back, chuyển nền và resume đạt, không còn can_process trong hai phiên. Đã thoát game.
 - CHỜ THỬ phục hồi mất mạng thật, 4 khách đối hướng trên máy và kiểm tra video thực trên r2 gồm nhãn, âm thanh, hiệu ứng, bấm nhanh và đóng sớm. Không dùng kết quả mock làm xác nhận Android.
+
+## D5.7.4 · Release AAB đo nội bộ và hiệu năng OPPO R2
+
+- 21/12/2026, dev từ 7cd76c4. [Báo cáo, hash, lệnh tái tạo và ba ưu tiên](D5.7.4-Release-Measure.md). Hai AAB unsigned ngoài repo, Control 237.019.697 → Size 211.287.832 byte (−10,86%). Ước tính tải OPPO 236.274.738 → 210.554.423 byte gồm installTime. Loại đúng 58 mục, chỉ đổi thêm chỉ mục installTime/assets.pb, 1.043 texture giữ nguyên. Thêm tools/prepare_574.py và tools/audit_574.py.
+- Chưa đạt 16 KB. ZIP qua zipalign nhưng libc++_shared.so và libgodot_android.so từ AAR release Godot 4.4.1 có LOAD 4 KB. Thử NDK r27d riêng cho Size giảm thêm 1.395.065 byte tải OPPO, không đổi căn chỉnh ELF. Không cài gói đo, không phát hành.
+- OPPO CPH2363 Android 13 giữ APK debug R2. Trung vị Activity 2.076 ms, kiểm tra chạm HUD thành công muộn nhất theo trung vị 19,82 giây gồm trễ chụp ADB. Ba mẫu SurfaceView 60 giây đạt 9,52 FPS đứng yên, 11,03 kéo/zoom và 8,88 khi lặp Tiệm → Trang trí. PSS 883.074 kB sau 5 vòng. Chưa đo tốc độ release.
+- R2 video Sakura cuối +5, 12 → 17, một giao dịch mới, còn 0/2, không cooldown, không thu thư. Người chơi báo thao tác ổn. Đã thoát bằng Back. Bỏ qua đóng sớm theo yêu cầu. CHỜ THỬ mạng thật, bốn khách ngược chiều và resume sau hơn 55 phút.
