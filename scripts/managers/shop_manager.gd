@@ -17,6 +17,7 @@ signal ticket_purchased(ticket_id: String, quantity: int, total_gems: int, tx_id
 signal ticket_used(ticket_id: String, quantity: int, resource_type: String, reward_bn: BigNumber, tx_id: String)
 signal ticket_granted(ticket_id: String, quantity: int, source: String, tx_id: String)
 signal gift_reward_claimed(reward_id: String, resource_type: String, reward_str: String, reward_icon_id: String, tx_id: String)
+signal ad_reward_pending(reward_id: String)
 signal ad_reward_not_earned(reward_id: String, reason: String)
 signal offer_purchased(offer_id: String, price_gems: int, tx_id: String)
 signal starter_chest_claimed(rewards_list: Array[Dictionary], tx_id: String)
@@ -62,10 +63,9 @@ var _reward_defs_list: Array[Dictionary] = []
 var _reward_defs_by_id: Dictionary = {} # reward_id -> Dictionary
 var _reward_states: Dictionary = {} # reward_id -> { last_claim_timestamp, next_available_timestamp, daily_claim_count, daily_reset_date }
 var _highest_seen_unix: int = 0
-var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, granted, created_unix, closed_unix }
+var _pending_ad_requests: Dictionary = {} # request_id -> { reward_id, snapshot, earned, closed, created_unix, closed_unix, retry_at? }
 var _active_ad_request_id: String = ""
-# Presentation only. Existing purchases still publish inventory changes on a failed write.
-var unsaved_reward_tx := ""
+const REWARD_RETRY_MS := 3000
 
 # D5.4.5 Special offers & Starter chest state
 var _offer_defs_list: Array[Dictionary] = []
@@ -73,16 +73,24 @@ var _offer_defs_by_id: Dictionary = {}
 var _starter_chest_claimed: bool = false
 
 
-var _earned_sakura := {}
-var _retry_sakura_at := 0
+func _pending_quote(reward_id: String) -> Dictionary:
+	for req: Dictionary in _pending_ad_requests.values():
+		if req.earned and (reward_id.is_empty() or req.reward_id == reward_id):
+			return req.snapshot
+	return {}
+
+
+func has_pending_reward(reward_id := "") -> bool:
+	return not _pending_quote(reward_id).is_empty()
 
 
 func has_pending_sakura() -> bool:
-	return not _earned_sakura.is_empty()
+	return has_pending_reward("gift_video_sakura")
 
 
 func is_committing_sakura(tx: String) -> bool:
-	return _tx_in_flight and _earned_sakura.get("tx") == tx and _processed_tx_ids.has(tx)
+	var req: Dictionary = _pending_ad_requests.get(tx, {})
+	return _tx_in_flight and req.get("reward_id") == "gift_video_sakura" and req.earned and _processed_tx_ids.has(tx)
 
 
 func register_sakura_video(definition: Dictionary) -> void:
@@ -102,9 +110,12 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = clampf(delta, 0.0, 0.25)
 	_active_playtime_sec += dt
-	if not _earned_sakura.is_empty() and Time.get_ticks_msec() >= _retry_sakura_at:
-		_retry_sakura_at = Time.get_ticks_msec() + 3000
-		_commit_gift_reward(_earned_sakura.id, _earned_sakura.snap, _earned_sakura.tx)
+	if _tx_in_flight or _pending_ad_requests.is_empty():
+		return
+	for tx: String in _pending_ad_requests.keys():
+		var req: Dictionary = _pending_ad_requests.get(tx, {})
+		if req.has("retry_at") and Time.get_ticks_msec() >= req.retry_at:
+			_settle_ad(tx, req)
 
 
 func _notification(what: int) -> void:
@@ -453,6 +464,8 @@ func grant_ticket_batch_no_save(tickets: Array[Dictionary], source: String, tx_p
 func capture_transaction_snapshot() -> Dictionary:
 	return {
 		"inventory": _inventory.duplicate(true),
+		"starter_chest": _starter_chest_claimed,
+		"reward_states": _reward_states.duplicate(true),
 		"processed_tx_ids": _processed_tx_ids.duplicate(true),
 		"tx_id_order": _tx_id_order.duplicate(),
 	}
@@ -461,6 +474,9 @@ func capture_transaction_snapshot() -> Dictionary:
 func restore_transaction_snapshot(snap: Dictionary) -> void:
 	if snap.is_empty():
 		return
+	# The monotonic clock is not part of a reward transaction.
+	_starter_chest_claimed = snap.get("starter_chest", _starter_chest_claimed)
+	_reward_states = snap.get("reward_states", _reward_states).duplicate(true)
 	_inventory = (snap.get("inventory", {}) as Dictionary).duplicate(true)
 	_processed_tx_ids = (snap.get("processed_tx_ids", {}) as Dictionary).duplicate(true)
 	_tx_id_order.clear()
@@ -546,7 +562,7 @@ func use_ticket(ticket_id: String, quantity: int, tx_id: String = "") -> Diction
 		return {"ok": false, "reason": "Không đủ vé trong túi đồ"}
 
 	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("use:%s:%d" % [ticket_id, quantity])
-	if _processed_tx_ids.has(final_tx):
+	if _processed_tx_ids.has(final_tx) or _pending_ad_requests.has(final_tx):
 		return {"ok": false, "reason": "Giao dịch đã được xử lý"}
 
 	var calc: Dictionary = calculate_ticket_reward_bn(ticket_id, quantity)
@@ -563,20 +579,15 @@ func use_ticket(ticket_id: String, quantity: int, tx_id: String = "") -> Diction
 	if econ == null:
 		return {"ok": false, "reason": "Không tìm thấy EconomyManager"}
 
-	_tx_in_flight = true
-	var added: bool = bool(econ.call("add_currency_bn", res_type, reward_bn, "shop_ticket:" + ticket_id, final_tx))
-	if not added:
-		_tx_in_flight = false
-		return {"ok": false, "reason": "Không thể cộng phần thưởng"}
-
+	var before := _begin_reward(econ)
 	var remain: int = owned - quantity
 	if remain > 0:
 		_inventory[ticket_id] = remain
 	else:
 		_inventory.erase(ticket_id)
-	_register_tx_id(final_tx)
-	_persist_save(final_tx)
-	_tx_in_flight = false
+	var result := _save_reward(before, final_tx, "shop_ticket:" + ticket_id, res_type, reward_bn)
+	if not result.ok:
+		return result
 
 	ticket_used.emit(ticket_id, quantity, res_type, reward_bn.clone(), final_tx)
 	inventory_changed.emit()
@@ -611,13 +622,46 @@ func _register_tx_id(tx_id: String) -> void:
 		_processed_tx_ids.erase(oldest)
 
 
-func _persist_save(reward_tx := "") -> void:
-	var root: Node = get_tree().get_root() if get_tree() != null else null
-	var gm: Node = root.get_node_or_null("GameManager") if root != null else null
-	if gm != null and bool(gm.get("is_initialized")) and gm.has_method("save_current_state"):
-		var saved: bool = gm.call("save_current_state")
-		if not reward_tx.is_empty():
-			unsaved_reward_tx = "" if saved else reward_tx
+func _save_manager_ready(gm: Node) -> bool:
+	return gm != null and gm.has_method("save_current_state") and bool(gm.get("is_initialized"))
+
+
+func _persist_save(op: Dictionary = {}) -> bool:
+	var gm := get_node_or_null("/root/GameManager")
+	if not _save_manager_ready(gm):
+		return false
+	return gm.save_current_state() if op.is_empty() else gm.save_current_state(op)
+
+
+func _begin_reward(econ: Node) -> Dictionary:
+	_tx_in_flight = true
+	return {"econ": econ, "wallet": econ.capture_transaction_snapshot(), "shop": capture_transaction_snapshot()}
+
+
+# Stage the wallet silently alongside inventory/limits. Publish only after the single write.
+func _save_reward(before: Dictionary, tx: String, reason: String, currency := "",
+		amount: BigNumber = null, op: Dictionary = {}) -> Dictionary:
+	var econ: Node = before.econ
+	var result := {"ok": true}
+	if amount != null and not econ.add_currency_bn_silent(currency, amount, reason, tx):
+		result = {"ok": false, "reason": "Không thể cộng phần thưởng."}
+	else:
+		_register_tx_id(tx)
+		if not _persist_save(op):
+			result = {"ok": false, "save_failed": _save_manager_ready(get_node_or_null("/root/GameManager")), "reason": "Không thể lưu phần thưởng. Vui lòng thử lại."}
+	if not result.ok:
+		restore_transaction_snapshot(before.shop)
+		econ.restore_transaction_snapshot(before.wallet)
+	else:
+		if _pending_ad_requests.has(tx):
+			_pending_ad_requests.erase(tx)
+			if _active_ad_request_id == tx:
+				_active_ad_request_id = ""
+		if amount != null:
+			econ.mark_clean_after_save()
+			econ.emit_currency_committed(currency, amount, reason)
+	_tx_in_flight = false
+	return result
 
 
 func export_save_data() -> Dictionary:
@@ -740,9 +784,11 @@ func get_seconds_until_daily_reset() -> int:
 	return maxi(1, 86400 - sec_in_day)
 
 
-func _ensure_reward_state(reward_id: String, now_u: int) -> Dictionary:
+func _ensure_reward_state(reward_id: String, now_u: int, create := true) -> Dictionary:
 	var today_utc: String = get_utc_date_key(now_u)
 	if not _reward_states.has(reward_id):
+		if not create:
+			return {}
 		_reward_states[reward_id] = {
 			"last_claim_timestamp": 0,
 			"next_available_timestamp": 0,
@@ -762,7 +808,7 @@ func get_reward_cooldown_remaining(reward_id: String) -> int:
 	if not _reward_defs_by_id.has(reward_id):
 		return 0
 	var now_u: int = get_effective_now_unix()
-	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
+	var st: Dictionary = _ensure_reward_state(reward_id, now_u, false)
 	var next_ts: int = int(st.get("next_available_timestamp", 0))
 	return maxi(0, next_ts - now_u)
 
@@ -773,7 +819,7 @@ func get_reward_daily_remaining(reward_id: String) -> int:
 	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
 	var limit: int = maxi(1, int(rd.get("daily_limit", 1)))
 	var now_u: int = get_effective_now_unix()
-	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
+	var st: Dictionary = _ensure_reward_state(reward_id, now_u, false)
 	return maxi(0, limit - int(st.get("daily_claim_count", 0)))
 
 
@@ -841,7 +887,7 @@ func claim_free_gift(reward_id: String, tx_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "Phần thưởng này yêu cầu xem quảng cáo"}
 
 	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("free:" + reward_id)
-	if _processed_tx_ids.has(final_tx):
+	if _processed_tx_ids.has(final_tx) or _pending_ad_requests.has(final_tx):
 		return {"ok": false, "reason": "Quà này đã được nhận"}
 
 	if get_reward_daily_remaining(reward_id) <= 0:
@@ -863,12 +909,11 @@ func _prune_expired_pending_ad_requests() -> void:
 	for rid: String in _pending_ad_requests.keys():
 		var req: Dictionary = _pending_ad_requests[rid] as Dictionary
 		var is_closed: bool = bool(req.get("closed", false))
-		var is_granted: bool = bool(req.get("granted", false))
 		var created_u: int = int(req.get("created_unix", now_u))
 		var closed_u: int = int(req.get("closed_unix", now_u))
-		if is_granted and is_closed:
-			to_erase.append(rid)
-		elif is_closed and (now_u - closed_u) >= PENDING_AD_GRACE_SEC:
+		if req.earned:
+			continue
+		if is_closed and (now_u - closed_u) >= PENDING_AD_GRACE_SEC:
 			to_erase.append(rid)
 		elif not is_closed and (now_u - created_u) >= PENDING_AD_ORPHAN_SEC:
 			to_erase.append(rid)
@@ -883,14 +928,16 @@ func _has_pending_grace_for_reward(reward_id: String) -> bool:
 	for req_v: Variant in _pending_ad_requests.values():
 		if req_v is Dictionary:
 			var req: Dictionary = req_v as Dictionary
-			if str(req.get("reward_id", "")) == reward_id and not bool(req.get("granted", false)):
+			if str(req.get("reward_id", "")) == reward_id:
 				return true
 	return false
 
 
 func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary:
 	_prune_expired_pending_ad_requests()
-	if not _earned_sakura.is_empty() or _tx_in_flight or not _active_ad_request_id.is_empty():
+	if has_pending_reward():
+		return {"ok": false, "reason": "Đang thử lưu quà video. Không cần xem lại."}
+	if _tx_in_flight or not _active_ad_request_id.is_empty():
 		return {"ok": false, "reason": "Đang có quảng cáo đang xử lý"}
 	if _has_pending_grace_for_reward(reward_id):
 		return {"ok": false, "reason": "Đang xác nhận phần thưởng quảng cáo trước đó"}
@@ -923,12 +970,14 @@ func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary
 		return {"ok": false, "reason": "Yêu cầu quảng cáo bị trùng"}
 
 	var now_u: int = get_effective_now_unix()
+	var quote := snap.duplicate(true)
+	if snap.has("reward_bn"):
+		quote.reward_bn = snap.reward_bn.clone()
 	_pending_ad_requests[rid_req] = {
 		"reward_id": reward_id,
-		"snapshot": snap,
+		"snapshot": quote,
 		"earned": false,
 		"closed": false,
-		"granted": false,
 		"created_unix": now_u,
 		"closed_unix": 0,
 	}
@@ -950,52 +999,58 @@ func _on_ad_reward_earned(request_id: String) -> void:
 	if request_id.is_empty() or not _pending_ad_requests.has(request_id):
 		return
 	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
-	if bool(req.get("granted", false)) or _processed_tx_ids.has(request_id):
+	if _processed_tx_ids.has(request_id):
 		return
 	if req.get("earned", false):
 		return
 	req["earned"] = true
-	if req.reward_id == "gift_video_sakura" and get_reward_daily_remaining(req.reward_id) > 0:
-		_earned_sakura = {"id": req.reward_id, "snap": req.snapshot, "tx": request_id}
-		_retry_sakura_at = Time.get_ticks_msec() + 3000
-	var reward_id: String = str(req.get("reward_id", ""))
-	var snap: Dictionary = req.get("snapshot", {}) as Dictionary
-	var res: Dictionary = _commit_gift_reward(reward_id, snap, request_id)
-	if bool(res.get("ok", false)):
-		req["granted"] = true
-	if bool(req.get("closed", false)):
-		_pending_ad_requests.erase(request_id)
+	_settle_ad(request_id, req)
+
+
+func _settle_ad(tx: String, req: Dictionary) -> void:
+	# An earned request owns the original quote even if the provider already closed.
+	if _tx_in_flight:
+		req.retry_at = Time.get_ticks_msec() + REWARD_RETRY_MS
+		return
+	var result := _commit_gift_reward(req.reward_id, req.snapshot, tx)
+	if result.ok:
+		return
+	if result.get("save_failed", false):
+		req.retry_at = Time.get_ticks_msec() + REWARD_RETRY_MS
+		if not req.get("notified", false):
+			req.notified = true
+			ad_reward_pending.emit(req.reward_id)
+			rewards_state_changed.emit()
+		return
+	_pending_ad_requests.erase(tx)
+	if _active_ad_request_id == tx:
+		_active_ad_request_id = ""
+	ad_reward_not_earned.emit(req.reward_id, result.reason)
+	rewards_state_changed.emit()
 
 
 func _on_ad_closed(request_id: String) -> void:
 	_prune_expired_pending_ad_requests()
 	if request_id == _active_ad_request_id:
 		_active_ad_request_id = ""
-	if not _pending_ad_requests.has(request_id):
-		rewards_state_changed.emit()
+	var req: Dictionary = _pending_ad_requests.get(request_id, {})
+	if req.is_empty() or req.closed:
 		return
-	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
-	req["closed"] = true
-	req["closed_unix"] = get_effective_now_unix()
-	var earned: bool = bool(req.get("earned", false))
-	var reward_id: String = str(req.get("reward_id", ""))
-	if earned:
-		_pending_ad_requests.erase(request_id)
-	else:
-		# Bounded grace window (PENDING_AD_GRACE_SEC) for late reward_earned callback (never deducts daily count!)
-		ad_reward_not_earned.emit(reward_id, "Bạn đã đóng quảng cáo trước khi đủ điều kiện nhận thưởng.")
-	rewards_state_changed.emit()
+	req.closed = true
+	req.closed_unix = get_effective_now_unix()
+	if not req.earned:
+		ad_reward_not_earned.emit(req.reward_id, "Bạn đã đóng quảng cáo trước khi đủ điều kiện nhận thưởng.")
+		rewards_state_changed.emit()
 
 
 func _on_ad_failed(request_id: String, reason: String) -> void:
 	if request_id == _active_ad_request_id:
 		_active_ad_request_id = ""
-	if _pending_ad_requests.has(request_id):
-		var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
-		if not bool(req.get("granted", false)):
-			var reward_id: String = str(req.get("reward_id", ""))
-			_pending_ad_requests.erase(request_id)
-			ad_reward_not_earned.emit(reward_id, reason if not reason.is_empty() else "Quảng cáo gặp lỗi")
+	var req: Dictionary = _pending_ad_requests.get(request_id, {})
+	if req.is_empty() or req.earned:
+		return
+	_pending_ad_requests.erase(request_id)
+	ad_reward_not_earned.emit(req.reward_id, reason if not reason.is_empty() else "Quảng cáo gặp lỗi")
 	rewards_state_changed.emit()
 
 
@@ -1011,7 +1066,11 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 
 	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
 	var rtype: String = str(snap.get("reward_type", rd.get("reward_type", "")))
-	if reward_id == "gift_video_sakura" and (rtype != "sakura_petals" or _earned_sakura.get("tx") != tx_id):
+	if rd.get("requires_ad", true):
+		var request: Dictionary = _pending_ad_requests.get(tx_id, {})
+		if request.get("reward_id") != reward_id or not request.earned:
+			return {"ok": false, "reason": "Chưa xác nhận phần thưởng"}
+	if (reward_id == "gift_video_sakura") != (rtype == "sakura_petals"):
 		return {"ok": false, "reason": "Chưa xác nhận phần thưởng"}
 	var res_type: String = str(snap.get("resource_type", "coins"))
 	var rew_str: String = str(snap.get("reward_str", ""))
@@ -1019,50 +1078,32 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 	var root: Node = get_tree().get_root() if get_tree() != null else null
 	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
 
-	_tx_in_flight = true
-	var credited: bool = false
-	var previous := {}
-	var old_state := {}
-	if rtype == "sakura_petals":
-		credited = _earned_sakura.get("tx") == tx_id and reward_id == "gift_video_sakura"
-		previous = capture_transaction_snapshot()
-		old_state = _reward_states[reward_id].duplicate(true)
-	elif rtype == "ticket":
-		var tid: String = str(snap.get("ticket_id", ""))
-		var amt: int = int(snap.get("amount", 1))
-		var owned: int = get_ticket_count(tid)
-		if is_valid_ticket_id(tid) and amt > 0 and owned + amt <= max_inventory_stack:
-			_inventory[tid] = owned + amt
-			credited = true
-			ticket_granted.emit(tid, amt, "shop_reward:" + reward_id, tx_id)
-	else:
-		var rew_bn: BigNumber = snap.get("reward_bn", null) as BigNumber
-		if econ != null and rew_bn != null and rew_bn.is_positive():
-			# Note: EconomyManager.add_currency_bn("hearts", ...) NEVER emits service_hearts_earned!
-			credited = bool(econ.call("add_currency_bn", res_type, rew_bn, "shop_reward:" + reward_id, tx_id))
+	if econ == null:
+		return {"ok": false, "reason": "Chưa sẵn sàng nhận thưởng."}
+	var tid := str(snap.get("ticket_id", ""))
+	var qty := int(snap.get("amount", 0))
+	var amount := snap.get("reward_bn") as BigNumber
+	if rtype == "ticket":
+		if not is_valid_ticket_id(tid) or qty <= 0 or get_ticket_count(tid) + qty > max_inventory_stack:
+			return {"ok": false, "reason": "Không thể thêm vé vào túi đồ."}
+	elif rtype != "sakura_petals" and (amount == null or not amount.is_positive()):
+		return {"ok": false, "reason": "Phần thưởng không hợp lệ."}
 
-	if not credited:
-		_tx_in_flight = false
-		return {"ok": false, "reason": "Không thể cộng phần thưởng"}
-
+	var before := _begin_reward(econ)
+	if rtype == "ticket":
+		_inventory[tid] = get_ticket_count(tid) + qty
 	var now_u: int = get_effective_now_unix()
 	var st: Dictionary = _ensure_reward_state(reward_id, now_u)
 	var cd_sec: int = maxi(0, int(rd.get("cooldown_seconds", 0)))
 	st["last_claim_timestamp"] = now_u
 	st["next_available_timestamp"] = now_u + cd_sec if cd_sec > 0 else 0
 	st["daily_claim_count"] = int(st.get("daily_claim_count", 0)) + 1
-	_register_tx_id(tx_id)
-	if rtype == "sakura_petals":
-		if not root.get_node("GameManager").save_current_state({"video": tx_id}):
-			restore_transaction_snapshot(previous)
-			_reward_states[reward_id] = old_state
-			_tx_in_flight = false
-			return {"ok": false, "reason": "Đang thử lưu lại Sakura"}
-		_earned_sakura.clear()
-	else:
-		_persist_save(tx_id)
-	_tx_in_flight = false
-
+	var op := {"video": tx_id} if rtype == "sakura_petals" else {}
+	var result := _save_reward(before, tx_id, "shop_reward:" + reward_id, res_type, amount, op)
+	if not result.ok:
+		return result
+	if rtype == "ticket":
+		ticket_granted.emit(tid, qty, "shop_reward:" + reward_id, tx_id)
 	gift_reward_claimed.emit(reward_id, res_type, rew_str, rew_icon, tx_id)
 	inventory_changed.emit()
 	rewards_state_changed.emit()
@@ -1091,7 +1132,10 @@ func get_gift_rewards_view_model() -> Array[Dictionary]:
 		var limit: int = maxi(1, int(rd.get("daily_limit", 1)))
 		var daily_rem: int = get_reward_daily_remaining(rid)
 		var cd_rem: int = get_reward_cooldown_remaining(rid)
-		var calc: Dictionary = calculate_gift_reward(rid)
+		var calc := _pending_quote(rid)
+		var waiting := not calc.is_empty()
+		if not waiting:
+			calc = calculate_gift_reward(rid)
 		var valid_rew: bool = bool(calc.get("valid", false))
 		var res_type: String = str(calc.get("resource_type", "coins"))
 		if res_type == "ticket":
@@ -1119,7 +1163,9 @@ func get_gift_rewards_view_model() -> Array[Dictionary]:
 			enabled = valid_rew
 		else:
 			tx_kind = "ad"
-			if not ads_avail:
+			if has_pending_reward():
+				status_tag = "Đang thử lưu, không cần xem lại" if waiting else "Đang lưu quà video"
+			elif not ads_avail:
 				status_tag = "Chưa có quảng cáo"
 				enabled = false
 			elif ads_state == 1: # LOADING
@@ -1317,7 +1363,7 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 		return chk
 
 	var final_tx: String = tx_id if not tx_id.is_empty() else _next_tx_id("chest_starter")
-	if _processed_tx_ids.has(final_tx):
+	if _processed_tx_ids.has(final_tx) or _pending_ad_requests.has(final_tx):
 		return {"ok": false, "reason": "Rương tân thủ đã được nhận"}
 
 	var od: Dictionary = _offer_defs_by_id["chest_starter"] as Dictionary
@@ -1327,16 +1373,10 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 
 	var root: Node = get_tree().get_root() if get_tree() != null else null
 	var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
-	if gems_amt > 0 and econ == null:
-		return {"ok": false, "reason": "Không tìm thấy EconomyManager"}
+	if econ == null:
+		return {"ok": false, "reason": "Chưa sẵn sàng nhận thưởng."}
 
-	_tx_in_flight = true
-	if gems_amt > 0:
-		var added_g: bool = bool(econ.call("add_currency_bn", "gems", BigNumber.from_int(gems_amt), "starter_chest", final_tx))
-		if not added_g:
-			_tx_in_flight = false
-			return {"ok": false, "reason": "Không thể cộng đá quý từ Rương tân thủ"}
-
+	var before := _begin_reward(econ)
 	var granted_items: Array[Dictionary] = []
 	if gems_amt > 0:
 		granted_items.append({
@@ -1361,13 +1401,15 @@ func claim_starter_chest(tx_id: String = "") -> Dictionary:
 				"resource_type": str(tdef.get("resource_type", "coins")),
 				"label": "×%d %s" % [qty, str(tdef.get("display_name", tid))],
 			})
-			ticket_granted.emit(tid, qty, "starter_chest", final_tx)
 
 	_starter_chest_claimed = true
-	_register_tx_id(final_tx)
-	_persist_save(final_tx)
-	_tx_in_flight = false
-
+	var gems := BigNumber.from_int(gems_amt) if gems_amt > 0 else null
+	var result := _save_reward(before, final_tx, "starter_chest", "gems", gems)
+	if not result.ok:
+		return result
+	for item in granted_items:
+		if item.has("ticket_id"):
+			ticket_granted.emit(item.ticket_id, item.quantity, "starter_chest", final_tx)
 	starter_chest_claimed.emit(granted_items, final_tx)
 	inventory_changed.emit()
 	rewards_state_changed.emit()

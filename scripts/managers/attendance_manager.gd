@@ -349,25 +349,25 @@ func get_view_model() -> Dictionary:
 
 func _build_short_tag(rw: Dictionary) -> String:
 	if rw.size() > 1:
-		return "Rương 30"
+		return "Rương cuối kỳ"
 	if rw.has("coins_seconds"):
-		return "%dp xu" % int(int(rw["coins_seconds"]) / 60)
+		return "Xu %d phút" % int(int(rw["coins_seconds"]) / 60)
 	if rw.has("hearts"):
-		return "+%d" % int(rw["hearts"])
+		return "+%d tim" % int(rw["hearts"])
 	if rw.has("gems"):
-		return "+%d" % int(rw["gems"])
+		return "+%d đá quý" % int(rw["gems"])
 	for k: Variant in rw.keys():
 		var ks: String = str(k)
 		if ks == "ticket_gold_15m":
-			return "Vé 15p"
+			return "Vé xu 15 phút"
 		if ks == "ticket_heart_15m":
-			return "Tim 15p"
+			return "Vé tim 15 phút"
 		if ks == "ticket_gold_1h":
-			return "Vé 1h"
+			return "Vé xu 1 giờ"
 		if ks == "ticket_heart_1h":
-			return "Tim 1h"
+			return "Vé tim 1 giờ"
 		if ks == "ticket_gold_3h":
-			return "Vé 3h"
+			return "Vé xu 3 giờ"
 	return ""
 
 

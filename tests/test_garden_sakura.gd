@@ -94,7 +94,7 @@ func run() -> void:
 	mock.emit_duplicate_earned("watch")
 	check(w.state.balance == 71 and shop.get_reward_daily_remaining(ad) == 2 and not shop.request_ad_reward(ad).ok, "earned pending")
 	save.temp_file_path = temp
-	shop._retry_sakura_at = 0
+	shop._pending_ad_requests["watch"].retry_at = 0
 	shop._process(0.1)
 	mock.emit_duplicate_earned("watch")
 	check(w.state.balance == 76 and shop.get_reward_daily_remaining(ad) == 1, "retry exactly once")

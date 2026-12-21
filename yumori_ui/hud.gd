@@ -249,6 +249,7 @@ var _buff_hud_timer: Timer = null
 var _buff_hud_labels: Dictionary = {} # "gold" | "heart" -> Label
 var _buff_hud_slots: Dictionary = {} # "gold" | "heart" -> Control
 var _buff_info_type: String = "" # "" | "gold" | "heart"
+var _shop_reward_error := ""
 var _shop_popup_mode: String = "" # "" | "buy" | "use" | "mock_ad" | "offer_buy" | "chest_preview" | "buff_info"
 var _shop_popup_ticket_id: String = ""
 var _shop_popup_qty: int = 1
@@ -277,7 +278,6 @@ var _mastery_just_promoted_rank: int = 0
 var _attendance_popup_open: bool = false
 var _attendance_preview_day: int = 0
 var _attendance_just_claimed_day: int = 0
-var _attendance_scroll_to_today: bool = false
 var _attendance_countdown_lbl: Label = null
 var _attendance_overlay: Control = null
 var _mastery_popup_overlay: Control = null
@@ -1056,6 +1056,7 @@ func bind_managers(root: Node) -> void:
 	_connect_sig(root, "ShopManager", "gift_reward_claimed", _on_shop_gift_reward_claimed)
 	_connect_sig(root, "ShopManager", "starter_chest_claimed", _on_shop_starter_chest_claimed)
 	_connect_sig(root, "ShopManager", "ad_reward_not_earned", _on_shop_ad_not_earned)
+	_connect_sig(root, "ShopManager", "ad_reward_pending", _on_shop_ad_pending)
 	_connect_sig(root, "BuffManager", "buffs_changed", _on_any_0)
 	_connect_sig(root, "BuffManager", "buff_expired", _on_buff_expired)
 	_connect_sig(root, "AttendanceManager", "attendance_state_changed", _on_any_0)
@@ -1456,6 +1457,7 @@ func show_page(n: int) -> void:
 		_active_scroll = null
 	var opening_new: bool = (n >= 0 and page != n and not returning_to_build and not _zones_from_build)
 	if page == 10 and n != 10:
+		_shop_reward_error = ""
 		_shop_popup_mode = ""
 		_shop_popup_ticket_id = ""
 	if page == 2 and n != 2:
@@ -1805,6 +1807,7 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 					var res_u: Dictionary = sm_cu.call("use_ticket", id, use_qty) as Dictionary
 					ok = bool(res_u.get("ok", false))
 					if ok:
+						_shop_reward_error = ""
 						_shop_popup_mode = ""
 						_hud_structure_dirty = true
 					else:
@@ -1869,7 +1872,6 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 				_attendance_popup_open = true
 				_attendance_preview_day = 0
 				_attendance_just_claimed_day = 0
-				_attendance_scroll_to_today = true
 				_hud_structure_dirty = true
 				ok = true
 				if am_act != null and am_act.has_method("play_ui_sfx"):
@@ -1894,7 +1896,10 @@ func dispatch_action(action: String, id: String, extra: Variant = null) -> bool:
 		_failed_reward_id = "" if ok else id
 		if ok and am_act != null:
 			am_act.call("play_ui_sfx", "ui_click")
-	if ok and direct_claim:
+	if action in ["shop_confirm_use", "shop_confirm_chest"] and _shop_popup_mode in ["use", "chest_preview"]:
+		_shop_reward_error = msg
+		_hud_structure_dirty = true
+	elif ok and direct_claim:
 		_toast_text = ""
 	elif not msg.is_empty() and not _hold_silent_dispatch and not quest_claim:
 		_show_toast(msg, ok)
@@ -5677,6 +5682,7 @@ func _render_shop_empty_inventory(list: VBoxContainer) -> void:
 
 
 func _close_shop_popup() -> void:
+	_shop_reward_error = ""
 	_shop_popup_mode = ""
 	_shop_popup_ticket_id = ""
 	_hud_structure_dirty = true
@@ -5738,6 +5744,11 @@ func _render_shop_sub_popup(parent_layer: Control) -> void:
 	vb.add_theme_constant_override("separation", 12)
 	vb.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.get_node("Margin").add_child(vb)
+
+	if not _shop_reward_error.is_empty() and _shop_popup_mode in ["use", "chest_preview"]:
+		var error := _make_flow_label(_shop_reward_error, 17, HORIZONTAL_ALIGNMENT_CENTER, "a03324", true)
+		error.name = "ShopRewardError"
+		vb.add_child(error)
 
 	match _shop_popup_mode:
 		"buy":
@@ -5978,9 +5989,6 @@ func _shop_paid(tx: String, items: Array, points: Dictionary) -> void:
 	if not _fx.accept_transaction(tx):
 		return
 	schedule_refresh(true)
-	if _bound_root.get_node("ShopManager").unsaved_reward_tx == tx:
-		_show_toast("Chưa lưu được phần thưởng.", false)
-		return
 	_toast_text = ""
 	_fx.play(items, points)
 	_reward_sound()
@@ -5993,6 +6001,13 @@ func _reward_sound() -> void:
 			am.call("play_gameplay_sfx", "coin_collect")
 		elif am.has_method("play_ui_sfx"):
 			am.call("play_ui_sfx", "ui_click")
+
+
+func _on_shop_ad_pending(_id: String) -> void:
+	if _shop_popup_mode == "mock_ad":
+		_shop_popup_mode = ""
+	_show_toast("Đang thử lưu quà video. Hãy giữ trò chơi mở, bạn không cần xem lại.", false)
+	schedule_refresh(true)
 
 
 func _on_shop_ad_not_earned(_reward_id: String, reason: String) -> void:
@@ -6211,6 +6226,7 @@ func _on_buff_expired(buff_type: String) -> void:
 
 
 func _on_shop_starter_chest_claimed(rewards_list: Array, tx: String) -> void:
+	_shop_reward_error = ""
 	_shop_popup_mode = ""
 	_shop_paid(tx, rewards_list, _fx.origins)
 
@@ -6315,7 +6331,7 @@ func _render_shop_chest_popup(vb: VBoxContainer) -> void:
 		gr.add_theme_constant_override("separation", 10)
 		gr.add_child(_make_shop_art_rect("reward_gems", 36.0))
 		sources["gems"] = gr.get_child(0)
-		gr.add_child(_make_flow_label("+%d đá quý" % g_amt, 16, HORIZONTAL_ALIGNMENT_LEFT, "7a44a8", false))
+		gr.add_child(_make_flow_label("+%d đá quý" % g_amt, 16, HORIZONTAL_ALIGNMENT_LEFT, "7a44a8", true))
 		rvb.add_child(gr)
 	for raw_t: Variant in (rew_cfg.get("tickets", []) as Array):
 		if raw_t is Dictionary:
@@ -6327,7 +6343,7 @@ func _render_shop_chest_popup(vb: VBoxContainer) -> void:
 			tr.add_theme_constant_override("separation", 10)
 			tr.add_child(_make_shop_art_rect(str(tdef.get("icon_id", tid)), 36.0))
 			sources["ticket:" + tid] = tr.get_child(0)
-			tr.add_child(_make_flow_label("×%d %s" % [qty, str(tdef.get("display_name", tid))], 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
+			tr.add_child(_make_flow_label("×%d %s" % [qty, str(tdef.get("display_name", tid))], 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", true))
 			rvb.add_child(tr)
 
 	if not can_claim:
@@ -7195,10 +7211,10 @@ func _render_attendance_popup(parent: Control) -> void:
 	overlay.add_child(dim)
 
 	var pw: float = minf(668.0, cw - 24.0)
-	var ph: float = minf(1040.0, ch - 40.0)
+	var ph := minf(1140.0, ch - 140.0)
 	var pc: PanelContainer = _make_panel_container("panel", 24, 16, 14)
 	pc.name = "AttendancePopupPanel"
-	pc.position = Vector2((cw - pw) * 0.5, (ch - ph) * 0.5)
+	pc.position = Vector2((cw - pw) * 0.5, maxf(120.0, (ch - ph) * 0.5))
 	pc.size = Vector2(pw, ph)
 	pc.custom_minimum_size = Vector2(pw, ph)
 	pc.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -7227,8 +7243,8 @@ func _render_attendance_popup(parent: Control) -> void:
 	var sub_hdr: String = "Chu kỳ %d  •  %d/30 dấu" % [cycle_num, claimed_cnt]
 	if completed_today:
 		sub_hdr += " (Hoàn tất!)"
-	hcol.add_child(_make_flow_label(sub_hdr, 14, HORIZONTAL_ALIGNMENT_LEFT, "755035", false))
-	hcol.add_child(_make_flow_label("Bỏ lỡ ngày không mất tiến độ • Tối đa 1 dấu/ngày", 12, HORIZONTAL_ALIGNMENT_LEFT, "8a6648", true))
+	hcol.add_child(_make_flow_label(sub_hdr, 16, HORIZONTAL_ALIGNMENT_LEFT, "755035", false))
+	hcol.add_child(_make_flow_label("Bỏ lỡ ngày không mất tiến độ • Tối đa 1 dấu/ngày", 15, HORIZONTAL_ALIGNMENT_LEFT, "8a6648", true))
 
 	var close_btn: Button = _make_styled_button("✕", "rose", _close_attendance_popup, true, 18, Vector2(48, 48))
 	close_btn.name = "AttendanceCloseBtn"
@@ -7247,8 +7263,8 @@ func _render_attendance_popup(parent: Control) -> void:
 
 	var gwrap := MarginContainer.new()
 	gwrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gwrap.add_theme_constant_override("margin_right", 6)
-	gwrap.add_theme_constant_override("margin_bottom", 6)
+	gwrap.add_theme_constant_override("margin_right", 0)
+	gwrap.add_theme_constant_override("margin_bottom", 2)
 	sc.add_child(gwrap)
 
 	var grid := GridContainer.new()
@@ -7260,7 +7276,7 @@ func _render_attendance_popup(parent: Control) -> void:
 	gwrap.add_child(grid)
 
 	var target_scroll_cell: Control = null
-	var focus_day: int = 30 if completed_today else clampi(next_day, 1, 30)
+	var focus_day := _attendance_preview_day
 
 	for raw_c: Variant in cells:
 		if not (raw_c is Dictionary):
@@ -7281,22 +7297,26 @@ func _render_attendance_popup(parent: Control) -> void:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.custom_minimum_size = Vector2(0, 110)
 		var csb := StyleBoxFlat.new()
-		if is_today:
+		if is_sel:
+			csb.bg_color = Color("fff6d9")
+			csb.border_color = Color("39846d")
+			csb.set_border_width_all(3)
+		elif is_today:
 			csb.bg_color = Color("fff3cf")
 			csb.border_color = Color("d99422")
 			csb.set_border_width_all(3)
 		elif is_claimed:
 			csb.bg_color = Color("eef5df")
-			csb.border_color = Color("6b9c5b") if not is_sel else Color("3c826a")
-			csb.set_border_width_all(3 if is_sel else 2)
+			csb.border_color = Color("6b9c5b")
+			csb.set_border_width_all(2)
 		elif is_final or is_milestone:
 			csb.bg_color = Color("faebd0")
-			csb.border_color = Color("3c826a") if is_sel else Color("c9934c")
-			csb.set_border_width_all(3 if is_sel else 2)
+			csb.border_color = Color("c9934c")
+			csb.set_border_width_all(2)
 		else:
 			csb.bg_color = Color("f6ead4")
-			csb.border_color = Color("3c826a") if is_sel else Color("c7b090")
-			csb.set_border_width_all(3 if is_sel else 1)
+			csb.border_color = Color("c7b090")
+			csb.set_border_width_all(1)
 		csb.set_corner_radius_all(12)
 		csb.content_margin_left = 4
 		csb.content_margin_right = 4
@@ -7309,7 +7329,7 @@ func _render_attendance_popup(parent: Control) -> void:
 
 		var cvb := VBoxContainer.new()
 		cvb.alignment = BoxContainer.ALIGNMENT_CENTER
-		cvb.add_theme_constant_override("separation", 2)
+		cvb.add_theme_constant_override("separation", 0)
 		cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(cvb)
 
@@ -7317,35 +7337,26 @@ func _render_attendance_popup(parent: Control) -> void:
 		var top_r := HBoxContainer.new()
 		top_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(top_r)
-		var day_lbl: Label = _make_flow_label("N%d" % d, 12, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a" if (is_today or is_claimed) else "7a5a3c", false)
+		var day_lbl: Label = _make_flow_label("Ngày %d" % d, 14, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a" if (is_today or is_claimed) else "7a5a3c", false)
 		day_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_r.add_child(day_lbl)
 
-		if is_claimed:
-			var st_ico: TextureRect = _make_attendance_art_rect("claimed", 20.0)
-			st_ico.name = "CellStatusIcon_%d" % d
-			top_r.add_child(st_ico)
-		elif is_today:
-			var td_ico: TextureRect = _make_attendance_art_rect("today", 20.0)
-			td_ico.name = "CellStatusIcon_%d" % d
-			top_r.add_child(td_ico)
-		else:
-			var lk_ico: TextureRect = _make_attendance_art_rect("lock", 16.0)
-			lk_ico.name = "CellStatusIcon_%d" % d
-			lk_ico.modulate = Color(1, 1, 1, 0.72)
-			top_r.add_child(lk_ico)
+		var status := "claimed" if is_claimed else ("today" if is_today else "lock")
+		var badge := _make_attendance_art_rect(status, 24)
+		badge.name = "CellStatusIcon_%d" % d
+		top_r.add_child(badge)
 
 		# Center: Reward artwork (never stretched)
-		var art_ico: TextureRect = _make_attendance_art_rect(icon_id, 48.0 if (is_milestone or is_final) else 44.0)
+		var art_ico: TextureRect = _make_attendance_art_rect(icon_id, 72.0)
 		art_ico.name = "CellRewardIcon_%d" % d
 		art_ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		if st_s == "locked":
-			art_ico.modulate = Color(0.76, 0.72, 0.68, 0.85)
+		if st_s == "locked" and not is_sel:
+			art_ico.modulate = Color(0.94, 0.92, 0.90, 1.0)
 		cvb.add_child(art_ico)
 
 		# Bottom: concise value label
 		var s_col: String = "2c6e3b" if is_claimed else ("9a5612" if is_today else "6e523a")
-		var sh_lbl: Label = _make_flow_label(short_lbl, 11, HORIZONTAL_ALIGNMENT_CENTER, s_col, false)
+		var sh_lbl: Label = _make_flow_label(short_lbl, 14 if short_lbl.length() < 13 else 13, HORIZONTAL_ALIGNMENT_CENTER, s_col, false)
 		cvb.add_child(sh_lbl)
 
 		# Stamp drop overlay animation (position + alpha only, 0.30s, never stretches sprite!)
@@ -7374,8 +7385,7 @@ func _render_attendance_popup(parent: Control) -> void:
 		tap.pressed.connect(_select_attendance_preview_day.bind(d))
 		cell.add_child(tap)
 
-	if _attendance_scroll_to_today and target_scroll_cell != null:
-		_attendance_scroll_to_today = false
+	if target_scroll_cell != null:
 		call_deferred("_scroll_attendance_grid_to_cell", sc, target_scroll_cell)
 
 	# 3. Fixed Bottom Action Area (always visible inside safe area, never scrolls off-screen)
@@ -7383,7 +7393,7 @@ func _render_attendance_popup(parent: Control) -> void:
 	foot.name = "AttendanceFooterBar"
 	vb.add_child(foot)
 	var fvb := VBoxContainer.new()
-	fvb.add_theme_constant_override("separation", 8)
+	fvb.add_theme_constant_override("separation", 5)
 	foot.get_node("Margin").add_child(fvb)
 
 	var sel_preview: Dictionary = att_mgr.call("get_day_reward_preview", _attendance_preview_day) as Dictionary
@@ -7398,24 +7408,38 @@ func _render_attendance_popup(parent: Control) -> void:
 		sel_title += " · Đã đóng dấu"
 	else:
 		sel_title += " · Xem trước"
-	fvb.add_child(_make_flow_label(sel_title, 16, HORIZONTAL_ALIGNMENT_LEFT, "4c2c1a", false))
-
-	var items_row := HBoxContainer.new()
-	items_row.add_theme_constant_override("separation", 12)
-	fvb.add_child(items_row)
+	var items: Array = sel_preview.get("items", [])
+	var multiple := items.size() > 1
+	var summary := HBoxContainer.new()
+	summary.name = "AttendancePreview"
+	summary.add_theme_constant_override("separation", 12)
+	if multiple:
+		fvb.add_child(_make_flow_label(sel_title, 18, HORIZONTAL_ALIGNMENT_CENTER))
+	fvb.add_child(summary)
 	var sources := {}
-	for raw_pi: Variant in (sel_preview.get("items", []) as Array):
-		if not (raw_pi is Dictionary):
-			continue
-		var pi: Dictionary = raw_pi as Dictionary
-		var item_box := HBoxContainer.new()
-		item_box.add_theme_constant_override("separation", 5)
-		item_box.add_child(_make_attendance_art_rect(str(pi.get("icon_id", "reward_gold")), 28.0))
+	for item: Dictionary in items:
+		var entry := HBoxContainer.new()
+		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if multiple and item.kind == "coins_seconds":
+			entry.size_flags_stretch_ratio = 1.25
+		elif multiple and item.kind in ["gems", "hearts"]:
+			entry.size_flags_stretch_ratio = 0.75
+		entry.add_theme_constant_override("separation", 6)
+		summary.add_child(entry)
+		var icon := _make_attendance_art_rect(item.icon_id, 54 if multiple else 80)
+		entry.add_child(icon)
 		if _attendance_preview_day == next_day:
-			sources[_fx.key(pi)] = item_box.get_child(0)
-		var col_h: String = _shop_resource_color_hex("coins" if str(pi.get("kind", "")) == "coins_seconds" else str(pi.get("kind", "buff")))
-		item_box.add_child(_make_flow_label(str(pi.get("label", "")), 14, HORIZONTAL_ALIGNMENT_LEFT, col_h, false))
-		items_row.add_child(item_box)
+			sources[_fx.key(item)] = icon
+		var description := VBoxContainer.new()
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		entry.add_child(description)
+		if not multiple:
+			description.add_child(_make_flow_label(sel_title, 18, HORIZONTAL_ALIGNMENT_LEFT, "64432c"))
+		var color := _shop_resource_color_hex(_fx.key(item))
+		var label := _make_flow_label(item.label, 16 if multiple else 22, HORIZONTAL_ALIGNMENT_LEFT, color, true)
+		label.name = "RewardDescription"
+		description.add_child(label)
 
 	if can_claim:
 		var claim_ok: bool = bool(today_preview.get("valid", false))
@@ -7434,7 +7458,7 @@ func _render_attendance_popup(parent: Control) -> void:
 		done_btn.name = "AttendanceClaimBtn"
 		done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fvb.add_child(done_btn)
-		var cd_lbl: Label = _make_flow_label("Làm mới sau %s  •  %s giờ địa phương" % [_format_countdown_hms(rem_sec), local_hr], 13, HORIZONTAL_ALIGNMENT_CENTER, "755035", false)
+		var cd_lbl: Label = _make_flow_label("Làm mới sau %s  •  %s giờ địa phương" % [_format_countdown_hms(rem_sec), local_hr], 15, HORIZONTAL_ALIGNMENT_CENTER, "755035", false)
 		cd_lbl.name = "AttendanceCountdownLabel"
 		fvb.add_child(cd_lbl)
 		_attendance_countdown_lbl = cd_lbl
@@ -7445,5 +7469,4 @@ func _render_attendance_popup(parent: Control) -> void:
 func _scroll_attendance_grid_to_cell(sc: ScrollContainer, cell: Control) -> void:
 	if sc == null or not is_instance_valid(sc) or cell == null or not is_instance_valid(cell):
 		return
-	var target_y: int = maxi(0, int(cell.position.y) - 48)
-	sc.scroll_vertical = target_y
+	sc.ensure_control_visible(cell)

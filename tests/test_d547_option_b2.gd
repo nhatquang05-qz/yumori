@@ -21,9 +21,12 @@ func _assert_true(cond: bool, label: String) -> void:
 
 
 func _run() -> void:
-	var gm: Node = root.get_node_or_null("GameManager")
-	if gm != null:
-		gm.set("is_initialized", false)
+	var dir := OS.get_environment("OUT").replace("\\", "/")
+	if dir.is_empty() or dir != OS.get_environment("APPDATA").replace("\\", "/") or not OS.get_user_data_dir().replace("\\", "/").begins_with(dir + "/") or root.get_node("SaveManager").has_save():
+		quit(2)
+		return
+	var gm := root.get_node("GameManager")
+	gm.initialize_app()
 	var am: Node = root.get_node_or_null("AudioManager")
 	if am != null:
 		am.set("_tearing_down", true)
