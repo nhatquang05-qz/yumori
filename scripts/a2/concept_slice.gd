@@ -148,6 +148,8 @@ func _ready() -> void:
 	guest_spawner.ground_height = _ground.world_height
 	camera_rig.terrain_mask = _ground.TERRAIN_LAYER
 	river_3d.bank_height = _ground.world_height
+	river_3d.bank_return = river_3d.to_local(_world(Vector2(_ground.TOE + 0.13, _ground.flights[1].center.y + 0.45)))
+	river_3d.bank_contact = _bank_contact
 	river_3d.profile = _layout.river if _layout.river[0].size() == 4 else []
 	river_3d.river_waypoints = _stream_waypoints()
 	_rim.configure_view(camera_rig, _uv(_layout.river[0]))
@@ -429,6 +431,11 @@ func _stream_waypoints() -> PackedVector3Array:
 	return points
 
 
+func _bank_contact(world: Vector3, width: float) -> void:
+	var local := $Vegetation.to_local(world) as Vector3
+	_light_mask.contact(Vector2(local.x, local.z + 0.04), width * 1.12, width * 0.48, 0.74)
+
+
 func _bank_distance(u: float, v: float) -> float:
 	var p := _uv_to_world(u, v, 0.04)
 	var nearest := INF
@@ -577,6 +584,9 @@ func _setup_terrain() -> void:
 		_terrain_shader_mat.shader = load(terrain_shader) as Shader
 		_terrain_shader_mat.set_shader_parameter("woodland_texture", load(woodland_texture))
 		_terrain_shader_mat.set_shader_parameter("moss_ochre_texture", load(moss_ochre_texture))
+		_terrain_shader_mat.set_shader_parameter("ledge_stone", ConceptArt.texture("terrain/moss_rock"))
+		_terrain_shader_mat.set_shader_parameter("ledge", Vector4(_ground.BANK, _ground.TOE,
+			_ground.flights[1].center.y, _ground.NORTH))
 		_terrain_shader_mat.set_shader_parameter("layout_mask", _build_slice_layout_mask())
 		_terrain_shader_mat.set_shader_parameter("mask_world_extent", 68.0)
 		_terrain_shader_mat.set_shader_parameter("world_uv_scale", 0.09)
@@ -933,7 +943,7 @@ func _build_north_courts(garden: Node3D) -> void:
 		var v := flight.center.y
 		_light_mask.stairs(flight.center,_ground.HALF_WIDTH,flight.run)
 		var lip := _ground.HALF_WIDTH + 0.08
-		var east := 4.62 if flight.high == _ground.INN else 3.48
+		var east := _ground.BANK - 0.03 if flight.high == _ground.INN else 3.48
 		for span in [Vector2(-24,flight.center.x-lip),Vector2(flight.center.x+lip,east)]:
 			_light_mask.wall(span.x,span.y,v)
 			for row in 2:
@@ -951,6 +961,8 @@ func _build_north_courts(garden: Node3D) -> void:
 						if rng.randf() < 0.17 and width > 1.03:
 							ConceptArt.card(garden,"terrain/azalea",1.08,Vector3(u,foot,v+0.42))
 					x += width
+		if flight.high == _ground.INN:
+			_wall_return(mesh, v)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = ConceptArt.texture("terrain/moss_rock")
@@ -971,6 +983,54 @@ func _build_north_courts(garden: Node3D) -> void:
 		_light_mask.contact(Vector2(bank.x,bank.z),bank.y*1.25,bank.y*0.65)
 		if bank.y > 1.52:
 			ConceptArt.card(garden, "terrain/azalea", bank.y*0.68, Vector3(bank.x-0.51,_ground.height(Vector2(bank.x,bank.z)),bank.z+0.21))
+
+
+# Return the two courses down the river side of the upper terrace. Each
+# section follows both floor levels, including the break in slope at BANK.
+func _wall_return(st: SurfaceTool, v: float) -> void:
+	var bank := _ground.BANK
+	var toe := _ground.TOE
+	for row in 2:
+		var joint := lerpf(bank, toe, 0.55 if row == 0 else 0.38)
+		for span: Vector2 in [Vector2(bank - 0.18, joint + 0.018), Vector2(joint - 0.018, toe)]:
+			var sections := PackedFloat32Array([span.x, span.x + 0.065, (span.x + span.y)*0.5, span.y - 0.065, span.y])
+			if span.x < bank:
+				sections.append(bank)
+				sections.sort()
+			var previous := PackedVector3Array()
+			for u in sections:
+				var bottom := _ground.height(Vector2(u, v + 0.05))
+				var top := _ground.height(Vector2(u, v - 0.05))
+				var rise := top - bottom
+				var roundness := smoothstep(0.0, 0.066, minf(u - span.x, span.y - u))
+				var taper := clampf((toe - u) / (toe - bank), 0.0, 1.0)
+				var lip := (0.43 - row * 0.12 + roundness * 0.105) * sqrt(taper)
+				var base := bottom + rise * row * 0.46 - 0.035
+				var crown := bottom + rise * (0.52 + row * 0.49 + roundness * 0.072)
+				crown += 0.075 * roundness * smoothstep(0.0, 0.18, u - bank) * smoothstep(0.0, 0.16, toe - u)
+				var section := PackedVector3Array([
+					Vector3(u, base, v + lip * 0.91),
+					Vector3(u, lerpf(base, crown, 0.33), v + lip),
+					Vector3(u, lerpf(base, crown, 0.77), v + lip * 0.91),
+					Vector3(u, crown, v + lip * 0.62),
+					Vector3(u, crown - 0.025, v - 0.10 * taper),
+				])
+				if is_equal_approx(u, toe):
+					section.fill(Vector3(toe, -0.012, v))
+				if not previous.is_empty():
+					for j in range(section.size() - 1):
+						var points := [previous[j], section[j], section[j+1], previous[j+1]]
+						# The final strip converges to a single buried point.
+						var indices := [0,1,3] if is_equal_approx(u,toe) else [0,1,2,0,2,3]
+						for k in indices:
+							var point: Vector3 = points[k]
+							var band := j + int(k >= 2)
+							var tint := Color("bfae94") if row == 0 else Color("d6c5a1")
+							st.set_color(tint * [0.48,0.86,1.0,1.14,0.96][band])
+							var tex_u := 0.38 + (point.x - span.x) * 0.51 + (point.z - v) * 0.12
+							st.set_uv(Vector2(tex_u, 0.83 - band * 0.09))
+							st.add_vertex(point)
+				previous = section
 
 
 func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: RandomNumberGenerator) -> void:

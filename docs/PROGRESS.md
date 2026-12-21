@@ -1438,3 +1438,28 @@ Draw calls trung vị giảm cả ngày lẫn đêm. P95 ban ngày giảm, p95 b
 - 72/72 tổ hợp bốn cạnh và bốn góc × ba mức zoom × 720×1280, 720×1560 và 720×1600 nằm trong vùng dựng. Không thấy nền trống. Kiểm tra hình chiếu tâm 18 công trình, các mốc và từng điểm suối. Xem ảnh hai cầu, thác, cối, cổng, hồ koi, đền và hai bờ. Thử thêm kéo và cuộn zoom qua boot. Cối quay, đồng hồ nước chạy, ba nguồn âm phát đúng khe suối, đom đóm ẩn ban ngày và hiện ban đêm.
 - Hash mặt sông, 417 khối va chạm, đỉnh và đa giác điều hướng trùng với bản gốc. Khách qua hai cầu hai chiều 4/4, 22 phép kiểm đặt chỗ và hàng chờ đạt. Một khách hoàn tất tắm ở `private_bath_2` rồi ngủ ở `guest_house` và quay về. Cả hai bản đạt 69/70 đích với ngưỡng 0,30 m. Điểm chờ thứ hai của `souvenir_shop_2` lệch khoảng 0,384 m. Không đổi đường hoặc tọa độ để bù.
 - Trên cả hai bản, lần đầu nhảy tức thời từ cổng tới thác có vệt đen tại chân thác ở khung 1, 5 và 15, đã hết ở khung 60 và 89. Không thấy ở lượt nhảy thứ hai hay ảnh sau khi pan mượt. Giữ nguyên hiệu ứng nước. Vẫn có log khách tự tìm lại đường và cảnh báo ObjectDB khi thoát một số bài thử. Chưa chạy toàn bộ hồi quy.
+
+## A2.10.5 — Đầu kè trên và bờ suối
+
+Đối chiếu `aa13b1d` trên dev, Godot 4.4.1 Windows GL Compatibility, 720×1280, HIGH, hồ sơ thử riêng đủ 18 công trình. Giữ giới hạn camera A2.10.4, chu kỳ sáng tối, ba suối phụ và cảnh A2.
+
+- Tắt tạm `NorthRetainingStones` khi kiểm tra ở zoom 7,5 và 21,5 cho thấy tam giác nâu nằm trên mặt nối địa hình. `scripts/a2/concept_slice.gd` nối hai hàng đá bằng các đoạn bo cạnh trong cùng mesh, đo cả hai cao độ ở từng tiết diện, tách tại BANK và thu về TOE. `shaders/master_world/concept_ground.gdshader` chiếu vân đá rêu theo cao độ ở dải dốc phía thác. Đầu kè dưới không lộ lỗi tương tự. Giữ nguyên `terraced_ground.gd`, bậc thang và đoạn hạ cốt vào cầu.
+- `scripts/master_world/master_river_3d.gd` dùng chiều dài riêng từng bờ, nhớ mẫu đã đặt và hai cụm gần nhất, tránh cặp đảo thứ tự và đối xứng. Kiểm tra lại chân sau khi tách độ sâu và dịch sát cối. Dùng lại bóng tiếp xúc trên mặt đất. Không đổi `_build_bank_foam`.
+- `assets/concept_a/bank105/` có PNG 1024×1024 lossless, fix alpha border, JSON, helper và metadata Godot. Lật UV để hai hướng nhận sáng như nhau. `export_presets.cfg` thêm JSON cho cả hai preset và loại thư mục gói gốc khỏi export. Không nhập riêng từng ảnh. Chỉ kiểm tra cấu hình, không xuất APK.
+
+### Số đo sau khi dựng
+
+Đọc các transform MultiMesh và nhận diện từng hình atlas từ UV của sáu đỉnh. Chiếu chân thực lên đường biên từng bờ để đo khoảng lặp, gộp cả hai hướng lật. Trái và phải tính theo màn hình tại thác rồi lần theo dòng. Mỗi ô mẫu ghi số hình và khoảng lặp ngắn nhất theo mét.
+
+| Bờ | Tổng | root_rock | slate | pebbles | Ngắn nhất mọi mẫu |
+|---|---:|---:|---:|---:|---:|
+| Trái | 83 | 2 / 75,13 | 3 / 17,13 | 5 / 12,65 | 8,52 m |
+| Phải | 98 | 5 / 11,28 | 3 / 14,19 | 8 / 8,52 | 8,52 m |
+
+Tổng 210 → 181 hình, gồm 64 hình trong MultiMesh cũ và 117 hình trong một mesh atlas. `root_rock` 17 → 7, `slate` 43 → 6, `pebbles` 45 → 13. Từ thác qua cối có đúng một `root_rock` mỗi bờ. Khoảng lặp đo thẳng nhỏ nhất lần lượt 8,19 và 8,26 m. Chân hình sau bố trí cách mặt đất 0,016 m theo thiết kế.
+
+### Kiểm tra PC
+
+- Pan qua 11 vị trí từ thác tới cửa sông ở hai mức zoom. Không thấy tam giác nâu, cỏ kéo vệt hay đá lơ lửng ở các góc đã xem. Cối quay, màu kè chuyển đêm. Tạm dừng mô phỏng và pan 12 bước ngang một pixel tại đầu kè. Sau bù dịch chuyển, không có điểm mẫu nào trong vùng kiểm tra lệch kênh xanh lá quá 0,15.
+- Hash trước và sau trùng nhau cho mặt sông (458011041), 417 khối va chạm (1908668055), đỉnh và đa giác nav (217179581 và 1517050389). Cả 12 điểm bọt và hai hướng xoáy khớp. Khách qua hai cầu hai chiều 4/4, 22 kiểm tra đặt chỗ và hàng chờ đạt.
+- Vẫn có điểm chờ `souvenir_shop_2` lệch 0,384 m như A2.10.4, đạt 69/70 đích theo ngưỡng 0,30 m. Còn cảnh báo ObjectDB lúc thoát probe. Không chạy hồi quy toàn bộ. Log tại `builds/performance/A2.10.5/` trên máy thử.

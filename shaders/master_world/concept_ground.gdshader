@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D woodland_texture : source_color, filter_linear_mipmap;
 uniform sampler2D moss_ochre_texture : source_color, filter_linear_mipmap;
+uniform sampler2D ledge_stone : source_color, filter_linear;
+uniform vec4 ledge; // crest U, toe U, upper retaining wall V, northern rim V
 uniform sampler2D layout_mask : filter_linear;
 uniform float mask_world_extent = 32.0;
 uniform float night = 0.0;
@@ -15,9 +17,12 @@ uniform sampler2D light_mask : filter_linear, repeat_disable;
 uniform vec2 light_extent = vec2(64.0,96.0);
 uniform float world_uv_scale = 0.09;
 varying vec2 world_xz;
+varying float elevation;
 
 void vertex() {
-	world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_xz = world.xz;
+	elevation = world.y;
 }
 
 // Jittered flagstone centres. The two closest distances define a narrow grout line.
@@ -122,6 +127,29 @@ void fragment() {
 		float joint = abs(fract(village.x*0.88 + floor(village.y*2.5)*0.37)-0.5);
 		surface = sand * vec3(0.96,1.02,1.08) * (0.82 + 0.13*smoothstep(0.0,0.025,joint));
 		surface += vec3(0.14,0.13,0.10) * smoothstep(0.80,0.98,UV.y);
+	}
+	// Project the steep skirt in metres along the stream and up its face.
+	// Include only the upper wall's end seam, never the stair risers.
+	if (village.x > ledge.x - 0.52 && village.x < ledge.y + 0.24 &&
+			village.y > ledge.w && village.y < ledge.z + 2.3 && UV.x < 2.5) {
+		float v = village.y;
+		float seam = 0.09 * sin(v * 2.4) + 0.05 * sin(v * 5.7) + (sand.r - 0.8) * 0.36;
+		float crest = smoothstep(ledge.x - 0.29, ledge.x + 0.11, village.x + seam);
+		float toe = 1.0 - smoothstep(ledge.y - 0.19, ledge.y + 0.14, village.x - seam * 0.45);
+		float reach = smoothstep(ledge.w, ledge.w + 1.8, v) * (1.0 - smoothstep(ledge.z, ledge.z + 2.3, v));
+		float across = village.x - ledge.x;
+		float along = v - elevation * 1.24;
+		vec2 face = vec2(along * 0.43 + 0.12 * sin(v * 1.45), 0.46 - across * 0.70 + elevation * 0.26);
+		face.y += 0.16 * sin(along * 1.8) + 0.09 * sin(along * 3.3 + across * 4.5);
+		if (UV.x > 1.5) {
+			face = vec2(across * 0.86, elevation * 1.3);
+		}
+		vec2 grain = 1.0 - abs(mod(face, 2.0) - 1.0);
+		vec3 rock = texture(ledge_stone, vec2(0.27,0.83) + grain * vec2(0.52,-0.38)).rgb;
+		float moss = smoothstep(0.52, 0.96, grain.y + seam + (rock.g - rock.r));
+		vec3 shelf = mix(rock * vec3(0.92,0.89,0.85), grass, 0.22 * moss);
+		shelf *= 0.74 + 0.26 * smoothstep(0.0, 0.66, elevation);
+		surface = mix(surface, shelf, UV.x > 1.5 ? 1.0 : crest * toe * reach);
 	}
 	// Exposed stone faces receive only the time-of-day grade.
 	float dry = 1.0 - smoothstep(0.02,0.45,mask.b);

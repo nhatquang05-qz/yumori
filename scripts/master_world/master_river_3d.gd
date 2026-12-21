@@ -42,6 +42,8 @@ var river_collision_body: StaticBody3D = null
 var _plunge_mist: CPUParticles3D = null
 var _bank_props_root: Node3D = null
 var bank_height: Callable
+var bank_return := Vector3.INF
+var bank_contact: Callable
 
 
 func _ready() -> void:
@@ -318,22 +320,92 @@ const BANK_WIDTHS := {
 	"moss_pair": 1.42, "slate": 1.20, "root_rock": 1.38, "pebbles": 1.04,
 	"driftwood": 1.12, "buttercup": 0.81, "iris": 0.86, "fern": 0.90,
 }
-const ROCK_GROUPS := [
-	["root_rock", "fern", "slate"], ["slate", "moss_pair", "iris", "pebbles"],
-	["moss_pair", "buttercup", "root_rock"], ["root_rock", "slate"],
-]
-const SHELF_GROUPS := [
-	["pebbles", "buttercup"], ["fern", "slate", "pebbles"],
-	["driftwood", "pebbles", "iris"], ["slate", "buttercup", "pebbles", "fern"],
-	["pebbles", "iris", "slate"], ["buttercup", "driftwood", "fern"],
-]
+const BANK_ROCKS := ["root_rock", "moss_pair", "sandstone", "slate", "fern_ledge"]
+const BANK_LOW := ["river_grass", "white_blossom", "fern", "horsetail", "moss_cushion"]
+const BANK_BAR := ["petal_sand", "pebbles", "sandstone", "cattails", "river_grass"]
+const BANK_ACCENTS := ["driftwood", "maple_twigs", "iris", "buttercup", "marigold", "hydrangea"]
+const BANK_FLOWERS := ["iris", "buttercup", "marigold", "hydrangea"]
+
+
+class BankHistory:
+	var stations := {}
+	var supports := {}
+	var recent: Array[Array] = []
+	var last_flower := -INF
+	var depths: Array[float] = []
+	var opposite := {}
+
+	func allows(key: String, distance: float, group: Array, upstream: bool) -> bool:
+		if distance - stations.get(key, -INF) < 8.5:
+			return false
+		if upstream and key == "root_rock" and stations.has(key):
+			return false
+		if key in BANK_FLOWERS and distance - last_flower < 10.0:
+			return false
+		for other in group:
+			if key == other or (key in BANK_ROCKS and other in BANK_ROCKS):
+				return false
+			for previous in recent:
+				if key in previous and other in previous:
+					return false
+		return true
+
+	# Try every eligible motif once, starting at a seeded offset. Opposite
+	# banks compare centreline stations because their edge lengths differ.
+	func pick(pool: Array, start: int, distance: float, center: float,
+			group: Array, upstream: bool, reserved: String) -> String:
+		for offset in pool.size():
+			var key: String = pool[(start + offset) % pool.size()]
+			if key == reserved or not allows(key, distance, group, upstream):
+				continue
+			if opposite.has(key) and opposite[key].any(func(d: float): return absf(d - center) < 2.6):
+				continue
+			return key
+		return ""
+
+	func record(key: String, distance: float, pos: Vector3) -> void:
+		stations[key] = distance
+		supports[key] = pos
+		if key in BANK_FLOWERS:
+			last_flower = distance
+
+
+func _bank_pool(head: bool, near_mill: bool, turn: float, member: int, roll: float) -> Array:
+	if near_mill:
+		return ["white_blossom", "river_grass", "horsetail"] if member == 0 else BANK_LOW
+	if member > 0:
+		return BANK_ACCENTS if roll < 0.28 else BANK_LOW if roll < 0.76 else BANK_BAR
+	if head or turn < -0.14:
+		return BANK_ROCKS
+	if turn > 0.12:
+		return BANK_BAR
+	if roll < 0.26:
+		return BANK_ACCENTS
+	return BANK_BAR if roll < 0.65 else BANK_LOW
+
+
+func _bank_ground(pos: Vector3) -> float:
+	if not bank_height.is_valid():
+		return pos.y
+	var world := to_global(pos)
+	world.y = bank_height.call(world)
+	return to_local(world).y
+
+
+func _bank_clear(pos: Vector3, tangent: Vector3, bridges: Array[Vector3]) -> bool:
+	for bridge in bridges:
+		var delta := (to_global(pos) - bridge).slide(Vector3.UP)
+		if delta.length() < 1.55 or (delta.length() < 3.0 and absf(delta.dot(global_basis * tangent)) < 1.04):
+			return false
+	return true
 
 
 func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 	var samples := get_dense_river_samples(10)
 	_build_bank_foam(samples)
+	var accents := preload("res://assets/concept_a/bank105/bank_batch_105.gd").new()
 	var rng := RandomNumberGenerator.new()
-	var batches := {"terrain/moss_rock": []}
+	var batches := {}
 	var paths := {}
 	var aspects := {}
 	for kind: String in BANK_WIDTHS:
@@ -341,97 +413,113 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 		paths[kind] = path
 		batches[path] = []
 		var tex := ConceptArt.texture(path)
-		aspects[path] = float(tex.get_height()) / tex.get_width()
+		aspects[kind] = float(tex.get_height()) / tex.get_width()
 	var facing := Basis(Vector3.UP, PI / 4.0)
-	var mill := to_local(mill_axle.global_position) if mill_axle else Vector3.INF
+	var mill := to_local(mill_axle.global_position) if mill_axle else Vector3.ZERO
+	var opposite := {}
 	for side: float in [-1.0, 1.0]:
 		rng.seed = 214 if side < 0 else 773
-		var previous: Vector3 = samples[0].pos + samples[0].right * side * samples[0].width * 0.5
-		var remaining := 0.32 if side < 0 else 0.73
-		var recent_depths: Array[float] = []
-		var group: Array = []
-		var member := 0
-		var first := Transform3D.IDENTITY
-		var gap := 0.0
-		var low_shelf := false
-		for i in range(1, samples.size()):
-			var sample := samples[i]
-			var normal: Vector3 = sample.right * side
-			var edge: Vector3 = sample.pos + normal * sample.width * 0.5
-			var length := previous.distance_to(edge)
-			while remaining < length:
-				var anchor := previous.lerp(edge, remaining / length)
-				var clearance := INF
-				var deck_distance := INF
-				for bridge in bridges:
-					var delta := (to_global(anchor) - bridge).slide(Vector3.UP)
-					clearance = minf(clearance, delta.length())
-					if delta.length() < 3.0:
-						deck_distance = minf(deck_distance, absf(delta.dot(global_basis * (sample.tangent as Vector3))))
-				if clearance < 1.55 or deck_distance < 1.04:
-					member = 0
-					remaining += 0.28
-					continue
-				if member == 0:
-					# Compare tangents over two metres, independently of card spacing.
-					var turn: Vector3 = samples[mini(i+4,samples.size()-1)].tangent - samples[maxi(0,i-4)].tangent
-					var bend := turn.dot(normal)
-					low_shelf = sample.dist > 4.8 and anchor.distance_to(mill) > 2.9 and bend > -0.14
-					var choices := SHELF_GROUPS if low_shelf else ROCK_GROUPS
-					var next: Array = choices[rng.randi_range(0,choices.size()-1)]
-					if next == group:
-						next = choices[(choices.find(next)+1) % choices.size()]
-					group = next
-					gap = rng.randf_range(1.09,2.04) if low_shelf else rng.randf_range(0.80,1.38)
-					if side > 0:
-						gap += 0.46
-				var kind: String = group[member]
-				var plant := kind in ["fern", "buttercup", "iris"]
-				var key: String = paths[kind]
-				var width: float = BANK_WIDTHS[kind] * rng.randf_range(0.95,1.05)
-				if clearance < 2.45:
-					width *= 0.74
-				elif low_shelf and not plant:
-					width *= 0.87
-				var height: float = width * aspects[key]
-				var offset := rng.randf_range(0.26,0.51) if plant else rng.randf_range(-0.12,0.12)
-				var pos := anchor + normal * offset
-				if bank_height.is_valid():
-					pos.y = maxf(pos.y, bank_height.call(to_global(pos)))
-				pos = _separate_bank_card(pos, facing.z, recent_depths)
-				var flip := -1.0 if rng.randf() < 0.5 else 1.0
-				var basis := facing * Basis.from_scale(Vector3(width * flip, height, flip))
-				var card := Transform3D(basis, pos + Vector3.UP * height * 0.5)
-				# A deck cut or the outlet can interrupt a group. Commit only pairs or larger.
-				if member == 0:
-					first = card
+		var history := BankHistory.new()
+		if side > 0:
+			history.opposite = opposite
+		# Both banks have their own arc length, especially around the outside of bends.
+		var edge := PackedVector3Array()
+		var distances := PackedFloat32Array()
+		var length := 0.0
+		for sample in samples:
+			var point: Vector3 = sample.pos + sample.right * side * sample.width * 0.5
+			if not edge.is_empty():
+				length += edge[-1].distance_to(point)
+			edge.append(point)
+			distances.append(length)
+		var station := 0.41 if side < 0 else 1.08
+		while station < length:
+			var group := []
+			var roll := rng.randf()
+			var count := int(roll >= 0.045) + int(roll >= 0.23) + int(roll >= 0.82)
+			for member in count:
+				if station >= length:
+					break
+				var i := clampi(distances.bsearch(station), 1, samples.size()-1)
+				var blend := inverse_lerp(distances[i-1], distances[i], station)
+				var anchor := edge[i-1].lerp(edge[i], blend)
+				var sample := samples[i]
+				var normal: Vector3 = sample.right * side
+				var turn: Vector3 = samples[mini(i+4,samples.size()-1)].tangent - samples[maxi(i-4,0)].tangent
+				var near_mill := mill_axle != null and anchor.distance_to(mill) < 2.65 and absf((anchor - mill).dot(facing.x)) < 1.45
+				var upstream := mill_axle != null and (anchor - mill).dot(facing.z) < 2.8
+				var at_return := anchor.distance_to(bank_return) < 1.05
+				var at_wheel := near_mill and absf((anchor - mill).dot(facing.z) - 0.96) < 0.94
+				var pool := _bank_pool(sample.dist < 5.0, near_mill, turn.dot(normal), member, rng.randf())
+				if at_return:
+					pool = ["fern_ledge"]
+				elif at_wheel:
+					pool = ["moss_cushion"]
+				var start := rng.randi_range(0, pool.size()-1)
+				# Reserve the low moss at the wheel and the fern at the return.
+				var reserved := ""
+				if upstream and not at_wheel and not at_return:
+					reserved = "moss_cushion" if side < 0 else "fern_ledge"
+				var kind := history.pick(pool, start, station, sample.dist, group, upstream, reserved)
+				if kind.is_empty() or not _bank_clear(anchor, sample.tangent, bridges):
+					break
+				var width: float = BANK_WIDTHS[kind] if paths.has(kind) else accents.entries[kind].width_m
+				var low := kind in BANK_LOW or kind in BANK_FLOWERS
+				var pos := anchor + normal * (rng.randf_range(0.16,0.37) if low else rng.randf_range(0.065,0.20))
+				if at_return:
+					pos = bank_return
+					width = 0.70
+				elif at_wheel:
+					pos = mill + facing * Vector3(0.45, 0, 0.94)
+					width = 0.92
+				elif near_mill:
+					var offset := facing.inverse() * (pos - mill)
+					var weight := smoothstep(-1.15,-0.32,offset.z) * (1.0 - smoothstep(0.95,2.45,offset.z))
+					width *= 1.0 - 0.28 * weight
+					pos += facing.x * (0.27 - offset.x) * weight
+				elif _bank_ground(pos) > 0.05 and _bank_ground(anchor) < 0.05:
+					# A narrow strip below the high court can still support small plants.
+					pos = anchor
+					width = minf(width, 0.70)
+				pos = _separate_bank_card(pos, facing.z, history.depths)
+				if not _bank_clear(pos, sample.tangent, bridges):
+					break
+				# Resolve the support after all lateral and depth changes. Reject
+				# sites where the painted base would cantilever over the skirt.
+				var foot := _bank_ground(pos)
+				var half_base := facing.x * width * 0.32
+				if kind in BANK_ROCKS and not at_return and maxf(_bank_ground(pos - half_base), _bank_ground(pos + half_base)) > foot + 0.08:
+					width *= 0.78
+					half_base *= 0.78
+				if maxf(absf(_bank_ground(pos-half_base)-foot), absf(_bank_ground(pos+half_base)-foot)) > 0.20:
+					break
+				pos.y = foot + 0.016
+				if history.supports.has(kind) and pos.distance_to(history.supports[kind]) < 7.5:
+					break
+				var flip := rng.randf() < 0.5
+				if paths.has(kind):
+					var h: float = width * aspects[kind]
+					var sign_x := -1.0 if flip else 1.0
+					var basis := facing * Basis.from_scale(Vector3(width * sign_x, h, sign_x))
+					batches[paths[kind]].append(Transform3D(basis, pos + Vector3.UP * h * 0.5))
 				else:
-					if member == 1:
-						batches[paths[group[0]]].append(first)
-					batches[key].append(card)
-				member = (member + 1) % group.size()
-				remaining += gap + 0.30 if member == 0 else (0.46 if plant else 0.63)
-			remaining -= length
-			previous = edge
-
-	if mill_axle != null:
-		# Use smaller stones at the mill footing without flattening the artwork.
-		var axle := mill
-		var to_bank := facing.inverse()
-		for group: Array in batches.values():
-			for i in group.size():
-				var rock: Transform3D = group[i]
-				var offset := to_bank * (rock.origin - axle)
-				if absf(offset.x) > 1.45 or offset.z < -1.15 or offset.z > 2.45:
-					continue
-				var weight := smoothstep(-1.15, -0.32, offset.z) * (1.0 - smoothstep(0.95, 2.45, offset.z))
-				var factor := 1.0 - 0.52 * weight
-				rock.basis = rock.basis.scaled(Vector3.ONE * factor)
-				rock.origin.y *= factor
-				rock.origin += facing.x * (0.27 - offset.x) * weight
-				group[i] = rock
-		var foot := Vector3(axle.x, 0.31, axle.z) + facing * Vector3(0.43, 0, 0.79)
-		batches["terrain/moss_rock"].append(Transform3D(facing.scaled(Vector3.ONE * 0.79), foot))
+					accents.append_prop(kind, pos, facing, width, flip)
+				if bank_contact.is_valid():
+					bank_contact.call(to_global(pos), width)
+				history.record(kind, station, pos)
+				if side < 0:
+					if not opposite.has(kind):
+						opposite[kind] = []
+					opposite[kind].append(sample.dist)
+				group.append(kind)
+				station += width * rng.randf_range(0.47,0.66)
+			if not group.is_empty():
+				history.recent.append(group)
+				if history.recent.size() > 2:
+					history.recent.pop_front()
+			# Advance even across a rejected or deliberately empty group.
+			station += rng.randf_range(0.68,1.27) if side < 0 else rng.randf_range(0.61,1.32)
+	accents.finish(_bank_props_root)
 
 	for key: String in batches:
 		if batches[key].is_empty():
