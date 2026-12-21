@@ -29,6 +29,7 @@ var _allow_mock_in_this_build: bool = false
 const TestAds := preload("res://scripts/systems/yumori_admob_test.gd")
 var _retry_seconds := 3.0
 var _retry_token := 0
+var _next_age_check := 0
 
 func _ready() -> void:
 	_allow_mock_in_this_build = OS.is_debug_build()
@@ -104,7 +105,27 @@ func is_available() -> bool:
 	return _provider != null and _provider.is_available() and _state != State.UNAVAILABLE
 
 
+func _process(_delta: float) -> void:
+	if _state == State.READY and _provider is TestAds and Time.get_ticks_msec() >= _next_age_check:
+		_next_age_check = Time.get_ticks_msec() + 1000
+		_refresh_expired()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_refresh_expired()
+
+
+func _refresh_expired() -> void:
+	if _state != State.READY or not _active_request_id.is_empty() or not _provider is TestAds:
+		return
+	if _provider.discard_expired():
+		_set_state(State.LOADING)
+		_provider.preload_ad()
+
+
 func is_ready() -> bool:
+	_refresh_expired()
 	return _provider != null and _provider.is_available() and _state == State.READY and _active_request_id.is_empty()
 
 
@@ -139,6 +160,7 @@ func show_rewarded(placement_id: String, request_id: String) -> bool:
 	if _provider == null or not _provider.is_available():
 		ad_failed.emit(request_id, "Chưa có quảng cáo")
 		return false
+	_refresh_expired()
 	if _state != State.READY:
 		ad_failed.emit(request_id, "Quảng cáo chưa sẵn sàng")
 		return false

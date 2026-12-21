@@ -749,7 +749,7 @@ func _render_sources(list: Control, wallet: RefCounted) -> void:
 	var left: int = shop.get_reward_daily_remaining(ad.id)
 	var row := HBoxContainer.new()
 	list.add_child(row)
-	var play := _garden_button(row, "▶", _watch_petals, "green", left > 0 and ads.is_available() and not shop.has_pending_reward())
+	var play := _garden_button(row, "▶", _watch_petals, "green", left > 0 and ads.is_ready() and not shop.has_pending_reward())
 	play.name = "WatchPetals"
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.custom_minimum_size = Vector2(56, 56)
@@ -758,10 +758,14 @@ func _render_sources(list: Control, wallet: RefCounted) -> void:
 	play.add_theme_stylebox_override("normal", circle)
 	row.add_theme_constant_override("separation", 14)
 	var label := "Video  +%d Sakura   ·   Còn %d / %d lượt" % [ad.amount, left, ad.daily_limit]
-	if not ads.is_available():
-		label = "Chưa có quảng cáo"
-	elif shop.has_pending_reward():
+	if shop.has_pending_reward():
 		label = "Đang thử lưu lại phần thưởng…"
+	elif not ads.is_available():
+		label = "Chưa có quảng cáo"
+	elif ads.get_state() == ads.State.LOADING:
+		label = "Đang tải quảng cáo…"
+	elif ads.get_state() == ads.State.FAILED:
+		label = "Chưa tải được quảng cáo"
 	var info := _make_flow_label(label, 18, HORIZONTAL_ALIGNMENT_LEFT, "4a2b18", true)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER

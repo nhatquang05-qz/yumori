@@ -29,7 +29,7 @@ public final class YumoriTestAds extends GodotPlugin {
     private boolean initializing, initialized;
     private String waiting;
     private RewardedAd ready;
-    private long since;
+    private volatile long since;
 
     public YumoriTestAds(Godot godot) { super(godot); }
     @Override public String getPluginName() { return TAG; }
@@ -97,13 +97,26 @@ public final class YumoriTestAds extends GodotPlugin {
         event(ad == null ? "load_error" : "loaded", token, code);
     }
 
+    // elapsedRealtime includes time spent asleep. No Activity access on the Godot thread.
+    @UsedByGodot public int ageTest() {
+        return (int) Math.min(Integer.MAX_VALUE, SystemClock.elapsedRealtime() - since);
+    }
+
     @UsedByGodot public void showTest(String id) {
         main.post(() -> {
             Activity a = getActivity();
             RewardedAd ad = ready;
             ready = null;
-            if (!allowed(a) || ad == null || SystemClock.elapsedRealtime() - since > 3300000L) {
-                event("show_error", id, "expired_or_unavailable");
+            if (!allowed(a)) {
+                event("show_error", id, "invalid_activity");
+                return;
+            }
+            if (ad == null) {
+                event("show_error", id, "not_loaded");
+                return;
+            }
+            if (ageTest() > 3300000) {
+                event("show_error", id, "expired");
                 return;
             }
             try {

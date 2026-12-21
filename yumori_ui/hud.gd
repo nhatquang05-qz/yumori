@@ -2191,7 +2191,16 @@ func _make_hud_group(group_name: String) -> Control:
 
 
 func render(animate_open: bool = false) -> void:
-	if canvas == null:
+	# The emulated mouse release can fire pressed before Godot dispatches the
+	# matching touch release. Keep its target in the tree until dispatch ends.
+	if not _hold_touch_ids.is_empty():
+		_render_canvas.call_deferred(animate_open)
+		return
+	_render_canvas(animate_open)
+
+
+func _render_canvas(animate_open: bool) -> void:
+	if canvas == null or not is_inside_tree():
 		return
 	_save_current_scroll()
 	_active_scroll = null

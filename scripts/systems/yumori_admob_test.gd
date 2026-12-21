@@ -7,6 +7,7 @@ var _loaded := false
 var _active := ""
 var _eligible := {}
 var _seq := 0
+var _reports_age := false
 
 var startup_error := ""
 
@@ -32,12 +33,22 @@ func _init(bridge: Object = null) -> void:
 	if err != OK:
 		startup_error = "test_ads_event connection failed: " + error_string(err)
 		return
+	_reports_age = from_engine or bridge.has_method("ageTest")
 	_bridge = bridge
 	if from_engine:
 		print("YumoriTestAds bridge connected class=", bridge.get_class())
 
 func is_available() -> bool:
 	return is_instance_valid(_bridge)
+
+func discard_expired() -> bool:
+	if not _loaded or not _reports_age or not is_available() or _active != "":
+		return false
+	if int(_bridge.call("ageTest")) <= 3_300_000:
+		return false
+	_loaded = false
+	print("YumoriTestAds refresh expired")
+	return true
 
 func preload_ad() -> void:
 	if not is_available() or _loaded or _loading != "" or _active != "":
