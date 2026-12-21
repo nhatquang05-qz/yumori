@@ -40,12 +40,11 @@ func _reset_all(econ: Node, bm: Node, rp: Node, sm: Node, buff: Node) -> void:
 
 func _run() -> void:
 	var gm: Node = root.get_node_or_null("GameManager")
-	if gm != null:
-		gm.set("is_initialized", false)
-	var am: Node = root.get_node_or_null("AudioManager")
-	if am != null:
-		am.set("_tearing_down", true)
-		am.set("_is_background_paused", true)
+	var save := root.get_node("SaveManager")
+	var dir := OS.get_environment("OUT").replace("\\", "/")
+	if dir.is_empty() or dir != OS.get_environment("APPDATA").replace("\\", "/") or not OS.get_user_data_dir().replace("\\", "/").begins_with(dir + "/") or save.has_save() or gm.is_initialized:
+		quit(2)
+		return
 
 	var econ: Node = root.get_node("EconomyManager")
 	var bm: Node = root.get_node("BuildingManager")
@@ -54,6 +53,19 @@ func _run() -> void:
 	var buff: Node = root.get_node("BuffManager")
 
 	_reset_all(econ, bm, rp, sm, buff)
+
+	var bear := "staff_bear_reception"
+	sm._staff[bear].level = 20
+	econ._balances_bn.hearts = BigNumber.from_int(500)
+	var blocked: Dictionary = sm.promote_mastery(bear, 0)
+	print("uninitialized ", blocked)
+	_assert_true(not blocked.ok and blocked.save_failed and not save.has_save(), "Reject before initialization")
+	_assert_true(sm.get_mastery_rank(bear) == 0 and econ.get_balance("hearts") == 500, "No early mutation")
+	gm.initialize_app()
+	econ.set_process(false)
+	root.get_node("TutorialManager").skip_tutorial()
+	_reset_all(econ, bm, rp, sm, buff)
+	_assert_true(gm.is_initialized and econ._processed_tx_ids.is_empty(), "Ready with clean transaction history")
 
 	# 1. All 15 textures load cleanly + 7 staff_ids + 6 ranks = 42 combinations
 	var tex_ids: PackedStringArray = StaffMasteryAssetRegistry.get_all_ids()
@@ -75,41 +87,63 @@ func _run() -> void:
 	sm._staff["staff_bear_reception"]["level"] = 19
 	var q_19: Dictionary = sm.call("get_mastery_quote", "staff_bear_reception") as Dictionary
 	var p_19: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 0) as Dictionary
+	print("p_19 ", p_19)
 
 	sm._staff["staff_bear_reception"]["level"] = 20
 	sm._staff["staff_bear_reception"]["unlocked"] = false
 	var p_locked: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 0) as Dictionary
+	print("p_locked ", p_locked)
 
 	sm._staff["staff_bear_reception"]["unlocked"] = true
 	econ._balances_bn["hearts"] = BigNumber.from_int(499) # 1 heart short of 500
 	var p_short: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 0) as Dictionary
+	print("p_short ", p_short)
 
 	econ._balances_bn["hearts"] = BigNumber.from_int(500) # exact cost
+	var temp: String = save.temp_file_path
+	save.temp_file_path = "user://absent/mastery.tmp"
+	var snapshot: Dictionary = econ.capture_transaction_snapshot()
+	var failed: Dictionary = sm.promote_mastery(bear, 0)
+	save.temp_file_path = temp
+	print("write failure ",failed)
+	_assert_true(not failed.ok and failed.save_failed, "Actual write failure")
+	_assert_true(sm.get_mastery_rank(bear) == 0, "Rank rolled back")
+	_assert_true(econ.get_balance("hearts") == 500, "Hearts rolled back")
+	_assert_true(snapshot.processed_tx_ids == econ._processed_tx_ids and snapshot.transaction_history == econ.get_transaction_history(), "Transaction rolled back")
 	var p_ok1: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 0) as Dictionary
+	print("p_ok1 ", p_ok1)
 	var h_after1: int = int(econ.call("get_balance", "hearts"))
+
+	_assert_true(not p_19.ok and not q_19.can_promote, "Level 19")
+	_assert_true(not p_locked.ok, "Locked")
+	_assert_true(not p_short.ok and p_short.reason.contains("1 tim"), "Short by one")
+	_assert_true(p_ok1.ok and h_after1 == 0 and sm.get_mastery_rank(bear)==1, "Retry exact cost")
+	var twice: Dictionary = sm.promote_mastery(bear, 0)
+	print("double tap ",twice)
+	_assert_true(not twice.ok and twice.stale and econ.get_balance("hearts")==0, "Double tap")
+	var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(save.save_file_path))
+	_assert_true(disk.state.staff[bear].mastery_rank == 1 and disk.state.economy.balances.hearts == 0, "Disk after retry")
 
 	# Stale quote / double tap with expected_rank=0 must fail with 0 deduction
 	econ._balances_bn["hearts"] = BigNumber.from_int(50000)
 	var p_stale: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 0) as Dictionary
+	print("p_stale ", p_stale)
 	var h_after_stale: int = int(econ.call("get_balance", "hearts"))
 
 	# Promote ranks 2..6 (1500+3500+7000+12500+20000 = 44500), then rank 7 must fail
-	var ok_2_6: bool = true
+	_assert_true(p_stale.stale and h_after_stale == 50000, "Stale quote with funds")
+	var expected := 50000
 	for r_exp: int in range(1, 6):
 		var pr: Dictionary = sm.call("promote_mastery", "staff_bear_reception", r_exp) as Dictionary
-		if not bool(pr.get("ok", false)):
-			ok_2_6 = false
+		print("pr ", pr)
+		expected -= int([1500,3500,7000,12500,20000][r_exp-1])
+		_assert_true(pr.ok and sm.get_mastery_rank(bear)==r_exp+1 and econ.get_balance("hearts")==expected, "Rank and debit %d" % (r_exp+1))
 	var h_after_6: int = int(econ.call("get_balance", "hearts")) # 50000 - 44500 = 5500
 	var p_over: Dictionary = sm.call("promote_mastery", "staff_bear_reception", 6) as Dictionary
-	_assert_true(
-		(not bool(q_19.get("can_promote", false))) and (not bool(p_19.get("ok", false)))
-		and (not bool(p_locked.get("ok", false)))
-		and (not bool(p_short.get("ok", false)))
-		and bool(p_ok1.get("ok", false)) and h_after1 == 0 and int(sm.call("get_mastery_rank", "staff_bear_reception")) == 6
-		and (not bool(p_stale.get("ok", false))) and h_after_stale == 50000
-		and ok_2_6 and h_after_6 == 5500 and (not bool(p_over.get("ok", false))),
-		"2. Lv19/locked/shortfall-1/stale/over-max blocked; exact 500..20000 heart deductions succeed"
-	)
+	print("p_over ", p_over)
+	_assert_true(not p_over.ok and h_after_6 == 5500 and econ.get_balance("hearts")==5500, "Max rank")
+	disk = JSON.parse_string(FileAccess.get_file_as_string(save.save_file_path))
+	_assert_true(disk.state.staff[bear].mastery_rank == 6 and disk.state.economy.balances.hearts==5500, "Final disk balance and rank")
 
 	# 3. Corrupt/missing config locks promotion safely WITHOUT overwriting stored mastery_rank
 	var bad_loaded: bool = bool(sm.call("load_mastery_config", "res://data/nonexistent_mastery.json"))
@@ -117,24 +151,21 @@ func _run() -> void:
 	var bonus_when_bad: float = float(sm.call("get_staff_mastery_bonus_pct", "staff_bear_reception"))
 	sm._staff["staff_cat_tea"]["level"] = 20
 	var p_when_bad: Dictionary = sm.call("promote_mastery", "staff_cat_tea", 0) as Dictionary
+	print("p_when_bad ", p_when_bad)
 	var reloaded: bool = bool(sm.call("load_mastery_config"))
-	_assert_true(
-		(not bad_loaded) and rank_kept == 6 and is_equal_approx(bonus_when_bad, 0.0)
-		and (not bool(p_when_bad.get("ok", false))) and reloaded
-		and is_equal_approx(float(sm.call("get_staff_mastery_bonus_pct", "staff_bear_reception")), 12.0),
-		"3. Missing/corrupt config locks training safely without overwriting saved rank 6"
-	)
+	_assert_true(not bad_loaded and not p_when_bad.ok, "Missing config blocks promotion")
+	_assert_true(rank_kept == 6, "Stored rank retained")
+	_assert_true(is_zero_approx(bonus_when_bad), "No bonus with missing config")
+	_assert_true(reloaded and is_equal_approx(sm.get_staff_mastery_bonus_pct(bear), 12.0), "Restore rank 6 bonus")
 
-	# 4. Legacy save defaults mastery_rank=0; save/load restart preserves rank 4
-	var exported: Dictionary = {"state": {"staff": sm.call("export_save_data")}}
+	# 4. Legacy save defaults mastery_rank=0; save/load restart preserves rank 6
+	var exported: Dictionary = save.load_game()
 	sm.call("load_from_save", {"state": {"staff": {"staff_bear_reception": {"level": 20, "exp": 50, "unlocked": true}}}})
 	var leg_rank: int = int(sm.call("get_mastery_rank", "staff_bear_reception"))
 	sm.call("load_from_save", exported)
 	var rest_rank: int = int(sm.call("get_mastery_rank", "staff_bear_reception"))
-	_assert_true(
-		leg_rank == 0 and rest_rank == 6,
-		"4. Legacy save defaults mastery_rank=0; restart preserves saved mastery_rank=6"
-	)
+	_assert_true(leg_rank == 0, "Legacy default rank")
+	_assert_true(rest_rank == 6, "Restore rank 6 from disk")
 
 	# 5. All 7 professions + secondary branches + Otter scope (main_onsen, private_bath, watermill=0)
 	_reset_all(econ, bm, rp, sm, buff)
@@ -228,39 +259,41 @@ func _run() -> void:
 	)
 
 	# 7. UI: Page 2 renders 7 cards, Otter upgradeable, Mastery Detail opens, Back closes detail first, 720x1280 & 720x1600
-	_reset_all(econ, bm, rp, sm, buff)
-	sm._staff["staff_otter_mill"]["level"] = 20
-	econ._balances_bn["hearts"] = BigNumber.from_int(1000)
-	var hud: CanvasLayer = HUD_SCRIPT.new()
-	hud.demo = false
-	root.add_child(hud)
-	hud.refresh(root)
-	hud.show_page(2)
-	var p2_refs: Dictionary = (hud.get("_live_refs") as Dictionary).get("page2_staff", {}) as Dictionary
-	hud.dispatch_action("staff_open_mastery", "staff_otter_mill")
-	var opened_id: String = str(hud.get("_mastery_popup_staff_id"))
-	var promo_ui: bool = bool(hud.dispatch_action("staff_promote_mastery", "staff_otter_mill", 0))
-	var otter_rank_ui: int = int(sm.call("get_mastery_rank", "staff_otter_mill"))
-
-	# Simulate Android Back (ui_cancel): must close Mastery popup FIRST while staying on Page 2!
-	var ev := InputEventAction.new()
-	ev.action = "ui_cancel"
-	ev.pressed = true
-	hud._unhandled_input(ev)
-	var closed_detail_still_p2: bool = str(hud.get("_mastery_popup_staff_id")).is_empty() and int(hud.get("page")) == 2
-
-	hud.set_layout_simulation_override(Vector2(720, 1280), Vector2i(720, 1280), Rect2i(0, 0, 720, 1280))
-	var m1280: Dictionary = hud.get_layout_metrics()
-	hud.set_layout_simulation_override(Vector2(720, 1600), Vector2i(720, 1600), Rect2i(0, 60, 720, 1480))
-	var m1600: Dictionary = hud.get_layout_metrics()
-
-	_assert_true(
-		p2_refs.size() == 7 and opened_id == "staff_otter_mill"
-		and promo_ui and otter_rank_ui == 1 and closed_detail_still_p2
-		and not m1280.is_empty() and not m1600.is_empty(),
-		"7. UI Page 2 (7 staff), Otter Mastery promote R0->R1, Back closes detail first, responsive 720x1280/1600"
-	)
-
-	hud.queue_free()
+	for height in [1280, 1600]:
+		_reset_all(econ, bm, rp, sm, buff)
+		_assert_true(econ._processed_tx_ids.is_empty(), "Clean independent UI history")
+		var otter := "staff_otter_mill"
+		sm._staff[otter].level = 20
+		econ._balances_bn.hearts = BigNumber.from_int(1000)
+		var hud = HUD_SCRIPT.new()
+		hud.demo = false
+		root.add_child(hud)
+		var inset := 60 if height == 1600 else 0
+		hud.set_layout_simulation_override(Vector2(720,height),Vector2i(720,height),Rect2i(0,inset,720,height-2*inset))
+		hud.refresh(root)
+		hud.show_page(2)
+		await process_frame
+		_assert_true(hud._live_refs.page2_staff.size()==7, "Seven cards %d" % height)
+		_assert_true(hud.dispatch_action("staff_open_mastery",otter) and hud._mastery_popup_staff_id==otter, "Open Otter")
+		_assert_true(hud.dispatch_action("staff_promote_mastery",otter,0), "Promote Otter")
+		await process_frame
+		_assert_true(sm.get_mastery_rank(otter)==1 and econ.get_balance("hearts")==500, "UI debit")
+		var ev := InputEventAction.new()
+		ev.action = "ui_cancel"
+		ev.pressed = true
+		hud._unhandled_input(ev)
+		await process_frame
+		_assert_true(hud._mastery_popup_staff_id.is_empty() and hud.page==2, "Back closes detail")
+		var header = hud.find_child("MasteryCollectionHeader",true,false)
+		var badges := ""
+		if header:
+			for label in header.find_children("*","Label",true,false):
+				badges += label.text
+		print("UI ",height," badges=",badges," layout=",hud.get_layout_metrics().usable_rect_vp)
+		_assert_true(badges.contains("1 / 42"), "Rendered badges")
+		var safe := Rect2(0,inset,720,height-2*inset)
+		_assert_true(hud.get_layout_metrics().usable_rect_vp == safe, "Usable layout")
+		hud.queue_free()
+		await process_frame
 	print("[SUMMARY] D5.5.2 Staff Mastery verification: passes=%d fails=%d" % [_passes, _fails])
 	quit(0 if _fails == 0 else 1)

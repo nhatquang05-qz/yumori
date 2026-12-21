@@ -332,6 +332,7 @@ func command_go_to_world_position(
 func command_wait_in_place(duration_sec: float = 2.5, anim_name: String = "idle") -> void:
 	if not active or _animal == null:
 		return
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	_velocity = Vector3.ZERO
 	actual_speed_mps = 0.0
@@ -343,6 +344,7 @@ func command_wait_in_place(duration_sec: float = 2.5, anim_name: String = "idle"
 func command_interact_in_place(duration_sec: float, anim_name: String = "idle", is_relaxing: bool = false, tag: String = "custom_service") -> void:
 	if not active or _animal == null:
 		return
+	_cancel_bridge_wait()
 	_release_bridge_lease()
 	_velocity = Vector3.ZERO
 	actual_speed_mps = 0.0
@@ -959,6 +961,16 @@ func _check_bridge_traffic_permission(curr_pos: Vector3, desired_vel: Vector3, d
 		if absf(loc.x) <= half_span + extension and absf(loc.z) <= br.deck_width * 0.65:
 			found_bridge = br
 			break
+		# A FIFO shoulder can be farther back than the initial approach gate.
+		# Keep the existing ticket (and renew it while stepping back into lane).
+		# A new navigation command cancels the wait in _set_nav_target.
+		if br.concept_art and (_waiting_bridge == br or _active_bridge == br):
+			var direction := _waiting_bridge_dir if _waiting_bridge == br else br.get_active_direction()
+			if direction * loc.x < 0.0 and direction * br.to_local(_target_pos).x > 0.0:
+				if br.contains_wait_position(loc):
+					approaching_bridge = br
+					approach_dir = direction
+					break
 		# Approaching bridge-head zone (between half_span+0.15 and half_span+1.15) genuinely heading ONTO the deck
 		if absf(loc.x) <= half_span + 1.15 and absf(loc.z) <= 1.25:
 			var axis_x_br: Vector3 = br.global_transform.basis.x.normalized()

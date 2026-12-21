@@ -7,11 +7,13 @@ var frame_index := 0
 var failures: Array[String] = []
 var payments: Array[String] = []
 var bridge_error := 0.0
+var qa_seed := int(OS.get_environment("QA_SEED"))
 var closest_guests := INF
 var crossed := [0, 0]
 
 
 func _initialize() -> void:
+	seed(qa_seed)
 	run.call_deferred()
 
 
@@ -75,6 +77,7 @@ func run() -> void:
 	await create_timer(1.0).timeout
 	shot("bath")
 	await services()
+	_check_butterfly()
 	var state: Dictionary = save.get_section("state")
 	state["economy"] = economy.export_save_data()
 	save.set_section("state", state)
@@ -116,11 +119,48 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 
+# The HUD and the two ambient layers have their own art contracts.
+const HUD_ART := {
+	"ui": ["ui_gem","ui_coin"], "shop": ["shop_bag"],
+	"staff_mastery": ["rank_06_sun","role_bell","ui_keys","role_matcha","role_ramen","role_bedding","role_stones","role_sakura_bag","role_waterwheel"],
+	"achievements": ["paw_bronze","paw_silver","paw_gold","first_coin","coin_fortune","animal_friend","renovator","mountain_explorer","ryokan_owner","onsen_paradise","perfect_village","elite_staff","master_crane","legendary_sun","loyal_friend","yumori_spirit"]
+}
+const AMBIENT_ART := {
+	"night25": ["red","sakura","wall","bronze"],
+	"life": ["hydrangea","dango","kettle","grill","koi_left","koi_right","butterfly_fold","butterfly","dragonfly_fold","dragonfly","petal","maple"]
+}
+var art_owner: Node
+var seen_art := {}
+
+func _check_butterfly() -> void:
+	var life = world._wildlife
+	var bug = life.insects[0]
+	world.camera_rig.focus_world_position(life.garden.to_global(bug.base),true)
+	life.motion.night = 0.0
+	life.motion.clock = 0.0
+	life.settings(false,false)
+	var folded := false
+	for i in 60:
+		life.tick(1.0/60.0)
+		if bug.node.visible and bug.node.texture == life.textures.butterfly_fold:
+			print("BUTTERFLY ", i+1, " /60 ",bug.node.get_path()," ",bug.node.texture.resource_path)
+			folded = bug.node.texture.resource_path == "res://assets/life/butterfly_fold.png"
+			break
+	check(folded,"Missing folded butterfly")
+
+
 func check_image(tex: Texture2D) -> void:
 	if tex is AtlasTexture:
 		check_image(tex.atlas)
-	elif tex:
-		check(tex.resource_path.is_empty() or tex.resource_path.begins_with(ConceptArt.ROOT), "Unexpected art " + tex.resource_path)
+	elif tex and not tex.resource_path.is_empty() and not tex.resource_path.begins_with(ConceptArt.ROOT):
+		var path := tex.resource_path
+		var hud := world.yumori_ui.is_ancestor_of(art_owner)
+		var allowed := HUD_ART if hud else AMBIENT_ART
+		var folder := path.get_base_dir().get_file()
+		if not seen_art.has(path):
+			print("ART ",art_owner.get_path()," ",path)
+			seen_art[path] = true
+		check(path == "res://assets/"+folder+"/"+path.get_file() and path.ends_with(".png") and path.get_file().get_basename() in allowed.get(folder,[]), "Unexpected art "+path+" at "+str(art_owner.get_path()))
 
 
 func check_material(mat: Material) -> void:
@@ -135,6 +175,7 @@ func check_material(mat: Material) -> void:
 
 
 func check_textures(node: Node) -> void:
+	art_owner = node
 	if node is TextureRect and node.has_meta("garden_catalog_id"):
 		var item := ResortCatalog.new().get_decor_info(node.get_meta("garden_catalog_id"))
 		check(not item.is_empty() and node.texture != null and node.texture.resource_path == item.texture_path, "Wrong garden card")
@@ -174,8 +215,19 @@ func services() -> void:
 		var served_shot := false
 		var carried := false
 		var served := false
-		for i in range(1200):
+		# Measure guest service and cleanup separately. The second route starts
+		# only after payment and includes walking, clearing and wiping.
+		var started := Engine.get_physics_frames()
+		var paid_at := -1
+		var previous := ""
+		var hz := Engine.physics_ticks_per_second
+		while Engine.get_physics_frames() - started < 30 * hz:
 			await physics_frame
+			var elapsed := Engine.get_physics_frames() - started
+			var stage := str(station.seat_records[0].state) + "/" + str(chef.animal.current_state if station == ramen else tea.server_actor.animal.current_state)
+			if previous != stage:
+				print("SERVICE ",station.name," ",float(elapsed)/hz," ",stage," paid=",payments.count(ticket))
+				previous = stage
 			if station == tea and tea.server_actor.animal.current_state == "serve" and not carried:
 				carried = true
 				await create_timer(0.18).timeout
@@ -190,6 +242,10 @@ func services() -> void:
 				served_shot = true
 			if not served and payments.has(ticket):
 				served = true
+				paid_at = elapsed
+				check(paid_at <= 20 * hz, "Late service payment")
+			if served and elapsed - paid_at > 8 * hz:
+				break
 			if served and station.seat_records[0].state == "FREE":
 				break
 		print(station.get_event_log())
@@ -231,7 +287,10 @@ func bridge_trials() -> void:
 		world.interest_point_registry.register_point(pt)
 		var guest := world.guest_spawner.spawn_guest_at("shiba" if i == 0 else "rabbit", pt.global_position, AnimalStateMachine3D.State.IDLE)
 		guests.append(guest)
-		controllers.append(world.guest_spawner.get_controller_for_animal(guest))
+		var ctrl := world.guest_spawner.get_controller_for_animal(guest)
+		ctrl._rng.seed = qa_seed + i * 2
+		ctrl._move_speed = clampf(guest.species_data.move_speed / 48.0, 0.78, 1.32) * ctrl._rng.randf_range(0.92, 1.08)
+		controllers.append(ctrl)
 	for trial in range(20):
 		var done := [false, false]
 		var initial_yields := bridge.get_yield_count()

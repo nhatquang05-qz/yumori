@@ -14,6 +14,9 @@ enum BridgeStyle {
 	STONE = 2,
 }
 
+const WAIT_OFFSET := 0.85
+const MAX_QUEUE_DEPTH := 1.44
+const SHOULDER_Z := 1.18
 const ARCH_STEPS: int = 16
 const AGENT_RADIUS_M: float = 0.50
 const EDGE_SAFETY_MARGIN_M: float = 0.12
@@ -276,6 +279,11 @@ func get_yield_count() -> int:
 	return _yield_count
 
 
+func contains_wait_position(local: Vector3) -> bool:
+	# Cover every queue slot and the path between the gate and shoulder.
+	return absf(local.x) <= span_length * 0.5 + WAIT_OFFSET + MAX_QUEUE_DEPTH + 0.05 and absf(local.z) <= maxf(1.25, SHOULDER_Z)
+
+
 func get_wait_world_position(dir_sign: int, guest_id: String = "") -> Vector3:
 	var slot_idx: int = 0
 	if not guest_id.is_empty() and _wait_queue.has(guest_id):
@@ -284,9 +292,9 @@ func get_wait_world_position(dir_sign: int, guest_id: String = "") -> Vector3:
 			var wt: Dictionary = _wait_queue[w_gid] as Dictionary
 			if int(wt.get("dir", 0)) == dir_sign and int(wt.get("seq", 0)) < my_seq:
 				slot_idx += 1
-	var step_back: float = minf(float(slot_idx) * 0.72, 1.44)
-	var x_wait: float = -(span_length * 0.5 + 0.85 + step_back) if dir_sign > 0 else (span_length * 0.5 + 0.85 + step_back)
-	return to_global(Vector3(x_wait, 0.0, -dir_sign * 1.18 if concept_art else 0.0))
+	var step_back: float = minf(float(slot_idx) * 0.72, MAX_QUEUE_DEPTH)
+	var x_wait: float = -(span_length * 0.5 + WAIT_OFFSET + step_back) if dir_sign > 0 else (span_length * 0.5 + WAIT_OFFSET + step_back)
+	return to_global(Vector3(x_wait, 0.0, -dir_sign * SHOULDER_Z if concept_art else 0.0))
 
 
 func clamp_to_safe_corridor(world_pos: Vector3) -> Vector3:
