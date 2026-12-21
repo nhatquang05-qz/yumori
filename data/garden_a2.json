@@ -1,0 +1,33 @@
+{
+  "beds": [
+    {"id":"willow","name":"Bờ suối","bank":"west","zone":"zone_center","route":[-3,11],"polygon":[[-0.5,4],[-0.05,3.65],[3.3,3.65],[3.7,3.95],[3.7,5.6],[-0.5,5.6]]},
+    {"id":"bend","name":"Khúc cua","bank":"west","zone":"zone_center","route":[-3,11],"polygon":[[-0.5,8.45],[-0.05,8.1],[2.4,8.1],[2.8,8.4],[2.8,9.7],[-0.5,9.7]]},
+    {"id":"sakura","name":"Vườn anh đào","bank":"east","zone":"zone_southwest","route":[-6,33],"polygon":[[-13.6,31.35],[-13.15,31],[-8.5,31],[-8.1,31.3],[-8.1,33],[-13.6,33]]},
+    {"id":"meadow","name":"Bãi cỏ","bank":"east","zone":"zone_southwest","route":[-6,33],"polygon":[[-23.3,32.1],[-22.85,31.5],[-20.3,31.5],[-19.9,31.8],[-19.9,33.75],[-23.3,33.75]]},
+    {"id":"koi","name":"Hồ koi","bank":"east","zone":"zone_southeast","route":[17.6,33],"polygon":[[18.8,32.4],[19.25,32],[21.5,32],[22,32.5],[22,34.2],[18.8,34.2]]},
+    {"id":"tea","name":"Vườn trà","bank":"east","zone":"zone_east","route":[18,22],"polygon":[[19.05,15.85],[19.5,15.5],[21.85,15.5],[22.25,15.8],[22.25,17.5],[19.05,17.5]]},
+    {"id":"shrine","name":"Sau đền","bank":"east","zone":"zone_northeast","route":[18,-19],"polygon":[[12.2,-31.25],[12.65,-31.6],[17.4,-31.6],[17.8,-31.3],[17.8,-29.25],[12.2,-29.25]]},
+    {"id":"maple","name":"Vườn phong","bank":"east","zone":"zone_east","route":[13,-13],"polygon":[[12.8,-17.4],[13.25,-17.75],[16.4,-17.75],[16.8,-17.45],[16.8,-16.1],[12.8,-16.1]]},
+    {"id":"bath","name":"Sân tắm","bank":"west","zone":"zone_west","route":[-20,-13],"polygon":[[-23.15,-20.05],[-22.7,-20.4],[-20.35,-20.4],[-19.95,-20.1],[-19.95,-18.6],[-23.15,-18.6]]},
+    {"id":"inn","name":"Sân trọ","bank":"west","zone":"zone_northwest","route":[-21,-29],"polygon":[[-23.3,-33.25],[-22.85,-33.6],[-20.75,-33.6],[-20.35,-33.3],[-20.35,-32],[-23.3,-32]]},
+    {"id":"gate","name":"Đồi cỏ","bank":"east","zone":"zone_south","route":[-12.75,36.25],"polygon":[[-14.85,34.65],[-10.65,34.65],[-10.65,35.85],[-14.85,35.85]]}
+  ],
+  "items": {
+    "bench": {"base":[2.2,0.72],"pivot":[0.5,0.97],"flip":true,"action":"Ngồi nghỉ","clip":"sit","duration":5,"slots":[[0.365,0.52]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "tea_table": {"base":[2.3,1.05],"pivot":[0.5,0.985],"flip":true,"action":"Uống trà","clip":"drink","duration":5,"slots":[[0.235,0.895],[0.785,0.895]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "picnic": {"base":[2.6,1.56],"pivot":[0.5,0.5],"flip":true,"action":"Dã ngoại","clip":"sit","duration":5,"slots":[[0.24,0.755]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "parasol": {"base":[0.7,0.64],"pivot":[0.5,0.975],"flip":true,"action":"Nghỉ dưới ô","clip":"idle","duration":4,"slots":[[0.216,0.96]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "pond": {"base":[3.15,1.45],"pivot":[0.5,0.96],"flip":true,"action":"Ngắm hồ","clip":"idle","duration":4,"slots":[[0.36,1]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "waterfall": {"base":[2.8,1.25],"pivot":[0.5,0.97],"flip":true,"action":"Ngắm thác","clip":"idle","duration":4,"slots":[[0.36,1]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "zen": {"base":[2.8,1.74],"pivot":[0.5,0.5],"flip":true,"action":"Ngắm vườn cát","clip":"idle","duration":4,"slots":[[0.36,1]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "tanuki": {"base":[1.36,0.82],"pivot":[0.5,0.97],"flip":true,"action":"Ngắm tượng","clip":"idle","duration":3.8,"slots":[[0.2,1]],"face":1,"approach":1.35,"stop":1.14,"exit":1.69},
+    "sakura": {"base":[1.95,1.02],"pivot":[0.5,0.97],"flip":true},
+    "bonsai": {"base":[1.15,0.72],"pivot":[0.5,0.97],"flip":true},
+    "bamboo": {"base":[2.85,0.95],"pivot":[0.5,0.98],"flip":true},
+    "maple": {"base":[2.45,1],"pivot":[0.5,0.97],"flip":true},
+    "hydrangea": {"base":[1.62,0.9],"pivot":[0.5,0.97],"flip":true},
+    "stone_lantern": {"base":[1.17,0.8],"pivot":[0.5,0.97],"flip":true},
+    "torii": {"base":[3.2,0.48],"pivot":[0.5,0.99],"flip":false},
+    "chime": {"base":[0.35,0.35],"pivot":[0.5,0.075],"flip":false}
+  }
+}

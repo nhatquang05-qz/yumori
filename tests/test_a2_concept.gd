@@ -135,7 +135,10 @@ func check_material(mat: Material) -> void:
 
 
 func check_textures(node: Node) -> void:
-	if node is Sprite3D or node is TextureRect or node is NinePatchRect:
+	if node is TextureRect and node.has_meta("garden_catalog_id"):
+		var item := ResortCatalog.new().get_decor_info(node.get_meta("garden_catalog_id"))
+		check(not item.is_empty() and node.texture != null and node.texture.resource_path == item.texture_path, "Wrong garden card")
+	elif node is Sprite3D or node is TextureRect or node is NinePatchRect:
 		check_image(node.texture)
 	if node is AnimatedSprite3D and node.sprite_frames:
 		for anim in node.sprite_frames.get_animation_names():

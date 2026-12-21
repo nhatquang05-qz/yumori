@@ -160,7 +160,9 @@ void fragment() {
 	} else if (UV.x > 1.5) {
 		light = vec4(0.0);
 	}
-	light *= dry;
+	// Keep contact under the painted feet on wet sand. Fade lamps and canopy as before.
+	light.r *= 1.0 - smoothstep(0.35, 0.70, mask.b);
+	light.gba *= dry;
 	float sun = 1.0-night;
 	float canopy = light.g*sun;
 	float dapples = 0.0;

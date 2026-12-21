@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 // Water-masked living decor shader for pond (ripples) and waterfall (flow).
 // ONLY shifts UV inside detected blue/cyan water pixels; rocks & foliage stay 100% still!
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform vec3 tint_color : source_color = vec3(1.0);
 uniform int mode = 0; // 0 = ripples (pond), 1 = flow (waterfall)
 uniform float motion_scale = 1.0; // 0.0 when reduced_motion is enabled
 
@@ -32,6 +33,7 @@ void fragment() {
 	}
 	// Subtle specular shimmer strictly on water
 	float shimmer = sin(TIME * 3.0 + UV.x * 18.0 + UV.y * 14.0) * 0.05 * water_mask * motion_scale;
-	ALBEDO = col.rgb + vec3(shimmer * 0.6, shimmer * 0.85, shimmer);
+	ALBEDO = (col.rgb + vec3(shimmer * 0.6, shimmer * 0.85, shimmer)) * tint_color;
 	ALPHA = col.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
 }

@@ -1447,19 +1447,47 @@ Draw calls trung vị giảm cả ngày lẫn đêm. P95 ban ngày giảm, p95 b
 - `scripts/master_world/master_river_3d.gd` dùng chiều dài riêng từng bờ, nhớ mẫu đã đặt và hai cụm gần nhất, tránh cặp đảo thứ tự và đối xứng. Kiểm tra lại chân sau khi tách độ sâu và dịch sát cối. Dùng lại bóng tiếp xúc trên mặt đất. Không đổi `_build_bank_foam`.
 - `assets/concept_a/bank105/` có PNG 1024×1024 lossless, fix alpha border, JSON, helper và metadata Godot. Lật UV để hai hướng nhận sáng như nhau. `export_presets.cfg` thêm JSON cho cả hai preset và loại thư mục gói gốc khỏi export. Không nhập riêng từng ảnh. Chỉ kiểm tra cấu hình, không xuất APK.
 
+### Kiểm tra lại sau `d697f4d`
+
+- Ở zoom 7,5, một số viên đá có tâm chân đúng cao độ nhưng mép ngoài chìa ra trên nước. `master_river_3d.gd` kiểm tra bề rộng chân theo pháp tuyến bờ, dịch dọc mặt phẳng sprite rồi thử các cỡ nhỏ hơn nếu hai mép lệch cao quá 8 cm. Bỏ vị trí không đủ chỗ. Chỉ ghi độ sâu của hình đã đặt. Giữ vị trí riêng cạnh cối và mũ kè, đo lại chân trước khi đưa vào batch.
+- `concept_slice.gd` tính UV mũ kè theo độ cao so với chân tại từng tiết diện để vân đá thu dần về TOE. `concept_ground.gdshader` giữ bóng tiếp xúc trên cát ướt. Không đổi đèn hoặc chu kỳ sáng tối.
+- Thêm `Yumori-A2.10.5/.gdignore` để Godot bỏ qua gói nguồn có sẵn trong repo, gồm cả ảnh rời và bản sao atlas. PNG và JSON đang dùng trùng với gói tải về. Giữ nguyên tệp nguồn và metadata có sẵn.
+
 ### Số đo sau khi dựng
 
 Đọc các transform MultiMesh và nhận diện từng hình atlas từ UV của sáu đỉnh. Chiếu chân thực lên đường biên từng bờ để đo khoảng lặp, gộp cả hai hướng lật. Trái và phải tính theo màn hình tại thác rồi lần theo dòng. Mỗi ô mẫu ghi số hình và khoảng lặp ngắn nhất theo mét.
 
 | Bờ | Tổng | root_rock | slate | pebbles | Ngắn nhất mọi mẫu |
 |---|---:|---:|---:|---:|---:|
-| Trái | 83 | 2 / 75,13 | 3 / 17,13 | 5 / 12,65 | 8,52 m |
-| Phải | 98 | 5 / 11,28 | 3 / 14,19 | 8 / 8,52 | 8,52 m |
+| Trái | 80 | 3 / 13,07 | 4 / 17,57 | 4 / 13,17 | 8,81 m |
+| Phải | 98 | 5 / 11,52 | 3 / 14,19 | 8 / 8,67 | 8,21 m |
 
-Tổng 210 → 181 hình, gồm 64 hình trong MultiMesh cũ và 117 hình trong một mesh atlas. `root_rock` 17 → 7, `slate` 43 → 6, `pebbles` 45 → 13. Từ thác qua cối có đúng một `root_rock` mỗi bờ. Khoảng lặp đo thẳng nhỏ nhất lần lượt 8,19 và 8,26 m. Chân hình sau bố trí cách mặt đất 0,016 m theo thiết kế.
+Tổng 210 ở `aa13b1d`, 181 ở `d697f4d` và 178 sau khi kiểm tra bề rộng chân, gồm 62 hình trong MultiMesh cũ và 116 hình trong một mesh atlas. So với `aa13b1d`, `root_rock` 17 → 8, `slate` 43 → 7, `pebbles` 45 → 12. Từ thác qua cối, bờ trái không có `root_rock`, bờ phải có một. Khoảng lặp đo thẳng nhỏ nhất lần lượt 8,45 và 8,26 m. Chân hình sau bố trí cách mặt đất 0,016 m theo thiết kế.
 
 ### Kiểm tra PC
 
 - Pan qua 11 vị trí từ thác tới cửa sông ở hai mức zoom. Không thấy tam giác nâu, cỏ kéo vệt hay đá lơ lửng ở các góc đã xem. Cối quay, màu kè chuyển đêm. Tạm dừng mô phỏng và pan 12 bước ngang một pixel tại đầu kè. Sau bù dịch chuyển, không có điểm mẫu nào trong vùng kiểm tra lệch kênh xanh lá quá 0,15.
 - Hash trước và sau trùng nhau cho mặt sông (458011041), 417 khối va chạm (1908668055), đỉnh và đa giác nav (217179581 và 1517050389). Cả 12 điểm bọt và hai hướng xoáy khớp. Khách qua hai cầu hai chiều 4/4, 22 kiểm tra đặt chỗ và hàng chờ đạt.
-- Vẫn có điểm chờ `souvenir_shop_2` lệch 0,384 m như A2.10.4, đạt 69/70 đích theo ngưỡng 0,30 m. Còn cảnh báo ObjectDB lúc thoát probe. Không chạy hồi quy toàn bộ. Log tại `builds/performance/A2.10.5/` trên máy thử.
+- Vẫn có điểm chờ `souvenir_shop_2` lệch 0,384 m như A2.10.4, đạt 69/70 đích theo ngưỡng 0,30 m. Ảnh đầu khi nhảy tới thác ở zoom 7,5 còn vệt đen dưới bọt nước, ảnh quay lại cùng vị trí đã hết. Không sửa hiệu ứng thác. Khi thoát probe với audio Dummy, Godot báo ObjectDB và 8 tài nguyên âm thanh còn được giữ. Không chạy hồi quy toàn bộ. Log và ảnh tại `builds/performance/A2.10.5/` trên máy thử, lượt kiểm tra suối `accept-29eab9.log`.
+
+### Sửa khe giữa các viên kè theo hai ảnh cận cảnh
+
+- Trong `scripts/a2/concept_slice.gd`, giữ bề rộng tới sát đỉnh ở hai cạnh tiếp giáp, bo các góc ngoài, thay đổi vùng lấy vân đá theo từng viên và đặt hoa trước chân kè. Đo cao độ tại các góc đá ở dốc vào cầu. Thu bóng tiếp xúc theo chân kè dưới. Không sửa lưới địa hình hoặc bậc thang.
+- Ở zoom 7,5, tạm đánh dấu riêng mặt nối địa hình phía sau kè, loại trừ bậc thang. Không có pixel đánh dấu lộ ra trong các vùng kiểm tra ở 20 góc nhìn. Pan ngang 12 bước một pixel tại mỗi vị trí trong hai ảnh, không ghi nhận mẫu lệch kênh xanh lá quá 0,15 sau bù dịch chuyển. Xem thêm toàn cảnh ở zoom 21,5 và kiểm tra kè ban đêm. Hash mặt nước, va chạm và điều hướng giữ nguyên. Ảnh và log cục bộ `builds/performance/A2.10.5/c516ae-*`.
+
+## D5.6.1 — Góc nghỉ trong vườn A2
+
+### Đặt đồ và khách tự ghé
+
+- Trong **Xây dựng → Trang trí**, chọn một trong 16 món của `ResortCatalog`, chạm đất hoặc kéo để xem trước, rồi bấm Đặt. Chọn từng bản trong danh sách hoặc chạm vật khác khi chỉnh sửa để di chuyển hay cất. Back và mất focus hủy bản xem trước. Giữ ảnh gốc, tên Việt, số lượng, vị trí cuộn và sự kiện `decor_tab_opened`.
+- `data/garden_a2.json` có 10 vùng đặt được cả ghế và bàn trà khi mở đủ khu. Bờ tây có 4 vùng gồm Bờ suối, Khúc cua, Sân tắm, Sân trọ. Bờ đông có 6 vùng gồm Vườn anh đào, Bãi cỏ, Hồ koi, Vườn trà, Sau đền, Vườn phong. Bờ đông còn có Đồi cỏ dành cho Torii. Hai móc chuông nằm trên mái cổng vào.
+- `garden_layout.gd` dành đất trong lần bake của A2, kiểm tra đáy, tán, địa hình, lối khách tới và về. Vùng Vườn phong đã dịch khỏi điểm dừng UV (15, −19) để giữ 10 tuyến đi dạo qua đó. `garden_manager.gd` kiểm tra lại khi nav đồng bộ, lưu theo `instance_id` trong `state.decor` và `state.decor_inventory`. Khôi phục cả giao dịch nếu ghi lỗi. Vật ở hệ tọa độ cũ hoặc thiếu ảnh được trả về kho kèm lý do.
+- Ở stage 3, khách cùng bờ có thể ngồi ghế, uống trà trên hai đệm riêng, ngồi thảm, nghỉ dưới ô, ngắm hồ, thác đá, vườn cát hoặc tượng tanuki. Chuông chỉ rung khi khách tới gần và cho phép chuyển động. Cổng để trống lối đi giữa hai trụ. Giữ tuyến ngắm cảnh cũ, lịch dịch vụ và kinh tế.
+
+### Kiểm tra PC với save cô lập
+
+- `test_a2_garden.gd` đạt 1.425/1.425 kiểm tra. Log và ảnh render dọc trên PC lưu cục bộ tại `builds/performance/D5.6.1/garden-wywqkl/`.
+- Dùng Godot 4.4.1, đặt `APPDATA` và `OUT` cùng trỏ tới một thư mục mới. Chạy `--audio-driver Dummy --fixed-fps 30 --resolution 720x1280 --disable-vsync -s res://tests/test_a2_garden.gd` với `GARDEN_CAPTURE=1` để kiểm tra ảnh. Ba lỗi mở tệp tạm do test chủ động gây ra khi di chuyển, cất chuông và chuyển đổi save.
+- Đã thử hai ghế cùng loại, hủy, đặt lại đúng ID, reload hai lần, pan, pinch, Back, mất focus, tranh chỗ, đổi lệnh khi đang đi và đang ngồi, hết hạn, despawn và rời world. Kiểm tra capybara và thỏ trước/sau ghế bằng ảnh render tại zoom 7,5 và 21,5. Đã xem tư thế trên ghế, hai đệm trà và thảm cả khi lật.
+- So từng đích của cùng làng khi chưa dành đất, đã dành đất và đặt kín 11 vùng. Giữ 69/70 đích trong 0,30 m, Q2 của `souvenir_shop_2` vẫn lệch 0,38443 m. Giữ 494/494 cặp điểm có đường của khách đi dạo. Hai cầu hai chiều 4/4. Đặt, di chuyển, cất và xem trước gây 0 lần bake. Tắt và mở lại `tea_house_2` gây đúng 2 lần bake. Hàng chờ tiến đúng chỗ, ramen và trà thu tiền mỗi lượt một lần rồi trả ghế trống.
+- `test_resort_upgrades_and_decor.gd` đạt trên world cũ. `test_a2_concept.gd` còn 40 lỗi trùng với lần chạy đối chứng `d697f4d` ở 24 FPS, gồm 39 ảnh ngoài `assets/concept_a` và kiểm tra ramen hết thời gian khi dọn bàn. Không đổi tiêu chí các kiểm tra này. Godot còn cảnh báo ObjectDB khi thoát. Chưa thử thiết bị thật hoặc mọi loài khách, không chạy toàn bộ hồi quy hay xuất APK.

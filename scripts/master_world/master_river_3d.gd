@@ -278,9 +278,6 @@ func _separate_bank_card(pos: Vector3, axis: Vector3, depths: Array[float]) -> V
 		if free:
 			break
 		depth += 0.047
-	depths.append(depth)
-	if depths.size() > 8:
-		depths.pop_front()
 	return pos + axis * (depth - pos.dot(axis))
 
 
@@ -363,9 +360,12 @@ class BankHistory:
 			return key
 		return ""
 
-	func record(key: String, distance: float, pos: Vector3) -> void:
+	func record(key: String, distance: float, pos: Vector3, depth: float) -> void:
 		stations[key] = distance
 		supports[key] = pos
+		depths.append(depth)
+		if depths.size() > 8:
+			depths.pop_front()
 		if key in BANK_FLOWERS:
 			last_flower = distance
 
@@ -398,6 +398,26 @@ func _bank_clear(pos: Vector3, tangent: Vector3, bridges: Array[Vector3]) -> boo
 		if delta.length() < 1.55 or (delta.length() < 3.0 and absf(delta.dot(global_basis * tangent)) < 1.04):
 			return false
 	return true
+
+
+# Slide the painted base landward in its own plane, preserving depth separation.
+# Return the lateral shift and scale. A zero scale rejects the site.
+func _fit_bank_base(pos: Vector3, anchor: Vector3, normal: Vector3, axis: Vector3, radius: float) -> Vector2:
+	var across := normal.dot(axis)
+	var inland := (pos - anchor).dot(normal)
+	if inland < -0.001:
+		return Vector2.ZERO
+	var room := maxf(0.0, inland) / absf(across) if absf(across) > 0.001 else INF
+	for scale_factor: float in [1.0, 0.82, 0.66, 0.50]:
+		var half_base := radius * scale_factor
+		var shift := signf(across) * maxf(0.0, half_base - room)
+		var center := pos + axis * shift
+		var y := _bank_ground(center)
+		var left := _bank_ground(center - axis * half_base)
+		var right := _bank_ground(center + axis * half_base)
+		if maxf(absf(left - y), absf(right - y)) <= 0.08:
+			return Vector2(shift, scale_factor)
+	return Vector2.ZERO
 
 
 func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
@@ -482,18 +502,23 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 					pos = anchor
 					width = minf(width, 0.70)
 				pos = _separate_bank_card(pos, facing.z, history.depths)
+				var spacing_width := width
+				if not near_mill and not at_return:
+					var radius := width * (0.32 if low else 0.42)
+					var fit := _fit_bank_base(pos, anchor, normal, facing.x, radius)
+					if fit == Vector2.ZERO:
+						break
+					pos += facing.x * fit.x
+					width *= fit.y
+				else:
+					# Keep the hand-placed wheel and wall accents on their own ledges.
+					var half_base := facing.x * width * 0.32
+					var foot := _bank_ground(pos)
+					if maxf(absf(_bank_ground(pos-half_base)-foot), absf(_bank_ground(pos+half_base)-foot)) > 0.20:
+						break
 				if not _bank_clear(pos, sample.tangent, bridges):
 					break
-				# Resolve the support after all lateral and depth changes. Reject
-				# sites where the painted base would cantilever over the skirt.
-				var foot := _bank_ground(pos)
-				var half_base := facing.x * width * 0.32
-				if kind in BANK_ROCKS and not at_return and maxf(_bank_ground(pos - half_base), _bank_ground(pos + half_base)) > foot + 0.08:
-					width *= 0.78
-					half_base *= 0.78
-				if maxf(absf(_bank_ground(pos-half_base)-foot), absf(_bank_ground(pos+half_base)-foot)) > 0.20:
-					break
-				pos.y = foot + 0.016
+				pos.y = _bank_ground(pos) + 0.016
 				if history.supports.has(kind) and pos.distance_to(history.supports[kind]) < 7.5:
 					break
 				var flip := rng.randf() < 0.5
@@ -506,13 +531,13 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 					accents.append_prop(kind, pos, facing, width, flip)
 				if bank_contact.is_valid():
 					bank_contact.call(to_global(pos), width)
-				history.record(kind, station, pos)
+				history.record(kind, station, pos, pos.dot(facing.z))
 				if side < 0:
 					if not opposite.has(kind):
 						opposite[kind] = []
 					opposite[kind].append(sample.dist)
 				group.append(kind)
-				station += width * rng.randf_range(0.47,0.66)
+				station += spacing_width * rng.randf_range(0.47,0.66)
 			if not group.is_empty():
 				history.recent.append(group)
 				if history.recent.size() > 2:

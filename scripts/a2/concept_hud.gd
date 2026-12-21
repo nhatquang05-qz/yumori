@@ -1,7 +1,7 @@
 extends "res://yumori_ui/hud.gd"
 
 ## Concept A2 Production HUD — Warm Rounded Watercolor Styling & 100% Concept A2 Asset Mapping.
-## All HUD icons, building previews, decor thumbnails, Quick Upgrade icons, and animal portraits
+## Garden cards show the actual catalog texture. HUD icons, building previews and portraits
 ## resolve strictly to res://assets/concept_a/ (preserving Concept A2 visual purity across all modals).
 
 const A2_UI_ICONS: Dictionary = {
@@ -279,3 +279,121 @@ func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> C
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return _put(parent, tr, x, y, size_px, size_px)
+
+const GardenEditor := preload("res://scripts/a2/garden_editor.gd")
+var _garden_editor: GardenEditor
+
+
+func _render_page_1_decor_subtab(body: VBoxContainer) -> void:
+	var dm := _get_decor_manager()
+	if not dm or not dm.get("layout"):
+		super._render_page_1_decor_subtab(body)
+		return
+	if not dm.decor_changed.is_connected(_garden_changed):
+		dm.decor_changed.connect(_garden_changed)
+	var sc := _make_scroll_in(body)
+	var list := _make_scroll_list(sc, 10)
+	var counts := {}
+	for record in dm.get_recalled_inventory():
+		counts[record.id] = counts.get(record.id, 0) + 1
+	for item in resort_catalog.get_all_decor_items():
+		var id: String = item.id
+		var spec: Dictionary = dm.layout.specs[id]
+		var card := _make_panel_container("paper", 16, 12, 10)
+		list.add_child(card)
+		var stack := VBoxContainer.new()
+		card.get_node("Margin").add_child(stack)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		stack.add_child(row)
+		var thumb := TextureRect.new()
+		thumb.set_meta("garden_catalog_id", id)
+		thumb.custom_minimum_size = Vector2(78, 78)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if spec.available:
+			thumb.texture = load(item.texture_path)
+		row.add_child(thumb)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(info)
+		info.add_child(_make_flow_label(item.display_name, 19))
+		info.add_child(
+			_make_flow_label(
+				"Trong kho %d   ·   Đã đặt %d" % [counts.get(id, 0), dm.get_placed_count_for_id(id)], 16
+			)
+		)
+		if spec.has("action"):
+			info.add_child(
+				_make_flow_label(
+					"Khách có thể dùng  ·  " + spec.action, 16, HORIZONTAL_ALIGNMENT_LEFT, "38623b", true
+				)
+			)
+		elif spec.attach_hook or spec.dual_pillar:
+			info.add_child(
+				_make_flow_label("Treo trên mái cổng" if spec.attach_hook else "Có lối đi giữa hai trụ", 16)
+			)
+		var place := _make_styled_button(
+			"Đặt" if spec.available else "Thiếu ảnh",
+			"green",
+			_open_garden.bind(id, ""),
+			spec.available and dm._loaded,
+			18,
+			Vector2(118, 50)
+		)
+		place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(place)
+		var n := 0
+		for iid in dm.records:
+			if dm.records[iid].id != id:
+				continue
+			n += 1
+			var area: String = dm.sites[iid].get("bed", {}).get("name", "Cổng vào")
+			var action := "Khách đang dùng" if dm.visits.busy(iid) else "Chỉnh sửa"
+			stack.add_child(
+				_make_styled_button(
+					"%02d   ·   %s     —     %s" % [n, area, action],
+					"gold",
+					_open_garden.bind(id, iid),
+					true,
+					16,
+					Vector2(0, 46)
+				)
+			)
+	_restore_scroll(sc)
+	_sync_shop_cooldown_timer()
+
+
+func _garden_changed() -> void:
+	if page == 1 and build_subtab == 1 and not _garden_editor and is_inside_tree():
+		render(false)
+
+
+func _open_garden(id: String, iid: String) -> void:
+	if _garden_editor:
+		return
+	cancel_hold_upgrade(true)
+	_save_current_scroll()
+	_garden_editor = GardenEditor.new()
+	_garden_editor.theme = canvas.theme
+	add_child(_garden_editor)
+	canvas.hide()
+	_garden_editor.open(self, _get_decor_manager(), id, iid)
+
+
+func _close_garden() -> void:
+	if not _garden_editor:
+		return
+	_garden_editor.close()
+	_garden_editor = null
+	canvas.show()
+	render(false)
+
+
+func consume_back() -> bool:
+	if _garden_editor:
+		_close_garden()
+		return true
+	return super.consume_back()

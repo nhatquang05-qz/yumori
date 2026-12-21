@@ -40,6 +40,9 @@ var active: bool = false
 var journey_planner: Callable = Callable() # Optional resort director planner: func(guest_id, ctrl) -> bool
 var actual_speed_mps: float = 0.0
 var custom_destination_tag: String = ""
+## A seated interaction can drive the last visible strides while the agent
+## waits on the navigation edge. The interaction releases this on cancellation.
+var owns_wait_pose := false
 var bridge_crossings_completed: int = 0
 
 var _is_walking_anim: bool = false
@@ -440,7 +443,7 @@ func _process(delta: float) -> void:
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-12.0 * dt))
 		actual_speed_mps = 0.0
 		_is_walking_anim = false
-		if _animal.current_state == "walk":
+		if _animal.current_state == "walk" and not owns_wait_pose:
 			_animal.plant_feet_idle("idle")
 		_last_frame_xz = Vector2(_animal.position.x, _animal.position.z)
 
@@ -525,7 +528,8 @@ func _run_staggered_tick(tick_dt: float) -> void:
 			if expired:
 				_choose_next_activity()
 		AnimalStateMachine3D.State.WAITING:
-			_step_natural_look_around(tick_dt)
+			if not owns_wait_pose:
+				_step_natural_look_around(tick_dt)
 			if expired:
 				if current_point != null and current_point.point_type == InterestPoint3D.PointType.SERVICE_POINT:
 					_enter_state(AnimalStateMachine3D.State.INTERACTING)

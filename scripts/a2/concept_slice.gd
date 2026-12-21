@@ -195,6 +195,9 @@ func _ready() -> void:
 		_reception_2.ticket_issued.connect(_on_reception_ticket_issued)
 
 	_connect_building_manager_signals()
+	garden.name = "DecorManager"
+	add_child(garden)
+	garden.attach(self,garden_layout)
 
 	if guest_spawner != null and guest_spawner.has_method("set_world_bridges"):
 		var world_bridges: Array = []
@@ -273,6 +276,8 @@ func _make_guest(species: String) -> HybridAnimal3D:
 
 
 func _on_ground_tapped(world_pos: Vector3, _screen: Vector2) -> void:
+	if garden.is_preview_active():
+		return
 	if yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open")):
 		return
 	if _hits_vip(_screen):
@@ -368,6 +373,10 @@ var _layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res:/
 
 
 var _ground := preload("res://scripts/a2/terraced_ground.gd").new(_layout)
+var garden_layout := preload("res://scripts/a2/garden_layout.gd").new()
+var garden_bakes := 0
+var garden := preload("res://scripts/a2/garden_manager.gd").new()
+var _garden_fallback := {}
 var _previous_cell_height := 0.0
 
 
@@ -782,6 +791,8 @@ func _bake_slice_navigation() -> void:
 	_carve_circle(source, _world(_land("east_bench") + Vector2(1.5, -0.3)), 0.72)
 	for c: Dictionary in _nav_carve_circles:
 		_carve_circle(source, c["pos"] as Vector3, float(c["radius"]))
+	garden_layout.reserve(self, source)
+	garden_bakes += 1
 	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source)
 	# Remove the Recast voxel offset, including at the ends of a ramp. Deck
 	# traversal still uses the bridge's own piecewise arch, not the flat nav lane.
@@ -802,6 +813,8 @@ func _queue_nav_rebake() -> void:
 func _flush_nav_rebake() -> void:
 	_nav_rebake_queued = false
 	_bake_slice_navigation()
+	if garden.is_inside_tree():
+		garden.resync()
 
 
 # ==============================================================================
@@ -942,10 +955,16 @@ func _build_north_courts(garden: Node3D) -> void:
 	for flight in _ground.flights:
 		var v := flight.center.y
 		_light_mask.stairs(flight.center,_ground.HALF_WIDTH,flight.run)
-		var lip := _ground.HALF_WIDTH + 0.08
-		var east := _ground.BANK - 0.03 if flight.high == _ground.INN else 3.48
+		# Sample just outside the stair run so end stones meet the jambs.
+		var lip := _ground.HALF_WIDTH + 0.003
+		var east := _ground.BANK - 0.03 if flight.high == _ground.INN else _ground.approach_end - 0.04
 		for span in [Vector2(-24,flight.center.x-lip),Vector2(flight.center.x+lip,east)]:
-			_light_mask.wall(span.x,span.y,v)
+			# The last low stones recede into the bridge approach.
+			if flight.high == _ground.BATH and is_equal_approx(span.y, east):
+				_light_mask.wall(span.x, east - 1.05, v)
+				_light_mask.contact(Vector2(east - 0.56, v + 0.30), 1.54, 0.62, 0.68)
+			else:
+				_light_mask.wall(span.x,span.y,v)
 			for row in 2:
 				var x: float = span.x
 				while x < span.y - 0.01:
@@ -954,12 +973,12 @@ func _build_north_courts(garden: Node3D) -> void:
 						width = span.y-x
 					var u := x+width*0.5
 					var foot := _ground.height(Vector2(u,v+0.05))
-					var rise := _ground.height(Vector2(u,v-0.05))-foot
-					var at := Vector3(u,foot+row*rise*0.47,v + 0.11 - row*0.12)
-					_wall_stone(mesh,at,width,rise*rng.randf_range(0.54,0.63),rng)
-					if row == 0:
-						if rng.randf() < 0.17 and width > 1.03:
-							ConceptArt.card(garden,"terrain/azalea",1.08,Vector3(u,foot,v+0.42))
+					_wall_stone(mesh, Vector3(u, foot, v), width, row, rng)
+					if row == 0 and rng.randf() < 0.17 and width > 1.03:
+						# Clear the outermost belly of the lower course.
+						var flower := Vector2(u, v + 0.67)
+						ConceptArt.card(garden,"terrain/azalea",1.08,Vector3(u,_ground.height(flower),flower.y))
+						_light_mask.contact(flower, 1.02, 0.38)
 					x += width
 		if flight.high == _ground.INN:
 			_wall_return(mesh, v)
@@ -998,6 +1017,7 @@ func _wall_return(st: SurfaceTool, v: float) -> void:
 				sections.append(bank)
 				sections.sort()
 			var previous := PackedVector3Array()
+			var previous_bottom := 0.0
 			for u in sections:
 				var bottom := _ground.height(Vector2(u, v + 0.05))
 				var top := _ground.height(Vector2(u, v - 0.05))
@@ -1016,48 +1036,77 @@ func _wall_return(st: SurfaceTool, v: float) -> void:
 					Vector3(u, crown - 0.025, v - 0.10 * taper),
 				])
 				if is_equal_approx(u, toe):
-					section.fill(Vector3(toe, -0.012, v))
+					section.fill(Vector3(toe, bottom, v))
 				if not previous.is_empty():
 					for j in range(section.size() - 1):
 						var points := [previous[j], section[j], section[j+1], previous[j+1]]
-						# The final strip converges to a single buried point.
+						# The final strip converges to the terrain at the toe.
 						var indices := [0,1,3] if is_equal_approx(u,toe) else [0,1,2,0,2,3]
 						for k in indices:
 							var point: Vector3 = points[k]
 							var band := j + int(k >= 2)
 							var tint := Color("bfae94") if row == 0 else Color("d6c5a1")
 							st.set_color(tint * [0.48,0.86,1.0,1.14,0.96][band])
-							var tex_u := 0.38 + (point.x - span.x) * 0.51 + (point.z - v) * 0.12
-							st.set_uv(Vector2(tex_u, 0.83 - band * 0.09))
+							# Keep the grain in metres as the courses narrow to a point.
+							var tex_u := 0.34 + (point.x - span.x) * 0.60 + (point.z - v) * 0.12
+							var floor_y := previous_bottom if k == 0 or k == 3 else bottom
+							var tex_v := 0.78 - (point.y - floor_y) * 0.39
+							st.set_uv(Vector2(tex_u, tex_v + (point.z - v) * 0.12))
 							st.add_vertex(point)
 				previous = section
+				previous_bottom = bottom
 
 
-func _wall_stone(st: SurfaceTool, at: Vector3, width: float, h: float, rng: RandomNumberGenerator) -> void:
-	var color := Color("b2a59e").lerp(Color("e9cfb1"), rng.randf())
-	var ring := PackedVector3Array()
+func _wall_stone(st: SurfaceTool, at: Vector3, width: float, row: int, rng: RandomNumberGenerator) -> void:
+	# Keep the full width across the joint. Only the exposed corners recede.
+	# Heights in these rings are fractions of the local terrace rise.
+	var base := -0.05 if row == 0 else 0.43
+	var top := rng.randf_range(0.54, 0.61) if row == 0 else rng.randf_range(1.05, 1.11)
+	var tone := rng.randf()
+	var color := Color("b2a59e").lerp(Color("e9cfb1"), tone)
+	var bottom := PackedVector3Array()
+	var shoulder := PackedVector3Array()
+	var crown := PackedVector3Array()
 	for i in 8:
-		var angle := (i+0.5)*TAU/8.0
-		ring.append(Vector3(cos(angle)*width*0.565,0,sin(angle)*rng.randf_range(0.42,0.54)))
+		var angle := (i + 0.5) * TAU / 8.0
+		var side := absf(cos(angle)) > 0.8
+		var depth := rng.randf_range(0.42, 0.54)
+		var x := signf(cos(angle)) * width * (0.505 if side else depth * 0.57)
+		var z := sin(angle) * depth
+		bottom.append(Vector3(x * 1.025, base, z))
+		shoulder.append(Vector3(x * 1.04, lerpf(base, top, 0.74), z * 0.95))
+		var bevel := 0.035 if side else 0.0
+		crown.append(Vector3(x if side else x * 0.86, top - bevel, z * 0.64))
+
+	# The bridge slope starts partway across a stone. Sample each ring
+	# at its actual corners, keeping the ends outside the stair run.
+	var rises := {}
+	var outward := 0.11 - row * 0.12
+	var mirror := -1.0 if tone < 0.5 else 1.0
+	var grain := sin(at.x * 3.7 + row * 2.3)
 	for i in 8:
-		var l := ring[i]
-		var r := ring[(i+1)%8]
-		var a := at+l
-		var b := at+r
-		var c := at+r*0.93+Vector3.UP*h*0.79
-		var d := at+l*0.93+Vector3.UP*h*0.79
-		var e := at+r*0.69+Vector3.UP*h
-		var f := at+l*0.69+Vector3.UP*h
+		var next := (i + 1) % 8
+		var a := bottom[i]
+		var b := bottom[next]
+		var c := shoulder[next]
+		var d := shoulder[i]
+		var e := crown[next]
+		var f := crown[i]
 		var tint := color * rng.randf_range(0.88,1.04)
 		tint.a = 1.0
-		for point: Vector3 in [a,b,c,a,c,d,d,c,e,d,e,f,f,e,at+Vector3.UP*h]:
-			st.set_color(tint.darkened(0.51) if point.y == at.y else tint.lightened(0.33*(point.y-at.y)/h))
-			# Sample only the opaque centre, shifting towards moss on the cap.
-			var rel := point-at
-			var stone_uv := Vector2(0.50+rel.x*0.38+rel.z*0.06, 0.78-0.26*rel.y/h)
-			stone_uv.y += rel.z*0.10
-			st.set_uv(stone_uv)
-			st.add_vertex(point)
+		for p: Vector3 in [a,b,c,a,c,d,d,c,e,d,e,f,f,e,Vector3.UP * (top + 0.02)]:
+			var level := inverse_lerp(base, top, p.y)
+			var shade := tint.darkened(0.51) if level < 0.01 else tint.lightened(0.26 * level)
+			st.set_color(shade.darkened(0.22 * smoothstep(0.34, 0.53, absf(p.x) / width)))
+			var tex_u := 0.51 + mirror * p.x * 0.27 + grain * 0.10
+			var tex_v := 0.78 - level * (0.25 - p.z * 0.27) + (tone - 0.5) * 0.09
+			st.set_uv(Vector2(tex_u, tex_v))
+			if not rises.has(p.x):
+				var u := at.x + clampf(p.x, -width * 0.5, width * 0.5)
+				rises[p.x] = _ground.height(Vector2(u, at.z - 0.05)) - at.y
+			var rise: float = rises[p.x]
+			var depth_scale := sqrt(clampf(rise / 0.22, 0.0, 1.0))
+			st.add_vertex(at + Vector3(p.x, p.y * rise, (p.z + outward) * depth_scale))
 
 
 func _build_market_edges(garden: Node3D) -> void:
@@ -3187,6 +3236,8 @@ func _clear_vip_visuals() -> void:
 
 
 func _on_autonomous_guest_left(guest_id: String) -> void:
+	garden.visits.cancel(guest_id)
+	_garden_fallback.erase(guest_id)
 	_moments.forget("guest/"+guest_id)
 	_release_vip(guest_id)
 	_cleanup_autonomous_visit(guest_id, false)
@@ -3216,6 +3267,7 @@ func _hook_autonomous_controller(ctrl: AnimalBehaviorController3D) -> void:
 
 
 func _on_destination_commanded(guest_id: String, destination_tag: String) -> void:
+	garden.visits.commanded(guest_id,destination_tag)
 	# A new explicit destination supersedes a pending queue promotion, active visit, or post-ticket one-shot.
 	var plan: Dictionary = _guest_active_plan.get(guest_id, {})
 	if not plan.is_empty():
@@ -3272,6 +3324,8 @@ func _plan_autonomous_step(guest_id: String, ctrl: AnimalBehaviorController3D) -
 			_guest_stage[guest_id] = 3
 			return _plan_autonomous_step(guest_id, ctrl)
 		3: # REST_OR_EXPLORE scenic spots (including across BOTH bridges!)
+			if not _garden_fallback.erase(guest_id) and garden.visits.try_visit(guest_id,ctrl):
+				return true
 			var scenic_pool: Array[String] = [
 				"scenic_east_garden", "rest_koi_bench", "scenic_fox_shrine",
 				"rest_west_sakura", "scenic_waterfall", "wander_a1_west", "wander_a1_east",
@@ -3346,6 +3400,9 @@ func _reserve_and_dispatch_facility(
 
 
 func _on_guest_world_destination_arrived(guest_id: String, label: String) -> void:
+	if label.begins_with("garden_"):
+		garden.visits.arrived(guest_id,label)
+		return
 	if not _guest_active_plan.has(guest_id):
 		var exiting := guest_spawner.active_controllers.get(guest_id) as AnimalBehaviorController3D
 		if label.begins_with("exit_") and is_instance_valid(exiting):
@@ -3683,6 +3740,7 @@ func _on_reception_ticket_issued(visit_id: String) -> void:
 
 func _on_autonomous_state_changed(guest_id: String, state_name: String) -> void:
 	if state_name == "LEAVING":
+		garden.visits.cancel(guest_id)
 		_cleanup_autonomous_visit(guest_id, false)
 	elif state_name == "IDLE" and _guest_active_plan.has(guest_id):
 		# Guest finished waiting in queue -> check if promoted or pick another open facility so nobody stalls!
@@ -3853,6 +3911,10 @@ func _advance_guest_after_facility(guest_id: String, completed_type: String, com
 
 
 func _on_guest_stuck_recovered(guest_id: String, _reason: String, _pos: Vector3, _target: Vector3) -> void:
+	if garden.visits.guests.has(guest_id):
+		garden.visits.cancel(guest_id)
+		_garden_fallback[guest_id] = true
+		return # Controller invokes its planner once after this signal.
 	## Never despawn stuck guests! Record nav failure, release reservations, and pick a fresh reachable destination.
 	var ctrl: AnimalBehaviorController3D = guest_spawner.active_controllers.get(guest_id, null) as AnimalBehaviorController3D
 	if ctrl != null and is_instance_valid(ctrl) and ctrl.current_point != null and ctrl.current_point.point_id.begins_with("bridge_stress_"):
