@@ -1,8 +1,10 @@
 extends Control
 ## A transient sibling of the HUD canvas, using its safe area and button theme.
 var hud: CanvasLayer
-var dm: DecorManager
+const Garden := preload("res://scripts/a2/garden_manager.gd")
+var dm: Garden
 var rig: HybridCamera3D
+var stock_id := ""
 var selected := ""
 var item := ""
 var options := []
@@ -19,7 +21,8 @@ var _closing := false
 var _committing := false
 
 
-func open(owner_hud: CanvasLayer, manager: DecorManager, id: String, iid: String) -> void:
+func open(owner_hud: CanvasLayer, manager: Garden, id: String, iid: String, stock: String = "", moving := false) -> void:
+	stock_id = stock
 	mouse_filter = MOUSE_FILTER_IGNORE
 	hud = owner_hud
 	dm = manager
@@ -32,6 +35,8 @@ func open(owner_hud: CanvasLayer, manager: DecorManager, id: String, iid: String
 		_begin()
 	else:
 		_select(iid)
+		if moving:
+			_begin()
 
 
 func _reset_input() -> void:
@@ -99,7 +104,7 @@ func _focus(point: Vector3) -> void:
 
 
 func _begin() -> void:
-	if not dm.start_placement_preview(item, selected):
+	if not dm.start_placement_preview(item, selected, stock_id if selected.is_empty() else ""):
 		if selected.is_empty():
 			hud._close_garden()
 		else:

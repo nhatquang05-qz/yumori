@@ -71,6 +71,23 @@ var _offer_defs_by_id: Dictionary = {}
 var _starter_chest_claimed: bool = false
 
 
+var _earned_sakura := {}
+var _retry_sakura_at := 0
+
+
+func has_pending_sakura() -> bool:
+	return not _earned_sakura.is_empty()
+
+
+func is_committing_sakura(tx: String) -> bool:
+	return _tx_in_flight and _earned_sakura.get("tx") == tx and _processed_tx_ids.has(tx)
+
+
+func register_sakura_video(definition: Dictionary) -> void:
+	# Only the garden shows this card. Reuse the shared request and daily ledger.
+	_reward_defs_by_id[definition.id] = definition
+
+
 func _ready() -> void:
 	load_catalog()
 	load_rewards_config()
@@ -83,6 +100,9 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = clampf(delta, 0.0, 0.25)
 	_active_playtime_sec += dt
+	if not _earned_sakura.is_empty() and Time.get_ticks_msec() >= _retry_sakura_at:
+		_retry_sakura_at = Time.get_ticks_msec() + 3000
+		_commit_gift_reward(_earned_sakura.id, _earned_sakura.snap, _earned_sakura.tx)
 
 
 func _notification(what: int) -> void:
@@ -651,7 +671,7 @@ func load_from_save(save_data: Dictionary) -> void:
 			for rk: Variant in (raw_st as Dictionary).keys():
 				var rid: String = str(rk)
 				var entry: Variant = (raw_st as Dictionary)[rk]
-				if entry is Dictionary and _reward_defs_by_id.has(rid):
+				if entry is Dictionary and (_reward_defs_by_id.has(rid) or rid == "gift_video_sakura"):
 					var ed: Dictionary = entry as Dictionary
 					_reward_states[rid] = {
 						"last_claim_timestamp": maxi(0, int(ed.get("last_claim_timestamp", 0))),
@@ -691,7 +711,7 @@ func load_rewards_config(path: String = DEFAULT_REWARDS_PATH) -> bool:
 				continue
 			var rd: Dictionary = (raw_r as Dictionary).duplicate(true)
 			var rid: String = str(rd.get("id", ""))
-			if rid.is_empty():
+			if rid.is_empty() or rid == "gift_video_sakura":
 				continue
 			_reward_defs_list.append(rd)
 			_reward_defs_by_id[rid] = rd
@@ -765,6 +785,9 @@ func calculate_gift_reward(reward_id: String) -> Dictionary:
 	var root: Node = get_tree().get_root() if get_tree() != null else null
 
 	match rtype:
+		"sakura_petals":
+			return {"valid": fixed_amt > 0, "resource_type": rtype, "reward_type": rtype, "amount": fixed_amt,
+				"reward_str": "+%d Sakura" % fixed_amt, "reward_icon_id": reward_icon}
 		"coins_duration":
 			var econ: Node = root.get_node_or_null("EconomyManager") if root != null else null
 			var ips_bn: BigNumber = econ.call("get_income_per_second_bn") as BigNumber if (econ != null and econ.has_method("get_income_per_second_bn")) else BigNumber.zero()
@@ -863,7 +886,7 @@ func _has_pending_grace_for_reward(reward_id: String) -> bool:
 
 func request_ad_reward(reward_id: String, request_id: String = "") -> Dictionary:
 	_prune_expired_pending_ad_requests()
-	if _tx_in_flight or not _active_ad_request_id.is_empty():
+	if not _earned_sakura.is_empty() or _tx_in_flight or not _active_ad_request_id.is_empty():
 		return {"ok": false, "reason": "Đang có quảng cáo đang xử lý"}
 	if _has_pending_grace_for_reward(reward_id):
 		return {"ok": false, "reason": "Đang xác nhận phần thưởng quảng cáo trước đó"}
@@ -925,7 +948,12 @@ func _on_ad_reward_earned(request_id: String) -> void:
 	var req: Dictionary = _pending_ad_requests[request_id] as Dictionary
 	if bool(req.get("granted", false)) or _processed_tx_ids.has(request_id):
 		return
+	if req.get("earned", false):
+		return
 	req["earned"] = true
+	if req.reward_id == "gift_video_sakura" and get_reward_daily_remaining(req.reward_id) > 0:
+		_earned_sakura = {"id": req.reward_id, "snap": req.snapshot, "tx": request_id}
+		_retry_sakura_at = Time.get_ticks_msec() + 3000
 	var reward_id: String = str(req.get("reward_id", ""))
 	var snap: Dictionary = req.get("snapshot", {}) as Dictionary
 	var res: Dictionary = _commit_gift_reward(reward_id, snap, request_id)
@@ -979,6 +1007,8 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 
 	var rd: Dictionary = _reward_defs_by_id[reward_id] as Dictionary
 	var rtype: String = str(snap.get("reward_type", rd.get("reward_type", "")))
+	if reward_id == "gift_video_sakura" and (rtype != "sakura_petals" or _earned_sakura.get("tx") != tx_id):
+		return {"ok": false, "reason": "Chưa xác nhận phần thưởng"}
 	var res_type: String = str(snap.get("resource_type", "coins"))
 	var rew_str: String = str(snap.get("reward_str", ""))
 	var rew_icon: String = str(snap.get("reward_icon_id", "reward_gold"))
@@ -987,7 +1017,13 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 
 	_tx_in_flight = true
 	var credited: bool = false
-	if rtype == "ticket":
+	var previous := {}
+	var old_state := {}
+	if rtype == "sakura_petals":
+		credited = _earned_sakura.get("tx") == tx_id and reward_id == "gift_video_sakura"
+		previous = capture_transaction_snapshot()
+		old_state = _reward_states[reward_id].duplicate(true)
+	elif rtype == "ticket":
 		var tid: String = str(snap.get("ticket_id", ""))
 		var amt: int = int(snap.get("amount", 1))
 		var owned: int = get_ticket_count(tid)
@@ -1012,7 +1048,15 @@ func _commit_gift_reward(reward_id: String, snap: Dictionary, tx_id: String) -> 
 	st["next_available_timestamp"] = now_u + cd_sec if cd_sec > 0 else 0
 	st["daily_claim_count"] = int(st.get("daily_claim_count", 0)) + 1
 	_register_tx_id(tx_id)
-	_persist_save()
+	if rtype == "sakura_petals":
+		if not root.get_node("GameManager").save_current_state({"video": tx_id}):
+			restore_transaction_snapshot(previous)
+			_reward_states[reward_id] = old_state
+			_tx_in_flight = false
+			return {"ok": false, "reason": "Đang thử lưu lại Sakura"}
+		_earned_sakura.clear()
+	else:
+		_persist_save()
 	_tx_in_flight = false
 
 	gift_reward_claimed.emit(reward_id, res_type, rew_str, rew_icon, tx_id)

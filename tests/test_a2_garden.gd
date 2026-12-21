@@ -60,6 +60,232 @@ func run():
 		await process_frame
 		await gm.request_shutdown(1 if errors else 0)
 		return
+	var dm = w.garden
+	ck(dm.owned("bench") == 1 and dm.owned("hydrangea") == 1, "starter pack")
+	ck(not dm.start_placement_preview("tea_table") and dm.place_decor("tea_table", at(1.5, 5)) == "", "no free copies")
+	var progression = root.get_node("ResortProgressionManager")
+	var zones = progression._unlocked_zones
+	progression._unlocked_zones = {"zone_center": true}
+	var first_bench = dm.place_decor("bench", at(1.5, 5))
+	ck(first_bench != "" and dm.owned("bench") == 1, "starter zone")
+	ck(not dm.start_placement_preview("bench") and dm._put("hydrangea", at(1, 7), first_bench, false, "") == "", "placed pair validation")
+	ck(dm.place_decor("bench", at(1, 7), 0, "", "forged", true) == "", "no bypass")
+	progression._unlocked_zones = zones
+	# Legacy profile has a placed bench, no hydrangea and no starter flag.
+	var old = root.get_node("SaveManager").get_data()
+	old.state.decor_inventory = []
+	old.state.erase("garden_sakura")
+	dm.wallet.setup(gm, {})
+	dm.load_from_save(old)
+	dm.load_from_save(root.get_node("SaveManager").load_game())
+	ck(dm.owned("bench") == 1 and dm.owned("hydrangea") == 1 and dm.records.has(first_bench), "legacy starter migration")
+	ck(dm.recall_decor(first_bench), "starter recall")
+	dm.wallet.state.balance = 44
+	ck(dm.buy("tea_table", dm.wallet.state.next_seq) == "", "one short")
+	dm.wallet.state.balance = 65
+	var storage = root.get_node("SaveManager")
+	var temp = storage.temp_file_path
+	storage.temp_file_path = "user://invalid_sakura/temp"
+	var original = dm.wallet.state.duplicate(true)
+	ck(dm.buy("tea_table", dm.wallet.state.next_seq) == "" and original == dm.wallet.state and dm.owned("tea_table") == 0, "purchase rollback")
+	storage.temp_file_path = temp
+	ck(gm.save_current_state() and storage.load_game().state.garden_sakura.balance == 65, "autosave after failure")
+	var seq = dm.wallet.state.next_seq
+	var tea = dm.buy("tea_table", seq)
+	ck(tea != "" and dm.wallet.state.balance == 20 and dm.buy("tea_table", seq) == "", "single purchase")
+	ck(dm.start_placement_preview("tea_table", "", tea), "preview purchase")
+	dm.cancel_preview()
+	ck(dm.owned("tea_table") == 1, "cancel keeps purchase")
+	ck(dm.place_decor("tea_table", at(1.5, 5)) == tea and dm.recall_decor(tea), "place and recall purchase")
+	dm.load_from_save(storage.load_game())
+	ck(dm.place_decor("tea_table", at(1.5, 5)) == tea and dm.recall_decor(tea), "same ID after reload")
+	dm.wallet.state.balance = 100
+	for bell_index in (1 if OS.get_environment("GARDEN_UI_ONLY") == "1" else 2):
+		ck(dm.buy("chime", dm.wallet.state.next_seq) != "", "real hook capacity")
+	if OS.get_environment("GARDEN_UI_ONLY") == "1":
+		dm.wallet.state.balance = 123456789012
+		var hud = w.yumori_ui
+		hud.page = 1
+		hud._set_build_subtab(1)
+		for frame in 5:
+			await process_frame
+		shot("decor_navigation")
+		hud.canvas.find_child("DecorNavigation", true, false).get_child(1).pressed.emit()
+		for frame in 5:
+			await process_frame
+		hud._active_scroll.scroll_vertical = 340
+		await process_frame
+		hud.canvas.find_child("OpenZonesTabBtn", true, false).pressed.emit()
+		for frame in 5:
+			await process_frame
+		shot("zones_navigation")
+		var back = hud.canvas.find_child("ZonesBack", true, false)
+		ck(hud.page == 9 and back != null, "zone back button")
+		if back:
+			back.pressed.emit()
+		for frame in 5:
+			await process_frame
+		ck(hud.page == 1 and hud.build_subtab == 1 and hud._garden_tab == 2 and hud._active_scroll.scroll_vertical == 340, "zone back keeps collection and scroll")
+		hud.show_page(9)
+		var build_tabs = hud.canvas.find_child("BuildSubtabs", true, false)
+		ck(build_tabs != null, "main tabs remain visible")
+		if build_tabs:
+			build_tabs.get_child(0).pressed.emit()
+		ck(hud.page == 1 and hud.build_subtab == 0, "direct return to buildings")
+		hud.show_page(9)
+		ck(hud.consume_back() and hud.page == 1 and hud.build_subtab == 0, "system back from zones")
+		hud.show_page(-1)
+		hud.show_page(9)
+		ck(hud.consume_back() and hud.page == -1, "standalone map closes normally")
+		hud.show_page(10)
+		hud.set_shop_tab(0)
+		var decor_tab = hud.canvas.find_child("ShopTab_decor", true, false)
+		ck(decor_tab != null, "decor tab available from shop")
+		if decor_tab:
+			decor_tab.pressed.emit()
+			ck(hud._in_decor_shop() and hud._garden_tab == 0, "shop opens decor catalog")
+		hud._garden_view(0, "pond")
+		hud.set_shop_tab(1)
+		hud.set_shop_tab(ShopViewModel.DECOR_TAB)
+		ck(hud._garden_detail.is_empty(), "leaving shop tab clears purchase details")
+		for height in [1280, 1600]:
+			root.size = Vector2i(720, height)
+			for view in [[0, ""], [0, "pond"], [1, ""], [2, ""], [0, "sources"]]:
+				hud._garden_view(view[0], view[1])
+				for frame in 6:
+					await process_frame
+				shot("%d_%d_%s" % [height, view[0], view[1]])
+				ck(hud.page == (10 if view[0] == 0 else 1), "garden page routing")
+				if view == [0, ""]:
+					ck(hud.canvas.find_child("ShopTab_decor", true, false) != null and not hud.canvas.find_child("ShopTab_buildings", true, false), "shop only sells decor")
+					var buttons = hud._active_scroll.find_children("*", "Button", true, false)
+					ck(buttons.size() == 16, "16 shop actions")
+					for i in range(0, buttons.size(), 2):
+						ck(buttons[i].global_position.y == buttons[i + 1].global_position.y, "aligned prices %d" % i)
+					hud._active_scroll.scroll_vertical = 99999
+					for frame in 4:
+						await process_frame
+					shot("%d_prices" % height)
+		hud._watch_petals()
+		await process_frame
+		var mock = root.get_node("RewardedAdsManager").get_provider()
+		ck(mock.is_showing(), "mock from sources")
+		var done = hud._active_scroll.find_child("MockAdCompleteBtn", true, false)
+		ck(done != null, "mock controls")
+		if done:
+			done.pressed.emit()
+		for frame in 4:
+			await process_frame
+		ck(dm.wallet.state.balance == 123456789017, "source earned")
+		hud._garden_view(0, "pond")
+		hud._buy_copy("pond", dm.wallet.state.next_seq)
+		var bought = hud._garden_stock
+		ck(bought != "" and dm.owned("pond") == 1, "purchase confirmation")
+		hud._place_purchase("pond", bought)
+		ck(dm._stock_id == bought and hud.consume_back() and dm.owned("pond") == 1, "place now and back")
+		hud.show_page(-1)
+		var iid = dm.place_decor("bench", at(1.5, 5))
+		cam.focus_world_position(dm.sites[iid].snapped_pos, true)
+		dm.wallet.visit(iid)
+		for frame in 8:
+			await process_frame
+		hud.show_page(1)
+		hud._set_build_subtab(1)
+		hud._garden_view(1)
+		for frame in 4:
+			await process_frame
+		hud._active_scroll.scroll_vertical = 99999
+		for frame in 4:
+			await process_frame
+		shot("placed_inventory")
+		root.size = Vector2i(720, 1280)
+		for frame in 5:
+			await process_frame
+		hud._active_scroll.scroll_vertical = 99999
+		for frame in 4:
+			await process_frame
+		shot("inventory_1280")
+		for action in ["locate", "move"]:
+			var btn = hud._active_scroll.find_child("Garden_" + action, true, false)
+			ck(btn != null and btn.get_node("Content").get_child(0).texture != null, "inventory icon " + action)
+			if btn:
+				btn.pressed.emit()
+				await process_frame
+				ck(hud._garden_editor.selected == iid and dm.is_preview_active() == (action == "move"), "inventory " + action)
+				ck(hud.consume_back() and dm.records.has(iid), "cancel " + action)
+				for frame in 4:
+					await process_frame
+		hud._sources()
+		for frame in 4:
+			await process_frame
+		shot("pending_sources")
+		hud.show_page(-1)
+		for frame in 4:
+			await process_frame
+		shot("mail")
+		var marker = dm.mail.markers[0]
+		ck(marker.is_visible_in_tree(), "letter visible")
+		var center = marker.position + marker.size / 2
+		touch(0, center, true)
+		touch(0, center, false)
+		await process_frame
+		ck(dm.wallet.state.letters.is_empty(), "tap map letter")
+		dm.wallet.visit(iid)
+		root.get_node("ShopManager").clock_override_unix = dm.wallet.shop.get_effective_now_unix() + 46
+		dm.mail._expire()
+		ck(dm.wallet.state.letters.is_empty(), "auto collect")
+		hud.show_page(1)
+		hud._set_build_subtab(1)
+		var store_btn = hud._active_scroll.find_child("Garden_store", true, false)
+		ck(store_btn != null and store_btn.get_node("Content").get_child(0).texture != null, "store icon")
+		if store_btn:
+			store_btn.pressed.emit()
+			await process_frame
+			ck(not dm.records.has(iid) and not dm._stock("bench", iid).is_empty(), "store exact copy")
+		var bm = root.get_node("BuildingManager")
+		var target = bm.get_building("tea_house_2")
+		target.state = BuildingData.State.AVAILABLE
+		target.unlock_resort_level = 1
+		target.required_guests_served = 0
+		root.get_node("EconomyManager").add_currency("coins", 55480000, "garden_test")
+		dm.wallet.state.balance = 16
+		root.get_node("EconomyManager").add_currency("hearts", 18498, "garden_test")
+		root.size = Vector2i(720, 1280)
+		hud.show_page(1)
+		hud._set_build_subtab(0)
+		for frame in 6:
+			await process_frame
+		ck(hud._live_refs.page1_cards.has("tea_house_2"), "construction in build")
+		shot("upgrades")
+		hud._focus_expansion_goal("building", "tea_house_2")
+		for frame in 8:
+			await process_frame
+		shot("construction")
+		ck(hud._live_refs.val_hearts.text == "18.5k", "compact hearts after render")
+		ck(hud.page == 1 and hud.build_subtab == 0, "build tab opens")
+		var build = hud.canvas.find_child("BuildingActionBtn_tea_house_2", true, false)
+		ck(build != null and not build.disabled, "build offers construction")
+		if build and not build.disabled:
+			build.pressed.emit()
+			for frame in 5:
+				await process_frame
+			ck(target.state == BuildingData.State.ACTIVE and hud._live_refs.page1_cards.has("tea_house_2"), "built facility remains for upgrades")
+		w.queue_free()
+		await process_frame
+		print("UI DONE ", errors)
+		await gm.request_shutdown(int(errors > 0))
+		return
+	ck(dm.buy("chime", dm.wallet.state.next_seq) == "", "no third bell")
+	# Legacy stress fixture deliberately exceeds today's purchase caps.
+	var save = root.get_node("SaveManager")
+	var inventory = save.get_section("state").decor_inventory
+	for id in dm.layout.specs:
+		if id == "chime":
+			continue
+		for i in (11 if id in ["bench", "tea_table", "bonsai"] else 1):
+			inventory.append({"id": id, "instance_id": "fixture_%s_%d" % [id, i]})
+	dm.load_from_save(save.get_data())
+	ck(dm.owned("bench") == 12 and dm.buy("bench", dm.wallet.state.next_seq) == "", "over cap")
 	persistence()
 	await ui_test()
 	placements()
@@ -167,7 +393,7 @@ func persistence():
 		"move only b"
 	)
 	ck(dm.confirm_preview_at(r.snapped_pos) == "", "double confirm")
-	ck(dm.recall_decor(b) and dm.place_decor("bench", at(20.5, 33.25)) == b, "reuse")
+	ck(dm.recall_decor(b) and dm.start_placement_preview("bench", "", b) and dm.confirm_preview_at(dm.update_preview_world_pos(at(20.5, 33.25)).snapped_pos) == b, "reuse")
 	var hook = dm.layout.hooks.values()[0].global_position
 	var bell = dm.place_decor("chime", hook)
 	ck(bell != "" and dm.place_decor("chime", hook) == "", "occupied hook")
@@ -208,7 +434,7 @@ func persistence():
 			(
 				dm.records.size() == 3
 				and dm._hook_occupants.size() == 1
-				and inv.size() == 2
+				and inv.size() == inventory_before.size() + 2
 				and inv[0].source == "old"
 				and inv[1].has("reason")
 			),
@@ -241,6 +467,7 @@ func ui_test():
 	var dm = w.garden
 	h.page = 1
 	h._set_build_subtab(1)
+	h._garden_view(2)
 	for i in 8:
 		await process_frame
 	var thumbs = 0
@@ -256,6 +483,20 @@ func ui_test():
 			)
 	ck(thumbs == 16, "catalog size")
 	shot("catalog")
+	h._garden_view(2)
+	await process_frame
+	h._garden_view(2, "pond")
+	ck(h.consume_back() and h._garden_detail == "", "collection back")
+	h._sources()
+	for i in 4:
+		await process_frame
+	shot("sources")
+	h.consume_back()
+	h._garden_view(1)
+	await process_frame
+	h._garden_view(2)
+	for i in 5:
+		await process_frame
 	h._active_scroll.scroll_vertical = 700
 	await process_frame
 	var scroll = h._active_scroll.scroll_vertical
@@ -679,6 +920,10 @@ func visit_tests():
 	ck(not v.busy(iid) and not controller.owns_wait_pose and actor.sprite_3d.position.is_zero_approx(), "cancel during use")
 	s._on_guest_departed(a)
 	dm.recall_decor(iid)
+	var before = dm.wallet.state.visits
+	var initial_seq = dm.wallet.state.letter_seq
+	var storage = root.get_node("SaveManager")
+	var original_temp = storage.temp_file_path
 	for label in ["bench", "tea_table", "picnic", "parasol", "pond", "waterfall", "zen", "tanuki", "bench_flip", "tea_table_flip", "picnic_flip"]:
 		var id = label.trim_suffix("_flip")
 		dm.start_placement_preview(id)
@@ -701,6 +946,8 @@ func visit_tests():
 			guests.append(gid)
 		ck(not dm.start_placement_preview(id, iid) and dm.message == "Khách đang dùng", "busy item " + id)
 		var used = {}
+		if label == "bench":
+			storage.temp_file_path = "user://missing/letter.tmp"
 		for i in 510:
 			await process_frame
 			if capture and i in [35, 140, 180, 265]:
@@ -720,6 +967,9 @@ func visit_tests():
 					used[g] = true
 			if not v.busy(iid):
 				break
+		if label == "bench":
+			storage.temp_file_path = original_temp
+			ck(dm.wallet.state.letter_seq == initial_seq and dm.wallet.state.letters.is_empty(), "failed letter hidden")
 		print("ACT ", label, " ", used.keys(), " ", r.snapped_pos.y)
 		for g in guests:
 			ck(
@@ -732,6 +982,9 @@ func visit_tests():
 			)
 			s._on_guest_departed(g)
 		ck(dm.recall_decor(iid), "released " + id)
+		ck(dm.wallet.state.letters.is_empty(), "collect on recall")
+	ck(dm.wallet.state.visits == before + 13, "natural visits")
+	ck(dm.wallet.state.letter_seq == initial_seq + 5, "five letters across all props")
 	iid = dm.place_decor("bench", at(1.5, 5))
 	a = visitor("rabbit", pos)
 	s._on_guest_departed(a)

@@ -10,7 +10,10 @@ var records := {}
 var sites := {}
 var flip := false
 var message := ""
+var wallet: RefCounted
+var _stock_id := ""
 var _writing := false
+var mail: CanvasLayer
 var _cache_key := []
 var _light_age := 0.0
 var _loaded := false
@@ -22,6 +25,7 @@ var _retry: Timer
 
 func attach(w: A1SampleSliceWorld, adapter: Layout) -> void:
 	host = w
+	wallet = get_node("/root/GameManager").sakura
 	layout = adapter
 	catalog.load_catalog()
 	layout.setup(w)
@@ -30,6 +34,10 @@ func attach(w: A1SampleSliceWorld, adapter: Layout) -> void:
 	_decor_root.name = "DecorRoot"
 	w.add_child(_decor_root)
 	visits = Visits.new(w, self)
+	if wallet.enabled:
+		mail = preload("res://scripts/a2/garden_letters.gd").new()
+		add_child(mail)
+		mail.setup(self)
 	_retry = Timer.new()
 	_retry.one_shot = true
 	_retry.timeout.connect(_retry_restore)
@@ -61,6 +69,8 @@ func _exit_tree() -> void:
 	_refresh_token += 1
 	if visits:
 		visits.clear()
+	if wallet and wallet.enabled:
+		wallet.leave_world()
 	if layout:
 		layout.release()
 	cancel_preview()
@@ -113,16 +123,30 @@ func edit_allowed(iid: String) -> bool:
 	return true
 
 
-func start_placement_preview(id: String, iid: String = "") -> bool:
+func _stock(id: String, stock_id: String) -> Dictionary:
+	for item in _recalled_inventory:
+		if item.id == id and (stock_id.is_empty() or item.instance_id == stock_id):
+			return item
+	return {}
+
+
+func start_placement_preview(id: String, iid: String = "", stock_id: String = "") -> bool:
 	if not edit_allowed(iid) or not layout.specs.get(id, {}).get("available", false):
 		return false
-	if not iid.is_empty() and records[iid].id != id:
+	var stock := {}
+	if iid.is_empty():
+		stock = _stock(id, stock_id)
+		if stock.is_empty():
+			message = "Không còn món này trong kho"
+			return false
+	elif records[iid].id != id or not stock_id.is_empty():
 		return false
 	cancel_preview()
+	_stock_id = stock.get("instance_id", "")
 	message = ""
 	_preview_decor_id = id
 	_moving_instance_id = iid
-	flip = records.get(iid, {}).get("flip", false)
+	flip = records.get(iid, stock).get("flip", false)
 	_preview_prop = _spawn(id, "__preview__", Vector3.ZERO, "", flip, true)
 	_preview_prop.hide()
 	preview_state_changed.emit(true, id)
@@ -145,6 +169,7 @@ func cancel_preview() -> void:
 	flip = false
 	# A caller may keep a validation result across confirmation.
 	_last_validation = {}
+	_stock_id = ""
 	super.cancel_preview()
 
 
@@ -195,7 +220,7 @@ func confirm_preview_at(pos: Vector3) -> String:
 		return ""
 	var id := _preview_decor_id
 	var iid := _moving_instance_id
-	var result := _put(id, pos, iid, flip, _last_validation.hook_id)
+	var result := _put(id, pos, iid, flip, _last_validation.hook_id, _stock_id)
 	if not result.is_empty():
 		cancel_preview()
 	return result
@@ -220,8 +245,10 @@ func move_decor(iid: String, pos: Vector3, hook: String = "") -> bool:
 	return not _put(records[iid].id, pos, iid, records[iid].get("flip", false), hook).is_empty()
 
 
-func _put(id: String, pos: Vector3, iid: String, mirror: bool, hook: String) -> String:
+func _put(id: String, pos: Vector3, iid: String, mirror: bool, hook: String, stock_id: String = "") -> String:
 	if not edit_allowed(iid):
+		return ""
+	if not iid.is_empty() and (records[iid].id != id or not stock_id.is_empty()):
 		return ""
 	var site := layout.check(id, pos, mirror, sites, iid, hook)
 	if not site.valid:
@@ -231,16 +258,12 @@ func _put(id: String, pos: Vector3, iid: String, mirror: bool, hook: String) -> 
 	var inventory := _recalled_inventory.duplicate(true)
 	if iid.is_empty():
 		for i in inventory.size():
-			if inventory[i].id == id:
+			if inventory[i].id == id and (stock_id.is_empty() or inventory[i].instance_id == stock_id):
 				item = inventory.pop_at(i)
 				iid = item.instance_id
 				break
-	var seq := _next_seq
-	while iid.is_empty() or (records.has(iid) and item.is_empty()):
-		iid = "decor_%s_%d" % [id, seq]
-		seq += 1
-		if inventory.any(func(d): return d.instance_id == iid):
-			iid = ""
+		if iid.is_empty() or records.has(iid):
+			return ""
 	var at: Vector3 = site.snapped_pos
 	item.merge(
 		{
@@ -266,7 +289,6 @@ func _put(id: String, pos: Vector3, iid: String, mirror: bool, hook: String) -> 
 	if not _save(next, inventory):
 		return ""
 	layout.install(mesh)
-	_next_seq = seq
 	_replace(iid, item, site)
 	_recalled_inventory = inventory
 	visits.prioritize(iid)
@@ -283,7 +305,7 @@ func recall_decor(iid: String) -> bool:
 	var inventory := _recalled_inventory.duplicate(true)
 	inventory.append(next[iid].duplicate(true))
 	next.erase(iid)
-	if not _save(next, inventory):
+	if not _save(next, inventory, {"recall": iid} if wallet.enabled else {}):
 		return false
 	visits.invalidate(iid)
 	_remove(iid)
@@ -296,7 +318,36 @@ func recall_decor(iid: String) -> bool:
 	return true
 
 
-func _save(next: Dictionary, inventory: Array) -> bool:
+func owned(id: String) -> int:
+	return get_placed_count_for_id(id) + _recalled_inventory.filter(func(d): return d.id == id).size()
+
+
+func _new_copy(id: String, key: String, inventory: Array, placed: Dictionary) -> Dictionary:
+	var iid := "garden_" + key
+	while placed.has(iid) or inventory.any(func(d): return d.instance_id == iid):
+		iid += "_"
+	return {"id": id, "instance_id": iid, "flip": false}
+
+
+func buy(id: String, sequence: int) -> String:
+	if not edit_allowed("") or is_preview_active() or not wallet.enabled or not wallet.items.has(id) or not layout.specs[id].available:
+		return ""
+	var offer: Dictionary = wallet.items[id]
+	if sequence != wallet.state.next_seq or wallet.state.balance < offer.price or owned(id) >= offer.max_owned:
+		return ""
+	if id == "chime" and owned(id) >= layout.hooks.size():
+		return ""
+	var inventory := _recalled_inventory.duplicate(true)
+	var copy := _new_copy(id, "copy_%d" % sequence, inventory, records)
+	inventory.append(copy)
+	if not _save(records, inventory, {"purchase": id, "sequence": sequence}):
+		return ""
+	_recalled_inventory = inventory
+	_changed()
+	return copy.instance_id
+
+
+func _save(next: Dictionary, inventory: Array, op: Dictionary = {}) -> bool:
 	# Never release a hook, change inventory or spawn until the save succeeds.
 	_writing = true
 	var save := get_node("/root/SaveManager")
@@ -305,7 +356,7 @@ func _save(next: Dictionary, inventory: Array) -> bool:
 	state.decor = next.values()
 	state.decor_inventory = inventory
 	save.set_section("state", state)
-	var ok: bool = get_node("/root/GameManager").save_current_state()
+	var ok: bool = get_node("/root/GameManager").save_current_state(op)
 	if not ok:
 		var current: Dictionary = save.get_data()
 		current.clear()
@@ -434,7 +485,14 @@ func load_from_save(save_data: Dictionary) -> void:
 			next.erase(iid)
 			migrated = true
 		valid = accepted
-	if migrated and not _save(next, inventory):
+	var op := {}
+	if wallet.enabled and not wallet.state.starter_granted:
+		for id in wallet.items:
+			if wallet.items[id].starter_quantity and not (inventory + next.values()).any(func(d): return d.id == id):
+				inventory.append(_new_copy(id, "starter_" + id, inventory, next))
+		op.starter = true
+		migrated = true
+	if migrated and not _save(next, inventory, op):
 		_restore_pending = true
 		_retry.start(3.0)
 		decor_changed.emit()
@@ -465,9 +523,12 @@ func _retry_restore() -> void:
 
 
 # Find a starting view, never constrain dragging to these suggestions.
-func suggestions() -> Array:
+func suggestions(id := "") -> Array:
 	var options := []
-	var id := _preview_decor_id
+	if id.is_empty():
+		id = _preview_decor_id
+	if not layout.specs.has(id):
+		return options
 	var data: Dictionary = layout.specs[id]
 	if data.attach_hook:
 		for hook in layout.hooks.values():

@@ -113,8 +113,9 @@ const REPEATABLE_UPGRADE_ACTIONS: PackedStringArray = [
 ]
 
 var page: int = -1
+var _zones_from_build := false
 var build_subtab: int = 0 # 0 = Công trình (4.2), 1 = Trang trí (4.3)
-var shop_tab: int = 0 # 0 = Quà tặng, 1 = Vé, 2 = Ưu đãi, 3 = Túi đồ (D5.4.2)
+var shop_tab: int = 0 # 0 = Quà tặng, 1 = Vé, 2 = Ưu đãi, 3 = Túi đồ, 4 = Trang trí
 var shop_preview_override: bool = false
 var upgrade_mode: String = "x1" # "x1", "x10", "x100", "MAX"
 var selected_building_id: String = "" # Floating direct facility tap card
@@ -673,6 +674,8 @@ func consume_back() -> bool:
 	cancel_hold_upgrade(true)
 	if not selected_building_id.is_empty():
 		close_facility_card()
+	elif page == 9 and _zones_from_build:
+		show_page(1)
 	elif page == 10 and _attendance_popup_open:
 		if _attendance_reward_popup_data.is_empty():
 			_close_attendance_popup()
@@ -1133,6 +1136,16 @@ func refresh(root: Node) -> void:
 		return
 
 	data = UIIntegrationAPI.get_hud_view_model(root)
+	# Rebuilding PageScroll cancels an active swipe and its inertia.
+	if _vip_album_open and _vip_memory.is_empty() and _last_rendered_page == page \
+			and _live_refs.has("album_hint") and is_instance_valid(_active_scroll):
+		if _hud_structure_dirty:
+			collection_vm = UIIntegrationAPI.get_collection_view_model(root)
+		var album: Dictionary = collection_vm.get("vip", {})
+		if _live_refs.album_content == [album.get("tiles"), album.get("bonus"), album.get("cover")] \
+				and _patch_top_bar_in_place():
+			_hud_structure_dirty = false
+			return
 	_expansion_readiness = UIIntegrationAPI.get_expansion_readiness_snapshot(root)
 	_sync_expansion_notifications(root)
 	if settings_vm.is_empty() or page == 7:
@@ -1198,6 +1211,37 @@ func refresh(root: Node) -> void:
 	render(false)
 
 
+func _hud_balance(wallet: Node, key: String) -> String:
+	if wallet and wallet.has_method("get_balance_bn"):
+		var balance: BigNumber = wallet.call("get_balance_bn", key)
+		return balance.format(2, true)
+	var fallback := str(data.get(key + "_str", ""))
+	if not fallback.is_empty() and not fallback.is_valid_int():
+		return fallback
+	return BigNumber.from_variant(data.get(key, 0) if fallback.is_empty() else fallback).format(2, true)
+
+
+func _set_currency_text(label: Label, value: String) -> void:
+	label.text = value
+	var font := label.get_theme_font("font")
+	var fs := 18
+	while fs > 11 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > label.size.x:
+		fs -= 1
+	label.add_theme_font_size_override("font_size", fs)
+	var icon := label.get_meta("currency_icon") as TextureRect
+	var text_width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	icon.position.x = floorf((label.get_parent().size.x - icon.size.x - 5 - text_width) * 0.5)
+	label.position.x = icon.position.x + icon.size.x + 5
+
+
+func _update_sakura_balance() -> void:
+	var label := _live_refs.get("val_sakura_petals") as Label
+	var gm := get_node_or_null("/root/GameManager")
+	if is_instance_valid(label) and gm and gm.sakura.enabled:
+		var amount := int(gm.sakura.state.get("balance", 0))
+		_set_currency_text(label, BigNumber.from_int(amount).format(2, true))
+
+
 func _patch_top_bar_in_place() -> bool:
 	var lvl_lbl: Label = _live_refs.get("top_level_lbl", null) as Label
 	var ips_lbl: Label = _live_refs.get("top_ips_lbl", null) as Label
@@ -1216,25 +1260,11 @@ func _patch_top_bar_in_place() -> bool:
 			exp_fill.size.x = maxf(8.0, 82.0 * exp_ratio)
 
 	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
-	var pairs: Array[Array] = [
-		["coins", "coins_str", c_lbl],
-		["gems", "gems_str", g_lbl],
-		["hearts", "hearts_str", h_lbl],
-	]
-	for pair: Array in pairs:
-		var ckey: String = str(pair[0])
-		var lbl: Label = pair[2] as Label
-		var disp_val: String = ""
-		if wallet != null and wallet.has_method("get_balance_formatted"):
-			disp_val = str(wallet.call("get_balance_formatted", ckey))
-		if disp_val.is_empty():
-			disp_val = str(data.get(str(pair[1]), ""))
-		if disp_val.is_empty():
-			disp_val = fmt_num(int(data.get(ckey, 0)))
+	for ckey: String in ["coins", "gems", "hearts"]:
+		var lbl := _live_refs["val_" + ckey] as Label
+		var disp_val := _hud_balance(wallet, ckey)
 		if lbl.text != disp_val:
-			lbl.text = disp_val
-			var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
-			lbl.add_theme_font_size_override("font_size", val_fs)
+			_set_currency_text(lbl, disp_val)
 
 	var ips_base_txt: String = str(data.get("income_per_sec_str", "0/s"))
 	var ips_gold_buff: bool = bool(data.get("gold_buff_active", false))
@@ -1399,6 +1429,8 @@ func show_page(n: int) -> void:
 	_failed_reward_id = ""
 	cancel_hold_upgrade(true)
 	var p_prev: int = page
+	var returning_to_build := _zones_from_build and n == 1
+	_zones_from_build = n == 9 and (page == 1 or _zones_from_build)
 	if p_prev == 7 and n != 7:
 		_flush_pending_volume_commits()
 	_save_current_scroll()
@@ -1409,7 +1441,9 @@ func show_page(n: int) -> void:
 		_vip_album_hint = ""
 		_vip_memory = ""
 		_vip_memory_scroll = 0
-	var opening_new: bool = (n >= 0 and page != n)
+	if page != n:
+		_active_scroll = null
+	var opening_new: bool = (n >= 0 and page != n and not returning_to_build and not _zones_from_build)
 	if page == 10 and n != 10:
 		_shop_popup_mode = ""
 		_shop_popup_ticket_id = ""
@@ -1472,6 +1506,8 @@ func _save_current_scroll() -> void:
 			_vip_scroll = _active_scroll.scroll_vertical
 		elif page == 4 and _weekly_tab:
 			_weekly_scroll = _active_scroll.scroll_vertical
+		elif page == 1 and build_subtab == 1:
+			_scroll_positions["decor"] = _active_scroll.scroll_vertical
 		elif page == 10:
 			_shop_scroll_positions[shop_tab] = _active_scroll.scroll_vertical
 		else:
@@ -2197,6 +2233,8 @@ func render(animate_open: bool = false) -> void:
 	_last_rendered_tut_step = int(tutorial_vm.get("step", -1))
 	_last_rendered_tut_fallback = bool(tutorial_vm.get("step_fallback_ready", false))
 
+	if is_instance_valid(_unlock_toast_panel):
+		_unlock_toast_panel.visible = not is_popup_open()
 	for c: Node in canvas.get_children():
 		if c == _medal_banner or c == _unlock_toast_panel or c == _vip_arrival:
 			continue
@@ -2222,39 +2260,63 @@ func render(animate_open: bool = false) -> void:
 	_live_refs["top_exp_fill"] = exp_fill
 
 	var wallet: Node = _bound_root.get_node_or_null("EconomyManager") if _bound_root != null else get_node_or_null("/root/EconomyManager")
-	var currency_keys: Array[String] = ["coins", "gems", "hearts"]
-	var currency_str_keys: Array[String] = ["coins_str", "gems_str", "hearts_str"]
-	var currency_icons: Array[String] = ["coin", "gem", "heart"]
-	var pill_w: float = 136.0
-	var pill_gap: float = 9.0
-	for i: int in range(3):
-		var ckey: String = currency_keys[i]
-		var cx: float = 212.0 + float(i) * (pill_w + pill_gap)
-		var pill: Control = _skin(tg, "bar", cx, 25, pill_w, 56)
+	# Draw only the wallet above modal shading. Input still belongs to the modal.
+	var strip := Control.new()
+	strip.name = "CurrencyStrip"
+	_put(tg, strip, 0, 0, BASE_W, TOP_HUD_HEIGHT)
+	strip.z_index = 2
+
+	var gm := get_node_or_null("/root/GameManager")
+	var keys := ["gems", "coins", "hearts"]
+	if gm and gm.sakura.enabled:
+		keys.append("sakura_petals")
+		if not gm.sakura.changed.is_connected(_update_sakura_balance):
+			gm.sakura.changed.connect(_update_sakura_balance)
+	var textures := {
+		"coins": preload("res://assets/ui/ui_coin.png"),
+		"gems": preload("res://assets/ui/ui_gem.png"),
+		"sakura_petals": preload("res://assets/ui/sakura/petal.png"),
+	}
+	# The taller coin panel keeps income with the balance.
+	var widths := [88, 126, 96, 96] if keys.size() == 4 else [128, 150, 136]
+	var cx := 210.0
+	var coin_x := cx + float(widths[0]) + 8.0
+	for i in keys.size():
+		var ckey: String = keys[i]
+		var primary := ckey == "coins"
+		var width := float(widths[i])
+		var pill := _skin(strip, "cream" if primary else "bar", cx, 14 if primary else 27, width, 78 if primary else 52)
 		pill.name = "TopCurrencyPill_" + ckey
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		var c_icon: TextureRect = _icon(tg, currency_icons[i], cx + 4.0, 31.0, 44.0, 44.0)
-		c_icon.name = "TopCurrencyIcon_" + ckey
-		var disp_val: String = ""
-		if wallet != null and wallet.has_method("get_balance_formatted"):
-			disp_val = str(wallet.call("get_balance_formatted", ckey))
-		if disp_val.is_empty():
-			disp_val = str(data.get(currency_str_keys[i], ""))
-		if disp_val.is_empty():
-			disp_val = fmt_num(int(data.get(ckey, 0)))
-		var val_fs: int = 18 if disp_val.length() <= 5 else (15 if disp_val.length() <= 7 else 13)
-		var val_lbl: Label = _label(tg, disp_val, cx + 48.0, 27.0, pill_w - 54.0, 52.0, val_fs, true)
-		val_lbl.name = "TopCurrencyValue_" + ckey
-		_live_refs["val_" + ckey] = val_lbl
+		var art := _make_icon_rect("heart", 40) if ckey == "hearts" else TextureRect.new()
+		art.name = "TopCurrencyIcon_" + ckey
+		if textures.has(ckey):
+			art.texture = textures[ckey]
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var icon_size := 40 if primary else 34
+		var center_y := 25 if primary else 26
+		_put(pill, art, 4, center_y - icon_size / 2.0, icon_size, icon_size)
+		var value := _label(pill, "", icon_size + 9, center_y - 18, width - icon_size - 15, 36, 18, not primary, HORIZONTAL_ALIGNMENT_LEFT)
+		value.set_meta("currency_icon", art)
+		cx += width + 8
+		value.name = "TopCurrencyValue_" + ckey
+		_live_refs["val_" + ckey] = value
+		if ckey == "sakura_petals":
+			_update_sakura_balance()
+		else:
+			_set_currency_text(value, _hud_balance(wallet, ckey))
 
+	var pill_w := float(widths[1])
 	# Live Idle Income/sec badge directly beneath Coins pill (shows clear x2 indicator when Gold Buff active!)
 	var ips_text: String = str(data.get("income_per_sec_str", "0/s"))
 	var ips_gold_on: bool = bool(data.get("gold_buff_active", false))
-	var ips_pill: Control = _skin(tg, "cream", 212, 86, pill_w, 30)
+	var ips_pill := _put(strip, Control.new(), coin_x, 57, pill_w, 30)
 	ips_pill.name = "TopIncomePerSecPill"
 	ips_pill.mouse_filter = Control.MOUSE_FILTER_STOP
 	var ips_disp: String = "+%s  x2" % ips_text if ips_gold_on else "+%s" % ips_text
-	var ips_l: Label = _label(tg, ips_disp, 214, 86, pill_w - 4.0, 30, 13 if ips_gold_on else 14, false)
+	var ips_l: Label = _label(strip, ips_disp, coin_x + 2, 57, pill_w - 4.0, 30, 13 if ips_gold_on else 14, false)
 	if ips_gold_on:
 		ips_l.add_theme_color_override("font_color", Color("2c6e3b"))
 	_live_refs["top_ips_lbl"] = ips_l
@@ -2440,10 +2502,16 @@ func render(animate_open: bool = false) -> void:
 		merchant_pc.get_node("Margin").add_child(_make_shop_art_rect("merchant_tanuki", 66.0))
 		header.add_child(merchant_pc)
 
+	if page == 9 and _zones_from_build:
+		var back := _make_styled_button("Quay lại", "cream", consume_back, true, 17, Vector2(112, 62))
+		back.name = "ZonesBack"
+		header.add_child(back)
+
 	var title_box: PanelContainer = _make_panel_container("plank", 18, 14, 8)
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var title_lbl: Label = _make_flow_label(TITLES[page], 23 if page == 10 else 25, HORIZONTAL_ALIGNMENT_CENTER, "fff6da", false)
+	var title := "Xây dựng" if page == 1 or (page == 9 and _zones_from_build) else str(TITLES[page])
+	var title_lbl: Label = _make_flow_label(title, 23 if page == 10 else 25, HORIZONTAL_ALIGNMENT_CENTER, "fff6da", false)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	title_box.get_node("Margin").add_child(title_lbl)
@@ -2653,8 +2721,11 @@ func _restore_scroll(sc: ScrollContainer) -> void:
 			_scroll_restore_pending = true
 			call_deferred("_apply_restored_scroll", sc, saved_s)
 		return
-	if _scroll_positions.has(page):
-		var saved_v: int = int(_scroll_positions[page])
+	var key: Variant = page
+	if page == 1 and build_subtab == 1:
+		key = "decor"
+	if _scroll_positions.has(key):
+		var saved_v: int = int(_scroll_positions[key])
 		_scroll_restore_pending = true
 		call_deferred("_apply_restored_scroll", sc, saved_v)
 
@@ -2754,29 +2825,31 @@ func _render_page_0_profile(body: VBoxContainer) -> void:
 	_sync_shop_cooldown_timer()
 
 
-func _render_page_1_buildings(body: VBoxContainer) -> void:
-	# Sub-tab bar: Công trình vs Trang trí (16)
+func _render_build_tabs(body: VBoxContainer, active: int, guide := "") -> void:
 	var tabs := HBoxContainer.new()
 	tabs.name = "BuildSubtabs"
 	tabs.add_theme_constant_override("separation", 10)
 	body.add_child(tabs)
 
-	var b_tab0: Button = _make_styled_button("Công trình", "green" if build_subtab == 0 else "gold", _set_build_subtab.bind(0), true, 16, Vector2(0, 44))
+	var b_tab0: Button = _make_styled_button("Công trình", "green" if active == 0 else "gold", _set_build_subtab.bind(0), true, 16, Vector2(0, 44))
 	b_tab0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab0)
-	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if build_subtab == 1 else "gold", _set_build_subtab.bind(1), true, 16, Vector2(0, 44))
+	var b_tab1: Button = _make_styled_button("Trang trí (16)", "green" if active == 1 else "gold", _set_build_subtab.bind(1), true, 16, Vector2(0, 44))
 	b_tab1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab1)
-	var guide := "" if demo or tutorial_vm.get("completed", true) else str(tutorial_vm.get("step_name", ""))
 	if guide == "GUIDE_DECOR" and build_subtab == 0:
 		_light_tutorial_button(b_tab1)
 	elif guide == "UPGRADE_BUILDING" and build_subtab != 0:
 		_light_tutorial_button(b_tab0)
-	var b_tab2: Button = _make_styled_button("Khu vực", "gold", show_page.bind(9), true, 16, Vector2(0, 44))
+	var b_tab2: Button = _make_styled_button("Khu vực", "green" if active == 2 else "gold", show_page.bind(9) if active != 2 else Callable(), true, 16, Vector2(0, 44))
 	b_tab2.name = "OpenZonesTabBtn"
 	b_tab2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(b_tab2)
 
+
+func _render_page_1_buildings(body: VBoxContainer) -> void:
+	var guide := "" if demo or tutorial_vm.get("completed", true) else str(tutorial_vm.get("step_name", ""))
+	_render_build_tabs(body, build_subtab, guide)
 	if build_subtab == 1:
 		_render_page_1_decor_subtab(body)
 		return
@@ -3082,12 +3155,18 @@ func _render_facility_card(p: Control) -> void:
 
 func _set_build_subtab(idx: int) -> void:
 	cancel_hold_upgrade(true)
+	if page == 1 and build_subtab != idx:
+		_save_current_scroll()
+		_active_scroll = null
 	build_subtab = clampi(idx, 0, 1)
 	if build_subtab == 1 and _bound_root != null:
 		var tut: Node = _bound_root.get_node_or_null("TutorialManager")
 		if tut != null and tut.has_method("notify_event"):
 			tut.call("notify_event", "decor_tab_opened")
-	render(false)
+	if page == 9:
+		show_page(1)
+	else:
+		render(false)
 
 
 func _get_decor_manager() -> Node:
@@ -3446,12 +3525,14 @@ func _album_tile(parent: Container, tile: Dictionary, cover: String) -> void:
 	content.add_child(_make_flow_label(caption, 18, HORIZONTAL_ALIGNMENT_CENTER, "503429", true))
 	var tap := Button.new()
 	tap.flat = true
+	tap.mouse_filter = Control.MOUSE_FILTER_PASS
 	tap.pressed.connect(action)
 	frame.add_child(tap)
 
 
 func _render_vip_album(body: VBoxContainer, vm: Dictionary) -> void:
 	_live_refs.modal_title.text = "Bưu thiếp"
+	_live_refs.album_content = [vm.tiles, vm.bonus, vm.cover]
 	var count := "%d/%d" % [vm.postcards, vm.tiles.size()]
 	var hint := _make_flow_label(_vip_album_hint if not _vip_album_hint.is_empty() else "Chạm bưu thiếp để đọc thư.", 18, HORIZONTAL_ALIGNMENT_CENTER)
 	_live_refs.album_hint = hint
@@ -3482,6 +3563,9 @@ func _render_vip_album(body: VBoxContainer, vm: Dictionary) -> void:
 
 
 func _restore_postcard_scroll(scroll_id: int, offset: int) -> void:
+	if offset == 0:
+		_scroll_restore_pending = false
+		return
 	# Proportional textures acquire their heights after the containers assign widths.
 	# Restoring during the first sort can clamp the offset to a shorter, partial grid.
 	_scroll_restore_pending = true
@@ -4865,6 +4949,8 @@ func _render_page_8_tutorial(body: VBoxContainer) -> void:
 
 
 func _render_page_9_zones(body: VBoxContainer) -> void:
+	if _zones_from_build:
+		_render_build_tabs(body, 2)
 	var sc: ScrollContainer = _make_scroll_in(body)
 	var list: VBoxContainer = _make_scroll_list(sc, 10)
 
@@ -5017,7 +5103,7 @@ func _make_shop_tab_style(active: bool) -> StyleBoxFlat:
 
 
 func _render_page_10_shop(body: VBoxContainer) -> void:
-	## Tiệm Tạp Hóa Tanuki (D5.4.2): 4 fixed tabs, separate scrollable body, decoupled from backend logic.
+	## Tiệm Tạp Hóa Tanuki.
 	if shop_vm.is_empty():
 		shop_vm = ShopViewModel.build(_bound_root, demo)
 
@@ -5037,7 +5123,7 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 		prev_bar.get_node("Margin").add_child(prev_lbl)
 		body.add_child(prev_bar)
 
-	# 4 Fixed Tabs (never scroll with item list)
+	# Fixed tabs above the scrollable list.
 	var tab_row := HBoxContainer.new()
 	tab_row.name = "ShopTabBar"
 	tab_row.add_theme_constant_override("separation", 8)
@@ -5069,7 +5155,7 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tb.add_child(inner)
 
-		var ico: TextureRect = _make_shop_art_rect(ticon, 36.0)
+		var ico: TextureRect = _make_icon_rect(ticon, 36.0) if tid == "decor" else _make_shop_art_rect(ticon, 36.0)
 		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		inner.add_child(ico)
 
@@ -5090,6 +5176,10 @@ func _render_page_10_shop(body: VBoxContainer) -> void:
 			_label(tdot, "!", 0, -2, 18, 18, 12, true)
 
 		tab_row.add_child(tb)
+
+	if shop_tab == ShopViewModel.DECOR_TAB:
+		_render_page_1_decor_subtab(body)
+		return
 
 	# Scrollable tab body
 	var sc: ScrollContainer = _make_scroll_in(body)
@@ -5168,7 +5258,7 @@ func _attach_shop_press_feedback(btn: BaseButton) -> void:
 	)
 
 
-func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_hex: String = "bfa07a", text_hex: String = "6e4c2e", fs: int = 12, fit_text: bool = false) -> PanelContainer:
+func _make_shop_soft_badge(text_val: String, bg_hex: String = "efe0c4", border_hex: String = "bfa07a", text_hex: String = "6e4c2e", fs: int = 12, fit_text: bool = true) -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -5350,76 +5440,31 @@ func _make_shop_action_button(item: Dictionary, cb: Callable, _narrow_layout: bo
 			_attach_shop_press_feedback(play_btn)
 		return play_btn
 
-	# 3. GEM PURCHASE BUTTON: Cozy A2 rounded pill ("Mua" + price_gems + real top-HUD gem icon, zero emoji/text "đá quý")
+	# Keep the cost visible independently of the button state.
 	if tx_kind == "gem_buy" and price_gems > 0:
-		var buy_btn := Button.new()
-		buy_btn.disabled = not enabled
-		buy_btn.custom_minimum_size = Vector2(164, 82)
-		buy_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+		var purchase := HBoxContainer.new()
+		purchase.alignment = BoxContainer.ALIGNMENT_CENTER
+		purchase.add_theme_constant_override("separation", 8)
+		purchase.mouse_filter = Control.MOUSE_FILTER_PASS
 
-		var sb_norm := StyleBoxFlat.new()
-		if not enabled:
-			sb_norm.bg_color = Color("dfd3bd")
-			sb_norm.border_color = Color("9e8a71")
-		elif can_afford:
-			sb_norm.bg_color = Color("52a67d")
-			sb_norm.border_color = Color("5a341e")
-		else:
-			sb_norm.bg_color = Color("efe1cc")
-			sb_norm.border_color = Color("9b6c52")
-		sb_norm.set_border_width_all(3)
-		sb_norm.set_corner_radius_all(22)
-		sb_norm.shadow_color = Color(0.24, 0.14, 0.08, 0.20)
-		sb_norm.shadow_size = 3
-		sb_norm.shadow_offset = Vector2(0, 3)
-		sb_norm.content_margin_left = 10
-		sb_norm.content_margin_right = 10
-		sb_norm.content_margin_top = 6
-		sb_norm.content_margin_bottom = 6
+		var price := _make_flow_label(price_gems, 24, HORIZONTAL_ALIGNMENT_RIGHT, "542d1a" if can_afford else "b83838")
+		price.name = "GemPriceLabel"
+		price.clip_text = false
+		price.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		price.custom_minimum_size.x = 46
+		purchase.add_child(price)
 
-		var sb_press := sb_norm.duplicate() as StyleBoxFlat
-		sb_press.bg_color = sb_norm.bg_color.darkened(0.08)
-		sb_press.shadow_offset = Vector2(0, 1)
+		var gem := _make_icon_rect("gem", 46.0)
+		gem.name = "GemPriceIcon"
+		gem.texture = preload("res://yumori_ui/art/ui_gem.png")
+		gem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		purchase.add_child(gem)
 
-		buy_btn.add_theme_stylebox_override("normal", sb_norm)
-		buy_btn.add_theme_stylebox_override("hover", sb_norm)
-		buy_btn.add_theme_stylebox_override("focus", sb_norm)
-		buy_btn.add_theme_stylebox_override("pressed", sb_press)
-		buy_btn.add_theme_stylebox_override("disabled", sb_norm)
-
-		if not can_afford and enabled:
-			buy_btn.modulate = Color(0.95, 0.93, 0.91, 0.92)
-		if enabled and cb.is_valid():
-			buy_btn.pressed.connect(cb)
-		_attach_shop_press_feedback(buy_btn)
-
-		var content_vb := VBoxContainer.new()
-		content_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		content_vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		content_vb.add_theme_constant_override("separation", 2)
-		content_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		buy_btn.add_child(content_vb)
-
-		var mua_col: String = "fffdf6" if can_afford else "6e472b"
-		content_vb.add_child(_make_flow_label("Mua", 16, HORIZONTAL_ALIGNMENT_CENTER, mua_col, false))
-
-		var price_row := HBoxContainer.new()
-		price_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		price_row.add_theme_constant_override("separation", 6)
-		price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content_vb.add_child(price_row)
-
-		var price_col: String = "fffdf6" if can_afford else "c93b3b"
-		var price_lbl: Label = _make_flow_label(str(price_gems), 22, HORIZONTAL_ALIGNMENT_CENTER, price_col, false)
-		price_lbl.name = "GemPriceLabel"
-		price_row.add_child(price_lbl)
-
-		var gem_ico: TextureRect = _make_icon_rect("gem", 32.0)
-		gem_ico.name = "GemPriceIcon"
-		gem_ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		price_row.add_child(gem_ico)
-		return buy_btn
+		var buy := _make_styled_button("Mua", "green" if can_afford else "cream", cb, enabled, 18, Vector2(100, 54))
+		buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_attach_shop_press_feedback(buy)
+		purchase.add_child(buy)
+		return purchase
 
 	# 4. INVENTORY USE BUTTON / FREE CLAIM BUTTON (Jade/teal or warm green pill, NO gem icon)
 	if tx_kind == "use" or tx_kind == "free":
@@ -6522,6 +6567,7 @@ func _show_unlock_toast(msg: String, target_type: String, target_id: String, ded
 
 	var pc: PanelContainer = _make_panel_container("cream", 18, 12, 8)
 	pc.name = "UnlockNotificationToast"
+	pc.visible = not is_popup_open()
 	# Give the wrapped label its available width before the first container sort.
 	var toast_w: float = minf(640.0, BASE_W - 40.0)
 	pc.custom_minimum_size = Vector2(toast_w, 68.0)
@@ -7000,7 +7046,7 @@ func _add_attendance_entry_card(list: VBoxContainer, att_vm: Dictionary, narrow_
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(title_row)
 
-	title_row.add_child(_make_flow_label("Sổ dấu suối nóng", 19, HORIZONTAL_ALIGNMENT_LEFT, "462615", false))
+	title_row.add_child(_make_flow_label("Sổ dấu suối nóng", 19, HORIZONTAL_ALIGNMENT_LEFT, "462615", true))
 	var prog_txt: String = "Hoàn tất 30/30" if completed_today else "%d/30" % claimed_cnt
 	title_row.add_child(_make_shop_soft_badge(prog_txt, "4ea688" if can_claim else "efe0c4", "3c826a" if can_claim else "c2a37c", "fffdf8" if can_claim else "6e4c2e", 12))
 

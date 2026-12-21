@@ -105,8 +105,8 @@ func _init_empty_states() -> void:
 func get_today_day_key(now_unix: int = -1) -> String:
 	if now_unix < 0:
 		var shop := _get_autoload("ShopManager")
-		if shop != null and shop.clock_override_unix >= 0:
-			now_unix = shop.clock_override_unix
+		if shop != null:
+			now_unix = shop.get_effective_now_unix()
 	var ts: int = now_unix if now_unix > 0 else int(Time.get_unix_time_from_system())
 	var dt: Dictionary = Time.get_datetime_dict_from_unix_time(ts)
 	return "%04d-%02d-%02d" % [int(dt["year"]), int(dt["month"]), int(dt["day"])]
@@ -114,6 +114,8 @@ func get_today_day_key(now_unix: int = -1) -> String:
 
 func ensure_daily_quests(day_key_override: String = "") -> void:
 	var today: String = day_key_override if not day_key_override.is_empty() else get_today_day_key()
+	if day_key_override.is_empty() and current_day_key > today:
+		return
 	if current_day_key == today and _active_dailies.size() == 3:
 		return
 	current_day_key = today
@@ -152,6 +154,7 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 	elif event_name == "building_upgraded":
 		changed = weekly.record(event_name, 1)
 
+	var daily_done := false
 	# 1. Update Daily Quests
 	for dq: Dictionary in _active_dailies:
 		if bool(dq.get("completed", false)):
@@ -165,6 +168,7 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 		dq["progress"] = prog
 		if prog >= target:
 			dq["completed"] = true
+			daily_done = true
 			var key := "%s:%s" % [current_day_key, dq.id]
 			if current_day_key >= str(weekly.state.week_key):
 				changed = weekly.record("daily_completed", 1, key) or changed
@@ -174,8 +178,19 @@ func notify_event(event_name: String, payload: Dictionary = {}) -> void:
 
 	_update_progression(event_name, amount, payload)
 	sync_achievements(event_name)
+	if daily_done:
+		_flush_daily_sakura.call_deferred()
 	if changed:
 		weekly_changed.emit()
+
+
+func _flush_daily_sakura() -> void:
+	# Allow the service to finish and coalesce with any intervening save.
+	var gm := _get_autoload("GameManager")
+	if gm.is_initialized and gm.sakura.enabled and current_day_key == gm.sakura.today():
+		var done := _active_dailies.filter(func(d): return d.get("completed", false)).size()
+		if done and (gm.sakura.state.day < current_day_key or done > gm.sakura.state.daily_paid_count):
+			gm.save_current_state()
 
 
 func _update_progression(event_name: String, amount: int, payload: Dictionary) -> void:
@@ -388,6 +403,14 @@ func preview_weekly_chest(id: String) -> Dictionary:
 					# Compact display strings can be equal for different amounts.
 					var coins: BigNumber = item.amount_bn
 					preview.quote_sig += ":%s:%d" % [String.num(coins.mantissa, 17), coins.exponent]
+			var petals = _get_autoload("GameManager").sakura
+			if not petals.enabled or not petals.rewards.weekly_chests.has(id):
+				preview.valid = false
+				preview.reason = "Không tải được quà Sakura"
+			else:
+				var amount := int(petals.rewards.weekly_chests[id])
+				preview.items.append({"kind": "sakura_petals", "amount": amount, "icon_id": "petal_bundle", "label": "+%d Sakura" % amount})
+				preview.quote_sig += ":sakura_petals:%d" % amount
 			preview.tx = tx
 			preview.available = weekly.available(chest, weekly.score())
 			return preview
@@ -415,8 +438,11 @@ func claim_weekly_chest(id: String, week_key: String, quote: String) -> Dictiona
 	var inventory: Dictionary = shop.capture_transaction_snapshot()
 	var tickets: Array[Dictionary] = []
 	var currencies := {}
+	var op := {}
 	for item: Dictionary in preview.items:
 		match item.kind:
+			"sakura_petals":
+				op.chest = id
 			"ticket":
 				tickets.append({"ticket_id": item.ticket_id, "quantity": item.quantity})
 			"coins_seconds":
@@ -434,7 +460,7 @@ func claim_weekly_chest(id: String, week_key: String, quote: String) -> Dictiona
 			failure = "Không thể cộng phần thưởng. Hãy thử lại."
 	if failure.is_empty():
 		weekly.state.claimed[id] = true
-		if not gm.save_current_state():
+		if not gm.save_current_state(op):
 			failure = "Không thể lưu tiến độ. Hãy thử lại."
 	if not failure.is_empty():
 		weekly.state.claimed.erase(id)

@@ -359,7 +359,7 @@ static func index_to_suffix(tier_index: int) -> String:
 	return "".join(chars)
 
 
-func format(decimals: int = 2) -> String:
+func format(decimals: int = 2, compact_hud := false) -> String:
 	# Display only. Preserve scientific notation in saves.
 	if is_zero():
 		return "0"
@@ -369,8 +369,10 @@ func format(decimals: int = 2) -> String:
 		if a.exponent == -1 and a.mantissa >= 5.0:
 			return neg + "1"
 		return "0"
-	if a.exponent < 5:
+	if a.exponent < (4 if compact_hud else 5):
 		var whole := int(round(a.to_float_clamped()))
+		if compact_hud and whole >= 10000:
+			return neg + "10k"
 		return neg + ("100k" if whole >= 100000 else str(whole))
 
 	var tier: int = int(floor(float(a.exponent) / 3.0))

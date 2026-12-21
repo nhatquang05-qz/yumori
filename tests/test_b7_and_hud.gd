@@ -4,7 +4,7 @@ extends SceneTree
 ## Checks strictly:
 ##   1) 7 new staff walk mappings + 4 valid non-empty 256x256 frames each (never guest chr_rabbit_walk!)
 ##   2) 1 walk -> serve -> return cycle (FacilityStaffActor3D + BathAttendant) + 1 mid-walk cancel
-##   3) HUD 3-pill top bar (Coins, Gems, Hearts) at 0 & long numbers across 720x1280 and 720x1600 (rect & icon checks)
+##   3) HUD 4 currencies (Coins, Gems, Hearts, Sakura) at 0 & long numbers across 720x1280 and 720x1600 (rect & icon checks)
 ##   4) 1 floating service reward showing strictly coin.png + "+num" and heart.png + "+num" (zero "xu"/"tim", auto-freed)
 
 const BathAttendantScript := preload("res://scripts/a2/bath_attendant.gd")
@@ -164,9 +164,15 @@ func _run() -> void:
 	stage.queue_free()
 
 	# =========================================================================
-	# 3. HUD: 3 Top-Level Resource Pills (Coins, Gems, Hearts) @ 0 & Long Numbers
+	# 3. HUD: 4 Top-Level Resources (Coins, Gems, Hearts, Sakura) @ 0 & Long Numbers
 	#    Verified at BOTH 720x1280 and 720x1600 in the same session!
 	# =========================================================================
+	var save := root.get_node("SaveManager")
+	save.save_dir_path = "user://b7_hud_%d" % Time.get_ticks_usec()
+	save.save_file_path = save.save_dir_path + "/hud.json"
+	save.backup_file_path = save.save_dir_path + "/hud.bak"
+	save.temp_file_path = save.save_dir_path + "/hud.tmp"
+	root.get_node("GameManager").initialize_app()
 	var scene := load("res://scenes/a2/concept_a_slice.tscn") as PackedScene
 	var world := scene.instantiate()
 	root.add_child(world)
@@ -191,23 +197,30 @@ func _run() -> void:
 			var p_coins := hud.find_child("TopCurrencyPill_coins", true, false) as Control
 			var p_gems := hud.find_child("TopCurrencyPill_gems", true, false) as Control
 			var p_hearts := hud.find_child("TopCurrencyPill_hearts", true, false) as Control
+			var p_petals := hud.find_child("TopCurrencyPill_sakura_petals", true, false) as Control
 			var i_coin := hud.find_child("TopCurrencyIcon_coins", true, false) as TextureRect
 			var i_heart := hud.find_child("TopCurrencyIcon_hearts", true, false) as TextureRect
 			var v_heart := hud.find_child("TopCurrencyValue_hearts", true, false) as Label
 			var set_ico := hud.find_child("TopSettingsIcon", true, false) as Control
 			var dup_glyph := hud.find_child("HeartGlyphBadge", true, false)
-			_check(p_coins != null and p_gems != null and p_hearts != null, "HUD %dx%d has all 3 top pills" % [res_sz.x, res_sz.y])
+			_check(p_coins != null and p_gems != null and p_hearts != null and p_petals != null, "HUD %dx%d has all 4 currencies" % [res_sz.x, res_sz.y])
 			_check(dup_glyph == null, "HUD %dx%d has ZERO duplicate glyph heart pill" % [res_sz.x, res_sz.y])
-			_check(i_coin != null and i_coin.texture != null and i_coin.texture.resource_path.ends_with("assets/concept_a/ui/coin.png"), "HUD %dx%d coin icon -> ui/coin.png" % [res_sz.x, res_sz.y])
+			_check(i_coin != null and i_coin.texture != null and i_coin.texture.resource_path.ends_with("assets/ui/ui_coin.png"), "HUD %dx%d unframed coin icon" % [res_sz.x, res_sz.y])
 			_check(i_heart != null and i_heart.texture != null and i_heart.texture.resource_path.ends_with("assets/concept_a/ui/heart.png"), "HUD %dx%d heart icon -> ui/heart.png" % [res_sz.x, res_sz.y])
 			_check(v_heart != null and v_heart.text == "0", "HUD %dx%d shows 0 hearts initially (got '%s')" % [res_sz.x, res_sz.y, v_heart.text if v_heart else ""])
-			if p_coins != null and p_gems != null and p_hearts != null and set_ico != null:
+			if p_coins != null and p_gems != null and p_hearts != null and p_petals != null and set_ico != null:
 				var rc := p_coins.get_rect()
 				var rg := p_gems.get_rect()
 				var rh := p_hearts.get_rect()
 				var rs := set_ico.get_rect()
-				_check(rc.end.x < rg.position.x and rg.end.x < rh.position.x and rh.end.x < rs.position.x, "HUD %dx%d order Coins < Gems < Hearts < Settings with zero overlap" % [res_sz.x, res_sz.y])
+				_check(rg.end.x + 8 <= rc.position.x and rc.end.x + 8 <= rh.position.x and rh.end.x + 8 <= p_petals.position.x and p_petals.get_rect().end.x < rs.position.x, "HUD %dx%d order Gems < Coins < Hearts < Sakura < Settings with zero overlap" % [res_sz.x, res_sz.y])
 				_check(rs.end.x <= 720.0, "HUD %dx%d fits inside 720 logical width (right=%.1f)" % [res_sz.x, res_sz.y, rs.end.x])
+
+		for sample in [[9999, "9999"], [1, "10k"], [8498, "18.5k"]]:
+			econ.add_currency("hearts", sample[0], "hud_threshold")
+			await _pump(4)
+			var hearts := hud.find_child("TopCurrencyValue_hearts", true, false) as Label
+			_check(hearts.text == sample[1], "HUD heart threshold " + hearts.text)
 
 		# 3B: Long formatted numbers update live via EconomyManager
 		econ.add_currency_bn("coins", BigNumber.new(4.318, 11), "b7_hud_test")
@@ -221,7 +234,10 @@ func _run() -> void:
 	# =========================================================================
 	# 4. Floating Service Reward: Strictly coin.png + "+431.8b" & heart.png + "+129.5m"
 	# =========================================================================
-	world.call("_show_guest_rewards", "431.8b", "129.5m", Vector3.ZERO)
+	# Offscreen service rewards are culled. Place the fixture in the camera's view.
+	var cam: Camera3D = world.camera_rig.camera
+	var anchor := cam.project_position(root.get_visible_rect().get_center(), 10.0)
+	world.call("_show_guest_rewards", "431.8b", "129.5m", anchor - Vector3.UP * 1.9)
 	await _pump(3)
 	var grp := world.find_child("ServiceRewardGroup", true, false) as VBoxContainer
 	_check(grp != null, "Reward ServiceRewardGroup created")
@@ -243,4 +259,6 @@ func _run() -> void:
 		_check(grp.position.x >= 0.0 and grp.position.x + grp.size.x <= vp_w + 1.0, "Reward group does NOT overflow viewport width")
 
 	print("B7_AND_HUD_SUMMARY fails=%d" % _fails.size())
-	quit(0 if _fails.is_empty() else 1)
+	world.queue_free()
+	await _pump(3)
+	await root.get_node("GameManager").request_shutdown(0 if _fails.is_empty() else 1)

@@ -190,6 +190,7 @@ func _run() -> void:
 	var slvl1: int = int(sm.get_staff("staff_bear_reception").get("level", 1))
 	_check(slvl1 > slvl0 + 1, "T7 staff hold continuously upgraded staff (%d -> %d)" % [slvl0, slvl1])
 
+	root.get_node("TutorialManager").skip_tutorial() # The quick bar is hidden during onboarding.
 	# 7. Quick Upgrade Bar: Hold upgrades current target & STOPS AUTOMATICALLY when target building switches!
 	hud.show_page(-1)
 	await _step_frames(2)

@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "phase": "D5.6.2–D5.6.4",
+  "currency": {
+    "id": "sakura_petals",
+    "label": "Cánh hoa anh đào",
+    "short_label": "Sakura",
+    "start": 0,
+    "reset": "UTC"
+  },
+  "icons": {
+    "petal": "res://assets/ui/sakura/petal.png",
+    "petal_bundle": "res://assets/ui/sakura/petal_bundle.png",
+    "thank_you": "res://assets/ui/sakura/thank_you.png",
+    "pouch": "res://assets/ui/sakura/pouch.png"
+  },
+  "rewards": {
+    "daily_completion_by_order": [
+      3,
+      3,
+      4
+    ],
+    "weekly_chests": {
+      "cypress": 5,
+      "sakura": 10,
+      "sunrise": 15
+    },
+    "vip_by_min_served": {
+      "1": 1,
+      "3": 3,
+      "5": 5
+    },
+    "garden": {
+      "completed_visits": [
+        1,
+        2,
+        4,
+        6,
+        8
+      ],
+      "petals_each": 1,
+      "daily_cap": 5,
+      "visible_letters": 3,
+      "auto_collect_seconds": 45
+    },
+    "rewarded": {
+      "id": "gift_video_sakura",
+      "placement_id": "garden_sakura",
+      "amount": 5,
+      "daily_limit": 2,
+      "cooldown_seconds": 0
+    }
+  },
+  "items": {
+    "bench": {
+      "tier": "starter",
+      "price": 20,
+      "starter_quantity": 1,
+      "max_owned": 3
+    },
+    "hydrangea": {
+      "tier": "starter",
+      "price": 20,
+      "starter_quantity": 1,
+      "max_owned": 3
+    },
+    "bonsai": {
+      "tier": "common",
+      "price": 20,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "bamboo": {
+      "tier": "common",
+      "price": 20,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "stone_lantern": {
+      "tier": "common",
+      "price": 20,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "maple": {
+      "tier": "common",
+      "price": 20,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "chime": {
+      "tier": "common",
+      "price": 20,
+      "starter_quantity": 0,
+      "max_owned": 2
+    },
+    "tea_table": {
+      "tier": "rare",
+      "price": 45,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "parasol": {
+      "tier": "rare",
+      "price": 45,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "picnic": {
+      "tier": "rare",
+      "price": 45,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "zen": {
+      "tier": "rare",
+      "price": 45,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "tanuki": {
+      "tier": "rare",
+      "price": 45,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "pond": {
+      "tier": "special",
+      "price": 80,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "waterfall": {
+      "tier": "special",
+      "price": 80,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "torii": {
+      "tier": "special",
+      "price": 80,
+      "starter_quantity": 0,
+      "max_owned": 3
+    },
+    "sakura": {
+      "tier": "special",
+      "price": 80,
+      "starter_quantity": 0,
+      "max_owned": 3
+    }
+  }
+}

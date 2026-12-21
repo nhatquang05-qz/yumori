@@ -212,6 +212,7 @@ func _pose(v: Dictionary) -> void:
 		actor.contact_shadow.visible = k < 0.45 or v.data.lay_flat or v.data.id == "parasol"
 	if t >= end + OUT + v.stride_time:
 		_restore(v)
+		v.used = true
 		v.phase = "exit"
 		v.ctrl.command_step_to_world_position(v.slot.exit, _finish.bind(v.gid, v.tag))
 
@@ -235,9 +236,15 @@ func _finish(gid: String, tag: String) -> void:
 	var v: Dictionary = guests.get(gid, {})
 	if v.is_empty() or v.tag != tag or v.phase != "exit":
 		return
+	var iid: String = v.iid
+	var completed: bool = v.get("used", false) and world._guest_stage.get(gid) == 3 and _clock <= v.due
 	cancel(gid)
+	if not is_instance_valid(v.ctrl) or not v.ctrl.active or world._guest_stage.get(gid) != 3:
+		return
 	world._guest_stage[gid] = 4
 	world._plan_autonomous_step(gid, v.ctrl)
+	if completed:
+		manager.wallet.visit(iid)
 
 
 func _fail(v: Dictionary) -> void:

@@ -528,7 +528,7 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 					var basis := facing * Basis.from_scale(Vector3(width * sign_x, h, sign_x))
 					batches[paths[kind]].append(Transform3D(basis, pos + Vector3.UP * h * 0.5))
 				else:
-					accents.append_prop(kind, pos, facing, width, flip)
+					accents.append_prop(kind, pos, facing, width, flip, kind in BANK_ROCKS)
 				if bank_contact.is_valid():
 					bank_contact.call(to_global(pos), width)
 				history.record(kind, station, pos, pos.dot(facing.z))
@@ -549,13 +549,20 @@ func _build_concept_banks(bridges: Array[Vector3], mill_axle: Node3D) -> void:
 	for key: String in batches:
 		if batches[key].is_empty():
 			continue
-		var material := StandardMaterial3D.new()
-		material.albedo_texture = ConceptArt.texture(key)
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		material.alpha_scissor_threshold = 0.36
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var quad := QuadMesh.new()
-		quad.material = material
+		var kind := key.get_file().trim_prefix("bank_")
+		if kind in BANK_ROCKS or kind == "pebbles":
+			var rock := ShaderMaterial.new()
+			rock.shader = preload("res://shaders/master_world/bank_depth.gdshader")
+			rock.set_shader_parameter("paint", ConceptArt.texture(key))
+			quad.material = rock
+		else:
+			var material := StandardMaterial3D.new()
+			material.albedo_texture = ConceptArt.texture(key)
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			material.alpha_scissor_threshold = 0.36
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			quad.material = material
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = quad

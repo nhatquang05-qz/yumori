@@ -1492,3 +1492,29 @@ Tổng 210 ở `aa13b1d`, 181 ở `d697f4d` và 178 sau khi kiểm tra bề rộ
 - Đã thử hai ghế cùng loại, hủy, đặt lại đúng ID, reload hai lần, pan, pinch, Back, mất focus, tranh chỗ, đổi lệnh khi đang đi và đang ngồi, hết hạn, despawn và rời world. Kiểm tra capybara và thỏ trước/sau ghế bằng ảnh render tại zoom 7,5 và 21,5. Đã xem tư thế trên ghế, hai đệm trà và thảm cả khi lật.
 - So từng đích của cùng làng trước và sau khi đặt 11 món. Giữ 69/70 đích trong 0,30 m, Q2 của `souvenir_shop_2` vẫn lệch 0,38443 m. Giữ 494/494 cặp điểm có đường của khách đi dạo. Hai cầu hai chiều 4/4. Đặt, di chuyển, cất và xem trước gây 0 lần bake. Tắt và mở lại `tea_house_2` gây đúng 2 lần bake. Hàng chờ tiến đúng chỗ, ramen và trà thu tiền mỗi lượt một lần rồi trả ghế trống.
 - `test_resort_upgrades_and_decor.gd` đạt trên world cũ. `test_a2_concept.gd` còn 40 lỗi trùng với lần chạy đối chứng `d697f4d` ở 24 FPS, gồm 39 ảnh ngoài `assets/concept_a` và kiểm tra ramen hết thời gian khi dọn bàn. Không đổi tiêu chí các kiểm tra này. Godot còn cảnh báo ObjectDB khi thoát. Chưa thử thiết bị thật hoặc mọi loài khách, không chạy toàn bộ hồi quy hay xuất APK.
+
+## D5.6.2–D5.6.4 — Cánh hoa anh đào trong vườn A2
+
+### Cách chơi và lưu dữ liệu
+
+- Vào **Xây dựng → Trang trí** để xem Tiệm, Kho và Bộ sưu tập. Chạm số dư để xem các nguồn nhận. Giá, giới hạn và mốc thưởng nằm trong `data/garden_sakura.json`. Bốn ảnh trong `assets/ui/sakura/` là RGBA 256×256, import lossless, lọc tuyến tính trong UI. Cả hai preset dùng `all_resources` và đã có `data/*.json` trong `include_filter`.
+- `scripts/managers/garden_sakura.gd` và `game_manager.gd` giữ một ví `state.garden_sakura` mỗi phiên. Lần lưu chung tính phần thưởng từ ba nhiệm vụ đang hoạt động và số lượt phục vụ VIP sắp ghi. `quest_manager.gd` thêm Sakura vào báo giá và giao dịch rương tuần. `shop_manager.gd` dùng lại hạn mức, mã yêu cầu và callback video, giữ thưởng đã xem trong phiên để thử lưu lại nếu ghi lỗi.
+- `scripts/a2/garden_manager.gd` kiểm tra hai danh sách đồ trước khi bù ghế và cẩm tú cầu. Mua trừ ví và thêm bản vào kho cùng lần lưu. `concept_hud.gd` và `garden_editor.gd` phân biệt ID trong kho với ID đang di chuyển. Đồ cũ vượt giới hạn vẫn dùng được.
+- `garden_visits.gd` tính lượt sau khi khách dùng xong và rời chỗ. `garden_letters.gd` chiếu tối đa ba phong bì theo camera. Thư gộp theo món và có thể thu bằng chạm, Nhận tất cả, hết 45 giây, cất món, qua UTC, chạy nền hoặc rời world. Thư còn trên đĩa được thu khi nạp lại.
+
+### Kiểm tra PC trên Godot 4.4.1
+
+Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OUT` cùng trỏ tới đó. Chạy `--headless --audio-driver Dummy --fixed-fps 30 --resolution 720x1280 --disable-vsync -s res://tests/<tên tệp>`. Ảnh và log cục bộ ở `builds/performance/D5.6.4/sakura-1797847715076/`.
+
+- `test_garden_sakura.gd` mới đạt **42/42**. Hai nhiệm vụ xong cùng lúc nhận 6, đủ ba nhận 10. Sáu VIP đạt 54 sau lần ghi lỗi và retry. Rương 5/10/15 đi cùng quà gốc. Chín lượt sinh năm thư. Kiểm tra chạm trùng, pause, tải lại thư mất vật, qua UTC, lùi giờ, đóng sớm, callback muộn/trùng, retry video đã earned và mô phỏng release thiếu provider.
+- `test_a2_garden.gd` bổ sung kho mẫu và đạt **887/887** ở chế độ headless. Có ca ghế khu đầu, save cũ có ghế, vượt hạn mức, thiếu một cánh, mua bàn trà 65 − 45 = 20, xác nhận trùng, giữ ID sau cất và reload, giới hạn hai chuông, đổi world, hủy khi đang dùng và hai khách cùng bàn. Lỗi lưu thư không giữ khách lại. Giữ 494/494 tuyến đi dạo và 4/4 lượt qua cầu, 0 lần bake do trang trí. Hai lần bake khi đổi trạng thái công trình. Vẫn 69/70 đích trong 0,30 m, Q2 của `souvenir_shop_2` lệch 0,38443 m như D5.6.1.
+- `test_weekly_quests.gd` đạt **96/96**, `test_quests.gd` đạt. Các lỗi mở tệp tạm trong log do test chủ động gây ra để kiểm tra rollback. Godot còn cảnh báo ObjectDB khi thoát.
+- Chạy lại `test_a2_garden.gd` với `--windowed` thay `--headless`, `GARDEN_CAPTURE=1` và `GARDEN_UI_ONLY=1`. **0 lỗi** ở 720×1280 và 720×1600. Kiểm tra số dư 12 chữ số, giá hai chữ số, xác nhận mua, Đặt ngay rồi Back, video mock, chạm phong bì và tua đồng hồ 46 giây để thử tự thu. Kéo, pinch, Back, mất focus và preview hợp lệ/sai có trong lượt headless.
+- Chưa thử điện thoại, tai thỏ thực tế hoặc quảng cáo thật. Chưa chạy toàn bộ hồi quy hay xuất APK.
+
+### Thanh tiền và nơi mua đồ trang trí
+
+- Thanh tiền tách riêng đá quý, xu, tim và Sakura. Ô xu sáng ở giữa có thêm thu nhập mỗi giây. Các số dư giữ độ sáng khi mở cửa sổ.
+- **Xây dựng → Công trình** hiển thị cả xây mới lẫn nâng cấp. Thẻ trên bản đồ và mục tiêu mở rộng dùng lại luồng xây dựng.
+- **Tiệm tạp hóa → Trang trí** bán đồ bằng Sakura. **Xây dựng → Trang trí** giữ Kho, Bộ sưu tập, thao tác đặt, di chuyển và cất đồ. Nút Đến Tiệm mở danh mục mua.
+- Kiểm tra trên PC với hồ sơ riêng ở 720×1280 và 720×1600. Ảnh và nhật ký tại `builds/performance/D5.6.4/shop-1797849125716/`.

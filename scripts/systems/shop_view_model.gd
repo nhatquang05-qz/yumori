@@ -8,11 +8,13 @@ extends RefCounted
 ## - Never includes "ticket_heart_6h" in the sellable ticket catalog (reserve asset only).
 ## - Gifts & Offers remain disabled ("Sắp có") until D5.4.4 / D5.4.5 backend integration.
 
+const DECOR_TAB := 4
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "gifts", "label": "Quà tặng", "icon_id": "tab_gifts"},
 	{"id": "tickets", "label": "Vé", "icon_id": "tab_tickets"},
 	{"id": "offers", "label": "Ưu đãi", "icon_id": "tab_offers"},
 	{"id": "inventory", "label": "Túi đồ", "icon_id": "tab_inventory"},
+	{"id": "decor", "label": "Trang trí", "icon_id": "flower"},
 ]
 
 

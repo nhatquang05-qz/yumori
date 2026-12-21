@@ -11,7 +11,7 @@ func _init() -> void:
 	entries = meta.items
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-func append_prop(key: String, support: Vector3, facing: Basis, width_m := -1.0, flip := false) -> void:
+func append_prop(key: String, support: Vector3, facing: Basis, width_m := -1.0, flip := false, rock := false) -> void:
 	var spec: Dictionary = entries[key]
 	var r: Array = spec.rect
 	var pin: Array = spec.pivot
@@ -24,6 +24,8 @@ func append_prop(key: String, support: Vector3, facing: Basis, width_m := -1.0, 
 		var y := (float(pin[1]) - uv.y) * h
 		var pixel := Vector2(float(r[0])+0.5+tex_x*(float(r[2])-1.0),float(r[1])+0.5+uv.y*(float(r[3])-1.0))
 		_tool.set_uv(pixel / 1024.0)
+		# Signed height above the support. Other accents retain their original depth.
+		_tool.set_uv2(Vector2(y, 1.0) if rock else Vector2.ZERO)
 		_tool.set_normal(facing.z.normalized())
 		_tool.add_vertex(support + facing * Vector3(x,y,0))
 	_count += 1
@@ -31,13 +33,10 @@ func append_prop(key: String, support: Vector3, facing: Basis, width_m := -1.0, 
 func finish(parent: Node3D) -> MeshInstance3D:
 	if _count == 0:
 		return null
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(FILE + ".png") as Texture2D
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.36
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	mat.texture_repeat = false
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/master_world/bank_depth.gdshader")
+	mat.set_shader_parameter("paint", load(FILE + ".png"))
+	mat.set_shader_parameter("atlas", true)
 	var node := MeshInstance3D.new()
 	node.name = "BankAccents105"
 	node.mesh = _tool.commit()

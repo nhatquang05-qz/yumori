@@ -12,6 +12,8 @@ enum AppState {
 var app_state: AppState = AppState.BOOTING
 var is_initialized: bool = false
 var _closing := false
+var sakura := preload("res://scripts/managers/garden_sakura.gd").new()
+var _saving := false
 var vip := preload("res://scripts/managers/vip_visitors.gd").new()
 
 
@@ -28,6 +30,7 @@ func initialize_app() -> void:
 		return
 
 	var save_data: Dictionary = SaveManager.load_game()
+	sakura.setup(self, save_data.get("state", {}).get("garden_sakura", {}))
 	var bal_ver: String = SaveManager.get_balance_version_from_data(save_data)
 	var settings: Dictionary = save_data.get("settings", {})
 	var root: Window = get_tree().get_root()
@@ -62,11 +65,11 @@ func initialize_app() -> void:
 		"ResortProgressionManager",
 		"StaffManager",
 		"AnimalCollectionManager",
+		"ShopManager",
 		"QuestManager",
 		"OfflineProgressManager",
 		"TutorialManager",
 		"BuffManager",
-		"ShopManager",
 		"AttendanceManager",
 	]:
 		var mgr: Node = root.get_node_or_null(mgr_name)
@@ -81,6 +84,8 @@ func initialize_app() -> void:
 	is_initialized = true
 	QuestManager.refresh_week()
 	QuestManager.sync_achievements()
+	if sakura.enabled and sakura.project({"quests": QuestManager.export_save_data(), "vip": vip.export_state()}, {}) != sakura.state:
+		save_current_state()
 	app_state = AppState.READY
 	EventBus.app_initialized.emit()
 
@@ -96,17 +101,23 @@ func set_paused(paused: bool) -> void:
 	EventBus.app_paused.emit(paused)
 
 
-func save_current_state() -> bool:
+func save_current_state(op: Dictionary = {}) -> bool:
 	# Ignore late settings commits and lifecycle saves during the audio drain.
 	if _closing:
 		return false
-	return _save_current_state()
+	return _save_current_state(op)
 
 
-func _save_current_state() -> bool:
-	if not is_initialized:
+func _save_current_state(op: Dictionary = {}) -> bool:
+	if _saving or not is_initialized or not sakura.can_stage(op, SaveManager.get_section("state")):
 		return false
+	_saving = true
+	var ok := _write_state(op)
+	_saving = false
+	return ok
 
+
+func _write_state(op: Dictionary) -> bool:
 	var root: Window = get_tree().get_root()
 	var previous := SaveManager.get_data().duplicate(true)
 	var settings: Dictionary = SaveManager.get_section("settings")
@@ -139,9 +150,13 @@ func _save_current_state() -> bool:
 		var mgr: Node = root.get_node_or_null(mgr_name)
 		if mgr != null and mgr.has_method("export_save_data"):
 			state[str(mapping[mgr_name])] = mgr.call("export_save_data")
+	if sakura.enabled:
+		state.garden_sakura = sakura.project(state, op)
 	SaveManager.set_section("state", state)
 
 	if SaveManager.save_game():
+		if sakura.enabled:
+			sakura.committed(state.garden_sakura)
 		vip.saved()
 		return true
 	# Discard staged sections too, so a later writer cannot persist a rejected claim.
@@ -154,7 +169,7 @@ func _save_current_state() -> bool:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
-			save_current_state()
+			save_current_state({"collect_all": true} if sakura.enabled else {})
 			EventBus.app_paused.emit(true)
 		NOTIFICATION_APPLICATION_RESUMED:
 			EventBus.app_paused.emit(false)
@@ -177,7 +192,7 @@ func request_shutdown(exit_code: int = 0) -> void:
 	if _closing:
 		return
 	_closing = true
-	_save_current_state()
+	_save_current_state({"collect_all": true} if sakura.enabled else {})
 	get_tree().paused = true
 	await AudioManager.finish_shutdown()
 	get_tree().quit(exit_code)
