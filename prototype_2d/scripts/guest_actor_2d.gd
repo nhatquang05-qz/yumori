@@ -33,7 +33,9 @@ var anim_sprite: AnimatedSprite2D = null
 var contact_shadow: Sprite2D = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _waypoints: Array[Vector3] = []
+const ResortPaths := preload("res://prototype_2d/scripts/resort_paths.gd")
+var paths: ResortPaths
+var _waypoints: Array[Dictionary] = []
 var _active_bridge: Bridge2D = null
 var _bridge_dir: int = 0
 var _bridge_target_exit: Vector3 = Vector3.ZERO
@@ -166,7 +168,7 @@ func command_cross_bridge(bridge: Bridge2D, from_entry: bool) -> void:
 	_bridge_target_exit = bridge.get_exit_point(from_entry)
 	world_pos = approach
 	_waypoints.clear()
-	_waypoints.append(approach)
+	_target_facility_id = ""
 	state = State.WAITING_BRIDGE
 	_play_anim("idle")
 	_sync_2d_transform()
@@ -192,8 +194,7 @@ func _pick_next_goal() -> void:
 		var pick: Dictionary = candidates[_rng.randi_range(0, candidates.size() - 1)]
 		_target_facility_id = str(pick["id"])
 		goal_pos = pick["pos"] as Vector3
-		# Approach slightly in front of facility door
-		goal_pos += Vector3(_rng.randf_range(-0.9, 0.9), 0.0, _rng.randf_range(0.8, 1.6))
+		goal_pos = paths.entries.get(_target_facility_id, goal_pos)
 		_target_facility_pos = goal_pos
 	elif not _wander_points.is_empty():
 		goal_pos = _wander_points[_rng.randi_range(0, _wander_points.size() - 1)]
@@ -209,34 +210,13 @@ func _build_path_to(goal_pos: Vector3) -> void:
 		_active_bridge.release_crossing(guest_id)
 		_active_bridge = null
 
-	# Check if direct segment crosses the river; if so, route via nearest Bridge2D!
-	if _segment_crosses_river(world_pos, goal_pos) and not _bridges.is_empty():
-		var best_bridge: Bridge2D = null
-		var best_from_entry: bool = true
-		var best_cost: float = 1e9
-		for b: Bridge2D in _bridges:
-			var d_entry: float = _xz_dist(world_pos, b.entry_pos) + _xz_dist(b.exit_pos, goal_pos)
-			var d_exit: float = _xz_dist(world_pos, b.exit_pos) + _xz_dist(b.entry_pos, goal_pos)
-			if d_entry < best_cost:
-				best_cost = d_entry
-				best_bridge = b
-				best_from_entry = true
-			if d_exit < best_cost:
-				best_cost = d_exit
-				best_bridge = b
-				best_from_entry = false
-		if best_bridge != null:
-			_active_bridge = best_bridge
-			_bridge_dir = 1 if best_from_entry else -1
-			var approach: Vector3 = best_bridge.get_approach_point(best_from_entry)
-			_bridge_target_exit = best_bridge.get_exit_point(best_from_entry)
-			_waypoints.append(approach)
-			_waypoints.append(goal_pos)
-			state = State.WALKING
-			_play_anim("walk")
-			return
-
-	_waypoints.append(goal_pos)
+	_waypoints = paths.route(world_pos, goal_pos)
+	if _waypoints.is_empty():
+		_target_facility_id = ""
+		state = State.IDLE
+		_state_timer = 1.0
+		_play_anim("idle")
+		return
 	state = State.WALKING
 	_play_anim("walk")
 
@@ -245,18 +225,23 @@ func _step_walking(dt: float) -> void:
 	if _waypoints.is_empty():
 		_arrive_at_goal()
 		return
-	var target: Vector3 = _waypoints[0]
+	var point: Dictionary = _waypoints[0]
+	var target: Vector3 = point.pos
 	var dx: float = target.x - world_pos.x
 	var dz: float = target.z - world_pos.z
 	var dist: float = sqrt(dx * dx + dz * dz)
 	var step: float = move_speed * dt
 
-	if dist <= maxf(step, 0.25):
+	if dist <= step:
 		world_pos.x = target.x
 		world_pos.z = target.z
 		_waypoints.remove_at(0)
 		# If we just reached a bridge approach point, enter bridge crossing state!
-		if _active_bridge != null and _waypoints.size() >= 1:
+		if point.has("bridge"):
+			_active_bridge = point.bridge
+			_bridge_dir = 1 if point.forward else -1
+			_bridge_target_exit = _active_bridge.get_exit_point(point.forward)
+			world_pos = target
 			state = State.WAITING_BRIDGE
 			_play_anim("idle")
 			return
@@ -291,7 +276,7 @@ func _step_crossing_bridge(dt: float) -> void:
 	var dist: float = sqrt(dx * dx + dz * dz)
 	var step: float = move_speed * dt
 
-	if dist <= maxf(step, 0.25):
+	if dist <= step:
 		world_pos.x = _bridge_target_exit.x
 		world_pos.z = _bridge_target_exit.z
 		world_pos.y = _sample_ground_y(world_pos)
@@ -317,7 +302,7 @@ func _step_crossing_bridge(dt: float) -> void:
 
 	# Clamp strictly inside safe bridge corridor & apply exact arch height!
 	var clamped: Vector3 = _active_bridge.clamp_to_corridor(world_pos)
-	var lxz: Vector2 = _active_bridge.world_to_local_xz(clamped)
+	var lxz: Vector2 = _active_bridge.world_to_local_xz(world_pos)
 	if absf(lxz.y) > _active_bridge.deck_width * 0.5:
 		rail_clip_count += 1
 	world_pos = clamped
@@ -374,21 +359,6 @@ func _sample_ground_y(wp: Vector3) -> float:
 	if _height_sampler.is_valid():
 		return float(_height_sampler.call(wp))
 	return 0.0
-
-
-func _segment_crosses_river(a: Vector3, b: Vector3) -> bool:
-	var a2 := Vector2(a.x, a.z)
-	var b2 := Vector2(b.x, b.z)
-	for seg: Dictionary in _river_segments:
-		var r0: Vector2 = seg["a"]
-		var r1: Vector2 = seg["b"]
-		if Geometry2D.segment_intersects_segment(a2, b2, r0, r1) != null:
-			return true
-	return false
-
-
-static func _xz_dist(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 static func _get_shadow_texture() -> Texture2D:

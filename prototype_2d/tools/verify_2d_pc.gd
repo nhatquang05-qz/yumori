@@ -177,36 +177,58 @@ func _run() -> void:
 	if not tut_ok:
 		failures.append("tutorial_real_gameplay")
 
-	# 8. Bridge QA: 3 seeds (572, 573, 574) x 20 trips each direction = 120 crossings!
+	# 8. Bridge QA: 3 seeds (572, 573, 574) x 20 trips each direction per bridge.
 	var bridges: Array[Bridge2D] = world.get_bridges()
 	var guests: Array[GuestActor2D] = world.get_guests()
 	var total_trips := 0
 	var total_passed := 0
 	var total_clips := 0
 	var total_stuck := 0
-	if not bridges.is_empty() and not guests.is_empty():
-		var g: GuestActor2D = guests[0]
-		var br: Bridge2D = bridges[0]
-		for seed_val in [572, 573, 574]:
-			g._rng.seed = seed_val
-			for dir_idx in [0, 1]:
-				var from_entry: bool = (dir_idx == 0)
-				for _trip in range(20):
-					total_trips += 1
-					var prev_done := g.crossings_completed
-					g.command_cross_bridge(br, from_entry)
-					var steps := 0
-					while g.crossings_completed == prev_done and steps < 240:
+	var traffic_ok := bridges.size() >= 2 and guests.size() >= 2
+	if traffic_ok:
+		for br: Bridge2D in bridges:
+			for seed_val in [572, 573, 574]:
+				for trip in range(20):
+					var first: GuestActor2D = guests[trip % guests.size()]
+					var second: GuestActor2D = guests[(trip + 1) % guests.size()]
+					var before_a := first.crossings_completed
+					var before_b := second.crossings_completed
+					first._rng.seed = seed_val
+					second._rng.seed = seed_val + 1
+					first.command_cross_bridge(br, true)
+					second.command_cross_bridge(br, false)
+					total_trips += 2
+					for frame in range(360):
 						br.tick(0.05)
-						g.tick(0.05)
-						steps += 1
-					if g.crossings_completed > prev_done:
-						total_passed += 1
-					else:
-						total_stuck += 1
-		total_clips = g.rail_clip_count
-
-	var bridge_ok: bool = (total_trips == 120 and total_passed == 120 and total_stuck == 0 and total_clips == 0)
+						if first.crossings_completed == before_a:
+							first.tick(0.05)
+						if second.crossings_completed == before_b:
+							second.tick(0.05)
+						if first.state == GuestActor2D.State.CROSSING_BRIDGE and second.state == GuestActor2D.State.CROSSING_BRIDGE:
+							traffic_ok = false
+						if first.crossings_completed > before_a and second.crossings_completed > before_b:
+							break
+					total_passed += int(first.crossings_completed > before_a) + int(second.crossings_completed > before_b)
+		for actor in guests:
+			total_clips += actor.rail_clip_count
+	total_stuck = total_trips - total_passed
+	var bridge_ok := traffic_ok and total_trips == bridges.size() * 120 and total_stuck == 0 and total_clips == 0
+	var nav = world.paths
+	var checked_routes := 0
+	if nav.crossings.size() != bridges.size() * 2:
+		failures.append("bridge_links")
+	for source in nav.entries.values():
+		for dest in nav.entries.values():
+			if source == dest:
+				continue
+			var route: Array = nav.route(source, dest)
+			if route.is_empty() or nav.snap(dest).distance_to(dest) > 0.7:
+				failures.append("unreachable_entry")
+				continue
+			checked_routes += 1
+	if checked_routes < 42:
+		failures.append("missing_routes")
+	print("CHECK_LAND_ROUTES count=", checked_routes)
 	print("CHECK_BRIDGE_QA ok=%s passed=%d/%d stuck=%d clips=%d" % [
 		str(bridge_ok), total_passed, total_trips, total_stuck, total_clips
 	])

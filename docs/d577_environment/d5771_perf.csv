@@ -1,0 +1,10 @@
+label,package,scenario,run,frames,fps,p50_ms,p95_ms,p99_ms,max_ms,pct_over_50ms,missing_overlaps,boot_act_ms,boot_hud_ms,pss_before_kb,pss_after_kb,temp_before_c,temp_after_c,thermal_after,draw_calls,primitives,tex_mib
+577_idle_r1,com.yumori.resort.ab2d5771,idle,1,2862,47.7,16.76,17.06,17.44,49.63,0.0,1,661,6042,621816,628144,34.7,35.3,Thermal Status: 0,127.0,6058.0,506.3
+577_idle_r2,com.yumori.resort.ab2d5771,idle,2,3348,55.8,16.76,33.48,33.67,34.6,0.0,0,914,6553,620751,626996,35.7,36.3,Thermal Status: 0,130.8,6495.0,508.1
+577_idle_r3,com.yumori.resort.ab2d5771,idle,3,3376,56.27,16.76,33.42,33.68,67.1,0.03,0,979,6606,620015,632106,36.5,36.9,Thermal Status: 0,130.8,6495.0,506.8
+577_pan_r1,com.yumori.resort.ab2d5771,pan,1,2902,48.37,16.8,33.65,33.86,83.81,0.03,0,1021,6649,619440,633130,37.1,37.5,Thermal Status: 0,150.2,6543.0,505.4
+577_pan_r2,com.yumori.resort.ab2d5771,pan,2,2903,48.38,16.77,33.58,33.83,34.16,0.0,0,1047,6586,617126,624958,37.7,38.0,Thermal Status: 0,149.4,6541.0,505.4
+577_pan_r3,com.yumori.resort.ab2d5771,pan,3,2928,48.8,16.8,33.67,33.86,34.12,0.0,0,1013,6631,617490,625476,38.1,38.4,Thermal Status: 0,149.3,6540.0,505.4
+577_ui_r1,com.yumori.resort.ab2d5771,ui,1,2731,45.52,16.85,33.74,33.95,134.01,0.37,0,1005,6640,617510,632565,38.5,38.7,Thermal Status: 0,149.6,9618.0,506.4
+577_ui_r2,com.yumori.resort.ab2d5771,ui,2,2732,45.53,16.84,33.74,33.98,116.98,0.37,0,1041,6636,616574,629013,38.8,39.0,Thermal Status: 0,149.6,9613.0,506.1
+577_ui_r3,com.yumori.resort.ab2d5771,ui,3,2735,45.58,16.86,33.75,34.01,133.91,0.37,0,989,6597,617180,629694,39.0,39.2,Thermal Status: 0,149.6,9628.0,507.4

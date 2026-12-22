@@ -61,6 +61,7 @@ var stats_rim_props: int = 0
 var stats_lanterns: int = 0
 var stats_koi: int = 0
 var stats_petals: int = 0
+var modal_open := false
 var stats_ripples: int = 0
 var stats_shadows: int = 0
 
@@ -111,7 +112,7 @@ func _build_bridge_polish(
 	night_glows: Array[Sprite2D]
 ) -> void:
 	var shadow_tex: Texture2D = _get_shadow_tex()
-	var post_lantern_tex: Texture2D = _tex("res://assets/concept_a/a22/onsen_lantern.png")
+	var post_lantern_tex: Texture2D = _tex("res://assets/concept_a/building/lantern_hanging.png")
 	var hang_lantern_tex: Texture2D = _tex("res://assets/concept_a/building/lantern_hanging.png")
 	var ripple_tex: Texture2D = _tex("res://assets/concept_a/water/ripple.png")
 
@@ -134,14 +135,14 @@ func _build_bridge_polish(
 		# 2. Gentle water ripples at both bridge piers/abutments
 		if ripple_tex != null:
 			for pier_sign: float in [-1.0, 1.0]:
-				var pier_pos: Vector3 = b.center_pos + b.basis_x * (pier_sign * (b.span_length * 0.38))
-				_add_water_ripple(water_fx_layer, ripple_tex, _proj.world_to_2d(pier_pos) + Vector2(0.0, 10.0), 0.34, 2.8, pier_sign * 1.1)
+				var pier_pos: Vector3 = b.center_pos + b.basis_x * (pier_sign * 0.48)
+				_add_water_ripple(water_fx_layer, ripple_tex, _proj.world_to_2d(pier_pos), 0.34, 2.8, pier_sign * 1.1)
 
 		# 3. Restore two daytime-visible bridge post lanterns + warm night glow!
 		if post_lantern_tex != null:
 			var post_offsets := [
-				{"lx": -b.span_length * 0.44, "lz": -b.deck_width * 0.52, "bias": -10.0},
-				{"lx":  b.span_length * 0.44, "lz":  b.deck_width * 0.52, "bias":  16.0},
+				{"lx": -b.span_length * 0.5, "lz": -b.deck_width * 0.5, "bias": -10.0},
+				{"lx":  b.span_length * 0.5, "lz":  b.deck_width * 0.5, "bias":  16.0},
 			]
 			for idx: int in range(post_offsets.size()):
 				var po: Dictionary = post_offsets[idx]
@@ -155,7 +156,7 @@ func _build_bridge_polish(
 				sp.texture = post_lantern_tex
 				sp.centered = true
 				var tex_sz: Vector2 = post_lantern_tex.get_size()
-				var target_w_px: float = 0.82 * _proj.ppu
+				var target_w_px: float = 0.48 * _proj.ppu
 				var sc: float = target_w_px / maxf(tex_sz.x, 1.0)
 				sp.scale = Vector2(sc, sc)
 				# Perched neatly atop the wooden bridge post (~1.35m height)
@@ -386,7 +387,7 @@ func _build_koi_pond(water_fx_layer: Node2D) -> void:
 		Vector2(-0.68, 0.82),
 	]
 	for i: int in range(5):
-		var start_local: Vector2 = spawn_pts[i]
+		var start_local: Vector2 = Vector2(spawn_pts[i]).lerp(Vector2(0, 0.68), 0.48)
 		var target_local := _pick_koi_point(rng)
 
 		var sh := Sprite2D.new()
@@ -473,7 +474,7 @@ func tick(delta: float, sim_time: float, cam_rect_2d: Rect2, night_factor: float
 			var desired: Vector2 = to_t.normalized() * spd
 			vel = vel.lerp(desired, clampf(delta * 2.2, 0.0, 1.0))
 			var next_pos: Vector2 = pos + vel * delta
-			if not Geometry2D.is_point_in_polygon(next_pos, KOI_WATER_POLY):
+			if not _koi_fits(next_pos):
 				k["target"] = Vector2(0.0, 0.68)
 				next_pos = pos.lerp(Vector2(0.0, 0.68), delta * 1.5)
 			k["pos"] = next_pos
@@ -496,7 +497,7 @@ func tick(delta: float, sim_time: float, cam_rect_2d: Rect2, night_factor: float
 	for r: Dictionary in ripples:
 		var sp: Sprite2D = r["sprite"]
 		var p2d: Vector2 = r["world_2d"]
-		if not cull_rect.has_point(p2d):
+		if modal_open or not cull_rect.has_point(p2d):
 			sp.visible = false
 			continue
 		sp.visible = true
@@ -513,6 +514,9 @@ func tick(delta: float, sim_time: float, cam_rect_2d: Rect2, night_factor: float
 		var pad := cam_rect_2d.grow(90.0)
 		for p: Dictionary in petals:
 			var sp: Sprite2D = p["sprite"]
+			sp.visible = not modal_open
+			if modal_open:
+				continue
 			var pos: Vector2 = p["pos"]
 			var vel: Vector2 = p["vel"]
 			var ph: float = float(p["phase"])
@@ -545,10 +549,20 @@ func _add_water_ripple(parent: Node2D, tex: Texture2D, pos_2d: Vector2, base_sca
 	stats_ripples += 1
 
 
+func _koi_fits(pt: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(pt, KOI_WATER_POLY):
+		return false
+	for i in range(KOI_WATER_POLY.size()):
+		var edge := Geometry2D.get_closest_point_to_segment(pt, KOI_WATER_POLY[i - 1], KOI_WATER_POLY[i])
+		if pt.distance_squared_to(edge) < 0.24 * 0.24:
+			return false
+	return true
+
+
 func _pick_koi_point(rng: RandomNumberGenerator) -> Vector2:
 	for _try in range(12):
 		var pt := Vector2(rng.randf_range(-0.85, 0.58), rng.randf_range(0.22, 1.18))
-		if Geometry2D.is_point_in_polygon(pt, KOI_WATER_POLY):
+		if _koi_fits(pt):
 			return pt
 	return Vector2(0.0, 0.68)
 

@@ -36,6 +36,7 @@ var decor_manager: DecorManager2D = null
 
 var _manifest: Dictionary = {}
 var _terrain_heights: Dictionary = {}
+var paths := preload("res://prototype_2d/scripts/resort_paths.gd").new()
 var _bridges: Array[Bridge2D] = []
 var _river_segments: Array[Dictionary] = []
 var _facilities: Dictionary = {}
@@ -119,6 +120,7 @@ func _ready() -> void:
 		_night_glow_sprites
 	)
 	_setup_decor_and_hud()
+	paths.build(_manifest, _bridges)
 	_spawn_guests(7, 575)
 	_apply_day_night(time_normalized)
 	_connect_manager_signals()
@@ -312,7 +314,7 @@ func _build_bridges_and_sprites() -> void:
 		if not bool(sd.get("visible", false)):
 			continue
 		var tex_path: String = str(sd.get("tex", ""))
-		if tex_path.is_empty():
+		if tex_path.is_empty() or tex_path.contains("/bridge/bridge_rail_") or tex_path.ends_with("/bridge_abutments.png"):
 			continue
 		var tex := _get_tex(tex_path)
 		if tex == null:
@@ -386,12 +388,7 @@ func _build_bridges_and_sprites() -> void:
 			var anchor := Node2D.new()
 			anchor.name = "A_" + sp.name
 			var foot_y_bias: float = 0.0
-			# Ensure bridge near/far rails sort cleanly on the exact edges of the bridge!
-			if tex_path.contains("bridge_rail_far"):
-				foot_y_bias = -12.0
-			elif tex_path.contains("bridge_rail_near"):
-				foot_y_bias = 14.0
-			elif tex_path.contains("bath_rim_back"):
+			if tex_path.contains("bath_rim_back"):
 				foot_y_bias = -10.0
 			elif tex_path.contains("bath_rim_front"):
 				foot_y_bias = 10.0
@@ -524,8 +521,10 @@ func _spawn_guests(count: int, base_seed: int) -> void:
 			start_pos = _wander_points[(i * 3) % _wander_points.size()]
 		else:
 			start_pos = Vector3(float(i - 3) * 2.2, 0.0, 4.0)
+		start_pos = paths.snap(start_pos)
 		start_pos.y = sample_terrain_height(start_pos)
 		var g := GuestActor2D.new()
+		g.paths = paths
 		var ok: bool = g.setup(
 			"guest_%d_%s" % [i + 1, sp_id],
 			sp_id,
@@ -575,6 +574,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(g):
 			g.tick(dt)
 	var cam_rect_2d := _get_visible_2d_rect()
+	_polish.modal_open = yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open"))
 	_polish.tick(dt, sim_time, cam_rect_2d, night_factor)
 
 	# Day/night cycle
@@ -658,8 +658,8 @@ func _on_guest_service_completed(guest_id: String, building_id: String, world_po
 
 func _build_bridge_deck_mesh_2d(b: Bridge2D, deck_tex: Texture2D) -> void:
 	var steps := 16
-	var half_w: float = b.deck_width * 0.62
-	var span_eff: float = b.span_length * 1.04
+	var half_w: float = b.deck_width * 0.5
+	var span_eff: float = b.span_length
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -670,8 +670,11 @@ func _build_bridge_deck_mesh_2d(b: Bridge2D, deck_tex: Texture2D) -> void:
 		var p_near: Vector3 = b.local_xz_to_world(lx, half_w)
 		verts.append(proj.world_to_2d(p_far))
 		verts.append(proj.world_to_2d(p_near))
-		uvs.append(Vector2(t, 0.0))
-		uvs.append(Vector2(t, 1.0))
+		# Sample the painted wood, excluding alpha padding and source perspective.
+		# The 3D arch is already applied to the vertices by local_xz_to_world.
+		var bend := pow(t * 2.0 - 1.0, 2.0)
+		uvs.append(Vector2(lerpf(178, 848, t) / 1024.0, (79 + 60 * bend) / 512.0))
+		uvs.append(Vector2(lerpf(109, 915, t) / 1024.0, (415 + 58 * bend) / 512.0))
 		if i > 0:
 			var base := (i - 1) * 2
 			indices.append(base)
@@ -692,6 +695,55 @@ func _build_bridge_deck_mesh_2d(b: Bridge2D, deck_tex: Texture2D) -> void:
 	mi.mesh = mesh
 	mi.texture = deck_tex
 	_bridge_deck_layer.add_child(mi)
+	_build_edge(b, -1.0, "far")
+	_build_edge(b, 1.0, "near")
+
+
+func _build_edge(b: Bridge2D, side: float, label: String) -> void:
+	var tex := _get_tex("res://assets/concept_a/bridge/bridge_rail_" + label + ".png")
+	if tex == null:
+		return
+	# Register the centres of the painted post feet, not the transparent canvas.
+	var front := side > 0.0
+	var left := 154.0 if front else 195.0
+	var right := 870.0 if front else 829.0
+	var bottom := 464.0 if front else 222.0
+	var height := 244.0 if front else 214.0
+	var sag := 70.0 if front else 55.0
+	var anchor := Node2D.new()
+	anchor.name = b.id + "_" + label
+	var z := side * b.deck_width * 0.5
+	var start := proj.world_to_2d(b.local_xz_to_world(-b.span_length * 0.5, z))
+	var end_pt := proj.world_to_2d(b.local_xz_to_world(b.span_length * 0.5, z))
+	anchor.position = (start + end_pt) * 0.5
+	anchor.position.y += side * (absf(end_pt.y - start.y) * 0.5 + 1.0)
+	_world_ysort.add_child(anchor)
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for i in range(-1, 18):
+		var t := float(i) / 16.0
+		var x := lerpf(left, right, t)
+		var foot := proj.world_to_2d(b.local_xz_to_world((t - 0.5) * b.span_length, z))
+		var curve := sag * (1.0 - pow(clampf(t, 0.0, 1.0) * 2.0 - 1.0, 2.0))
+		for y in [0.0, 512.0]:
+			var rise := (bottom - curve - float(y)) / height
+			verts.append(foot - anchor.position + Vector2(0, proj.height_offset_y(rise * 1.08)))
+			uvs.append(Vector2(x / 1024.0, float(y) / 512.0))
+		if i >= 0:
+			var k := i * 2
+			indices.append_array(PackedInt32Array([k, k+1, k+2, k+1, k+3, k+2]))
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = verts
+	data[Mesh.ARRAY_TEX_UV] = uvs
+	data[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	var rail := MeshInstance2D.new()
+	rail.texture = tex
+	rail.mesh = mesh
+	anchor.add_child(rail)
 
 
 func _spawn_reward_float(world_pos: Vector3, text_val: String) -> void:
