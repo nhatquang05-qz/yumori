@@ -4,6 +4,7 @@ extends Node2D
 const IsoProjection2D := preload("res://prototype_2d/scripts/iso_projection_2d.gd")
 const Camera2DRig := preload("res://prototype_2d/scripts/camera_2d_rig.gd")
 const Bridge2D := preload("res://prototype_2d/scripts/bridge_2d.gd")
+const DiningStaff2D := preload("res://prototype_2d/scripts/dining_staff_2d.gd")
 const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
 const DecorManager2D := preload("res://prototype_2d/scripts/decor_manager_2d.gd")
 const EnvironmentPolish2D := preload("res://prototype_2d/scripts/environment_polish_2d.gd")
@@ -22,9 +23,6 @@ const FacilityInterior2D := preload("res://prototype_2d/scripts/facility_interio
 const MANIFEST_PATH := "res://prototype_2d/data/world_manifest.json"
 const EXTRAS_PATH := "res://prototype_2d/data/d5781_extras.json"
 const INTERIORS_PATH := "res://prototype_2d/data/facility_interiors.json"
-const TEA_CHABUDAI_TEX := "res://assets/master_world/dining/table.png"
-const TEA_BREW_COUNTER_TEX := "res://assets/concept_a/tea/tea_brew_counter.png"
-const TEA_SERVED_SWEETS_TEX := "res://assets/concept_a/tea/prop_tea_set_served.png"
 const TILES_META_PATH := "res://prototype_2d/data/terrain_tiles.json"
 const FACILITY_STAFF_TEX := {
 	"tea_house": "res://assets/concept_a/staff/chr_staff_bear_tea_idle.png",
@@ -64,6 +62,8 @@ var _interiors: Dictionary = {} # bid -> FacilityInterior2D
 var _seat_food_sprites: Dictionary = {} # "bid:seat_idx" -> Array[Node2D]
 var _staff_sprites: Array[Sprite2D] = []
 var _staff_spawned: Dictionary = {}
+var _dining_staff: Dictionary = {}
+var _tea2_served: Dictionary = {}
 var _staff_anim_acc: float = 0.0
 var debug_interior_overlay: bool = false
 var _debug_overlay_canvas: CanvasLayer = null
@@ -508,11 +508,16 @@ func _build_bridges_and_sprites() -> void:
 	for sd: Dictionary in sprites:
 		var sp_name: String = str(sd.get("name", ""))
 		var path_str: String = str(sd.get("path", ""))
+		if _is_hidden_dining_prop(path_str):
+			continue
 		var is_served_prop := (
-			sp_name.begins_with("ServedCup_")
+			sp_name == "Tea2SweetsPlate_0"
+			or sp_name.begins_with("ServedCup_")
 			or sp_name.begins_with("TeaSweetsPlate_")
 			or sp_name.begins_with("ServedBowl_")
 		)
+		if sp_name == "Tea2SweetsPlate_0" and not bool((_facilities.get("tea_house_2", {}) as Dictionary).get("built_visible", false)):
+			continue
 		if not bool(sd.get("visible", false)) and not is_served_prop:
 			continue
 		var tex_path: String = str(sd.get("tex", ""))
@@ -621,7 +626,9 @@ func _build_bridges_and_sprites() -> void:
 		if is_served_prop:
 			placed_node.visible = false
 			# Only show wagashi sweets on tea table when guest sits; skip duplicate cups/bowls already held by drink/eat sprites!
-			if sp_name.begins_with("TeaSweetsPlate_"):
+			if sp_name == "Tea2SweetsPlate_0":
+				_seat_food_sprites["tea_house_2:0"] = [placed_node]
+			elif sp_name.begins_with("TeaSweetsPlate_"):
 				var seat_n := int(sp_name.get_slice("_", 1)) - 1
 				var f_key := "tea_house:%d" % seat_n
 				var s_arr: Array = _seat_food_sprites.get(f_key, [])
@@ -788,20 +795,38 @@ func _spawn_guests(count: int, base_seed: int) -> void:
 		)
 		if ok:
 			g.service_completed.connect(_on_guest_service_completed)
-			g.service_started.connect(_on_guest_service_started)
+			g.service_started.connect(_on_guest_service_started.bind(g))
 			g.service_ended.connect(_on_guest_service_ended)
 			_world_ysort.add_child(g)
 			_guests.append(g)
 
 
-func _on_guest_service_started(_gid: String, bid: String, seat_idx: int) -> void:
+func _on_guest_service_started(_gid: String, bid: String, seat_idx: int, guest: GuestActor2D) -> void:
+	if _dining_staff.has(bid):
+		(_dining_staff[bid] as DiningStaff2D).enqueue(guest)
+	else:
+		guest.receive_meal()
+		_on_meal_ready(bid, seat_idx)
+
+
+func _on_meal_ready(bid: String, seat_idx: int) -> void:
+	if bid == "tea_house_2":
+		_tea2_served[seat_idx] = true
+		seat_idx = 0 # Both visitors share the single plate in TeaGazebo2_A2.
 	var key := "%s:%d" % [bid, seat_idx]
 	for n in _seat_food_sprites.get(key, []):
 		if is_instance_valid(n):
 			(n as Node2D).visible = true
 
 
-func _on_guest_service_ended(_gid: String, bid: String, seat_idx: int) -> void:
+func _on_guest_service_ended(gid: String, bid: String, seat_idx: int) -> void:
+	if _dining_staff.has(bid):
+		(_dining_staff[bid] as DiningStaff2D).finish(gid, seat_idx)
+	if bid == "tea_house_2":
+		_tea2_served.erase(seat_idx)
+		if not _tea2_served.is_empty():
+			return
+		seat_idx = 0
 	var key := "%s:%d" % [bid, seat_idx]
 	for n in _seat_food_sprites.get(key, []):
 		if is_instance_valid(n):
@@ -848,6 +873,8 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 	var sprites: Array = _manifest.get("sprites", [])
 	for sd: Dictionary in sprites:
 		var path_str: String = str(sd.get("path", ""))
+		if _is_hidden_dining_prop(path_str):
+			continue
 		if not path_str.begins_with(node_prefix + "/") or path_str.begins_with(plot_prefix):
 			continue
 		if bool(sd.get("visible", false)) and not as_preview:
@@ -929,6 +956,10 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 			sp.position = Vector2(0.0, proj.height_offset_y(use_wp.y) - b_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
+			if sd_name == "Tea2SweetsPlate_0":
+				anchor.visible = false
+				if not as_preview:
+					_seat_food_sprites["tea_house_2:0"] = [anchor]
 			spawned.append(anchor)
 	if not as_preview:
 		_facility_built_nodes[bid] = spawned
@@ -970,8 +1001,6 @@ func build_facility_dynamic(bid: String) -> bool:
 	_manifest["facilities"] = _facilities
 	_spawn_built_facility_sprites(bid, false)
 	_spawn_facility_staff(bid)
-	if bid == "tea_house_2":
-		_ensure_tea2_served_sweets()
 	rebuild_navigation_dynamic()
 	if facility_registry != null:
 		_register_single_facility(bid, f)
@@ -1056,6 +1085,8 @@ func _process(delta: float) -> void:
 	for wheel: Sprite2D in _watermill_wheels:
 		if is_instance_valid(wheel):
 			wheel.rotation += dt * 0.75
+	for server: DiningStaff2D in _dining_staff.values():
+		server.advance(dt)
 	_staff_anim_acc += dt
 	if _staff_anim_acc >= 0.28:
 		_staff_anim_acc = 0.0
@@ -1358,129 +1389,55 @@ func _get_visible_2d_rect() -> Rect2:
 	return Rect2(camera_rig.camera.position - sz * 0.5, sz)
 
 
+# Hidden 3D action nodes are exported alongside permanent furniture. In
+# particular the stowed pouring kettle is at the building origin.
+func _is_hidden_dining_prop(path: String) -> bool:
+	if path.contains("/TeaGazebo2_A2/"):
+		return path.contains("/Tea2PourKettleHinge/") or path.contains("/Tea2Cup_") or path.contains("/Tea2SweetsPlate_0/")
+	return path.contains("/RamenStall2_A2/") and path.contains("/Ramen2Bowl_")
+
+
 func _apply_interior_sprite_adjustments(sp: Sprite2D, sp_name: String, path_str: String, tex_path: String, wp: Vector3, xform: Transform2D) -> Dictionary:
-	var use_wp := wp
-	var use_xform := xform
 	var foot_y_bias: float = 0.0
 	var is_tea1 := path_str.contains("WalkableTeaPavilion3D")
 	var is_tea2 := path_str.contains("TeaGazebo2_A2")
 	var is_ramen1 := path_str.contains("WalkableRamenKitchen3D")
 	var is_ramen2 := path_str.contains("RamenStall2_A2")
 
-	# 1. Tea House & Tea House 2 — rectangular tea_brew_counter.png for brew station, round chabudai table.png for guests
+	# Both 3D pavilions use this exact wooden subregion. The manifest already
+	# projects each card's original scale, position and inverted Y offset.
 	if (is_tea1 or is_tea2) and tex_path.ends_with("/service_table.png"):
-		var bid := "tea_house" if is_tea1 else "tea_house_2"
-		if sp_name == "service_table":
-			var brew_tbl := _get_tex(TEA_BREW_COUNTER_TEX)
-			if brew_tbl != null:
-				sp.texture = brew_tbl
-				sp.centered = true
-				# 512x384 with pivot (256, 352) -> offset.y = -(352 - 192) = -160
-				sp.offset = Vector2(0.0, -160.0)
-				var bsc := 0.255 if is_tea1 else 0.225
-				use_xform = Transform2D(0.0, Vector2(bsc, bsc), 0.0, Vector2.ZERO)
-		else:
-			var clean_tbl := _get_tex(TEA_CHABUDAI_TEX)
-			if clean_tbl != null:
-				sp.texture = clean_tbl
-				sp.centered = true
-				sp.offset = Vector2(0.0, -142.0)
-				var sc := 0.255 if is_tea1 else 0.225
-				use_xform = Transform2D(0.0, Vector2(sc, sc), 0.0, Vector2.ZERO)
-			if _interiors.has(bid):
-				var fi: FacilityInterior2D = _interiors[bid]
-				if fi.has_table:
-					use_wp = Vector3(fi.table_center.x, fi.floor_y, fi.table_center.z)
-		foot_y_bias = 0.0
-
-	# 2. Tea House cushions — snap visual cushion to exact FacilityInterior2D seat world_pos & sort beneath guest
-	elif sp_name == "TeaCushion_1" or sp_name == "TeaCushion_2" or sp_name == "Tea2Cushion_1" or sp_name == "Tea2Cushion_2":
-		var bid := "tea_house" if is_tea1 else "tea_house_2"
-		var sidx := 0 if sp_name.ends_with("_1") else 1
-		if _interiors.has(bid):
-			var seat = (_interiors[bid] as FacilityInterior2D).get_seat(sidx)
-			if seat != null:
-				use_wp = Vector3(seat.world_pos.x, seat.world_pos.y + 0.04, seat.world_pos.z)
-		foot_y_bias = -6.0
-
-	# 3. Tea House tabletop props — seat flush onto brew/customer tabletops (zero floating!)
-	elif (is_tea1 or is_tea2) and (
-		sp_name == "Life_kettle"
-		or sp_name == "Life_dango"
-		or sp_name == "tea_tray"
-		or sp_name == "tea_kettle_hinged"
-		or sp_name.begins_with("TeaProp_")
-		or sp_name.begins_with("Tea2Prop_")
-		or sp_name.begins_with("TeaSweetsPlate_")
-		or sp_name == "Tea2Cup_0"
-		or sp_name == "Tea2SweetsPlate_0"
-	):
-		var bid := "tea_house" if is_tea1 else "tea_house_2"
-		if sp_name == "Life_dango" and _interiors.has(bid) and (_interiors[bid] as FacilityInterior2D).has_table:
-			var tc: Vector3 = (_interiors[bid] as FacilityInterior2D).table_center
-			use_wp = Vector3(tc.x + 0.05, 0.50, tc.z - 0.05)
-		elif sp_name.begins_with("TeaSweetsPlate_") and _interiors.has(bid):
-			var sw_tex := _get_tex(TEA_SERVED_SWEETS_TEX)
-			if sw_tex != null:
-				sp.texture = sw_tex
-				sp.centered = true
-				# 256x256 with pivot (128, 224) -> offset.y = -96
-				sp.offset = Vector2(0.0, -96.0)
-				use_xform = Transform2D(0.0, Vector2(0.115, 0.115), 0.0, Vector2.ZERO)
-			var sidx := int(sp_name.get_slice("_", 1)) - 1
-			var seat = (_interiors[bid] as FacilityInterior2D).get_seat(sidx)
-			if seat != null and seat.has_food_anchor:
-				use_wp = Vector3(seat.food_anchor.x, 0.46, seat.food_anchor.z)
-			return {"wp": use_wp, "xform": use_xform, "foot_y_bias": 10.0}
-		else:
-			use_wp.y = 0.62
-		sp.offset = Vector2(0.0, clampf(sp.offset.y, -95.0, 0.0))
-		foot_y_bias = 10.0
-
-	# 4. Ramen stools — always sort cleanly underneath seated animal (animal has sort_bias_px = +4, surface_height = 0.28m)
+		sp.region_enabled = true
+		sp.region_rect = Rect2(0, 335, 512, 177)
+		sp.region_filter_clip_enabled = true
+	elif is_tea1 or is_tea2:
+		if "Cushion_" in sp_name:
+			foot_y_bias = -6.0
+		elif wp.y >= 0.4 and wp.y < 0.7:
+			foot_y_bias = 10.0
+	# Stools are below the actor, with no change to the projected position.
 	elif (is_ramen1 or is_ramen2) and (sp_name.begins_with("Stool_") or tex_path.contains("ramen_stool")):
 		foot_y_bias = -6.0
 
-	return {"wp": use_wp, "xform": use_xform, "foot_y_bias": foot_y_bias}
+	return {"wp": wp, "xform": xform, "foot_y_bias": foot_y_bias}
 
 
 func _spawn_all_built_facility_staff() -> void:
 	for bid: String in FACILITY_STAFF_TEX.keys():
 		if _facilities.has(bid) and bool((_facilities[bid] as Dictionary).get("built_visible", false)):
 			_spawn_facility_staff(bid)
-	if _facilities.has("tea_house_2") and bool((_facilities["tea_house_2"] as Dictionary).get("built_visible", false)):
-		_ensure_tea2_served_sweets()
-
-
-func _ensure_tea2_served_sweets() -> void:
-	if _seat_food_sprites.has("tea_house_2:0") or not _interiors.has("tea_house_2"):
-		return
-	var sw_tex := _get_tex(TEA_SERVED_SWEETS_TEX)
-	if sw_tex == null:
-		return
-	var fi: FacilityInterior2D = _interiors["tea_house_2"]
-	for s in fi.seats:
-		if not s.has_food_anchor:
-			continue
-		var anchor := Node2D.new()
-		anchor.name = "A_Tea2SweetsServed_%d" % (int(s.seat_idx) + 1)
-		var wp: Vector3 = Vector3(s.food_anchor.x, 0.46, s.food_anchor.z)
-		var bias: float = 10.0
-		anchor.position = proj.world_ground_to_2d(wp.x, wp.z) + Vector2(0.0, bias)
-		var sp := Sprite2D.new()
-		sp.texture = sw_tex
-		sp.centered = true
-		sp.offset = Vector2(0.0, -96.0)
-		sp.scale = Vector2(0.105, 0.105)
-		sp.position = Vector2(0.0, proj.height_offset_y(wp.y) - bias)
-		anchor.add_child(sp)
-		anchor.visible = false
-		_world_ysort.add_child(anchor)
-		_seat_food_sprites["tea_house_2:%d" % int(s.seat_idx)] = [anchor]
 
 
 func _spawn_facility_staff(bid: String) -> void:
 	if _staff_spawned.has(bid) or not FACILITY_STAFF_TEX.has(bid) or not _interiors.has(bid):
+		return
+	if bid in ["food_stall", "food_stall_2", "tea_house", "tea_house_2"]:
+		var server := DiningStaff2D.new()
+		server.setup(bid, _interiors[bid] as FacilityInterior2D, proj)
+		server.handed_over.connect(_on_meal_ready)
+		_world_ysort.add_child(server)
+		_dining_staff[bid] = server
+		_staff_spawned[bid] = server
 		return
 	var tex := _get_tex(str(FACILITY_STAFF_TEX[bid]))
 	if tex == null:

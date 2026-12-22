@@ -63,7 +63,7 @@ var _target_slot_pos: Vector3 = Vector3.ZERO
 var _target_slot_face_pos: Vector3 = Vector3.ZERO
 var _has_slot_face_pos: bool = false
 var _target_slot_anim: String = "idle"
-var _target_slot_facing_mode: String = "side"
+var awaiting_meal := false
 var _active_service_seat: int = -1
 var _visual_seat_y: float = 0.0
 var _target_seat_y: float = 0.0
@@ -748,7 +748,6 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 	_target_slot_pos = booking["target_pos"]
 	var data: Dictionary = booking.get("slot_data", {})
 	_target_slot_anim = str(data.get("anim", "idle"))
-	_target_slot_facing_mode = str(data.get("facing_mode", "side"))
 	_has_slot_face_pos = data.has("face_pos")
 	_target_slot_face_pos = data.get("face_pos", Vector3.ZERO) as Vector3
 	var wet := _bath_booking()
@@ -807,6 +806,9 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 			world_pos.y = _sample_ground_y(world_pos)
 	else:
 		_target_seat_y = float(data.get("surface_height", 0.0))
+		if _target_facility_id in ["tea_house", "tea_house_2"]:
+			var minimum := 0.035 if _target_facility_id == "tea_house" else 0.032
+			_target_seat_y = maxf(minimum, _target_seat_y + ConceptPropsCatalog.get_sit_surface_y_offset(species_id, "sit"))
 		_active_sort_bias_px = float(data.get("sort_bias_px", 0.0))
 		if _has_slot_face_pos:
 			var fdx := _target_slot_face_pos.x - world_pos.x
@@ -814,13 +816,31 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 			_facing_cooldown = 0.0
 			_update_facing(fdx, fdz)
 	_active_service_seat = _target_slot_idx
-	service_started.emit(guest_id, _target_facility_id, _active_service_seat)
 	state = State.USING_FACILITY
-	_state_timer = _rng.randf_range(2.2, 4.0)
-	_play_anim(_resolve_seated_anim(_target_slot_anim, _target_slot_facing_mode))
+	_state_timer = 3.4 if _target_facility_id in ["food_stall_2", "tea_house_2"] else _rng.randf_range(2.2, 4.0)
+	awaiting_meal = _target_facility_id in ["tea_house", "tea_house_2", "food_stall", "food_stall_2"]
+	_play_anim("sit" if awaiting_meal else _target_slot_anim)
+	service_started.emit(guest_id, _target_facility_id, _active_service_seat)
+	if awaiting_meal and service_started.get_connections().is_empty():
+		receive_meal()
+
+
+func receive_meal() -> void:
+	if state != State.USING_FACILITY or not awaiting_meal:
+		return
+	awaiting_meal = false
+	match _target_facility_id:
+		"food_stall": _state_timer = 4.2
+		"tea_house": _state_timer = 3.8
+		_: _state_timer = maxf(_state_timer, 3.4 / 3.0)
+	_play_anim(_target_slot_anim)
 
 
 func _step_using_facility(dt: float) -> void:
+	if awaiting_meal:
+		if _target_facility_id.ends_with("_2"):
+			_state_timer -= dt
+		return
 	_state_timer -= dt
 	if _state_timer <= 0.0:
 		var completed_bid: String = _target_facility_id
@@ -850,6 +870,7 @@ func _finish_visit() -> void:
 	if _active_service_seat >= 0 and not bid.is_empty():
 		service_ended.emit(guest_id, bid, _active_service_seat)
 		_active_service_seat = -1
+		awaiting_meal = false
 	_exit_goal = paths.exits.get(bid, _slot_goal)
 	facility_registry.mark_service_completed(bid, guest_id)
 	_target_slot_idx = -1
@@ -877,6 +898,7 @@ func _release_facility_booking() -> void:
 	if _active_service_seat >= 0 and not _target_facility_id.is_empty():
 		service_ended.emit(guest_id, _target_facility_id, _active_service_seat)
 		_active_service_seat = -1
+		awaiting_meal = false
 	if facility_registry != null:
 		facility_registry.release_guest(guest_id)
 	_target_slot_idx = -1
@@ -893,16 +915,6 @@ func _update_facing(dx: float, dz: float) -> void:
 			_facing_cooldown = 0.25
 			if anim_sprite != null:
 				anim_sprite.flip_h = _facing_left
-
-
-func _resolve_seated_anim(base_anim: String, facing_mode: String) -> String:
-	## Selects directional back-facing animation when seat faces north/counter (e.g. food_stall stools),
-	## falling back cleanly to base_anim if a species does not yet have a dedicated *_back sheet.
-	if facing_mode == "back" and anim_sprite != null and anim_sprite.sprite_frames != null:
-		var back_name := base_anim + "_back"
-		if anim_sprite.sprite_frames.has_animation(StringName(back_name)):
-			return back_name
-	return base_anim
 
 
 func _play_anim(anim_name: String) -> void:
@@ -929,6 +941,7 @@ func _sync_2d_transform() -> void:
 	if visual_root != null:
 		visual_root.position = Vector2(0.0, proj.height_offset_y(world_pos.y + _visual_seat_y) - _active_sort_bias_px)
 	if contact_shadow != null:
+		contact_shadow.visible = not (state == State.USING_FACILITY and _target_facility_id in ["tea_house", "tea_house_2"])
 		contact_shadow.position = Vector2(0.0, proj.height_offset_y(world_pos.y) - _active_sort_bias_px)
 
 

@@ -15,9 +15,6 @@ const REQUIRED_GUEST_ACTIONS: PackedStringArray = [
 const OPTIONAL_STAFF_ACTIONS: PackedStringArray = [
 	"prep", "work", "serve", "pour", "soup", "bow",
 ]
-const OPTIONAL_DIRECTIONAL_ACTIONS: PackedStringArray = [
-	"sit_back", "eat_back",
-]
 
 static var _loaded: bool = false
 static var _data: Dictionary = {}
@@ -243,30 +240,6 @@ static func get_or_build_sprite_frames(species_id: String) -> SpriteFrames:
 			cell.region = Rect2(i * 256, 0, 256, 256)
 			cell.filter_clip = true
 			frames.add_frame(staff_act, cell)
-
-	# 2b. Load optional directional back-facing animations (sit_back, eat_back) with silent fallback
-	for dir_act: String in OPTIONAL_DIRECTIONAL_ACTIONS:
-		if frames.has_animation(dir_act):
-			continue
-		var dpath: String = "res://assets/concept_a/animals/chr_%s_%s.png" % [species_id, dir_act]
-		var dsheet: Texture2D = get_cached_texture(dpath)
-		if dsheet == null and FileAccess.file_exists(dpath):
-			var img := Image.new()
-			if img.load_png_from_buffer(FileAccess.get_file_as_bytes(dpath)) == OK and not img.is_empty():
-				dsheet = ImageTexture.create_from_image(img)
-				_texture_cache[dpath] = dsheet
-		if dsheet == null:
-			continue
-		frames.add_animation(dir_act)
-		frames.set_animation_speed(dir_act, 4.5 if dir_act == "eat_back" else 2.5)
-		frames.set_animation_loop(dir_act, true)
-		margins[dir_act] = default_margin
-		for i: int in range(4):
-			var cell := AtlasTexture.new()
-			cell.atlas = dsheet
-			cell.region = Rect2(i * 256, 0, 256, 256)
-			cell.filter_clip = true
-			frames.add_frame(dir_act, cell)
 
 	if not frames.has_animation(&"walk"):
 		return null

@@ -11,9 +11,9 @@
       "floor_y": 0.0,
       "has_seats": true,
       "staff_anchor": [
-        -8.839,
+        -6.718,
         0.0,
-        15.273
+        13.011
       ],
       "seats": [
         {
@@ -25,14 +25,13 @@
             0.0,
             17.543
           ],
-          "surface_height": 0.28,
+          "surface_height": 0.0,
           "face_pos": [
-            -8.839,
+            -7.9903,
             0.0,
-            15.273
+            16.0513
           ],
           "anim": "eat",
-          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -8.987,
@@ -51,14 +50,13 @@
             0.0,
             16.518
           ],
-          "surface_height": 0.28,
+          "surface_height": 0.0,
           "face_pos": [
-            -8.839,
+            -7.9903,
             0.0,
-            15.273
+            16.0513
           ],
           "anim": "eat",
-          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -7.962,
@@ -77,14 +75,13 @@
             0.0,
             15.493
           ],
-          "surface_height": 0.28,
+          "surface_height": 0.0,
           "face_pos": [
-            -8.839,
+            -7.9903,
             0.0,
-            15.273
+            16.0513
           ],
           "anim": "eat",
-          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -6.937,
@@ -116,9 +113,9 @@
       "floor_y": 0.0,
       "has_seats": true,
       "staff_anchor": [
-        -2.121,
-        0.0,
-        9.899
+        -2.404,
+        0.06,
+        9.786
       ],
       "seats": [
         {
@@ -130,14 +127,13 @@
             0.0,
             11.533
           ],
-          "surface_height": 0.28,
+          "surface_height": 0.0,
           "face_pos": [
-            -2.121,
+            -1.711,
             0.0,
-            9.899
+            10.31
           ],
           "anim": "eat",
-          "facing_mode": "back",
           "has_baked_food": true,
           "depth_layer": "front",
           "sort_bias_px": 4.0
@@ -147,39 +143,17 @@
           "seat_idx": 1,
           "kind": "stool",
           "world_pos": [
-            -1.301,
-            0.0,
-            10.72
-          ],
-          "surface_height": 0.28,
-          "face_pos": [
-            -2.121,
-            0.0,
-            9.899
-          ],
-          "anim": "eat",
-          "facing_mode": "back",
-          "has_baked_food": true,
-          "depth_layer": "front",
-          "sort_bias_px": 4.0
-        },
-        {
-          "seat_id": "food_stall_2_seat_3",
-          "seat_idx": 2,
-          "kind": "stool",
-          "world_pos": [
             -0.488,
             0.0,
             9.907
           ],
-          "surface_height": 0.28,
+          "surface_height": 0.0,
           "face_pos": [
-            -2.121,
+            -1.711,
             0.0,
-            9.899
+            10.31
           ],
           "anim": "eat",
-          "facing_mode": "back",
           "has_baked_food": true,
           "depth_layer": "front",
           "sort_bias_px": 4.0
@@ -967,9 +941,9 @@
       "floor_y": 0.0,
       "has_seats": true,
       "staff_anchor": [
-        21.411,
+        20.506,
         0.0,
-        -0.128
+        1.485
       ],
       "seats": [
         {
@@ -977,22 +951,22 @@
           "seat_idx": 0,
           "kind": "cushion",
           "world_pos": [
-            21.906,
+            22.2032,
             0.0,
-            1.202
+            -0.2263
           ],
-          "surface_height": 0.06,
+          "surface_height": 0.068,
           "face_pos": [
-            22.401,
+            22.5708,
             0.0,
-            0.509
+            0.1414
           ],
           "anim": "drink",
           "has_baked_food": true,
           "food_anchor": [
-            22.217,
-            0.48,
-            0.636
+            22.5496,
+            0.44,
+            0.2333
           ],
           "depth_layer": "front",
           "sort_bias_px": 2.0
@@ -1002,37 +976,37 @@
           "seat_idx": 1,
           "kind": "cushion",
           "world_pos": [
-            23.094,
+            22.8678,
             0.0,
-            0.014
+            0.4384
           ],
-          "surface_height": 0.06,
+          "surface_height": 0.068,
           "face_pos": [
-            22.401,
+            22.5708,
             0.0,
-            0.509
+            0.1414
           ],
           "anim": "drink",
           "has_baked_food": true,
           "food_anchor": [
-            22.529,
-            0.48,
-            0.325
+            22.9032,
+            0.44,
+            -0.1202
           ],
           "depth_layer": "front",
           "sort_bias_px": 2.0
         }
       ],
       "table_center": [
-        22.401,
+        22.5708,
         0.0,
-        0.509
+        0.1414
       ],
       "table_half_uv": [
-        0.62,
-        0.4
+        0.635,
+        0.25
       ],
-      "table_surface_y": 0.48
+      "table_surface_y": 0.44
     },
     "tea_house_2": {
       "facility_type": "tea",
@@ -1044,9 +1018,9 @@
       "floor_y": 0.0,
       "has_seats": true,
       "staff_anchor": [
-        29.698,
-        0.0,
-        8.485
+        29.218,
+        0.06,
+        8.825
       ],
       "seats": [
         {
@@ -1054,22 +1028,22 @@
           "seat_idx": 0,
           "kind": "cushion",
           "world_pos": [
-            29.854,
+            31.2258,
             0.0,
-            9.956
+            8.3297
           ],
-          "surface_height": 0.06,
+          "surface_height": 0.068,
           "face_pos": [
-            30.42,
-            0.0,
-            9.136
+            30.2642,
+            0.04,
+            8.0044
           ],
           "anim": "drink",
           "has_baked_food": true,
           "food_anchor": [
-            30.222,
-            0.42,
-            9.277
+            30.0733,
+            0.5,
+            8.2661
           ],
           "depth_layer": "front",
           "sort_bias_px": 2.0
@@ -1079,37 +1053,37 @@
           "seat_idx": 1,
           "kind": "cushion",
           "world_pos": [
-            31.24,
+            29.6136,
             0.0,
-            8.57
+            9.9419
           ],
-          "surface_height": 0.06,
+          "surface_height": 0.068,
           "face_pos": [
-            30.42,
-            0.0,
-            9.136
+            30.2642,
+            0.04,
+            8.0044
           ],
           "anim": "drink",
           "has_baked_food": true,
           "food_anchor": [
-            30.561,
-            0.42,
-            8.938
+            30.0733,
+            0.5,
+            8.2661
           ],
           "depth_layer": "front",
           "sort_bias_px": 2.0
         }
       ],
       "table_center": [
-        30.42,
-        0.0,
-        9.136
+        30.2642,
+        0.04,
+        8.0044
       ],
       "table_half_uv": [
-        0.68,
-        0.44
+        0.635,
+        0.25
       ],
-      "table_surface_y": 0.42
+      "table_surface_y": 0.5
     }
   }
 }

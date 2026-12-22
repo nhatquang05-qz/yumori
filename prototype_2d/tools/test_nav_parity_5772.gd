@@ -100,6 +100,8 @@ func _run_crowd_sim(world: YumoriWorld2D, count: int, sim_seconds: float, base_s
 			world.spatial_hash.insert(g, g.world_pos)
 		for b in world.get_bridges():
 			b.tick(0.05)
+		for srv in world._dining_staff.values():
+			srv.advance(0.05)
 		for g: GuestActor2D in world.get_guests():
 			var before := g.world_pos
 			var baths := g.bath_entries
@@ -187,6 +189,8 @@ func _run_dynamic_build_test(world: YumoriWorld2D) -> Dictionary:
 			world.spatial_hash.insert(g, g.world_pos)
 		for b in world.get_bridges():
 			b.tick(0.05)
+		for srv in world._dining_staff.values():
+			srv.advance(0.05)
 		for g: GuestActor2D in world.get_guests():
 			g.tick(0.05)
 
@@ -207,6 +211,8 @@ func _run_dynamic_build_test(world: YumoriWorld2D) -> Dictionary:
 			world.spatial_hash.insert(g, g.world_pos)
 		for b in world.get_bridges():
 			b.tick(0.05)
+		for srv in world._dining_staff.values():
+			srv.advance(0.05)
 		for g: GuestActor2D in world.get_guests():
 			g.tick(0.05)
 
@@ -284,6 +290,8 @@ func _test_service_motion(world: YumoriWorld2D) -> bool:
 			for frame in range(120 * int(fps)):
 				for bridge in world.get_bridges():
 					bridge.tick(dt)
+				for srv in world._dining_staff.values():
+					srv.advance(dt)
 				var old := g.world_pos
 				var n := g.bath_entries
 				g.tick(dt)

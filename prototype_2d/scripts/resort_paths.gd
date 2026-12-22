@@ -251,6 +251,17 @@ func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) ->
 				if fi.has("table_center") and fi["table_center"] is Array:
 					var tc_arr: Array = fi["table_center"]
 					var th_arr: Array = fi.get("table_half_uv", [0.45, 0.30])
+					# The far cushion is across the table in the main 3D tea pavilion.
+					# Carve an aisle around its left edge before restoring the solid table.
+					if bid == "tea_house":
+						var center := uv(Vector3(float(tc_arr[0]), 0.0, float(tc_arr[2])))
+						var front := center + Vector2(-1.1, 0.9)
+						var rear := center + Vector2(-1.1, -0.65)
+						_uncut_corridor(ent_uv, front, 0.45)
+						_uncut_corridor(front, rear, 0.45)
+						for cushion in seat_uvs:
+							if cushion.y < center.y:
+								_uncut_corridor(rear, cushion, 0.45)
 					cut(uv(Vector3(float(tc_arr[0]), 0.0, float(tc_arr[2]))), Vector2(float(th_arr[0]), float(th_arr[1])), false, "table_" + bid)
 					# Keep every seat center cleanly walkable around the table boundary
 					for s_uv: Vector2 in seat_uvs:
