@@ -63,6 +63,7 @@ var _target_slot_pos: Vector3 = Vector3.ZERO
 var _target_slot_face_pos: Vector3 = Vector3.ZERO
 var _has_slot_face_pos: bool = false
 var _target_slot_anim: String = "idle"
+var _target_slot_facing_mode: String = "side"
 var _active_service_seat: int = -1
 var _visual_seat_y: float = 0.0
 var _target_seat_y: float = 0.0
@@ -747,6 +748,7 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 	_target_slot_pos = booking["target_pos"]
 	var data: Dictionary = booking.get("slot_data", {})
 	_target_slot_anim = str(data.get("anim", "idle"))
+	_target_slot_facing_mode = str(data.get("facing_mode", "side"))
 	_has_slot_face_pos = data.has("face_pos")
 	_target_slot_face_pos = data.get("face_pos", Vector3.ZERO) as Vector3
 	var wet := _bath_booking()
@@ -815,7 +817,7 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 	service_started.emit(guest_id, _target_facility_id, _active_service_seat)
 	state = State.USING_FACILITY
 	_state_timer = _rng.randf_range(2.2, 4.0)
-	_play_anim(_target_slot_anim)
+	_play_anim(_resolve_seated_anim(_target_slot_anim, _target_slot_facing_mode))
 
 
 func _step_using_facility(dt: float) -> void:
@@ -891,6 +893,16 @@ func _update_facing(dx: float, dz: float) -> void:
 			_facing_cooldown = 0.25
 			if anim_sprite != null:
 				anim_sprite.flip_h = _facing_left
+
+
+func _resolve_seated_anim(base_anim: String, facing_mode: String) -> String:
+	## Selects directional back-facing animation when seat faces north/counter (e.g. food_stall stools),
+	## falling back cleanly to base_anim if a species does not yet have a dedicated *_back sheet.
+	if facing_mode == "back" and anim_sprite != null and anim_sprite.sprite_frames != null:
+		var back_name := base_anim + "_back"
+		if anim_sprite.sprite_frames.has_animation(StringName(back_name)):
+			return back_name
+	return base_anim
 
 
 func _play_anim(anim_name: String) -> void:

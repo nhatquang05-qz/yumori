@@ -1,0 +1,130 @@
+{
+  "back_facing_loaded": {
+    "capybara": {
+      "eat_back": false,
+      "sit_back": false
+    },
+    "rabbit": {
+      "eat_back": true,
+      "sit_back": false
+    },
+    "shiba": {
+      "eat_back": true,
+      "sit_back": false
+    }
+  },
+  "failures": [],
+  "ramen_exp_3of3": {
+    "count": 3,
+    "guests": [
+      {
+        "guest_id": "guest_1_shiba",
+        "played_anim": "eat_back",
+        "seat_id": "food_stall_2_seat_1",
+        "species": "shiba",
+        "visual_seat_y": 0.28
+      },
+      {
+        "guest_id": "guest_2_capybara",
+        "played_anim": "eat",
+        "seat_id": "food_stall_2_seat_2",
+        "species": "capybara",
+        "visual_seat_y": 0.28
+      },
+      {
+        "guest_id": "guest_3_rabbit",
+        "played_anim": "eat_back",
+        "seat_id": "food_stall_2_seat_3",
+        "species": "rabbit",
+        "visual_seat_y": 0.28
+      }
+    ]
+  },
+  "ramen_main_3of3": {
+    "count": 3,
+    "guests": [
+      {
+        "guest_id": "guest_1_shiba",
+        "played_anim": "eat_back",
+        "seat_id": "service_food_stall_seat_1",
+        "species": "shiba",
+        "visual_seat_y": 0.28
+      },
+      {
+        "guest_id": "guest_2_capybara",
+        "played_anim": "eat",
+        "seat_id": "service_food_stall_seat_2",
+        "species": "capybara",
+        "visual_seat_y": 0.28
+      },
+      {
+        "guest_id": "guest_3_rabbit",
+        "played_anim": "eat_back",
+        "seat_id": "service_food_stall_seat_3",
+        "species": "rabbit",
+        "visual_seat_y": 0.28
+      }
+    ]
+  },
+  "species_20_check": {
+    "arctic_fox": true,
+    "bear": true,
+    "capybara": true,
+    "cat": true,
+    "deer": true,
+    "duck": true,
+    "fox": true,
+    "hamster": true,
+    "hedgehog": true,
+    "koala": true,
+    "lop_rabbit": true,
+    "otter": true,
+    "panda": true,
+    "penguin": true,
+    "polar_bear": true,
+    "rabbit": true,
+    "red_panda": true,
+    "shiba": true,
+    "squirrel": true,
+    "tanuki": true
+  },
+  "tea_exp_2of2": {
+    "count": 2,
+    "guests": [
+      {
+        "guest_id": "guest_1_shiba",
+        "played_anim": "drink",
+        "seat_id": "tea_house_2_seat_1",
+        "species": "shiba",
+        "visual_seat_y": 0.06
+      },
+      {
+        "guest_id": "guest_2_capybara",
+        "played_anim": "drink",
+        "seat_id": "tea_house_2_seat_2",
+        "species": "capybara",
+        "visual_seat_y": 0.06
+      }
+    ]
+  },
+  "tea_main_2of2": {
+    "count": 2,
+    "guests": [
+      {
+        "guest_id": "guest_1_shiba",
+        "played_anim": "drink",
+        "seat_id": "tea_house_seat_1",
+        "species": "shiba",
+        "visual_seat_y": 0.06
+      },
+      {
+        "guest_id": "guest_2_capybara",
+        "played_anim": "drink",
+        "seat_id": "tea_house_seat_2",
+        "species": "capybara",
+        "visual_seat_y": 0.06
+      }
+    ]
+  },
+  "teleports": 0
+}

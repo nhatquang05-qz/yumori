@@ -27,11 +27,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -7.9903,
+            -8.839,
             0.0,
-            16.0513
+            15.273
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -8.987,
@@ -52,11 +53,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -7.9903,
+            -8.839,
             0.0,
-            16.0513
+            15.273
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -7.962,
@@ -77,11 +79,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -7.9903,
+            -8.839,
             0.0,
-            16.0513
+            15.273
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "food_anchor": [
             -6.937,
@@ -129,11 +132,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -1.711,
+            -2.121,
             0.0,
-            10.31
+            9.899
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "depth_layer": "front",
           "sort_bias_px": 4.0
@@ -149,11 +153,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -1.711,
+            -2.121,
             0.0,
-            10.31
+            9.899
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "depth_layer": "front",
           "sort_bias_px": 4.0
@@ -169,11 +174,12 @@
           ],
           "surface_height": 0.28,
           "face_pos": [
-            -1.711,
+            -2.121,
             0.0,
-            10.31
+            9.899
           ],
           "anim": "eat",
+          "facing_mode": "back",
           "has_baked_food": true,
           "depth_layer": "front",
           "sort_bias_px": 4.0

@@ -96,8 +96,9 @@ for bid, finfo in m["facilities"].items():
             rec["seats"].append({
                 "seat_id": sd["point_id"], "seat_idx": sd["seat_idx"], "kind": "stool",
                 "world_pos": [sp[0], fy, sp[2]], "surface_height": 0.28,
-                "face_pos": ctr, "anim": "eat", "has_baked_food": True,
-                "food_anchor": sd["bowl_pos"], "depth_layer": "front", "sort_bias_px": 4.0,
+                "face_pos": rec["staff_anchor"], "anim": "eat", "facing_mode": "back",
+                "has_baked_food": True, "food_anchor": sd["bowl_pos"],
+                "depth_layer": "front", "sort_bias_px": 4.0,
             })
 
     elif bid == "food_stall_2":
@@ -115,8 +116,8 @@ for bid, finfo in m["facilities"].items():
             rec["seats"].append({
                 "seat_id": f"food_stall_2_seat_{idx+1}", "seat_idx": idx, "kind": "stool",
                 "world_pos": [round(sp[0], 3), fy, round(sp[2], 3)], "surface_height": 0.28,
-                "face_pos": rec["table_center"], "anim": "eat", "has_baked_food": True,
-                "depth_layer": "front", "sort_bias_px": 4.0,
+                "face_pos": rec["staff_anchor"], "anim": "eat", "facing_mode": "back",
+                "has_baked_food": True, "depth_layer": "front", "sort_bias_px": 4.0,
             })
 
     elif bid.startswith("massage_house"):

@@ -16,6 +16,7 @@ var food_anchor: Vector3 = Vector3.ZERO
 var has_food_anchor: bool = false
 var depth_layer: String = "front" # "rear" or "front"
 var sort_bias_px: float = 0.0
+var facing_mode: String = "side" # "back" (counter/chef north of seat) or "side"
 
 
 static func from_dict(d: Dictionary):
@@ -33,6 +34,7 @@ static func from_dict(d: Dictionary):
 		s.has_food_anchor = true
 	s.depth_layer = str(d.get("depth_layer", "front"))
 	s.sort_bias_px = float(d.get("sort_bias_px", 0.0))
+	s.facing_mode = str(d.get("facing_mode", "side"))
 	return s
 
 
@@ -48,6 +50,7 @@ func to_registry_slot() -> Dictionary:
 		"has_baked_food": has_baked_food,
 		"depth_layer": depth_layer,
 		"sort_bias_px": sort_bias_px,
+		"facing_mode": facing_mode,
 	}
 
 
