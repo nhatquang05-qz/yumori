@@ -1,0 +1,274 @@
+{
+  "facilities_verified": {
+    "food_stall": {
+      "has_seats": true,
+      "has_table": true,
+      "seats": 3
+    },
+    "food_stall_2": {
+      "has_seats": true,
+      "has_table": true,
+      "seats": 3
+    },
+    "guest_house": {
+      "has_seats": true,
+      "has_table": false,
+      "seats": 2
+    },
+    "guest_house_2": {
+      "has_seats": true,
+      "has_table": false,
+      "seats": 2
+    },
+    "main_onsen": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 4
+    },
+    "main_onsen_2": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 4
+    },
+    "massage_house": {
+      "has_seats": true,
+      "has_table": false,
+      "seats": 2
+    },
+    "massage_house_2": {
+      "has_seats": true,
+      "has_table": false,
+      "seats": 2
+    },
+    "private_bath": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 1
+    },
+    "private_bath_2": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 1
+    },
+    "private_bath_3": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 1
+    },
+    "reception": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 2
+    },
+    "reception_2": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 2
+    },
+    "souvenir_shop": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 2
+    },
+    "souvenir_shop_2": {
+      "has_seats": false,
+      "has_table": false,
+      "seats": 2
+    },
+    "tea_house": {
+      "has_seats": true,
+      "has_table": true,
+      "seats": 2
+    },
+    "tea_house_2": {
+      "has_seats": true,
+      "has_table": true,
+      "seats": 2
+    }
+  },
+  "failures": [],
+  "occupancy_shots": {
+    "02_tea_1guest": {
+      "guest_ids": [
+        "guest_1_shiba"
+      ],
+      "seat_ids": [
+        "tea_house_seat_1"
+      ],
+      "using_count": 1
+    },
+    "03_tea_2guests": {
+      "guest_ids": [
+        "guest_1_shiba",
+        "guest_2_capybara"
+      ],
+      "seat_ids": [
+        "tea_house_seat_1",
+        "tea_house_seat_2"
+      ],
+      "using_count": 2
+    },
+    "05_ramen_1guest": {
+      "guest_ids": [
+        "guest_3_rabbit"
+      ],
+      "seat_ids": [
+        "service_food_stall_seat_3"
+      ],
+      "using_count": 1
+    },
+    "06_ramen_3guests": {
+      "guest_ids": [
+        "guest_1_shiba",
+        "guest_2_capybara",
+        "guest_3_rabbit"
+      ],
+      "seat_ids": [
+        "service_food_stall_seat_1",
+        "service_food_stall_seat_2",
+        "service_food_stall_seat_3"
+      ],
+      "using_count": 3
+    },
+    "07_animal_entering_seat": {
+      "approaching": 1
+    },
+    "08_animal_leaving_seat": {
+      "guest": "guest_1_shiba"
+    },
+    "09_expanded_tea_house": {
+      "guest_ids": [
+        "guest_1_shiba",
+        "guest_2_capybara"
+      ],
+      "seat_ids": [
+        "tea_house_2_seat_1",
+        "tea_house_2_seat_2"
+      ],
+      "using_count": 2
+    },
+    "10_expanded_ramen": {
+      "guest_ids": [
+        "guest_2_capybara",
+        "guest_3_rabbit"
+      ],
+      "seat_ids": [
+        "food_stall_2_seat_2",
+        "food_stall_2_seat_3"
+      ],
+      "using_count": 2
+    },
+    "12_private_bath": {
+      "guest_ids": [
+        "guest_1_shiba"
+      ],
+      "seat_ids": [
+        "private_bath_tub_1"
+      ],
+      "using_count": 1
+    }
+  },
+  "species_verified": {
+    "arctic_fox": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.02
+    },
+    "bear": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.12
+    },
+    "capybara": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.08
+    },
+    "cat": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "deer": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.06
+    },
+    "duck": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 0.95
+    },
+    "fox": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.02
+    },
+    "hamster": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 0.92
+    },
+    "hedgehog": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 0.95
+    },
+    "koala": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "lop_rabbit": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "otter": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "panda": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.12
+    },
+    "penguin": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 0.98
+    },
+    "polar_bear": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.15
+    },
+    "rabbit": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "red_panda": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "shiba": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.0
+    },
+    "squirrel": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 0.95
+    },
+    "tanuki": {
+      "missing_anims": [],
+      "ok": true,
+      "scale": 1.04
+    }
+  },
+  "teleports": 0
+}

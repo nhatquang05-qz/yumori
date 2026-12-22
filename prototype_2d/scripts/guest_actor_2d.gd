@@ -64,6 +64,9 @@ var _target_slot_face_pos: Vector3 = Vector3.ZERO
 var _has_slot_face_pos: bool = false
 var _target_slot_anim: String = "idle"
 var _active_service_seat: int = -1
+var _visual_seat_y: float = 0.0
+var _target_seat_y: float = 0.0
+var _active_sort_bias_px: float = 0.0
 var _visited_types: Array[String] = []
 var _visited_instances: Array[String] = []
 var _service_paid_for_visit: bool = false
@@ -257,6 +260,7 @@ func tick(delta: float) -> void:
 	if not _bath_jump:
 		# Smooth the height field too: its sampler uses nearest terrain cell.
 		world_pos.y = move_toward(before.y, world_pos.y, move_speed * dt)
+	_visual_seat_y = move_toward(_visual_seat_y, _target_seat_y, dt * 1.8)
 	_last_tick_end = world_pos
 	if anim_sprite != null and anim_sprite.animation == &"walk":
 		# Use actual wall time, not the clamped simulation step. No catch-up frames.
@@ -317,6 +321,8 @@ func command_walk_to(goal_pos: Vector3) -> bool:
 
 
 func release_all_resources() -> void:
+	_target_seat_y = 0.0
+	_active_sort_bias_px = 0.0
 	_release_facility_booking()
 	if _active_bridge != null:
 		_active_bridge.release_crossing(guest_id)
@@ -682,6 +688,8 @@ func _step_crossing_bridge(dt: float) -> void:
 
 
 func _cancel_visit() -> void:
+	_target_seat_y = 0.0
+	_active_sort_bias_px = 0.0
 	_release_facility_booking()
 	_target_facility_id = ""
 	_approaching_slot = false
@@ -788,15 +796,21 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 		# Only legal discontinuity: from this bath's landing into its occupied tub.
 		_bath_jump = true
 		bath_entries += 1
+		_target_seat_y = 0.0
+		_visual_seat_y = 0.0
+		_active_sort_bias_px = 0.0
 		world_pos = _target_slot_pos
 		# Preserve elevated tub water height (private_bath soak_pos.y = ~1.55..2.42) instead of ground height!
 		if absf(_target_slot_pos.y) < 0.001:
 			world_pos.y = _sample_ground_y(world_pos)
-	elif _has_slot_face_pos:
-		var fdx := _target_slot_face_pos.x - world_pos.x
-		var fdz := _target_slot_face_pos.z - world_pos.z
-		_facing_cooldown = 0.0
-		_update_facing(fdx, fdz)
+	else:
+		_target_seat_y = float(data.get("surface_height", 0.0))
+		_active_sort_bias_px = float(data.get("sort_bias_px", 0.0))
+		if _has_slot_face_pos:
+			var fdx := _target_slot_face_pos.x - world_pos.x
+			var fdz := _target_slot_face_pos.z - world_pos.z
+			_facing_cooldown = 0.0
+			_update_facing(fdx, fdz)
 	_active_service_seat = _target_slot_idx
 	service_started.emit(guest_id, _target_facility_id, _active_service_seat)
 	state = State.USING_FACILITY
@@ -828,6 +842,8 @@ func _step_using_facility(dt: float) -> void:
 
 
 func _finish_visit() -> void:
+	_target_seat_y = 0.0
+	_active_sort_bias_px = 0.0
 	var bid := _target_facility_id
 	if _active_service_seat >= 0 and not bid.is_empty():
 		service_ended.emit(guest_id, bid, _active_service_seat)
@@ -897,11 +913,11 @@ func _play_anim(anim_name: String) -> void:
 func _sync_2d_transform() -> void:
 	if proj == null:
 		return
-	position = proj.world_ground_to_2d(world_pos.x, world_pos.z)
+	position = proj.world_ground_to_2d(world_pos.x, world_pos.z) + Vector2(0.0, _active_sort_bias_px)
 	if visual_root != null:
-		visual_root.position = Vector2(0.0, proj.height_offset_y(world_pos.y))
+		visual_root.position = Vector2(0.0, proj.height_offset_y(world_pos.y + _visual_seat_y) - _active_sort_bias_px)
 	if contact_shadow != null:
-		contact_shadow.position = Vector2(0.0, proj.height_offset_y(world_pos.y))
+		contact_shadow.position = Vector2(0.0, proj.height_offset_y(world_pos.y) - _active_sort_bias_px)
 
 
 func _sample_ground_y(wp: Vector3) -> float:

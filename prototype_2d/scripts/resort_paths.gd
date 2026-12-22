@@ -210,7 +210,7 @@ func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) ->
 		for i in range(-6, 7):
 			cut(uv(b.local_xz_to_world(float(i) * b.span_length / 12.0, 0.0)), Vector2.ONE * 1.15, true, "")
 
-	# 7b. D5.7.8.1 Retaining wall cliff barriers (animals must use stairs!) + walkable interior seat corridors
+	# 7b. D5.7.8.1 Retaining wall cliff barriers (animals must use stairs!)
 	var extras_path := "res://prototype_2d/data/d5781_extras.json"
 	if FileAccess.file_exists(extras_path):
 		var ex = JSON.parse_string(FileAccess.get_file_as_string(extras_path))
@@ -228,19 +228,33 @@ func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) ->
 				var hw: float = float(fl.get("half_w", 1.5))
 				var run_len: float = float(fl.get("run", 1.8))
 				_uncut_corridor(Vector2(cu, cv - run_len * 0.75), Vector2(cu, cv + run_len * 0.75), hw * 0.85)
-			var seating: Dictionary = (ex as Dictionary).get("seating", {}) as Dictionary
-			for bid: String in seating.keys():
+
+	# 7c. D5.7.8.2 Unified walkable interior corridors & table footprints for ALL built facilities (base + expanded)
+	var interiors_path := "res://prototype_2d/data/facility_interiors.json"
+	if FileAccess.file_exists(interiors_path):
+		var fi_parsed = JSON.parse_string(FileAccess.get_file_as_string(interiors_path))
+		if fi_parsed is Dictionary:
+			var interiors: Dictionary = (fi_parsed as Dictionary).get("interiors", {}) as Dictionary
+			for bid: String in interiors.keys():
 				if not entries.has(bid):
 					continue
+				var fi: Dictionary = interiors[bid] as Dictionary
+				if not bool(fi.get("has_seats", false)):
+					continue
 				var ent_uv := uv(entries[bid] as Vector3)
-				var sinfo: Dictionary = seating[bid] as Dictionary
-				for seat: Dictionary in sinfo.get("seats", []):
-					var sp_arr: Array = seat.get("seat_pos", [0, 0, 0])
+				var seat_uvs: Array[Vector2] = []
+				for seat: Dictionary in fi.get("seats", []):
+					var sp_arr: Array = seat.get("world_pos", [0, 0, 0])
 					var s_uv := uv(Vector3(float(sp_arr[0]), 0.0, float(sp_arr[2])))
+					seat_uvs.append(s_uv)
 					_uncut_corridor(ent_uv, s_uv, 0.55)
-				if sinfo.has("table_pos"):
-					var tp_arr: Array = sinfo["table_pos"]
-					cut(uv(Vector3(float(tp_arr[0]), 0.0, float(tp_arr[2]))), Vector2(0.45, 0.25), false, "table_" + bid)
+				if fi.has("table_center") and fi["table_center"] is Array:
+					var tc_arr: Array = fi["table_center"]
+					var th_arr: Array = fi.get("table_half_uv", [0.45, 0.30])
+					cut(uv(Vector3(float(tc_arr[0]), 0.0, float(tc_arr[2]))), Vector2(float(th_arr[0]), float(th_arr[1])), false, "table_" + bid)
+					# Keep every seat center cleanly walkable around the table boundary
+					for s_uv: Vector2 in seat_uvs:
+						_uncut_circle(s_uv, 0.42)
 
 	# 8. Build AStar2D points & 8-neighbor non-corner-cutting edges
 	graph.reserve_space(REGION.get_area())

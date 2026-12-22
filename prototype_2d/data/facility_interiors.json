@@ -1,0 +1,1109 @@
+{
+  "version": 1,
+  "interiors": {
+    "food_stall": {
+      "facility_type": "ramen",
+      "origin": [
+        -8.485,
+        0.0,
+        15.556
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        -8.839,
+        0.0,
+        15.273
+      ],
+      "seats": [
+        {
+          "seat_id": "service_food_stall_seat_1",
+          "seat_idx": 0,
+          "kind": "stool",
+          "world_pos": [
+            -8.549,
+            0.0,
+            17.543
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -7.9903,
+            0.0,
+            16.0513
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "food_anchor": [
+            -8.987,
+            0.52,
+            17.105
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        },
+        {
+          "seat_id": "service_food_stall_seat_2",
+          "seat_idx": 1,
+          "kind": "stool",
+          "world_pos": [
+            -7.524,
+            0.0,
+            16.518
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -7.9903,
+            0.0,
+            16.0513
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "food_anchor": [
+            -7.962,
+            0.52,
+            16.08
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        },
+        {
+          "seat_id": "service_food_stall_seat_3",
+          "seat_idx": 2,
+          "kind": "stool",
+          "world_pos": [
+            -6.498,
+            0.0,
+            15.493
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -7.9903,
+            0.0,
+            16.0513
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "food_anchor": [
+            -6.937,
+            0.52,
+            15.054
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        }
+      ],
+      "table_center": [
+        -7.9903,
+        0.0,
+        16.0513
+      ],
+      "table_half_uv": [
+        1.85,
+        0.4
+      ],
+      "table_surface_y": 0.52
+    },
+    "food_stall_2": {
+      "facility_type": "ramen",
+      "origin": [
+        -2.121,
+        0.0,
+        9.899
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        -2.121,
+        0.0,
+        9.899
+      ],
+      "seats": [
+        {
+          "seat_id": "food_stall_2_seat_1",
+          "seat_idx": 0,
+          "kind": "stool",
+          "world_pos": [
+            -2.114,
+            0.0,
+            11.533
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -1.711,
+            0.0,
+            10.31
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        },
+        {
+          "seat_id": "food_stall_2_seat_2",
+          "seat_idx": 1,
+          "kind": "stool",
+          "world_pos": [
+            -1.301,
+            0.0,
+            10.72
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -1.711,
+            0.0,
+            10.31
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        },
+        {
+          "seat_id": "food_stall_2_seat_3",
+          "seat_idx": 2,
+          "kind": "stool",
+          "world_pos": [
+            -0.488,
+            0.0,
+            9.907
+          ],
+          "surface_height": 0.28,
+          "face_pos": [
+            -1.711,
+            0.0,
+            10.31
+          ],
+          "anim": "eat",
+          "has_baked_food": true,
+          "depth_layer": "front",
+          "sort_bias_px": 4.0
+        }
+      ],
+      "table_center": [
+        -1.711,
+        0.0,
+        10.31
+      ],
+      "table_half_uv": [
+        1.75,
+        0.38
+      ],
+      "table_surface_y": 0.52
+    },
+    "guest_house": {
+      "facility_type": "inn",
+      "origin": [
+        -32.527,
+        1.32,
+        -9.899
+      ],
+      "floor_y": 1.32,
+      "has_seats": true,
+      "staff_anchor": [
+        -32.527,
+        1.32,
+        -9.899
+      ],
+      "seats": [
+        {
+          "seat_id": "guest_house_futon_1",
+          "seat_idx": 0,
+          "kind": "futon",
+          "world_pos": [
+            -32.386,
+            1.32,
+            -7.849
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            -32.5269,
+            1.32,
+            -9.8995
+          ],
+          "anim": "sleep",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "guest_house_futon_2",
+          "seat_idx": 1,
+          "kind": "futon",
+          "world_pos": [
+            -30.406,
+            1.32,
+            -9.829
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            -32.5269,
+            1.32,
+            -9.8995
+          ],
+          "anim": "sleep",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ]
+    },
+    "guest_house_2": {
+      "facility_type": "inn",
+      "origin": [
+        -19.799,
+        1.32,
+        -22.627
+      ],
+      "floor_y": 1.32,
+      "has_seats": true,
+      "staff_anchor": [
+        -19.799,
+        1.32,
+        -22.627
+      ],
+      "seats": [
+        {
+          "seat_id": "guest_house_2_futon_1",
+          "seat_idx": 0,
+          "kind": "futon",
+          "world_pos": [
+            -19.658,
+            1.32,
+            -20.577
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            -19.799,
+            1.32,
+            -22.6274
+          ],
+          "anim": "sleep",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "guest_house_2_futon_2",
+          "seat_idx": 1,
+          "kind": "futon",
+          "world_pos": [
+            -17.678,
+            1.32,
+            -22.557
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            -19.799,
+            1.32,
+            -22.6274
+          ],
+          "anim": "sleep",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ]
+    },
+    "main_onsen": {
+      "facility_type": "public_onsen",
+      "origin": [
+        -3.535,
+        0.0,
+        -0.707
+      ],
+      "floor_y": 0.0,
+      "has_seats": false,
+      "staff_anchor": [
+        -3.535,
+        0.0,
+        -0.707
+      ],
+      "seats": [
+        {
+          "seat_id": "main_onsen_bath_1",
+          "seat_idx": 0,
+          "kind": "bath",
+          "world_pos": [
+            -2.476,
+            0.0,
+            -0.376
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -3.5355,
+            0.0,
+            -0.7071
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_bath_2",
+          "seat_idx": 1,
+          "kind": "bath",
+          "world_pos": [
+            -3.983,
+            0.0,
+            0.076
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -3.5355,
+            0.0,
+            -0.7071
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_bath_3",
+          "seat_idx": 2,
+          "kind": "bath",
+          "world_pos": [
+            -4.595,
+            0.0,
+            -1.038
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -3.5355,
+            0.0,
+            -0.7071
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_bath_4",
+          "seat_idx": 3,
+          "kind": "bath",
+          "world_pos": [
+            -3.088,
+            0.0,
+            -1.49
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -3.5355,
+            0.0,
+            -0.7071
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "main_onsen_2": {
+      "facility_type": "public_onsen",
+      "origin": [
+        -14.849,
+        0.0,
+        6.364
+      ],
+      "floor_y": 0.0,
+      "has_seats": false,
+      "staff_anchor": [
+        -14.849,
+        0.0,
+        6.364
+      ],
+      "seats": [
+        {
+          "seat_id": "main_onsen_2_bath_1",
+          "seat_idx": 0,
+          "kind": "bath",
+          "world_pos": [
+            -13.79,
+            0.0,
+            6.695
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -14.8492,
+            -0.26,
+            6.364
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_2_bath_2",
+          "seat_idx": 1,
+          "kind": "bath",
+          "world_pos": [
+            -15.297,
+            0.0,
+            7.147
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -14.8492,
+            -0.26,
+            6.364
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_2_bath_3",
+          "seat_idx": 2,
+          "kind": "bath",
+          "world_pos": [
+            -15.908,
+            0.0,
+            6.033
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -14.8492,
+            -0.26,
+            6.364
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "main_onsen_2_bath_4",
+          "seat_idx": 3,
+          "kind": "bath",
+          "world_pos": [
+            -14.401,
+            0.0,
+            5.581
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -14.8492,
+            -0.26,
+            6.364
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "massage_house": {
+      "facility_type": "massage",
+      "origin": [
+        6.364,
+        0.0,
+        -14.849
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        6.364,
+        0.0,
+        -14.849
+      ],
+      "seats": [
+        {
+          "seat_id": "massage_house_mat_1",
+          "seat_idx": 0,
+          "kind": "mat",
+          "world_pos": [
+            6.739,
+            0.0,
+            -13.414
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            6.364,
+            0.0,
+            -14.8492
+          ],
+          "anim": "massage",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "massage_house_mat_2",
+          "seat_idx": 1,
+          "kind": "mat",
+          "world_pos": [
+            7.799,
+            0.0,
+            -14.475
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            6.364,
+            0.0,
+            -14.8492
+          ],
+          "anim": "massage",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ]
+    },
+    "massage_house_2": {
+      "facility_type": "massage",
+      "origin": [
+        14.142,
+        0.0,
+        -7.071
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        14.142,
+        0.0,
+        -7.071
+      ],
+      "seats": [
+        {
+          "seat_id": "massage_house_2_mat_1",
+          "seat_idx": 0,
+          "kind": "mat",
+          "world_pos": [
+            14.517,
+            0.0,
+            -5.636
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            14.1421,
+            0.0,
+            -7.0711
+          ],
+          "anim": "massage",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "massage_house_2_mat_2",
+          "seat_idx": 1,
+          "kind": "mat",
+          "world_pos": [
+            15.578,
+            0.0,
+            -6.696
+          ],
+          "surface_height": 0.08,
+          "face_pos": [
+            14.1421,
+            0.0,
+            -7.0711
+          ],
+          "anim": "massage",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ]
+    },
+    "private_bath": {
+      "facility_type": "private_bath",
+      "origin": [
+        -24.749,
+        0.6,
+        -2.121
+      ],
+      "floor_y": 0.6,
+      "has_seats": false,
+      "staff_anchor": [
+        -24.749,
+        0.6,
+        -2.121
+      ],
+      "seats": [
+        {
+          "seat_id": "private_bath_tub_1",
+          "seat_idx": 0,
+          "kind": "bath",
+          "world_pos": [
+            -24.742,
+            1.65,
+            -2.099
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -24.7487,
+            0.6,
+            -2.1213
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "private_bath_2": {
+      "facility_type": "private_bath",
+      "origin": [
+        -18.385,
+        0.6,
+        -8.485
+      ],
+      "floor_y": 0.6,
+      "has_seats": false,
+      "staff_anchor": [
+        -18.385,
+        0.6,
+        -8.485
+      ],
+      "seats": [
+        {
+          "seat_id": "private_bath_2_tub_1",
+          "seat_idx": 0,
+          "kind": "bath",
+          "world_pos": [
+            -18.378,
+            1.65,
+            -8.463
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -18.3848,
+            0.6,
+            -8.4853
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "private_bath_3": {
+      "facility_type": "private_bath",
+      "origin": [
+        -12.728,
+        0.6,
+        -14.142
+      ],
+      "floor_y": 0.6,
+      "has_seats": false,
+      "staff_anchor": [
+        -12.728,
+        0.6,
+        -14.142
+      ],
+      "seats": [
+        {
+          "seat_id": "private_bath_3_tub_1",
+          "seat_idx": 0,
+          "kind": "bath",
+          "world_pos": [
+            -12.722,
+            1.65,
+            -14.12
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -12.7279,
+            0.6,
+            -14.1421
+          ],
+          "anim": "soak",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "reception": {
+      "facility_type": "reception",
+      "origin": [
+        21.213,
+        0.0,
+        21.213
+      ],
+      "floor_y": 0.0,
+      "has_seats": false,
+      "staff_anchor": [
+        21.213,
+        0.0,
+        21.213
+      ],
+      "seats": [
+        {
+          "seat_id": "reception_counter_1",
+          "seat_idx": 0,
+          "kind": "standing",
+          "world_pos": [
+            22.769,
+            0.0,
+            23.689
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            21.2132,
+            0.0,
+            21.2132
+          ],
+          "anim": "receive",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "reception_counter_2",
+          "seat_idx": 1,
+          "kind": "standing",
+          "world_pos": [
+            23.689,
+            0.0,
+            22.769
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            21.2132,
+            0.0,
+            21.2132
+          ],
+          "anim": "receive",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "reception_2": {
+      "facility_type": "reception",
+      "origin": [
+        -26.163,
+        1.32,
+        -16.264
+      ],
+      "floor_y": 1.32,
+      "has_seats": false,
+      "staff_anchor": [
+        -26.163,
+        1.32,
+        -16.264
+      ],
+      "seats": [
+        {
+          "seat_id": "reception_2_counter_1",
+          "seat_idx": 0,
+          "kind": "standing",
+          "world_pos": [
+            -24.608,
+            1.32,
+            -13.788
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -26.163,
+            1.32,
+            -16.2635
+          ],
+          "anim": "receive",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "reception_2_counter_2",
+          "seat_idx": 1,
+          "kind": "standing",
+          "world_pos": [
+            -23.688,
+            1.32,
+            -14.708
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -26.163,
+            1.32,
+            -16.2635
+          ],
+          "anim": "receive",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "souvenir_shop": {
+      "facility_type": "souvenir",
+      "origin": [
+        5.303,
+        0.0,
+        17.324
+      ],
+      "floor_y": 0.0,
+      "has_seats": false,
+      "staff_anchor": [
+        5.303,
+        0.0,
+        17.324
+      ],
+      "seats": [
+        {
+          "seat_id": "souvenir_shop_browse_1",
+          "seat_idx": 0,
+          "kind": "standing",
+          "world_pos": [
+            6.895,
+            0.0,
+            19.763
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            5.3033,
+            0.0,
+            17.3241
+          ],
+          "anim": "happy",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "souvenir_shop_browse_2",
+          "seat_idx": 1,
+          "kind": "standing",
+          "world_pos": [
+            7.743,
+            0.0,
+            18.915
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            5.3033,
+            0.0,
+            17.3241
+          ],
+          "anim": "happy",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "souvenir_shop_2": {
+      "facility_type": "souvenir",
+      "origin": [
+        -0.707,
+        0.0,
+        23.334
+      ],
+      "floor_y": 0.0,
+      "has_seats": false,
+      "staff_anchor": [
+        -0.707,
+        0.0,
+        23.334
+      ],
+      "seats": [
+        {
+          "seat_id": "souvenir_shop_2_browse_1",
+          "seat_idx": 0,
+          "kind": "standing",
+          "world_pos": [
+            0.884,
+            0.0,
+            25.774
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -0.7071,
+            0.0,
+            23.3345
+          ],
+          "anim": "happy",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        },
+        {
+          "seat_id": "souvenir_shop_2_browse_2",
+          "seat_idx": 1,
+          "kind": "standing",
+          "world_pos": [
+            1.732,
+            0.0,
+            24.926
+          ],
+          "surface_height": 0.0,
+          "face_pos": [
+            -0.7071,
+            0.0,
+            23.3345
+          ],
+          "anim": "happy",
+          "has_baked_food": false,
+          "depth_layer": "front",
+          "sort_bias_px": 0.0
+        }
+      ]
+    },
+    "tea_house": {
+      "facility_type": "tea",
+      "origin": [
+        21.92,
+        0.0,
+        0.707
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        21.411,
+        0.0,
+        -0.128
+      ],
+      "seats": [
+        {
+          "seat_id": "tea_house_seat_1",
+          "seat_idx": 0,
+          "kind": "cushion",
+          "world_pos": [
+            21.906,
+            0.0,
+            1.202
+          ],
+          "surface_height": 0.06,
+          "face_pos": [
+            22.401,
+            0.0,
+            0.509
+          ],
+          "anim": "drink",
+          "has_baked_food": true,
+          "food_anchor": [
+            22.217,
+            0.48,
+            0.636
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "tea_house_seat_2",
+          "seat_idx": 1,
+          "kind": "cushion",
+          "world_pos": [
+            23.094,
+            0.0,
+            0.014
+          ],
+          "surface_height": 0.06,
+          "face_pos": [
+            22.401,
+            0.0,
+            0.509
+          ],
+          "anim": "drink",
+          "has_baked_food": true,
+          "food_anchor": [
+            22.529,
+            0.48,
+            0.325
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ],
+      "table_center": [
+        22.401,
+        0.0,
+        0.509
+      ],
+      "table_half_uv": [
+        0.62,
+        0.4
+      ],
+      "table_surface_y": 0.48
+    },
+    "tea_house_2": {
+      "facility_type": "tea",
+      "origin": [
+        29.698,
+        0.0,
+        8.485
+      ],
+      "floor_y": 0.0,
+      "has_seats": true,
+      "staff_anchor": [
+        29.698,
+        0.0,
+        8.485
+      ],
+      "seats": [
+        {
+          "seat_id": "tea_house_2_seat_1",
+          "seat_idx": 0,
+          "kind": "cushion",
+          "world_pos": [
+            29.854,
+            0.0,
+            9.956
+          ],
+          "surface_height": 0.06,
+          "face_pos": [
+            30.42,
+            0.0,
+            9.136
+          ],
+          "anim": "drink",
+          "has_baked_food": true,
+          "food_anchor": [
+            30.222,
+            0.42,
+            9.277
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        },
+        {
+          "seat_id": "tea_house_2_seat_2",
+          "seat_idx": 1,
+          "kind": "cushion",
+          "world_pos": [
+            31.24,
+            0.0,
+            8.57
+          ],
+          "surface_height": 0.06,
+          "face_pos": [
+            30.42,
+            0.0,
+            9.136
+          ],
+          "anim": "drink",
+          "has_baked_food": true,
+          "food_anchor": [
+            30.561,
+            0.42,
+            8.938
+          ],
+          "depth_layer": "front",
+          "sort_bias_px": 2.0
+        }
+      ],
+      "table_center": [
+        30.42,
+        0.0,
+        9.136
+      ],
+      "table_half_uv": [
+        0.68,
+        0.44
+      ],
+      "table_surface_y": 0.42
+    }
+  }
+}

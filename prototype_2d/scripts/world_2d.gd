@@ -8,6 +8,7 @@ const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
 const DecorManager2D := preload("res://prototype_2d/scripts/decor_manager_2d.gd")
 const EnvironmentPolish2D := preload("res://prototype_2d/scripts/environment_polish_2d.gd")
 const SpatialHash2D := preload("res://prototype_2d/scripts/spatial_hash_2d.gd")
+const FacilityInterior2D := preload("res://prototype_2d/scripts/facility_interior_2d.gd")
 
 ## Yumori D5.7.6 — True 2D Isometric World (Node2D + Camera2D, ZERO 3D rendering).
 ## Reconstructs the full Concept A2 resort from the offline 3D layout manifest &
@@ -20,7 +21,21 @@ const SpatialHash2D := preload("res://prototype_2d/scripts/spatial_hash_2d.gd")
 
 const MANIFEST_PATH := "res://prototype_2d/data/world_manifest.json"
 const EXTRAS_PATH := "res://prototype_2d/data/d5781_extras.json"
+const INTERIORS_PATH := "res://prototype_2d/data/facility_interiors.json"
+const TEA_CHABUDAI_TEX := "res://assets/master_world/dining/table.png"
 const TILES_META_PATH := "res://prototype_2d/data/terrain_tiles.json"
+const FACILITY_STAFF_TEX := {
+	"tea_house": "res://assets/concept_a/staff/chr_staff_bear_tea_idle.png",
+	"tea_house_2": "res://assets/concept_a/staff/chr_staff_bear_tea_idle.png",
+	"food_stall": "res://assets/concept_a/staff/chr_staff_cat_ramen_idle.png",
+	"food_stall_2": "res://assets/concept_a/staff/chr_staff_cat_ramen_idle.png",
+	"massage_house": "res://assets/concept_a/staff/chr_staff_bear_spa_idle.png",
+	"massage_house_2": "res://assets/concept_a/staff/chr_staff_bear_spa_idle.png",
+	"guest_house": "res://assets/concept_a/staff/chr_staff_rabbit_inn_idle.png",
+	"guest_house_2": "res://assets/concept_a/staff/chr_staff_rabbit_inn_idle.png",
+	"souvenir_shop": "res://assets/concept_a/staff/chr_staff_tanuki_shop_idle.png",
+	"souvenir_shop_2": "res://assets/concept_a/staff/chr_staff_tanuki_shop_idle.png",
+}
 const RIVER_SHADER_PATH := "res://prototype_2d/shaders/river_2d.gdshader"
 const WIND_SHADER_PATH := "res://prototype_2d/shaders/foliage_wind_2d.gdshader"
 const BATH_SHADER_PATH := "res://prototype_2d/shaders/bath_water_2d.gdshader"
@@ -43,7 +58,14 @@ var queue_overflows: int = 0
 
 var _manifest: Dictionary = {}
 var _extras: Dictionary = {}
+var _interiors: Dictionary = {} # bid -> FacilityInterior2D
 var _seat_food_sprites: Dictionary = {} # "bid:seat_idx" -> Array[Node2D]
+var _staff_sprites: Array[Sprite2D] = []
+var _staff_spawned: Dictionary = {}
+var _staff_anim_acc: float = 0.0
+var debug_interior_overlay: bool = false
+var _debug_overlay_canvas: CanvasLayer = null
+var _debug_overlay_ctrl: Control = null
 var _terrain_heights: Dictionary = {}
 var paths := preload("res://prototype_2d/scripts/resort_paths.gd").new()
 var _bridges: Array[Bridge2D] = []
@@ -156,6 +178,7 @@ func _ready() -> void:
 	)
 	_setup_decor_and_hud()
 	_sync_saved_buildings_from_manager()
+	_spawn_all_built_facility_staff()
 	var initial_obs: Array = decor_manager.get_collider_obstacles() if decor_manager != null else []
 	paths.build(_manifest, _bridges, initial_obs)
 	_setup_facility_registry()
@@ -178,6 +201,12 @@ func _load_manifest() -> void:
 		var ex_parsed = JSON.parse_string(FileAccess.get_file_as_string(EXTRAS_PATH))
 		if ex_parsed is Dictionary:
 			_extras = ex_parsed as Dictionary
+	if FileAccess.file_exists(INTERIORS_PATH):
+		var fi_parsed = JSON.parse_string(FileAccess.get_file_as_string(INTERIORS_PATH))
+		if fi_parsed is Dictionary:
+			var idict: Dictionary = (fi_parsed as Dictionary).get("interiors", {}) as Dictionary
+			for bid: String in idict.keys():
+				_interiors[bid] = FacilityInterior2D.from_dict(bid, idict[bid] as Dictionary)
 	var ppu: float = float(_manifest.get("ppu", 64.0))
 	proj.configure_from_dict(_manifest.get("camera", {}), ppu)
 	_terrain_heights = _manifest.get("terrain_heights", {})
@@ -270,44 +299,121 @@ func _build_terrain_tiles() -> void:
 
 
 func _build_retaining_meshes_2d() -> void:
-	## D5.7.8.1: Restores exact 3D-projected NorthRetainingStones & MarketStonework ArrayMeshes in pure 2D!
+	## D5.7.8.2: Keeps MarketStonework mesh and replaces clamped rectangular NorthRetainingStones
+	## quads with organic hand-painted moss boulders, base contact shadows, and overhanging grass tufts!
 	var meshes_2d: Dictionary = _extras.get("meshes_2d", {}) as Dictionary
-	if meshes_2d.is_empty():
-		return
-	for mname: String in ["MarketStonework", "NorthRetainingStones"]:
-		if not meshes_2d.has(mname):
-			continue
-		var md: Dictionary = meshes_2d[mname] as Dictionary
+	if meshes_2d.has("MarketStonework"):
+		var md: Dictionary = meshes_2d["MarketStonework"] as Dictionary
 		var tex := _get_tex(str(md.get("tex", "")))
 		var v_arr: Array = md.get("verts", [])
 		var uv_arr: Array = md.get("uvs", [])
 		var c_arr: Array = md.get("colors", [])
 		var v_count := v_arr.size() / 2
-		if v_count < 3:
-			continue
-		var verts := PackedVector2Array()
-		verts.resize(v_count)
-		var uvs := PackedVector2Array()
-		uvs.resize(v_count)
-		var cols := PackedColorArray()
-		cols.resize(v_count)
-		for i in range(v_count):
-			verts[i] = Vector2(float(v_arr[i * 2]), float(v_arr[i * 2 + 1]))
-			uvs[i] = Vector2(float(uv_arr[i * 2]), float(uv_arr[i * 2 + 1]))
-			cols[i] = Color(float(c_arr[i * 4]), float(c_arr[i * 4 + 1]), float(c_arr[i * 4 + 2]), float(c_arr[i * 4 + 3]))
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		arrays[Mesh.ARRAY_COLOR] = cols
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var mi := MeshInstance2D.new()
-		mi.name = "Mesh2D_" + mname
-		mi.mesh = mesh
-		mi.texture = tex
-		mi.z_index = -6 if mname == "MarketStonework" else -4
-		_bridge_deck_layer.add_child(mi)
+		if v_count >= 3:
+			var verts := PackedVector2Array()
+			verts.resize(v_count)
+			var uvs := PackedVector2Array()
+			uvs.resize(v_count)
+			var cols := PackedColorArray()
+			cols.resize(v_count)
+			for i in range(v_count):
+				verts[i] = Vector2(float(v_arr[i * 2]), float(v_arr[i * 2 + 1]))
+				uvs[i] = Vector2(float(uv_arr[i * 2]), float(uv_arr[i * 2 + 1]))
+				cols[i] = Color(float(c_arr[i * 4]), float(c_arr[i * 4 + 1]), float(c_arr[i * 4 + 2]), float(c_arr[i * 4 + 3]))
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+			arrays[Mesh.ARRAY_COLOR] = cols
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var mi := MeshInstance2D.new()
+			mi.name = "Mesh2D_MarketStonework"
+			mi.mesh = mesh
+			mi.texture = tex
+			mi.z_index = -6
+			_bridge_deck_layer.add_child(mi)
+	_build_organic_retaining_walls_2d()
+
+
+func _build_organic_retaining_walls_2d() -> void:
+	var walls: Array = _extras.get("retaining_walls", [])
+	if walls.is_empty():
+		return
+	var rock_a := _get_tex("res://assets/concept_a/terrain/moss_rock.png")
+	var rock_b := _get_tex("res://assets/concept_a/terrain/bank_root_rock.png")
+	var grass_a := _get_tex("res://assets/concept_a/terrain/grass_patch_a.png")
+	var grass_b := _get_tex("res://assets/concept_a/terrain/grass_patch_b.png")
+	var shadow_tex := GuestActor2D._get_shadow_texture()
+	if rock_a == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 57821
+	var wall_root := Node2D.new()
+	wall_root.name = "OrganicRetainingWalls2D"
+	wall_root.z_index = -4
+	_bridge_deck_layer.add_child(wall_root)
+
+	for rw: Dictionary in walls:
+		var u0: float = float(rw.get("u0", 0.0))
+		var u1: float = float(rw.get("u1", 0.0))
+		var v_w: float = float(rw.get("v", 0.0))
+		var h_low: float = float(rw.get("low_y", 0.0))
+		var h_high: float = float(rw.get("high_y", 0.64))
+		var span: float = absf(u1 - u0)
+		var dir_u: float = 1.0 if u1 >= u0 else -1.0
+		var count: int = maxi(2, int(roundf(span / 1.15)))
+		for i in range(count):
+			var t: float = (float(i) + 0.5) / float(count)
+			var u: float = lerpf(u0, u1, t) + rng.randf_range(-0.18, 0.18) * dir_u
+			var v: float = v_w + rng.randf_range(-0.08, 0.10)
+			var base_wp := paths.world(Vector2(u, v))
+			base_wp.y = h_low
+			var base_2d := proj.world_to_2d(base_wp)
+
+			# Soft contact shadow beneath stone base
+			var sh := Sprite2D.new()
+			sh.texture = shadow_tex
+			sh.position = base_2d + Vector2(0.0, 7.0)
+			sh.scale = Vector2(rng.randf_range(2.2, 3.0), rng.randf_range(0.65, 0.90))
+			sh.modulate = Color(0.14, 0.12, 0.09, 0.34)
+			_shadow_layer.add_child(sh)
+
+			# Lower primary moss boulder
+			var use_b := rock_b != null and (i % 3 == 1)
+			var sp := Sprite2D.new()
+			sp.texture = rock_b if use_b else rock_a
+			sp.flip_h = rng.randf() < 0.5
+			var sc_x := rng.randf_range(0.20, 0.28)
+			var sc_y := sc_x * rng.randf_range(0.82, 1.02)
+			sp.scale = Vector2(sc_x, sc_y)
+			sp.position = base_2d + Vector2(0.0, -14.0)
+			var tint := rng.randf_range(0.88, 1.02)
+			sp.modulate = Color(tint, tint * 0.99, tint * 0.95, 1.0)
+			wall_root.add_child(sp)
+
+			# Secondary upper stone course for taller terraces
+			if (h_high - h_low) > 0.50:
+				var sp2 := Sprite2D.new()
+				sp2.texture = rock_a
+				sp2.flip_h = not sp.flip_h
+				var sc2 := rng.randf_range(0.14, 0.20)
+				sp2.scale = Vector2(sc2, sc2 * 0.78)
+				sp2.position = base_2d + Vector2(rng.randf_range(-10.0, 10.0), -28.0)
+				sp2.modulate = Color(0.95, 0.97, 0.92, 1.0)
+				wall_root.add_child(sp2)
+
+			# Overhanging top grass/moss tuft softening the upper terrace lip
+			var gtex := grass_a if (i % 2 == 0) else grass_b
+			if gtex != null:
+				var gsp := Sprite2D.new()
+				gsp.texture = gtex
+				gsp.flip_h = rng.randf() < 0.5
+				var gsc := rng.randf_range(0.12, 0.17)
+				gsp.scale = Vector2(gsc, gsc * 0.75)
+				gsp.position = proj.world_to_2d(Vector3(base_wp.x, h_high, base_wp.z)) + Vector2(rng.randf_range(-8.0, 8.0), -4.0)
+				gsp.modulate = Color(0.94, 0.98, 0.90, 0.95)
+				wall_root.add_child(gsp)
 
 
 func _build_river() -> void:
@@ -488,8 +594,10 @@ func _build_bridges_and_sprites() -> void:
 			# Ground foot (wp.x, 0, wp.z) determines Y-sort order; child holds height offset & xform.
 			var anchor := Node2D.new()
 			anchor.name = "A_" + sp.name
-			var foot_y_bias: float = 0.0
-			var use_wp := wp
+			var adj: Dictionary = _apply_interior_sprite_adjustments(sp, sp_name, path_str, tex_path, wp, xform)
+			var use_wp: Vector3 = adj["wp"] as Vector3
+			var use_xform: Transform2D = adj["xform"] as Transform2D
+			var foot_y_bias: float = float(adj["foot_y_bias"])
 			if sp_name == "private_tub" or sp_name == "TubFrontRim":
 				# Align back & front cedar tub passes to the exact same screen center (zero double-rim seam!)
 				for pb_key: String in ["private_bath", "private_bath_2", "private_bath_3"]:
@@ -502,23 +610,21 @@ func _build_bridges_and_sprites() -> void:
 				foot_y_bias = -14.0
 			elif tex_path.contains("bath_rim_front") or sp_name == "TubFrontRim":
 				foot_y_bias = 18.0
-			elif sp_name.begins_with("TeaCushion_"):
-				foot_y_bias = -2.0
-			elif is_served_prop:
-				foot_y_bias = 8.0
 			anchor.position = proj.world_ground_to_2d(use_wp.x, use_wp.z) + Vector2(0.0, foot_y_bias)
-			sp.transform = xform
+			sp.transform = use_xform
 			sp.position = Vector2(0.0, proj.height_offset_y(use_wp.y) - foot_y_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
 			placed_node = anchor
 		if is_served_prop:
 			placed_node.visible = false
-			var seat_n := int(sp_name.get_slice("_", 1)) - 1
-			var f_key := ("tea_house:%d" if path_str.contains("WalkableTeaPavilion3D") else "food_stall:%d") % seat_n
-			var s_arr: Array = _seat_food_sprites.get(f_key, [])
-			s_arr.append(placed_node)
-			_seat_food_sprites[f_key] = s_arr
+			# Only show wagashi sweets on tea table when guest sits; skip duplicate cups/bowls already held by drink/eat sprites!
+			if sp_name.begins_with("TeaSweetsPlate_"):
+				var seat_n := int(sp_name.get_slice("_", 1)) - 1
+				var f_key := "tea_house:%d" % seat_n
+				var s_arr: Array = _seat_food_sprites.get(f_key, [])
+				s_arr.append(placed_node)
+				_seat_food_sprites[f_key] = s_arr
 
 		# Track plot sprites so dynamic construction hides the plot cleanly
 		for bid_key: String in FACILITY_NODE_MAP.keys():
@@ -802,8 +908,10 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 		else:
 			var anchor := Node2D.new()
 			anchor.name = ("PrevA_" if as_preview else "BuiltA_") + sp.name
-			var use_wp := wp
-			var b_bias: float = 0.0
+			var adj: Dictionary = _apply_interior_sprite_adjustments(sp, sd_name, path_str, tex_path, wp, xform)
+			var use_wp: Vector3 = adj["wp"] as Vector3
+			var use_xform: Transform2D = adj["xform"] as Transform2D
+			var b_bias: float = float(adj["foot_y_bias"])
 			if not as_preview:
 				if sd_name == "private_tub" or sd_name == "TubFrontRim":
 					if _facilities.has(bid):
@@ -815,7 +923,7 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 			anchor.position = proj.world_ground_to_2d(use_wp.x, use_wp.z) + Vector2(0.0, b_bias)
 			if as_preview:
 				anchor.z_index = 5
-			sp.transform = xform
+			sp.transform = use_xform
 			sp.position = Vector2(0.0, proj.height_offset_y(use_wp.y) - b_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
@@ -859,6 +967,7 @@ func build_facility_dynamic(bid: String) -> bool:
 	_facilities[bid] = f
 	_manifest["facilities"] = _facilities
 	_spawn_built_facility_sprites(bid, false)
+	_spawn_facility_staff(bid)
 	rebuild_navigation_dynamic()
 	if facility_registry != null:
 		_register_single_facility(bid, f)
@@ -898,39 +1007,11 @@ func _register_single_facility(bid: String, info: Dictionary) -> void:
 	var unlocked: bool = bool(info.get("built_visible", false))
 
 	var slots: Array[Dictionary] = []
-	var seating_cfg: Dictionary = (_extras.get("seating", {}) as Dictionary).get(bid, {}) as Dictionary
-	if not seating_cfg.is_empty():
-		var face_arr: Array = seating_cfg.get("table_pos", seating_cfg.get("counter_pos", info.get("pos", [0, 0, 0])))
-		var face_v3 := IsoProjection2D._to_v3(face_arr)
-		for sd_seat: Dictionary in seating_cfg.get("seats", []):
-			var sp := IsoProjection2D._to_v3(sd_seat.get("seat_pos", [0, 0, 0]))
-			slots.append({
-				"pos": sp,
-				"face_pos": face_v3,
-				"anim": str(sd_seat.get("anim", "sit")),
-				"seat_idx": int(sd_seat.get("seat_idx", slots.size())),
-			})
-	elif bid.begins_with("main_onsen"):
-		for idx in range(4):
-			var ang: float = float(idx) * TAU / 4.0 + 0.4
-			var sp := soak_pos + Vector3(cos(ang) * 1.15, 0.0, sin(ang) * 0.85)
-			slots.append({"pos": sp, "anim": "soak", "seat_idx": idx})
-	elif bid.begins_with("private_bath"):
-		# Chest-deep immersion height inside the elevated cedar tub (tub floor y=0.6, water surface ~1.65)
-		var bather_pos := Vector3(soak_pos.x, fpos.y + 1.05, soak_pos.z)
-		slots.append({"pos": bather_pos, "anim": "soak", "seat_idx": 0})
-	elif bid.begins_with("food_stall") or bid.begins_with("tea_house"):
-		for idx in range(2):
-			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.90, 0.0, -0.35)
-			slots.append({"pos": sp, "face_pos": fpos, "anim": "eat", "seat_idx": idx})
-	elif bid.begins_with("reception"):
-		for idx in range(2):
-			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.95, 0.0, -0.25)
-			slots.append({"pos": sp, "anim": "idle", "seat_idx": idx})
+	if _interiors.has(bid):
+		slots = (_interiors[bid] as FacilityInterior2D).to_registry_slots()
 	else:
-		for idx in range(2):
-			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.90, 0.0, -0.20)
-			slots.append({"pos": sp, "anim": "happy", "seat_idx": idx})
+		# Fallback only if a brand-new facility ID is missing from facility_interiors.json
+		slots.append({"pos": entry_p, "face_pos": fpos, "surface_height": 0.0, "anim": "idle", "seat_idx": 0, "sort_bias_px": 0.0})
 
 	facility_registry.register_facility({
 		"instance_id": bid,
@@ -971,6 +1052,14 @@ func _process(delta: float) -> void:
 	for wheel: Sprite2D in _watermill_wheels:
 		if is_instance_valid(wheel):
 			wheel.rotation += dt * 0.75
+	_staff_anim_acc += dt
+	if _staff_anim_acc >= 0.28:
+		_staff_anim_acc = 0.0
+		for st: Sprite2D in _staff_sprites:
+			if is_instance_valid(st) and st.hframes > 1:
+				st.frame = (st.frame + 1) % st.hframes
+	if debug_interior_overlay and _debug_overlay_ctrl != null:
+		_debug_overlay_ctrl.queue_redraw()
 
 	# Rebuild O(N) spatial hash once per frame for local crowd avoidance
 	spatial_hash.clear()
@@ -1263,6 +1352,150 @@ func _get_visible_2d_rect() -> Rect2:
 	var zm: float = maxf(camera_rig.camera.zoom.x, 0.001)
 	var sz: Vector2 = vp / zm
 	return Rect2(camera_rig.camera.position - sz * 0.5, sz)
+
+
+func _apply_interior_sprite_adjustments(sp: Sprite2D, sp_name: String, path_str: String, tex_path: String, wp: Vector3, xform: Transform2D) -> Dictionary:
+	var use_wp := wp
+	var use_xform := xform
+	var foot_y_bias: float = 0.0
+	var is_tea1 := path_str.contains("WalkableTeaPavilion3D")
+	var is_tea2 := path_str.contains("TeaGazebo2_A2")
+	var is_ramen1 := path_str.contains("WalkableRamenKitchen3D")
+	var is_ramen2 := path_str.contains("RamenStall2_A2")
+
+	# 1. Tea House & Tea House 2 — replace ramen-bowl service_table.png with clean round chabudai table.png
+	if (is_tea1 or is_tea2) and tex_path.ends_with("/service_table.png"):
+		var clean_tbl := _get_tex(TEA_CHABUDAI_TEX)
+		if clean_tbl != null:
+			sp.texture = clean_tbl
+			sp.centered = true
+			sp.offset = Vector2(0.0, -142.0)
+			var sc := 0.255 if is_tea1 else 0.225
+			use_xform = Transform2D(0.0, Vector2(sc, sc), 0.0, Vector2.ZERO)
+		var bid := "tea_house" if is_tea1 else "tea_house_2"
+		if _interiors.has(bid):
+			var fi: FacilityInterior2D = _interiors[bid]
+			# Customer table vs brew table: snap customer table to exact table_center
+			if sp_name != "service_table" and fi.has_table:
+				use_wp = Vector3(fi.table_center.x, fi.floor_y, fi.table_center.z)
+		foot_y_bias = 0.0
+
+	# 2. Tea House cushions — snap visual cushion to exact FacilityInterior2D seat world_pos & sort beneath guest
+	elif sp_name == "TeaCushion_1" or sp_name == "TeaCushion_2" or sp_name == "Tea2Cushion_1" or sp_name == "Tea2Cushion_2":
+		var bid := "tea_house" if is_tea1 else "tea_house_2"
+		var sidx := 0 if sp_name.ends_with("_1") else 1
+		if _interiors.has(bid):
+			var seat = (_interiors[bid] as FacilityInterior2D).get_seat(sidx)
+			if seat != null:
+				use_wp = Vector3(seat.world_pos.x, seat.world_pos.y + 0.04, seat.world_pos.z)
+		foot_y_bias = -6.0
+
+	# 3. Tea House tabletop props — seat flush onto brew/customer tabletops (zero floating!)
+	elif (is_tea1 or is_tea2) and (
+		sp_name == "Life_kettle"
+		or sp_name == "Life_dango"
+		or sp_name == "tea_tray"
+		or sp_name == "tea_kettle_hinged"
+		or sp_name.begins_with("TeaProp_")
+		or sp_name.begins_with("Tea2Prop_")
+		or sp_name.begins_with("TeaSweetsPlate_")
+		or sp_name == "Tea2Cup_0"
+		or sp_name == "Tea2SweetsPlate_0"
+	):
+		var bid := "tea_house" if is_tea1 else "tea_house_2"
+		if sp_name == "Life_dango" and _interiors.has(bid) and (_interiors[bid] as FacilityInterior2D).has_table:
+			var tc: Vector3 = (_interiors[bid] as FacilityInterior2D).table_center
+			use_wp = Vector3(tc.x + 0.05, 0.50, tc.z - 0.05)
+		elif sp_name.begins_with("TeaSweetsPlate_") and _interiors.has(bid):
+			var sidx := int(sp_name.get_slice("_", 1)) - 1
+			var seat = (_interiors[bid] as FacilityInterior2D).get_seat(sidx)
+			if seat != null and seat.has_food_anchor:
+				use_wp = Vector3(seat.food_anchor.x, 0.50, seat.food_anchor.z)
+		else:
+			use_wp.y = 0.48
+		sp.offset = Vector2(0.0, clampf(sp.offset.y, -95.0, 0.0))
+		foot_y_bias = 10.0
+
+	# 4. Ramen stools — always sort cleanly underneath seated animal (animal has sort_bias_px = +4, surface_height = 0.28m)
+	elif (is_ramen1 or is_ramen2) and (sp_name.begins_with("Stool_") or tex_path.contains("ramen_stool")):
+		foot_y_bias = -6.0
+
+	return {"wp": use_wp, "xform": use_xform, "foot_y_bias": foot_y_bias}
+
+
+func _spawn_all_built_facility_staff() -> void:
+	for bid: String in FACILITY_STAFF_TEX.keys():
+		if _facilities.has(bid) and bool((_facilities[bid] as Dictionary).get("built_visible", false)):
+			_spawn_facility_staff(bid)
+
+
+func _spawn_facility_staff(bid: String) -> void:
+	if _staff_spawned.has(bid) or not FACILITY_STAFF_TEX.has(bid) or not _interiors.has(bid):
+		return
+	var tex := _get_tex(str(FACILITY_STAFF_TEX[bid]))
+	if tex == null:
+		return
+	var fi: FacilityInterior2D = _interiors[bid]
+	var anchor := Node2D.new()
+	anchor.name = "Staff2D_" + bid
+	var swp := fi.staff_anchor
+	# Bias slightly behind counter/table so staff stands cleanly behind the counter!
+	var staff_bias: float = -4.0
+	anchor.position = proj.world_ground_to_2d(swp.x, swp.z) + Vector2(0.0, staff_bias)
+
+	var shadow := Sprite2D.new()
+	shadow.texture = GuestActor2D._get_shadow_texture()
+	shadow.modulate = Color(0.18, 0.14, 0.10, 0.30)
+	shadow.scale = Vector2(0.55, 0.30)
+	shadow.position = Vector2(0.0, proj.height_offset_y(swp.y) - staff_bias)
+	shadow.z_index = -1
+	anchor.add_child(shadow)
+
+	var sp := Sprite2D.new()
+	sp.name = "StaffSprite"
+	sp.texture = tex
+	sp.hframes = 4
+	sp.vframes = 1
+	sp.frame = 0
+	sp.centered = true
+	var sc_2d: float = 0.0058 * proj.ppu
+	sp.scale = Vector2(sc_2d, sc_2d * proj.basis_y.y)
+	sp.offset = Vector2(0.0, -112.0)
+	sp.position = Vector2(0.0, proj.height_offset_y(swp.y) - staff_bias)
+	anchor.add_child(sp)
+	_world_ysort.add_child(anchor)
+	_staff_sprites.append(sp)
+	_staff_spawned[bid] = anchor
+
+
+func set_debug_interior_overlay(enabled: bool) -> void:
+	debug_interior_overlay = enabled
+	if enabled and _debug_overlay_canvas == null:
+		_debug_overlay_canvas = CanvasLayer.new()
+		_debug_overlay_canvas.name = "QAInteriorDebugLayer"
+		_debug_overlay_canvas.layer = 34
+		add_child(_debug_overlay_canvas)
+		_debug_overlay_ctrl = Control.new()
+		_debug_overlay_ctrl.name = "QAInteriorDebugDraw"
+		_debug_overlay_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_debug_overlay_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_debug_overlay_ctrl.draw.connect(_on_debug_overlay_draw)
+		_debug_overlay_canvas.add_child(_debug_overlay_ctrl)
+	if _debug_overlay_canvas != null:
+		_debug_overlay_canvas.visible = enabled
+		if enabled and _debug_overlay_ctrl != null:
+			_debug_overlay_ctrl.queue_redraw()
+
+
+func _on_debug_overlay_draw() -> void:
+	if not debug_interior_overlay or _debug_overlay_ctrl == null or camera_rig == null:
+		return
+	for bid: String in _interiors.keys():
+		if not _facilities.has(bid) or not bool((_facilities[bid] as Dictionary).get("built_visible", false)):
+			continue
+		var fi: FacilityInterior2D = _interiors[bid]
+		var ent_pos: Vector3 = paths.entries.get(bid, fi.origin) as Vector3
+		fi.draw_debug_overlay(_debug_overlay_ctrl, proj, camera_rig, ent_pos)
 
 
 func _get_tex(path: String) -> Texture2D:
