@@ -282,7 +282,8 @@ func _make_heart_badge(parent: Control, x: float, y: float, size_px: float) -> C
 	return _put(parent, tr, x, y, size_px, size_px)
 
 const GardenEditor := preload("res://scripts/a2/garden_editor.gd")
-var _garden_editor: GardenEditor
+const GardenEditor2D := preload("res://prototype_2d/scripts/garden_editor_2d.gd")
+var _garden_editor: Control
 
 
 var _garden_tab := 1
@@ -809,11 +810,12 @@ func _open_garden(id: String, iid: String, stock := "", moving := false) -> void
 		return
 	cancel_hold_upgrade(true)
 	_save_current_scroll()
-	_garden_editor = GardenEditor.new()
+	var dm := _get_decor_manager()
+	_garden_editor = GardenEditor2D.new() if (dm != null and dm.has_method("is_2d_decor_manager")) else GardenEditor.new()
 	_garden_editor.theme = canvas.theme
 	add_child(_garden_editor)
 	canvas.hide()
-	_garden_editor.open(self, _get_decor_manager(), id, iid, stock, moving)
+	_garden_editor.open(self, dm, id, iid, stock, moving)
 
 
 func _close_garden() -> void:

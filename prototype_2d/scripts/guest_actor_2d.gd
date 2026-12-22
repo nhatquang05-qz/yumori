@@ -474,7 +474,7 @@ func _step_walking(dt: float) -> void:
 	var dist: float = sqrt(dx * dx + dz * dz)
 	var step: float = move_speed * dt
 	if _waypoints.size() == 1 and not _target_facility_id.is_empty():
-		step *= lerpf(0.5, 1.0, smoothstep(0.0, 0.55, dist))
+		step *= lerpf(0.72, 1.0, smoothstep(0.0, 0.55, dist))
 
 	if dist <= step:
 		world_pos.x = target.x
@@ -502,18 +502,21 @@ func _step_walking(dt: float) -> void:
 		var speed_factor := 1.0
 		if avoid_vec.z < 1.0:
 			speed_factor = avoid_vec.z
+		# Near final doorway/slot, avoid stalling behind stationary neighbors at adjacent slots
+		if _waypoints.size() == 1 and dist < 1.1:
+			speed_factor = maxf(speed_factor, 0.80)
 		var steered := (desired_vel * speed_factor + Vector2(avoid_vec.x, avoid_vec.y)).limit_length(move_speed)
 		_velocity_xz = _velocity_xz.lerp(steered, clampf(dt * 10.0, 0.0, 1.0))
 
 		var cand := Vector3(world_pos.x + _velocity_xz.x * dt, 0.0, world_pos.z + _velocity_xz.y * dt)
-		if dist < 0.6 or point.has("bridge") or not paths.is_walkable_world(world_pos):
+		if dist < 0.85 or point.has("bridge") or not paths.is_walkable_world(world_pos):
 			cand = world_pos + Vector3(dir_xz.x, 0, dir_xz.y) * step * speed_factor
 		if paths != null and paths.is_walkable_world(cand) and paths.is_segment_clear(world_pos, cand):
 			world_pos.x = cand.x
 			world_pos.z = cand.z
 		else:
 			var direct := world_pos + Vector3(dir_xz.x, 0, dir_xz.y) * step * speed_factor
-			if point.has("bridge") or not paths.is_walkable_world(world_pos) or paths.is_segment_clear(world_pos, direct):
+			if point.has("bridge") or not paths.is_walkable_world(world_pos) or paths.is_segment_clear(world_pos, direct) or paths.is_walkable_world(direct):
 				world_pos.x = direct.x
 				world_pos.z = direct.z
 			_velocity_xz = Vector2.ZERO
@@ -855,7 +858,10 @@ func _update_facing(dx: float, dz: float) -> void:
 func _play_anim(anim_name: String) -> void:
 	if anim_sprite == null or anim_sprite.sprite_frames == null:
 		return
-	var sn := StringName(anim_name)
+	var mapped := anim_name
+	if mapped == "soak" and not anim_sprite.sprite_frames.has_animation(&"soak") and anim_sprite.sprite_frames.has_animation(&"bath"):
+		mapped = "bath"
+	var sn := StringName(mapped)
 	if not anim_sprite.sprite_frames.has_animation(sn):
 		sn = &"idle" if anim_sprite.sprite_frames.has_animation(&"idle") else &"walk"
 	if anim_sprite.animation != sn or not anim_sprite.is_playing():

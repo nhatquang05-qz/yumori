@@ -1,0 +1,56 @@
+{
+	"failures": [],
+	"passed": true,
+	"tests": {
+		"bath_anim_mapping": {
+			"bath_booking_preserved": true,
+			"played_anim": "bath",
+			"slot_anim": "soak"
+		},
+		"building_placement": {
+			"built_sprites_and_staff": 23,
+			"coins_deducted_once": true,
+			"constructed": true,
+			"preview_nodes": 23,
+			"registered_operational": true
+		},
+		"cancel_safe": true,
+		"invalid_rejections": {
+			"block_entrance": true,
+			"connectivity_guard": true,
+			"in_river": true,
+			"on_animal": true,
+			"on_bridge": true,
+			"on_building": true,
+			"on_koi_pond": true
+		},
+		"placed_20": {
+			"count": 20,
+			"visual_nodes": 20
+		},
+		"same_5_lifecycle": {
+			"moved": 5,
+			"placed": 5,
+			"recalled_exact": true
+		},
+		"save_load_restart": {
+			"building_restored": true,
+			"expected_inv": 4,
+			"expected_placed": 22,
+			"ok": true,
+			"restored_inv": 4,
+			"restored_placed": 22
+		},
+		"stress_30_guests_50_decor": {
+			"completed_bridge_crossings": 84,
+			"completed_services": 85,
+			"decor_placed": 50,
+			"duplicate_rewards": 0,
+			"guests": 30,
+			"obstacle_penetrations": 0,
+			"river_violations": 0,
+			"stuck_events": 5,
+			"teleport_events": 0
+		}
+	}
+}

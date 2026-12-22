@@ -75,6 +75,31 @@ var cycle_duration_sec: float = 900.0
 var night_factor: float = 0.0
 var _wind_strength: float = 0.55
 
+const FACILITY_NODE_MAP := {
+	"main_onsen": "Buildings/MainOnsen_A2",
+	"main_onsen_2": "Buildings/MapleOnsen2_A2",
+	"massage_house": "Buildings/MassageHouse_A2",
+	"massage_house_2": "Buildings/MassageHouse2_A2",
+	"private_bath": "Buildings/PrivateBath_A2",
+	"private_bath_2": "Buildings/PrivateBath2_A2",
+	"private_bath_3": "Buildings/PrivateBath3_A2",
+	"food_stall": "Buildings/WalkableRamenKitchen3D",
+	"food_stall_2": "Buildings/RamenStall2_A2",
+	"reception": "Buildings/ReceptionBooth3D",
+	"reception_2": "Buildings/ReceptionDesk2_A2",
+	"guest_house": "Buildings/RyokanInn_A2",
+	"guest_house_2": "Buildings/RyokanInn2_A2",
+	"souvenir_shop": "Buildings/SouvenirShop_A2",
+	"souvenir_shop_2": "Buildings/SouvenirShop2_A2",
+	"tea_house": "Buildings/WalkableTeaPavilion3D",
+	"tea_house_2": "Buildings/TeaGazebo2_A2",
+}
+
+var _facility_plot_nodes: Dictionary = {}   # bid -> Array[Node2D]
+var _facility_built_nodes: Dictionary = {}  # bid -> Array[Node2D]
+var _building_preview_nodes: Array[Node2D] = []
+var _building_preview_bid: String = ""
+
 var _texture_cache: Dictionary = {}
 var _facility_visit_seq: int = 0
 var _reward_paid_count: int = 0
@@ -125,7 +150,9 @@ func _ready() -> void:
 		_night_glow_sprites
 	)
 	_setup_decor_and_hud()
-	paths.build(_manifest, _bridges)
+	_sync_saved_buildings_from_manager()
+	var initial_obs: Array = decor_manager.get_collider_obstacles() if decor_manager != null else []
+	paths.build(_manifest, _bridges, initial_obs)
 	_setup_facility_registry()
 	_spawn_guests(7, 575)
 	_apply_day_night(time_normalized)
@@ -198,6 +225,7 @@ func _setup_camera() -> void:
 	add_child(camera_rig)
 	camera_rig.setup(proj, _manifest.get("camera", {}))
 	camera_rig.ground_tapped.connect(_on_ground_tapped)
+	camera_rig.ground_long_pressed.connect(_on_ground_long_pressed)
 	camera_rig.camera_interacted.connect(_on_camera_interacted)
 
 
@@ -379,6 +407,7 @@ func _build_bridges_and_sprites() -> void:
 		var is_bridge_deck := tex_path.contains("bridge_wood_deck") or tex_path.contains("bridge_abutments") or sp_name.to_lower().contains("deck")
 		var is_flat_floor := tex_path.contains("ramen_floor") or tex_path.contains("tea_pavilion_floor") or tex_path.contains("bath_surface") or tex_path.contains("koi_pond") or tex_path.contains("steps")
 
+		var placed_node: Node2D = sp
 		if is_bridge_deck:
 			sp.transform = xform
 			sp.position = proj.world_to_2d(wp)
@@ -403,6 +432,16 @@ func _build_bridges_and_sprites() -> void:
 			sp.position = Vector2(0.0, proj.height_offset_y(wp.y) - foot_y_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
+			placed_node = anchor
+
+		# Track plot sprites so dynamic construction hides the plot cleanly
+		for bid_key: String in FACILITY_NODE_MAP.keys():
+			var prefix: String = str(FACILITY_NODE_MAP[bid_key]) + "/ExpansionPlot"
+			if path_str.begins_with(prefix):
+				var arr: Array = _facility_plot_nodes.get(bid_key, [])
+				arr.append(placed_node)
+				_facility_plot_nodes[bid_key] = arr
+				break
 
 		stats_sprite2d_count += 1
 
@@ -508,6 +547,7 @@ func _setup_decor_and_hud() -> void:
 	decor_manager = DecorManager2D.new()
 	decor_manager.name = "DecorManager"
 	add_child(decor_manager)
+	decor_manager.setup(self, proj, _world_ysort, _bridge_deck_layer, _shared_wind_grass)
 	decor_manager.decor_changed.connect(_on_decor_changed)
 
 	var hud_script = load("res://scripts/a2/concept_hud.gd")
@@ -562,16 +602,140 @@ func set_guest_count(count: int, base_seed: int = 575) -> void:
 	_spawn_guests(maxi(1, count), base_seed)
 
 
+func _sync_saved_buildings_from_manager() -> void:
+	var bmgr := get_node_or_null("/root/BuildingManager")
+	if bmgr == null or not bmgr.has_method("get_building"):
+		return
+	for bid: String in _facilities.keys():
+		var bd = bmgr.call("get_building", bid)
+		if bd != null and bd.has_method("is_unlocked_and_active") and bool(bd.call("is_unlocked_and_active")):
+			var f: Dictionary = _facilities[bid] as Dictionary
+			if not bool(f.get("built_visible", false)):
+				f["built_visible"] = true
+				f["plot_visible"] = false
+				_facilities[bid] = f
+				_spawn_built_facility_sprites(bid, false)
+	_manifest["facilities"] = _facilities
+
+
+func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: bool = true) -> Array[Node2D]:
+	var spawned: Array[Node2D] = []
+	var node_prefix: String = str(FACILITY_NODE_MAP.get(bid, ""))
+	if node_prefix.is_empty():
+		return spawned
+	if not as_preview:
+		# Hide plot sprites for this facility
+		for pn in _facility_plot_nodes.get(bid, []):
+			if is_instance_valid(pn):
+				(pn as Node2D).visible = false
+		if _facility_built_nodes.has(bid):
+			return _facility_built_nodes[bid]
+
+	var bath_shader := load(BATH_SHADER_PATH) as Shader
+	var plot_prefix := node_prefix + "/ExpansionPlot"
+	var sprites: Array = _manifest.get("sprites", [])
+	for sd: Dictionary in sprites:
+		var path_str: String = str(sd.get("path", ""))
+		if not path_str.begins_with(node_prefix + "/") or path_str.begins_with(plot_prefix):
+			continue
+		if bool(sd.get("visible", false)) and not as_preview:
+			continue
+		var tex_path: String = str(sd.get("tex", ""))
+		if tex_path.is_empty():
+			continue
+		var tex := _get_tex(tex_path)
+		if tex == null:
+			continue
+		var wp := IsoProjection2D._to_v3(sd.get("pos", [0, 0, 0]))
+		var sp_bx := IsoProjection2D._to_v3(sd.get("basis_x", [1, 0, 0]))
+		var sp_by := IsoProjection2D._to_v3(sd.get("basis_y", [0, 1, 0]))
+		var sp_bz := IsoProjection2D._to_v3(sd.get("basis_z", [0, 0, 1]))
+		var scale_3d := IsoProjection2D._to_v3(sd.get("scale", [1, 1, 1]))
+		var px_size: float = float(sd.get("pixel_size", 0.01))
+		var billboard: int = int(sd.get("billboard", 0))
+		var axis: int = int(sd.get("axis", 2))
+		var mod_arr: Array = sd.get("modulate", [1, 1, 1, 1])
+		var shader_str: String = str(sd.get("shader", ""))
+		var xform: Transform2D = proj.compute_sprite_transform_2d(sp_bx, sp_by, sp_bz, px_size, scale_3d, billboard, axis)
+
+		var sp := Sprite2D.new()
+		sp.name = ("Prev_" if as_preview else "Built_") + str(sd.get("id", sd.get("name", bid)))
+		sp.texture = tex
+		sp.centered = bool(sd.get("centered", true))
+		sp.flip_h = bool(sd.get("flip_h", false))
+		sp.flip_v = bool(sd.get("flip_v", false))
+		var off_arr: Array = sd.get("offset", [0, 0])
+		sp.offset = Vector2(float(off_arr[0]), -float(off_arr[1]))
+		if as_preview:
+			sp.modulate = Color(0.68, 1.0, 0.72, 0.72) if can_build else Color(1.0, 0.54, 0.48, 0.70)
+		else:
+			sp.modulate = Color(float(mod_arr[0]), float(mod_arr[1]), float(mod_arr[2]), float(mod_arr[3]))
+		sp.hframes = maxi(1, int(sd.get("hframes", 1)))
+		sp.vframes = maxi(1, int(sd.get("vframes", 1)))
+		sp.frame = clampi(int(sd.get("frame", 0)), 0, sp.hframes * sp.vframes - 1)
+		if not as_preview and bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water")):
+			var bm := ShaderMaterial.new()
+			bm.shader = bath_shader
+			sp.material = bm
+			_bath_mats.append(bm)
+
+		var is_flat := tex_path.contains("ramen_floor") or tex_path.contains("tea_pavilion_floor") or tex_path.contains("bath_surface") or tex_path.contains("steps")
+		if is_flat and not as_preview:
+			sp.transform = xform
+			sp.position = proj.world_to_2d(wp)
+			sp.z_index = -4
+			_bridge_deck_layer.add_child(sp)
+			spawned.append(sp)
+		else:
+			var anchor := Node2D.new()
+			anchor.name = ("PrevA_" if as_preview else "BuiltA_") + sp.name
+			anchor.position = proj.world_ground_to_2d(wp.x, wp.z)
+			if as_preview:
+				anchor.z_index = 5
+			sp.transform = xform
+			sp.position = Vector2(0.0, proj.height_offset_y(wp.y))
+			anchor.add_child(sp)
+			_world_ysort.add_child(anchor)
+			spawned.append(anchor)
+	if not as_preview:
+		_facility_built_nodes[bid] = spawned
+	return spawned
+
+
+func show_building_preview(bid: String) -> bool:
+	clear_building_preview()
+	if not _facilities.has(bid) or bool((_facilities[bid] as Dictionary).get("built_visible", false)):
+		return false
+	var bmgr := get_node_or_null("/root/BuildingManager")
+	var can_build := true
+	if bmgr != null and bmgr.has_method("can_construct"):
+		can_build = bool(bmgr.call("can_construct", bid))
+	_building_preview_bid = bid
+	_building_preview_nodes = _spawn_built_facility_sprites(bid, true, can_build)
+	return not _building_preview_nodes.is_empty()
+
+
+func clear_building_preview() -> void:
+	for n: Node2D in _building_preview_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_building_preview_nodes.clear()
+	_building_preview_bid = ""
+
+
 func build_facility_dynamic(bid: String) -> bool:
-	## Dynamically constructs/unlocks a facility at runtime, rebuilds ResortPaths cleanly,
-	## updates FacilityRegistry3D, and safely re-routes any affected walking guests!
+	## Dynamically constructs/unlocks a facility at runtime, spawns its real sprites & staff,
+	## rebuilds ResortPaths cleanly, updates FacilityRegistry3D, and safely re-routes walkers!
 	if not _facilities.has(bid):
 		return false
+	if _building_preview_bid == bid:
+		clear_building_preview()
 	var f: Dictionary = _facilities[bid] as Dictionary
 	f["built_visible"] = true
 	f["plot_visible"] = false
 	_facilities[bid] = f
 	_manifest["facilities"] = _facilities
+	_spawn_built_facility_sprites(bid, false)
 	rebuild_navigation_dynamic()
 	if facility_registry != null:
 		_register_single_facility(bid, f)
@@ -580,12 +744,7 @@ func build_facility_dynamic(bid: String) -> bool:
 
 
 func rebuild_navigation_dynamic() -> void:
-	var extra_obs: Array = []
-	if decor_manager != null:
-		for item: Dictionary in decor_manager.get_placed_decor():
-			var pos_arr = item.get("pos", [0, 0, 0])
-			var p3 := IsoProjection2D._to_v3(pos_arr) if pos_arr is Array else Vector3.ZERO
-			extra_obs.append({"id": str(item.get("id", "decor")), "pos": p3, "radius": 0.65})
+	var extra_obs: Array = decor_manager.get_collider_obstacles() if decor_manager != null else []
 	paths.build(_manifest, _bridges, extra_obs)
 	for g: GuestActor2D in _guests:
 		if is_instance_valid(g):
@@ -742,7 +901,23 @@ func _on_ground_tapped(world_pos: Vector3, _screen_pos: Vector2) -> void:
 			best_dist = d
 			best_bid = bid
 	if not best_bid.is_empty() and yumori_ui != null and yumori_ui.has_method("open_facility_card"):
+		var finfo: Dictionary = _facilities[best_bid] as Dictionary
+		if not bool(finfo.get("built_visible", false)):
+			show_building_preview(best_bid)
 		yumori_ui.call("open_facility_card", best_bid)
+	elif not _building_preview_bid.is_empty():
+		clear_building_preview()
+
+
+func _on_ground_long_pressed(_world_pos: Vector3, screen_pos: Vector2) -> void:
+	if yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open")):
+		return
+	if decor_manager == null or decor_manager.is_preview_active():
+		return
+	var iid := decor_manager.pick_placed_at_screen(screen_pos)
+	if not iid.is_empty() and yumori_ui != null and yumori_ui.has_method("_open_garden"):
+		var did := str((decor_manager.records[iid] as Dictionary).get("id", ""))
+		yumori_ui.call("_open_garden", did, iid, "", false)
 
 
 func _on_camera_interacted(kind: String) -> void:
@@ -881,6 +1056,16 @@ func _connect_manager_signals() -> void:
 	var tut := get_node_or_null("/root/TutorialManager")
 	if tut != null and tut.has_signal("tutorial_focus_requested"):
 		tut.connect("tutorial_focus_requested", _on_tutorial_focus)
+	var bmgr := get_node_or_null("/root/BuildingManager")
+	if bmgr != null and bmgr.has_signal("building_constructed") and not bmgr.is_connected("building_constructed", _on_building_constructed):
+		bmgr.connect("building_constructed", _on_building_constructed)
+
+
+func _on_building_constructed(bid: String) -> void:
+	build_facility_dynamic(bid)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm != null and gm.has_method("save_current_state"):
+		gm.call("save_current_state")
 
 
 func _on_tutorial_focus(target_key: String) -> void:

@@ -6,6 +6,7 @@ const IsoProjection2D := preload("res://prototype_2d/scripts/iso_projection_2d.g
 ## zoom range, bounds clamping, 1-finger pan, and 2-finger pinch-zoom around touch midpoint.
 
 signal ground_tapped(world_position: Vector3, screen_position: Vector2)
+signal ground_long_pressed(world_position: Vector3, screen_position: Vector2)
 signal camera_interacted(kind: String)
 
 var proj: IsoProjection2D = null
@@ -46,6 +47,11 @@ var _last_pinch_mid: Vector2 = Vector2.ZERO
 var _mouse_dragging: bool = false
 var _mouse_start: Vector2 = Vector2.ZERO
 var _mouse_moved: bool = false
+var _hold_active: bool = false
+var _hold_elapsed: float = 0.0
+var _hold_fired: bool = false
+var _hold_screen_pos: Vector2 = Vector2.ZERO
+const LONG_PRESS_SEC: float = 0.45
 
 
 func setup(p_proj: IsoProjection2D, cam_meta: Dictionary) -> void:
@@ -173,6 +179,13 @@ func _process(delta: float) -> void:
 		_rig_pos = _rig_pos.lerp(_target_rig_pos, pan_alpha)
 	_rig_pos = _clamp_rig_position(_rig_pos, _current_ortho_size)
 	_sync_camera_transform()
+	if _hold_active and not _hold_fired and not _is_pinching and not _moved_past_threshold and not _mouse_moved:
+		_hold_elapsed += dt
+		if _hold_elapsed >= LONG_PRESS_SEC:
+			_hold_fired = true
+			_hold_active = false
+			var wp := screen_to_ground_xz(_hold_screen_pos, 0.0)
+			ground_long_pressed.emit(wp, _hold_screen_pos)
 
 
 func _sync_camera_transform() -> void:
@@ -213,10 +226,15 @@ func _handle_touch(ev: InputEventScreenTouch) -> void:
 			_is_dragging = true
 			_is_pinching = false
 			_moved_past_threshold = false
+			_hold_active = true
+			_hold_elapsed = 0.0
+			_hold_fired = false
+			_hold_screen_pos = ev.position
 		elif _active_touches.size() >= 2:
 			_is_dragging = false
 			_is_pinching = true
 			_moved_past_threshold = true
+			_hold_active = false
 			var pts: Array = _active_touches.values()
 			_last_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
 			_last_pinch_mid = ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5
@@ -225,8 +243,11 @@ func _handle_touch(ev: InputEventScreenTouch) -> void:
 			ev.index == _primary_touch_index
 			and not _is_pinching
 			and not _moved_past_threshold
+			and not _hold_fired
 			and _active_touches.size() <= 1
 		)
+		_hold_active = false
+		_hold_fired = false
 		_active_touches.erase(ev.index)
 		if _active_touches.is_empty():
 			_is_dragging = false
@@ -280,9 +301,15 @@ func _handle_mouse_button(ev: InputEventMouseButton) -> void:
 			_mouse_dragging = true
 			_mouse_start = ev.position
 			_mouse_moved = false
+			_hold_active = true
+			_hold_elapsed = 0.0
+			_hold_fired = false
+			_hold_screen_pos = ev.position
 		else:
-			var was_tap: bool = _mouse_dragging and not _mouse_moved
+			var was_tap: bool = _mouse_dragging and not _mouse_moved and not _hold_fired
 			_mouse_dragging = false
+			_hold_active = false
+			_hold_fired = false
 			if was_tap:
 				_emit_ground_tap(ev.position)
 

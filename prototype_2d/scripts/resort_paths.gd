@@ -173,8 +173,12 @@ func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) ->
 	# 5. Dynamic Decor colliders (if any placed via DecorManager2D)
 	for obs: Dictionary in extra_obstacles:
 		var pos_v: Vector3 = obs.get("pos", Vector3.ZERO)
-		var r: float = float(obs.get("radius", 0.65))
-		cut(uv(pos_v), Vector2.ONE * r, true, "decor_" + str(obs.get("id", "")))
+		if obs.has("half_uv"):
+			var h_uv: Vector2 = obs["half_uv"] as Vector2
+			cut(uv(pos_v), h_uv, false, "decor_" + str(obs.get("id", "")))
+		else:
+			var r: float = float(obs.get("radius", 0.65))
+			cut(uv(pos_v), Vector2.ONE * r, true, "decor_" + str(obs.get("id", "")))
 
 	# 6. River channel exclusion (slightly wider than visual water so feet never touch water)
 	for sample: Dictionary in manifest.get("river", {}).get("samples", []):
@@ -310,6 +314,47 @@ func check_violation(p: Vector3, on_bridge: bool = false) -> String:
 	if _obstacle_core_cells.has(cell):
 		return "obstacle:" + str(_obstacle_core_cells[cell])
 	return ""
+
+
+func can_block_without_disconnecting(center_uv: Vector2, half_uv: Vector2) -> bool:
+	## Fast non-destructive connectivity check before confirming a solid Decor placement.
+	## Temporarily disables cells inside the candidate footprint without rebuilding AStar2D.
+	var ent_id := graph.get_closest_point(uv(entrance_pos))
+	if ent_id == -1:
+		return true
+	var entry_ids: Array[int] = []
+	for ep: Vector3 in entries.values():
+		var tid := graph.get_closest_point(uv(ep))
+		if tid != -1:
+			entry_ids.append(tid)
+	var ex_id := graph.get_closest_point(uv(exit_pos))
+
+	var lo := Vector2i(((center_uv - half_uv) / STEP).floor())
+	var hi := Vector2i(((center_uv + half_uv) / STEP).ceil())
+	var toggled: Array[int] = []
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var cell := Vector2i(x, y)
+			if not REGION.has_point(cell) or blocked.has(cell):
+				continue
+			var pid := key(cell)
+			if graph.has_point(pid) and not graph.is_point_disabled(pid):
+				graph.set_point_disabled(pid, true)
+				toggled.append(pid)
+
+	var ok := not graph.is_point_disabled(ent_id)
+	if ok:
+		for tid: int in entry_ids:
+			if graph.is_point_disabled(tid) or graph.get_id_path(ent_id, tid).is_empty():
+				ok = false
+				break
+	if ok and ex_id != -1:
+		if graph.is_point_disabled(ex_id) or graph.get_id_path(ent_id, ex_id).is_empty():
+			ok = false
+
+	for pid: int in toggled:
+		graph.set_point_disabled(pid, false)
+	return ok
 
 
 func is_route_compromised(waypoints: Array[Dictionary], from_pos: Vector3) -> bool:

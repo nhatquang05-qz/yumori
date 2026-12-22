@@ -118,6 +118,53 @@ func _check_strip_touch(pos: Vector2) -> void:
 	elif code == "P" and w.has_method("set_guest_count"):
 		w.call("set_guest_count", 30, 575)
 		print("Y5772 guests=30")
+	elif code == "L":
+		_start_placement_bench_mode()
+	elif code == "H":
+		_start_stress_30_50_bench_mode()
+
+
+func _start_placement_bench_mode() -> void:
+	if not is_instance_valid(w) or w.get("decor_manager") == null or w.get("yumori_ui") == null:
+		return
+	var dm = w.decor_manager
+	var sk: String = dm.grant_inventory_copy("sakura", "bench_prev_%d" % Time.get_ticks_msec())
+	if w.yumori_ui.has_method("_open_garden"):
+		w.yumori_ui.call("_open_garden", "sakura", "", sk, false)
+	print("Y578 placement_mode=true")
+
+
+func _start_stress_30_50_bench_mode() -> void:
+	if not is_instance_valid(w) or w.get("decor_manager") == null:
+		return
+	var rp := get_node_or_null("/root/ResortProgressionManager")
+	if rp != null and rp.has_method("unlock_zone"):
+		for z in ["zone_center", "zone_south", "zone_southwest", "zone_southeast", "zone_east", "zone_west", "zone_northeast", "zone_northwest"]:
+			rp.call("unlock_zone", z)
+	var dm = w.decor_manager
+	var ids: Array[String] = ["bonsai", "stone_lantern", "tanuki", "hydrangea", "parasol", "bench", "tea_table", "picnic", "sakura", "maple"]
+	var need: int = maxi(0, 50 - int(dm.records.size()))
+	var placed := 0
+	for uy in range(-30, 34, 3):
+		for ux in range(-22, 22, 3):
+			if placed >= need:
+				break
+			var did := ids[placed % ids.size()]
+			var wp: Vector3 = dm.layout.ground(Vector2(float(ux), float(uy)))
+			var r: Dictionary = dm.validate_placement(did, wp, "", false)
+			if bool(r.get("valid", false)):
+				var sk: String = dm.grant_inventory_copy(did, "b50_%d_%d" % [placed, Time.get_ticks_msec()])
+				dm.start_placement_preview(did, "", sk)
+				dm.update_preview_world_pos(wp)
+				if not str(dm.confirm_preview_at(wp)).is_empty():
+					placed += 1
+				else:
+					dm.cancel_preview()
+		if placed >= need:
+			break
+	if w.has_method("set_guest_count"):
+		w.call("set_guest_count", 30, 578)
+	print("Y578 stress guests=30 decor=%d" % int(dm.records.size()))
 
 
 func _apply_cam_flag(code: String) -> void:
