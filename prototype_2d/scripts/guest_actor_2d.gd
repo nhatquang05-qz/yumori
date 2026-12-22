@@ -86,6 +86,26 @@ var rail_clip_count: int:
 var stuck_events: int = 0
 var recovery_events: int = 0
 var teleport_events: int = 0
+var bath_entries := 0
+var _bath_jump := false
+var _leaving_water := false
+var _walking_out := false
+var _returning := false
+var _heading_exit := false
+var _approaching_slot := false
+var _slot_goal := Vector3.ZERO
+var _exit_goal := Vector3.ZERO
+var _escape := false
+var _speed_blend := 1.0
+var _last_tick_end := Vector3.ZERO
+var _initialized := false
+
+static func _gap(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+func _bath_booking() -> bool:
+	var id := _target_facility_id
+	return _target_slot_anim == "soak" and (id == "main_onsen" or id.begins_with("main_onsen_") or id == "private_bath" or id.begins_with("private_bath_"))
 var unreachable_destinations: int = 0
 var queue_wait_ticks: int = 0
 
@@ -125,6 +145,8 @@ func setup(
 	world_pos = paths.snap(p_start_pos) if paths != null else p_start_pos
 	world_pos.y = _sample_ground_y(world_pos)
 	_last_progress_pos = world_pos
+	_last_tick_end = world_pos
+	_initialized = true
 	if paths != null:
 		_last_path_version = paths.build_version
 
@@ -178,29 +200,85 @@ func notify_navigation_rebuilt() -> void:
 	_last_path_version = paths.build_version
 	if state == State.CROSSING_BRIDGE or state == State.WAITING_BRIDGE or state == State.USING_FACILITY:
 		return
-	if state == State.WALKING and paths.is_route_compromised(_waypoints, world_pos):
-		var final_goal: Vector3 = _waypoints.back()["pos"] as Vector3 if not _waypoints.is_empty() else world_pos
-		if not paths.is_walkable_world(world_pos):
-			# Step smoothly out of newly constructed footprint edge to nearest walkable cell
-			var safe_pt := paths.snap(world_pos)
-			if Vector2(safe_pt.x - world_pos.x, safe_pt.z - world_pos.z).length() <= 3.5:
-				world_pos = safe_pt
-				world_pos.y = _sample_ground_y(world_pos)
-		var new_route := paths.route(world_pos, final_goal)
-		if not new_route.is_empty():
-			_waypoints = new_route
-			recovery_events += 1
-		else:
-			_release_facility_booking()
-			_waypoints.clear()
-			state = State.IDLE
-			_state_timer = 0.25
-			_play_anim("idle")
-			recovery_events += 1
+	if not paths.is_walkable_world(world_pos):
+		# Construction may enclose a foot. Walk to the closest free cell before replanning.
+		_escape = true
+		_velocity_xz = Vector2.ZERO
+		_play_anim("walk")
+		return
+	if state == State.WALKING and not _waypoints.is_empty():
+		var final_goal: Vector3 = _waypoints.back()["pos"]
+		if _approaching_slot:
+			_approaching_slot = false
+			_route_to_service(facility_registry.get_guest_booking(guest_id))
+		elif not _build_path_to(final_goal):
+			_cancel_visit()
+		recovery_events += 1
 
 
 func tick(delta: float) -> void:
-	var dt: float = minf(delta, 0.05)
+	if delta <= 0.0:
+		return
+	var dt := minf(delta, 0.05)
+	var before := world_pos
+	if _initialized and _gap(before, _last_tick_end) > 0.0001:
+		teleport_events += 1
+		world_pos = _last_tick_end
+		before = world_pos
+	_bath_jump = false
+	var was_wet := _leaving_water
+	if _leaving_water:
+		# Retrace the reserved bath access to the landing, including on checkout.
+		if _walk_direct(_slot_goal, dt):
+			_leaving_water = false
+			_finish_visit()
+	elif _escape:
+		if _walk_direct(paths.snap(world_pos), dt):
+			_escape = false
+			if state != State.WALKING:
+				_play_anim("idle")
+			notify_navigation_rebuilt()
+	elif _walking_out and state == State.IDLE:
+		_build_path_to(_exit_goal)
+	elif _returning and state == State.IDLE:
+		_build_path_to(paths.entrance_pos)
+	else:
+		_advance_state(dt)
+	var moved := _gap(before, world_pos)
+	if not _bath_jump and moved > move_speed * dt + 0.0001:
+		teleport_events += 1
+		world_pos = before.move_toward(world_pos, move_speed * dt)
+		push_error("Movement budget exceeded: " + guest_id)
+	if not _bath_jump:
+		# Smooth the height field too: its sampler uses nearest terrain cell.
+		world_pos.y = move_toward(before.y, world_pos.y, move_speed * dt)
+	_last_tick_end = world_pos
+	if anim_sprite != null and anim_sprite.animation == &"walk":
+		# Use actual wall time, not the clamped simulation step. No catch-up frames.
+		var ratio := clampf(moved / (move_speed * delta), 0.0, 1.0)
+		_speed_blend = move_toward(_speed_blend, ratio, dt * 6.0)
+		anim_sprite.speed_scale = minf(_speed_blend, ratio)
+	if audit_violations and paths != null and not was_wet and not _leaving_water and not (state == State.USING_FACILITY and _bath_booking()):
+		var viol := paths.check_violation(world_pos, state == State.CROSSING_BRIDGE)
+		if viol == "river":
+			river_violations += 1
+		elif viol.begins_with("obstacle:"):
+			obstacle_penetrations += 1
+	_sync_2d_transform()
+
+
+func _walk_direct(goal: Vector3, dt: float) -> bool:
+	var offset := Vector2(goal.x - world_pos.x, goal.z - world_pos.z)
+	var d := offset.limit_length(move_speed * dt)
+	world_pos.x += d.x
+	world_pos.z += d.y
+	world_pos.y = _sample_ground_y(world_pos)
+	var facing := d.normalized()
+	_update_facing(facing.x, facing.y)
+	return offset.length() <= move_speed * dt
+
+
+func _advance_state(dt: float) -> void:
 	if _facing_cooldown > 0.0:
 		_facing_cooldown -= dt
 
@@ -220,40 +298,15 @@ func tick(delta: float) -> void:
 		State.USING_FACILITY:
 			_step_using_facility(dt)
 
-	# Continuous violation telemetry (O(1) when enabled in integration tests; zero cost in release!)
-	if audit_violations and paths != null and state != State.USING_FACILITY:
-		var viol := paths.check_violation(world_pos, state == State.CROSSING_BRIDGE)
-		if viol == "river":
-			river_violations += 1
-		elif viol.begins_with("obstacle:"):
-			obstacle_penetrations += 1
-
-	_sync_2d_transform()
-
-
-func command_cross_bridge(bridge: Bridge2D, from_entry: bool) -> void:
-	## Unit-test helper preserved for D5.7.7.1 240-crossing unit test.
-	_release_facility_booking()
-	if _active_bridge != null:
-		_active_bridge.release_crossing(guest_id)
-	_active_bridge = bridge
-	_bridge_dir = 1 if from_entry else -1
-	var approach: Vector3 = bridge.get_approach_point(from_entry)
-	_bridge_target_exit = bridge.get_exit_point(from_entry)
-	world_pos = approach
-	_waypoints.clear()
-	_target_facility_id = ""
-	state = State.WAITING_BRIDGE
-	_play_anim("idle")
-	_sync_2d_transform()
-
-
 func command_walk_to(goal_pos: Vector3) -> bool:
 	## Real gameplay route command (no teleport!). Used by Test E (42 routes).
+	if _leaving_water or _escape or _active_bridge != null or state == State.USING_FACILITY:
+		return false
 	_release_facility_booking()
-	if _active_bridge != null:
-		_active_bridge.release_crossing(guest_id)
-		_active_bridge = null
+	_walking_out = false
+	_returning = false
+	_heading_exit = false
+	_approaching_slot = false
 	_target_facility_id = ""
 	return _build_path_to(goal_pos)
 
@@ -293,6 +346,7 @@ func _plan_next_journey_step() -> void:
 		JourneyStage.EXIT_RESORT:
 			var ex_pos: Vector3 = paths.exit_pos if paths != null else Vector3(29.7, 0.0, 21.2)
 			if _build_path_to(ex_pos):
+				_heading_exit = true
 				return
 			# Fallback if exit unreachable
 			journey_stage = JourneyStage.CHECK_IN
@@ -345,6 +399,7 @@ func _try_book_and_walk_to_facility(allowed_types: Array[String]) -> bool:
 	if not bool(booking.get("ok", false)):
 		return false
 
+	_approaching_slot = false
 	_target_facility_id = best_id
 	_target_slot_idx = int(booking.get("slot_idx", 0))
 	var mode: String = str(booking.get("mode", "SERVICE"))
@@ -399,6 +454,7 @@ func _build_path_to(goal_pos: Vector3) -> bool:
 		_state_timer = 0.8
 		_play_anim("idle")
 		return false
+	_velocity_xz = Vector2.ZERO
 	_last_progress_pos = world_pos
 	_stuck_timer = 0.0
 	state = State.WALKING
@@ -417,10 +473,14 @@ func _step_walking(dt: float) -> void:
 	var dz: float = target.z - world_pos.z
 	var dist: float = sqrt(dx * dx + dz * dz)
 	var step: float = move_speed * dt
+	if _waypoints.size() == 1 and not _target_facility_id.is_empty():
+		step *= lerpf(0.5, 1.0, smoothstep(0.0, 0.55, dist))
 
-	if dist <= maxf(step, 0.22):
+	if dist <= step:
 		world_pos.x = target.x
 		world_pos.z = target.z
+		world_pos.y = _sample_ground_y(world_pos)
+		_velocity_xz = Vector2.ZERO
 		_waypoints.remove_at(0)
 		if point.has("bridge"):
 			_active_bridge = point["bridge"] as Bridge2D
@@ -446,14 +506,17 @@ func _step_walking(dt: float) -> void:
 		_velocity_xz = _velocity_xz.lerp(steered, clampf(dt * 10.0, 0.0, 1.0))
 
 		var cand := Vector3(world_pos.x + _velocity_xz.x * dt, 0.0, world_pos.z + _velocity_xz.y * dt)
+		if dist < 0.6 or point.has("bridge") or not paths.is_walkable_world(world_pos):
+			cand = world_pos + Vector3(dir_xz.x, 0, dir_xz.y) * step * speed_factor
 		if paths != null and paths.is_walkable_world(cand) and paths.is_segment_clear(world_pos, cand):
 			world_pos.x = cand.x
 			world_pos.z = cand.z
 		else:
-			# Fallback strictly along verified AStar waypoint edge (guaranteed non-corner-cutting!)
-			world_pos.x += dir_xz.x * step * speed_factor
-			world_pos.z += dir_xz.y * step * speed_factor
-			_velocity_xz = dir_xz * move_speed * speed_factor
+			var direct := world_pos + Vector3(dir_xz.x, 0, dir_xz.y) * step * speed_factor
+			if point.has("bridge") or not paths.is_walkable_world(world_pos) or paths.is_segment_clear(world_pos, direct):
+				world_pos.x = direct.x
+				world_pos.z = direct.z
+			_velocity_xz = Vector2.ZERO
 
 		_update_facing(dir_xz.x, dir_xz.y)
 
@@ -514,6 +577,8 @@ func _recover_from_stuck() -> void:
 		var reroute := paths.route(world_pos, goal)
 		if not reroute.is_empty():
 			_waypoints = reroute
+			if _approaching_slot and _gap(_waypoints.back()["pos"], _slot_goal) > 0.0001 and paths.is_segment_clear(_waypoints.back()["pos"], _slot_goal):
+				_waypoints.append({"pos": _slot_goal})
 			_last_progress_pos = world_pos
 			return
 	_release_facility_booking()
@@ -539,12 +604,14 @@ func _step_queuing(dt: float) -> void:
 		return
 	if str(booking.get("mode", "")) == "SERVICE":
 		# Promoted from queue to an active service slot!
-		_target_slot_idx = int(booking.get("slot_idx", 0))
-		_target_slot_pos = booking.get("target_pos", paths.entries.get(_target_facility_id, world_pos)) as Vector3
-		var sdata: Dictionary = booking.get("slot_data", {}) as Dictionary
-		_target_slot_anim = str(sdata.get("anim", "idle"))
-		_enter_service_slot()
+		_route_to_service(booking)
 		return
+	if booking.has("target_pos") and paths != null:
+		var queue_goal := paths.snap(booking["target_pos"])
+		if _gap(queue_goal, world_pos) > 0.001:
+			if not _build_path_to(queue_goal):
+				_cancel_visit()
+			return
 	# Safety patience cap (18s) so queues never deadlock under 30-guest stress
 	if _state_timer <= 0.0:
 		_release_facility_booking()
@@ -573,7 +640,7 @@ func _step_crossing_bridge(dt: float) -> void:
 	var dist: float = sqrt(dx * dx + dz * dz)
 	var step: float = move_speed * dt
 
-	if dist <= maxf(step, 0.22):
+	if dist <= step:
 		world_pos.x = _bridge_target_exit.x
 		world_pos.z = _bridge_target_exit.z
 		world_pos.y = _sample_ground_y(world_pos)
@@ -600,49 +667,119 @@ func _step_crossing_bridge(dt: float) -> void:
 	_update_facing(nx, nz)
 
 	var clamped: Vector3 = _active_bridge.clamp_to_corridor(world_pos)
-	var lxz: Vector2 = _active_bridge.world_to_local_xz(clamped)
+	var lxz: Vector2 = _active_bridge.world_to_local_xz(world_pos)
 	if absf(lxz.y) > _active_bridge.deck_width * 0.5:
 		rail_clips += 1
-	world_pos = clamped
+	world_pos.y = clamped.y
+
+
+func _cancel_visit() -> void:
+	_release_facility_booking()
+	_target_facility_id = ""
+	_approaching_slot = false
+	_waypoints.clear()
+	state = State.IDLE
+	_state_timer = 0.4
+	_play_anim("idle")
 
 
 func _arrive_at_goal() -> void:
-	if journey_stage == JourneyStage.EXIT_RESORT and _target_facility_id.is_empty():
+	if _walking_out:
+		_walking_out = false
+	elif _returning:
+		_returning = false
+		journey_stage = JourneyStage.CHECK_IN
+	elif _heading_exit:
+		_heading_exit = false
 		release_all_resources()
 		guest_exited.emit(guest_id)
-		# Respawn naturally at entrance for continuous resort flow (real entry, not mid-map teleport!)
-		journey_stage = JourneyStage.CHECK_IN
 		_visited_types.clear()
 		_visited_instances.clear()
-		if paths != null:
-			world_pos = paths.entrance_pos
-			world_pos.y = _sample_ground_y(world_pos)
-		state = State.IDLE
-		_state_timer = _rng.randf_range(0.5, 1.2)
-		_play_anim("idle")
+		_returning = true
+		_build_path_to(paths.entrance_pos)
 		return
-
-	if not _target_facility_id.is_empty() and facility_registry != null:
+	elif not _target_facility_id.is_empty() and facility_registry != null:
 		var booking: Dictionary = facility_registry.get_guest_booking(guest_id)
 		if str(booking.get("mode", "")) == "QUEUE":
 			state = State.QUEUING
 			_state_timer = 18.0
 			_play_anim("idle")
 			return
-		_enter_service_slot()
+		if not _approaching_slot:
+			_route_to_service(booking, false)
+			return
+		if _gap(world_pos, _slot_goal) > 0.0001:
+			_cancel_visit()
+			return
+		# Occupy on a separate tick. Even the final few centimetres cost time.
+		state = State.QUEUING
+		_state_timer = 18.0
 		return
-
 	state = State.IDLE
-	_state_timer = _rng.randf_range(0.8, 1.8)
+	_state_timer = _rng.randf_range(0.35, 0.9)
 	_play_anim("idle")
 
 
-func _enter_service_slot() -> void:
-	if facility_registry != null and not _target_facility_id.is_empty():
-		facility_registry.occupy_reserved_slot(_target_facility_id, guest_id)
-	# Stand cleanly at assigned service slot (distinct per occupant, never stacked!)
-	world_pos = _target_slot_pos
-	world_pos.y = _sample_ground_y(world_pos)
+func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
+	if booking.get("mode", "") != "SERVICE" or booking.get("instance_id", "") != _target_facility_id or not paths.entries.has(_target_facility_id):
+		_cancel_visit()
+		return
+	var idx := int(booking.get("slot_idx", -1))
+	if _approaching_slot and idx != _target_slot_idx:
+		_approaching_slot = false
+	_target_slot_idx = idx
+	_target_slot_pos = booking["target_pos"]
+	var data: Dictionary = booking.get("slot_data", {})
+	_target_slot_anim = str(data.get("anim", "idle"))
+	var wet := _bath_booking()
+	var entry: Vector3 = paths.entries[_target_facility_id]
+	if wet and _gap(entry, _target_slot_pos) > 8.0:
+		_cancel_visit()
+		return
+	var goal := entry if wet else _target_slot_pos
+	if not paths.is_walkable_world(goal):
+		goal = paths.snap(goal)
+		if _gap(goal, _target_slot_pos) > 0.5 and not wet:
+			_cancel_visit()
+			return
+	_slot_goal = goal
+	_approaching_slot = true
+	if _gap(world_pos, goal) > 0.0001:
+		if paths.is_segment_clear(world_pos, goal) and _gap(world_pos, goal) <= 1.5:
+			_waypoints.clear()
+			_waypoints.append({"pos": goal})
+			_velocity_xz = Vector2.ZERO
+			_last_progress_pos = world_pos
+			_stuck_timer = 0.0
+			state = State.WALKING
+			_play_anim("walk")
+		else:
+			if not _build_path_to(goal):
+				_cancel_visit()
+				return
+			var last: Vector3 = _waypoints.back()["pos"]
+			if not paths.is_segment_clear(last, goal):
+				_cancel_visit()
+				return
+			if _gap(last, goal) > 0.0001:
+				_waypoints.append({"pos": goal})
+		return
+	if not allow_occupy:
+		state = State.QUEUING
+		_state_timer = 18.0
+		_play_anim("idle")
+		return
+	var occupied := facility_registry.occupy_reserved_slot(_target_facility_id, guest_id)
+	if not bool(occupied.get("ok", false)):
+		_cancel_visit()
+		return
+	_approaching_slot = false
+	if wet:
+		# Only legal discontinuity: from this bath's landing into its occupied tub.
+		_bath_jump = true
+		bath_entries += 1
+		world_pos = _target_slot_pos
+		world_pos.y = _sample_ground_y(world_pos)
 	state = State.USING_FACILITY
 	_state_timer = _rng.randf_range(2.2, 4.0)
 	_play_anim(_target_slot_anim)
@@ -664,20 +801,22 @@ func _step_using_facility(dt: float) -> void:
 				var ftype: String = str(f.get("facility_type", completed_bid))
 				if not _visited_types.has(ftype):
 					_visited_types.append(ftype)
-		# Step back cleanly to facility walkable exit point before releasing reservation
-		if paths != null and paths.exits.has(completed_bid):
-			world_pos = paths.exits[completed_bid] as Vector3
-			world_pos.y = _sample_ground_y(world_pos)
-		if facility_registry != null and not completed_bid.is_empty():
-			facility_registry.mark_service_completed(completed_bid, guest_id)
+		if _bath_booking():
+			_leaving_water = true
+			_play_anim("walk")
 		else:
-			_release_facility_booking()
-		_target_slot_idx = -1
-		_target_facility_id = ""
-		_advance_journey_stage()
-		state = State.IDLE
-		_play_anim("idle")
-		_state_timer = _rng.randf_range(0.35, 0.9)
+			_finish_visit()
+
+
+func _finish_visit() -> void:
+	var bid := _target_facility_id
+	_exit_goal = paths.exits.get(bid, _slot_goal)
+	facility_registry.mark_service_completed(bid, guest_id)
+	_target_slot_idx = -1
+	_target_facility_id = ""
+	_advance_journey_stage()
+	_walking_out = true
+	_build_path_to(_exit_goal)
 
 
 func _advance_journey_stage() -> void:
@@ -720,6 +859,10 @@ func _play_anim(anim_name: String) -> void:
 	if not anim_sprite.sprite_frames.has_animation(sn):
 		sn = &"idle" if anim_sprite.sprite_frames.has_animation(&"idle") else &"walk"
 	if anim_sprite.animation != sn or not anim_sprite.is_playing():
+		anim_sprite.speed_scale = 1.0
+		if sn == &"walk":
+			_speed_blend = 0.0
+			anim_sprite.speed_scale = 0.0
 		anim_sprite.play(sn)
 
 

@@ -7,7 +7,7 @@ const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
 ## Zero command_cross_bridge() or direct teleportation shortcuts!
 ## Exits with code 1 if ANY zero-tolerance violation or mandatory check fails.
 
-const OUT_JSON := "D:/Project/yumori-2d/docs/d5772_navigation/integration_results.json"
+const OUT_JSON := "D:/Project/yumori-2d/docs/d5773_navigation/integration_results.json"
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -55,6 +55,8 @@ func _run() -> void:
 	if int(results["test_E_42routes"]["obstacle_penetrations"]) > 0 or int(results["test_E_42routes"]["river_violations"]) > 0:
 		failures.append("TestE_violations")
 
+	if not _test_service_motion(world):
+		failures.append("service_motion_30_60_120")
 	# Test D: Dynamic construction mid-walk (build food_stall_2 & main_onsen_2)
 	results["test_D_dynamic_build"] = _run_dynamic_build_test(world)
 	if not bool(results["test_D_dynamic_build"]["nav_rebuilt"]) or not bool(results["test_D_dynamic_build"]["new_footprint_blocked"]):
@@ -62,6 +64,9 @@ func _run() -> void:
 	if int(results["test_D_dynamic_build"]["obstacle_penetrations"]) > 0 or int(results["test_D_dynamic_build"]["river_violations"]) > 0:
 		failures.append("TestD_violations")
 
+	for key: String in results:
+		if int(results[key].get("teleport_events", -1)) != 0:
+			failures.append(key + "_motion_limit")
 	var report := {
 		"tests": results,
 		"failures": failures,
@@ -96,7 +101,17 @@ func _run_crowd_sim(world: YumoriWorld2D, count: int, sim_seconds: float, base_s
 		for b in world.get_bridges():
 			b.tick(0.05)
 		for g: GuestActor2D in world.get_guests():
-			g.tick(0.05)
+			var before := g.world_pos
+			var baths := g.bath_entries
+			var dt := 0.05
+			g.tick(dt)
+			if g.bath_entries == baths:
+				if GuestActor2D._gap(before, g.world_pos) > g.move_speed * dt + 0.0001:
+					g.teleport_events += 1
+			elif g.state != GuestActor2D.State.USING_FACILITY or not g._bath_booking() or GuestActor2D._gap(before, g._slot_goal) > 0.0001:
+				g.teleport_events += 1
+			if g.anim_sprite.speed_scale > 1.0001:
+				g.teleport_events += 1
 		if world.facility_registry != null:
 			world.facility_registry.tick_scheduler(0.05)
 			# Verify capacity invariant every 20 ticks (1s)
@@ -115,6 +130,7 @@ func _run_crowd_sim(world: YumoriWorld2D, count: int, sim_seconds: float, base_s
 
 func _run_42_routes_real_walk(world: YumoriWorld2D) -> Dictionary:
 	world.set_guest_count(1, 888)
+	world.spatial_hash.clear()
 	var g: GuestActor2D = world.get_guests()[0]
 	var ids: Array = world.paths.entries.keys()
 	ids.sort()
@@ -129,20 +145,22 @@ func _run_42_routes_real_walk(world: YumoriWorld2D) -> Dictionary:
 			total += 1
 			var start_p: Vector3 = world.paths.entries[src_id] as Vector3
 			var end_p: Vector3 = world.paths.entries[dst_id] as Vector3
-			# Start at src_id entry (test setup), then walk step-by-step to dst_id entry!
-			g.release_all_resources()
-			g.world_pos = start_p
-			g.state = GuestActor2D.State.IDLE
-			var ok: bool = g.command_walk_to(end_p)
-			if not ok:
-				continue
-			var steps := 0
-			while g.state != GuestActor2D.State.IDLE and steps < 2000:
-				for b in world.get_bridges():
-					b.tick(0.05)
-				g.tick(0.05)
-				steps += 1
-			if Vector2(g.world_pos.x - end_p.x, g.world_pos.z - end_p.z).length() <= 1.2:
+			var reached := true
+			for dest: Vector3 in [start_p, end_p]:
+				if not g.command_walk_to(dest):
+					reached = false
+					break
+				for step_idx in range(3600):
+					if g.state == GuestActor2D.State.IDLE:
+						break
+					var dt := 1.0 / 60.0 if step_idx % 2 == 0 else 1.0 / 30.0
+					for b in world.get_bridges():
+						b.tick(dt)
+					g.tick(dt)
+				if g.state != GuestActor2D.State.IDLE or GuestActor2D._gap(g.world_pos, dest) > 0.001:
+					reached = false
+					break
+			if reached:
 				completed += 1
 	bridge_crossings = g.crossings_completed
 	return {
@@ -248,3 +266,41 @@ func _check_sim_result(tag: String, m: Dictionary, failures: Array[String], min_
 		failures.append(tag + "_low_services")
 	if int(m["completed_bridge_crossings"]) < min_bridges:
 		failures.append(tag + "_low_bridges")
+
+
+func _test_service_motion(world: YumoriWorld2D) -> bool:
+	for fps in [30, 60, 120]:
+		var dt := 1.0 / float(fps)
+		world.set_guest_count(1, 883)
+		world.spatial_hash.clear()
+		var g: GuestActor2D = world.get_guests()[0]
+		for bid: String in ["reception", "food_stall", "main_onsen", "private_bath"]:
+			var before_count := g.completed_services
+			var before_baths := g.bath_entries
+			var allowed: Array[String] = [bid]
+			g._service_paid_for_visit = false
+			if not g._try_book_and_walk_to_facility(allowed) or g._target_facility_id != bid:
+				return false
+			for frame in range(120 * int(fps)):
+				for bridge in world.get_bridges():
+					bridge.tick(dt)
+				var old := g.world_pos
+				var n := g.bath_entries
+				g.tick(dt)
+				if n == g.bath_entries:
+					var distance := GuestActor2D._gap(old, g.world_pos)
+					if distance > g.move_speed * dt + 0.0001:
+						return false
+					if g.anim_sprite.animation == &"walk" and g.anim_sprite.speed_scale > distance / (g.move_speed * dt) + 0.001:
+						return false
+				elif not g._bath_booking() or GuestActor2D._gap(old, world.paths.entries[bid]) > 0.001:
+					return false
+				if g.completed_services > before_count and g.state == GuestActor2D.State.IDLE and not g._walking_out:
+					break
+			if g.completed_services != before_count + 1 or g.teleport_events != 0:
+				return false
+			if g.bath_entries - before_baths != int(bid in ["main_onsen", "private_bath"]):
+				return false
+			if GuestActor2D._gap(g.world_pos, world.paths.exits[bid]) > 0.001:
+				return false
+	return true

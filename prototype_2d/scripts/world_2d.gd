@@ -687,7 +687,7 @@ func _process(delta: float) -> void:
 		b.tick(dt)
 	for g: GuestActor2D in _guests:
 		if is_instance_valid(g):
-			g.tick(dt)
+			g.tick(delta)
 	var cam_rect_2d := _get_visible_2d_rect()
 	_polish.modal_open = yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open"))
 	_polish.tick(dt, sim_time, cam_rect_2d, night_factor)
