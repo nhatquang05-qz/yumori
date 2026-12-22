@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://doc2xar2egb38"
+
+[deps]
+
+files=["res://docs/D5.6.6.2-assets.apk.translation", "res://docs/D5.6.6.2-assets.uncompressed.translation", "res://docs/D5.6.6.2-assets.reference.translation", "res://docs/D5.6.6.2-assets.sha256.translation", "res://docs/D5.6.6.2-assets.apk.translation", "res://docs/D5.6.6.2-assets.sha256.translation"]
+
+source_file="res://docs/D5.6.6.2-assets.csv"
+dest_files=["res://docs/D5.6.6.2-assets.apk.translation", "res://docs/D5.6.6.2-assets.uncompressed.translation", "res://docs/D5.6.6.2-assets.reference.translation", "res://docs/D5.6.6.2-assets.sha256.translation", "res://docs/D5.6.6.2-assets.apk.translation", "res://docs/D5.6.6.2-assets.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0
