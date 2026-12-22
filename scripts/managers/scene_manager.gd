@@ -4,7 +4,7 @@ extends Node
 ## Prevents overlapping transitions and validates scene paths before switching.
 
 const BOOT_SCENE_PATH: String = "res://scenes/boot/boot.tscn"
-const MAIN_SCENE_PATH: String = "res://scenes/a2/concept_a_slice.tscn"
+const MAIN_SCENE_PATH: String = "res://prototype_2d/scenes/world_2d.tscn"
 const LEGACY_MASTER_WORLD_PATH: String = "res://scenes/master_world/master_onsen_world.tscn"
 const LEGACY_2D_MAIN_SCENE_PATH: String = "res://scenes/world/main.tscn"
 const Loading := preload("res://scripts/core/resort_loading.gd")
@@ -101,6 +101,9 @@ func start_resort() -> void:
 	await RenderingServer.frame_post_draw
 	if not GameManager.is_initialized:
 		GameManager.initialize_app()
+	var bench := get_node_or_null("/root/MeasureAB")
+	if bench != null and bench.has_method("apply_pre_world_fixture"):
+		bench.call("apply_pre_world_fixture")
 	EventBus.scene_change_requested.emit(MAIN_SCENE_PATH)
 	_loading.stage(10, "Tải tài nguyên")
 	if ResourceLoader.load_threaded_request(MAIN_SCENE_PATH, "PackedScene", true) != OK:
@@ -150,11 +153,16 @@ func start_resort() -> void:
 	EventBus.scene_changed.emit(MAIN_SCENE_PATH)
 	while get_tree().current_scene == null:
 		await get_tree().process_frame
-	var world := get_tree().current_scene as Node3D
+	var world := get_tree().current_scene
 	textures.clear()
 	_loading.stage(94, "Chuẩn bị đón khách")
-	while is_instance_valid(world) and NavigationServer3D.map_get_iteration_id(world.get_world_3d().navigation_map) == 0:
-		await get_tree().physics_frame
+	if world is Node3D:
+		while is_instance_valid(world) and NavigationServer3D.map_get_iteration_id((world as Node3D).get_world_3d().navigation_map) == 0:
+			await get_tree().physics_frame
+	else:
+		await get_tree().process_frame
+	if bench != null and bench.has_method("setup") and is_instance_valid(world):
+		bench.call("setup", world)
 	_loading.bar.value = 100
 	await RenderingServer.frame_post_draw
 	_loading.hide()

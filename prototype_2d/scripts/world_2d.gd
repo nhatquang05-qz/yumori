@@ -1,0 +1,748 @@
+class_name YumoriWorld2D
+extends Node2D
+
+const IsoProjection2D := preload("res://prototype_2d/scripts/iso_projection_2d.gd")
+const Camera2DRig := preload("res://prototype_2d/scripts/camera_2d_rig.gd")
+const Bridge2D := preload("res://prototype_2d/scripts/bridge_2d.gd")
+const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
+const DecorManager2D := preload("res://prototype_2d/scripts/decor_manager_2d.gd")
+
+## Yumori D5.7.6 — True 2D Isometric World (Node2D + Camera2D, ZERO 3D rendering).
+## Reconstructs the full Concept A2 resort from the offline 3D layout manifest &
+## regional orthographic terrain tiles, preserving:
+##  - Exact orthographic camera projection, bounds, 1-finger pan & 2-finger pinch-zoom
+##  - Pure canvas_item river shader, foliage wind sway shader, and bath water shader
+##  - Foot-anchored Y-sorting, bridge far/near rail occlusion, and arched bridge paths
+##  - 7 live frame-by-frame animated guests simulated on world XZ plane
+##  - Shared autoload economy/building/progression/tutorial/quest/shop managers & ConceptHUD
+
+const MANIFEST_PATH := "res://prototype_2d/data/world_manifest.json"
+const TILES_META_PATH := "res://prototype_2d/data/terrain_tiles.json"
+const RIVER_SHADER_PATH := "res://prototype_2d/shaders/river_2d.gdshader"
+const WIND_SHADER_PATH := "res://prototype_2d/shaders/foliage_wind_2d.gdshader"
+const BATH_SHADER_PATH := "res://prototype_2d/shaders/bath_water_2d.gdshader"
+
+const CONCEPT_GUESTS: Array[String] = [
+	"shiba", "capybara", "rabbit", "otter", "tanuki", "cat", "bear",
+	"hamster", "duck", "squirrel", "hedgehog", "fox", "red_panda",
+	"panda", "koala", "deer", "penguin", "arctic_fox", "polar_bear", "lop_rabbit",
+]
+
+var proj: IsoProjection2D = IsoProjection2D.new()
+var camera_rig: Camera2DRig = null
+var yumori_ui: CanvasLayer = null
+var decor_manager: DecorManager2D = null
+
+var _manifest: Dictionary = {}
+var _terrain_heights: Dictionary = {}
+var _bridges: Array[Bridge2D] = []
+var _river_segments: Array[Dictionary] = []
+var _facilities: Dictionary = {}
+var _wander_points: Array[Vector3] = []
+var _guests: Array[GuestActor2D] = []
+
+var _ground_layer: Node2D = null
+var _river_layer: Node2D = null
+var _bridge_deck_layer: Node2D = null
+var _world_ysort: Node2D = null
+var _effects_layer: Node2D = null
+var _day_night_modulate: CanvasModulate = null
+
+var _river_mat: ShaderMaterial = null
+var _wind_mats: Array[ShaderMaterial] = []
+var _bath_mats: Array[ShaderMaterial] = []
+var _night_glow_sprites: Array[Sprite2D] = []
+var _watermill_wheels: Array[Sprite2D] = []
+var _koi_entries: Array[Dictionary] = []
+
+var sim_time: float = 0.0
+var time_normalized: float = 0.35
+var auto_advance_time: bool = true
+var cycle_duration_sec: float = 900.0
+var night_factor: float = 0.0
+var _wind_strength: float = 0.55
+
+var _texture_cache: Dictionary = {}
+var _facility_visit_seq: int = 0
+var _reward_paid_count: int = 0
+
+# Runtime 3D audit counters (must all be 0 in 2D!)
+var audit_cam3d: int = 0
+var audit_mesh3d: int = 0
+var audit_svp3d: int = 0
+var stats_sprite2d_count: int = 0
+var stats_wind_sprite_count: int = 0
+var stats_tile_count: int = 0
+
+
+func _ready() -> void:
+	# Strictly disable 3D rendering on the root viewport!
+	var vp := get_viewport()
+	if vp != null:
+		vp.disable_3d = true
+
+	_load_manifest()
+	_build_layers()
+	_setup_camera()
+	_build_terrain_tiles()
+	_build_river()
+	_build_bridges_and_sprites()
+	_build_foliage_and_meshes()
+	_build_steam_and_koi()
+	_setup_decor_and_hud()
+	_spawn_guests(7, 575)
+	_apply_day_night(time_normalized)
+	_connect_manager_signals()
+	_audit_zero_3d()
+
+
+func _load_manifest() -> void:
+	var f := FileAccess.open(MANIFEST_PATH, FileAccess.READ)
+	if f == null:
+		push_error("World2D: Missing manifest " + MANIFEST_PATH)
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if parsed is Dictionary:
+		_manifest = parsed as Dictionary
+	var ppu: float = float(_manifest.get("ppu", 64.0))
+	proj.configure_from_dict(_manifest.get("camera", {}), ppu)
+	_terrain_heights = _manifest.get("terrain_heights", {})
+	_facilities = _manifest.get("facilities", {})
+	for ip: Dictionary in _manifest.get("interest_points", []):
+		_wander_points.append(IsoProjection2D._to_v3(ip.get("pos", [0, 0, 0])))
+
+
+func _build_layers() -> void:
+	_day_night_modulate = CanvasModulate.new()
+	_day_night_modulate.name = "DayNightModulate"
+	add_child(_day_night_modulate)
+
+	_ground_layer = Node2D.new()
+	_ground_layer.name = "GroundLayer"
+	_ground_layer.z_index = -20
+	add_child(_ground_layer)
+
+	_river_layer = Node2D.new()
+	_river_layer.name = "RiverLayer"
+	_river_layer.z_index = -10
+	add_child(_river_layer)
+
+	_bridge_deck_layer = Node2D.new()
+	_bridge_deck_layer.name = "BridgeDeckLayer"
+	_bridge_deck_layer.z_index = -5
+	add_child(_bridge_deck_layer)
+
+	_world_ysort = Node2D.new()
+	_world_ysort.name = "WorldYSort"
+	_world_ysort.y_sort_enabled = true
+	_world_ysort.z_index = 0
+	add_child(_world_ysort)
+
+	_effects_layer = Node2D.new()
+	_effects_layer.name = "EffectsLayer"
+	_effects_layer.z_index = 25
+	add_child(_effects_layer)
+
+
+func _setup_camera() -> void:
+	camera_rig = Camera2DRig.new()
+	camera_rig.name = "Camera2DRig"
+	add_child(camera_rig)
+	camera_rig.setup(proj, _manifest.get("camera", {}))
+	camera_rig.ground_tapped.connect(_on_ground_tapped)
+	camera_rig.camera_interacted.connect(_on_camera_interacted)
+
+
+func _build_terrain_tiles() -> void:
+	var f := FileAccess.open(TILES_META_PATH, FileAccess.READ)
+	if f == null:
+		push_warning("World2D: Missing terrain_tiles.json")
+		return
+	var meta = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (meta is Dictionary):
+		return
+	var tiles: Array = meta.get("tiles", [])
+	for t: Dictionary in tiles:
+		var path: String = str(t.get("path", ""))
+		var tex := _get_tex(path)
+		if tex == null:
+			continue
+		var sp := Sprite2D.new()
+		sp.name = "Tile_%d_%d" % [int(t.get("row", 0)), int(t.get("col", 0))]
+		sp.texture = tex
+		sp.centered = true
+		var cx: float = float(t.get("cam_x", 0.0)) * proj.ppu
+		var cy: float = float(t.get("cam_y_down", 0.0)) * proj.ppu
+		var size_m: float = float(t.get("size_m", 14.0))
+		var px: float = maxf(float(t.get("px", 1024)), 1.0)
+		var sc: float = (size_m * proj.ppu) / px
+		# Slight 0.5px overlap prevents any sub-pixel seam between regional tiles
+		sp.position = Vector2(cx, cy)
+		sp.scale = Vector2(sc * 1.001, sc * 1.001)
+		_ground_layer.add_child(sp)
+		stats_tile_count += 1
+
+
+func _build_river() -> void:
+	var river_data: Dictionary = _manifest.get("river", {})
+	var samples: Array = river_data.get("samples", [])
+	if samples.size() < 2:
+		return
+
+	# Build river centerline segments for guest crossing detection (stride 8 for speed)
+	_river_segments.clear()
+	var stride := 8
+	for i: int in range(0, samples.size() - 1, stride):
+		var j: int = mini(i + stride, samples.size() - 1)
+		var p0 := IsoProjection2D._to_v3(samples[i]["pos"])
+		var p1 := IsoProjection2D._to_v3(samples[j]["pos"])
+		_river_segments.append({
+			"a": Vector2(p0.x, p0.z),
+			"b": Vector2(p1.x, p1.z),
+			"half_w": float(samples[i].get("width", 2.65)) * 0.5,
+		})
+
+	# Build pure 2D ArrayMesh river ribbon clipped strictly to river channel banks
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for i: int in range(samples.size()):
+		var s: Dictionary = samples[i]
+		var wp := IsoProjection2D._to_v3(s["pos"])
+		var r_vec := IsoProjection2D._to_v3(s["right"]).normalized()
+		var half_w: float = float(s.get("width", 2.65)) * 0.52
+		var dist: float = float(s.get("dist", float(i) * 0.25))
+
+		var left_2d: Vector2 = proj.world_to_2d(wp - r_vec * half_w)
+		var right_2d: Vector2 = proj.world_to_2d(wp + r_vec * half_w)
+		verts.append(left_2d)
+		verts.append(right_2d)
+		uvs.append(Vector2(dist, 0.0))
+		uvs.append(Vector2(dist, 1.0))
+
+		if i > 0:
+			var base := (i - 1) * 2
+			indices.append(base)
+			indices.append(base + 1)
+			indices.append(base + 2)
+			indices.append(base + 1)
+			indices.append(base + 3)
+			indices.append(base + 2)
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var mi2d := MeshInstance2D.new()
+	mi2d.name = "RiverRibbon2D"
+	mi2d.mesh = mesh
+
+	var sh := load(RIVER_SHADER_PATH) as Shader
+	if sh != null:
+		_river_mat = ShaderMaterial.new()
+		_river_mat.shader = sh
+		_river_mat.set_shader_parameter("flow_speed", float(river_data.get("flow_speed", 0.88)))
+		mi2d.material = _river_mat
+	_river_layer.add_child(mi2d)
+
+
+func _build_bridges_and_sprites() -> void:
+	# 1. Construct Bridge2D logical models + 16-segment arched wooden deck meshes!
+	_bridges.clear()
+	var deck_tex := _get_tex("res://assets/concept_a/bridge/bridge_wood_deck.png")
+	for bd: Dictionary in _manifest.get("bridges", []):
+		var b := Bridge2D.new()
+		b.configure_from_dict(bd)
+		_bridges.append(b)
+		_build_bridge_deck_mesh_2d(b, deck_tex)
+
+	var bath_shader := load(BATH_SHADER_PATH) as Shader
+	var wind_shader := load(WIND_SHADER_PATH) as Shader
+
+	# 2. Reconstruct all visible Sprite3D cards from manifest into exact 2D layers
+	var sprites: Array = _manifest.get("sprites", [])
+	for sd: Dictionary in sprites:
+		if not bool(sd.get("visible", false)):
+			continue
+		var tex_path: String = str(sd.get("tex", ""))
+		if tex_path.is_empty():
+			continue
+		var tex := _get_tex(tex_path)
+		if tex == null:
+			continue
+
+		var path_str: String = str(sd.get("path", ""))
+		var sp_name: String = str(sd.get("name", ""))
+		var wp := IsoProjection2D._to_v3(sd.get("pos", [0, 0, 0]))
+		var sp_bx := IsoProjection2D._to_v3(sd.get("basis_x", [1, 0, 0]))
+		var sp_by := IsoProjection2D._to_v3(sd.get("basis_y", [0, 1, 0]))
+		var sp_bz := IsoProjection2D._to_v3(sd.get("basis_z", [0, 0, 1]))
+		var scale_3d := IsoProjection2D._to_v3(sd.get("scale", [1, 1, 1]))
+		var px_size: float = float(sd.get("pixel_size", 0.01))
+		var billboard: int = int(sd.get("billboard", 0))
+		var axis: int = int(sd.get("axis", 2))
+		var mod_arr: Array = sd.get("modulate", [1, 1, 1, 1])
+		var shader_str: String = str(sd.get("shader", ""))
+
+		var xform: Transform2D = proj.compute_sprite_transform_2d(
+			sp_bx, sp_by, sp_bz, px_size, scale_3d, billboard, axis
+		)
+
+		var sp := Sprite2D.new()
+		sp.name = str(sd.get("id", sp_name))
+		sp.texture = tex
+		sp.centered = bool(sd.get("centered", true))
+		sp.flip_h = bool(sd.get("flip_h", false))
+		sp.flip_v = bool(sd.get("flip_v", false))
+		var off_arr: Array = sd.get("offset", [0, 0])
+		sp.offset = Vector2(float(off_arr[0]), -float(off_arr[1]))
+		sp.modulate = Color(float(mod_arr[0]), float(mod_arr[1]), float(mod_arr[2]), float(mod_arr[3]))
+		sp.hframes = maxi(1, int(sd.get("hframes", 1)))
+		sp.vframes = maxi(1, int(sd.get("vframes", 1)))
+		sp.frame = clampi(int(sd.get("frame", 0)), 0, sp.hframes * sp.vframes - 1)
+
+		# Apply specialized 2D shaders where appropriate
+		if bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water") or shader_str.contains("koi_pond") or shader_str.contains("water_25d")):
+			var bm := ShaderMaterial.new()
+			bm.shader = bath_shader
+			sp.material = bm
+			_bath_mats.append(bm)
+		elif wind_shader != null and (tex_path.contains("grass_patch") or tex_path.contains("bank_fern") or tex_path.contains("azalea") or tex_path.contains("bamboo_leaves")):
+			var wm := ShaderMaterial.new()
+			wm.shader = wind_shader
+			wm.set_shader_parameter("sway_px", 3.5)
+			wm.set_shader_parameter("phase_offset", fmod(absf(wp.x * 0.7 + wp.z * 1.1), TAU))
+			sp.material = wm
+			_wind_mats.append(wm)
+			stats_wind_sprite_count += 1
+
+		# Track rotating watermill wheel
+		if tex_path.contains("mill_wheel"):
+			_watermill_wheels.append(sp)
+
+		# Choose layer based on role:
+		# - Bridge deck & abutments go on BridgeDeckLayer (above river, below Y-sorted guests!)
+		# - Ground flats (steps, floor, koi_pond) go on BridgeDeckLayer or low z_index
+		# - Bridge rails, buildings, trees, props go in WorldYSort anchored at their ground foot!
+		var is_bridge_deck := tex_path.contains("bridge_wood_deck") or tex_path.contains("bridge_abutments") or sp_name.to_lower().contains("deck")
+		var is_flat_floor := tex_path.contains("ramen_floor") or tex_path.contains("tea_pavilion_floor") or tex_path.contains("bath_surface") or tex_path.contains("koi_pond") or tex_path.contains("steps")
+
+		if is_bridge_deck:
+			sp.transform = xform
+			sp.position = proj.world_to_2d(wp)
+			_bridge_deck_layer.add_child(sp)
+		elif is_flat_floor:
+			sp.transform = xform
+			sp.position = proj.world_to_2d(wp)
+			sp.z_index = -4
+			_bridge_deck_layer.add_child(sp)
+		else:
+			# Foot-anchored wrapper inside WorldYSort!
+			# Ground foot (wp.x, 0, wp.z) determines Y-sort order; child holds height offset & xform.
+			var anchor := Node2D.new()
+			anchor.name = "A_" + sp.name
+			var foot_y_bias: float = 0.0
+			# Ensure bridge near/far rails sort cleanly on the exact edges of the bridge!
+			if tex_path.contains("bridge_rail_far"):
+				foot_y_bias = -12.0
+			elif tex_path.contains("bridge_rail_near"):
+				foot_y_bias = 14.0
+			elif tex_path.contains("bath_rim_back"):
+				foot_y_bias = -10.0
+			elif tex_path.contains("bath_rim_front"):
+				foot_y_bias = 10.0
+			anchor.position = proj.world_ground_to_2d(wp.x, wp.z) + Vector2(0.0, foot_y_bias)
+			sp.transform = xform
+			sp.position = Vector2(0.0, proj.height_offset_y(wp.y) - foot_y_bias)
+			anchor.add_child(sp)
+			_world_ysort.add_child(anchor)
+
+		stats_sprite2d_count += 1
+
+
+func _build_foliage_and_meshes() -> void:
+	var wind_shader := load(WIND_SHADER_PATH) as Shader
+	var meshes: Array = _manifest.get("meshes", [])
+	for md: Dictionary in meshes:
+		if not bool(md.get("visible", false)):
+			continue
+		var shader_str: String = str(md.get("shader", ""))
+		var tex_path: String = str(md.get("tex", ""))
+		var m_name: String = str(md.get("name", ""))
+
+		# Reconstruct animated 2.5D foliage & noren meshes as 2D wind-swaying sprites!
+		if shader_str.contains("living_vegetation_25d") or shader_str.contains("master_staff_noren") or shader_str.contains("valley_facade"):
+			if tex_path.is_empty():
+				continue
+			var tex := _get_tex(tex_path)
+			if tex == null:
+				continue
+			var wp := IsoProjection2D._to_v3(md.get("pos", [0, 0, 0]))
+			var aabb_sz := IsoProjection2D._to_v3(md.get("aabb_size", [2.0, 2.0, 0.1]))
+			var sc3 := IsoProjection2D._to_v3(md.get("scale", [1, 1, 1]))
+			var world_w: float = maxf(aabb_sz.x * sc3.x, 0.5)
+			var world_h: float = maxf(aabb_sz.y * sc3.y, 0.5)
+			var tex_sz: Vector2 = tex.get_size()
+
+			var anchor := Node2D.new()
+			anchor.name = "M_" + str(md.get("id", m_name))
+			anchor.position = proj.world_ground_to_2d(wp.x, wp.z)
+
+			var sp := Sprite2D.new()
+			sp.texture = tex
+			sp.centered = true
+			sp.scale = Vector2(
+				(world_w * proj.ppu) / maxf(tex_sz.x, 1.0),
+				(world_h * proj.basis_y.y * proj.ppu) / maxf(tex_sz.y, 1.0)
+			)
+			sp.position = Vector2(0.0, proj.height_offset_y(wp.y + world_h * 0.5))
+
+			if wind_shader != null and (shader_str.contains("living_vegetation_25d") or shader_str.contains("noren")):
+				var wm := ShaderMaterial.new()
+				wm.shader = wind_shader
+				wm.set_shader_parameter("sway_px", 7.5 if tex_path.contains("canopy") else 4.5)
+				wm.set_shader_parameter("phase_offset", fmod(absf(wp.x * 0.85 + wp.z * 0.65), TAU))
+				sp.material = wm
+				_wind_mats.append(wm)
+				stats_wind_sprite_count += 1
+
+			anchor.add_child(sp)
+			_world_ysort.add_child(anchor)
+			stats_sprite2d_count += 1
+
+		# Add warm night glow halos for PaperLantern positions
+		elif m_name == "PaperLantern":
+			var wp := IsoProjection2D._to_v3(md.get("pos", [0, 0, 0]))
+			var glow := Sprite2D.new()
+			glow.name = "LanternGlow"
+			glow.texture = GuestActor2D._get_shadow_texture()
+			glow.modulate = Color(1.0, 0.78, 0.36, 0.0)
+			glow.scale = Vector2(2.8, 2.8)
+			glow.position = proj.world_to_2d(wp)
+			var bm := CanvasItemMaterial.new()
+			bm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			glow.material = bm
+			_effects_layer.add_child(glow)
+			_night_glow_sprites.append(glow)
+
+
+func _build_steam_and_koi() -> void:
+	# Hot spring steam CPUParticles2D over Main Onsen & Private Baths
+	var steam_tex := _get_tex("res://assets/concept_a/terrain/steam.png")
+	if steam_tex == null:
+		steam_tex = GuestActor2D._get_shadow_texture()
+	for bid: String in ["main_onsen", "private_bath"]:
+		if not _facilities.has(bid):
+			continue
+		var fpos := IsoProjection2D._to_v3(_facilities[bid].get("soak_pos", _facilities[bid].get("pos", [0, 0, 0])))
+		var p := CPUParticles2D.new()
+		p.name = "Steam2D_" + bid
+		p.position = proj.world_to_2d(fpos + Vector3(0.0, 0.5, 0.0))
+		p.texture = steam_tex
+		p.amount = 10
+		p.lifetime = 3.2
+		p.preprocess = 1.2
+		p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		p.emission_rect_extents = Vector2(68.0, 26.0)
+		p.direction = Vector2(0.15, -1.0)
+		p.spread = 18.0
+		p.gravity = Vector2(4.0, -14.0)
+		p.initial_velocity_min = 12.0
+		p.initial_velocity_max = 24.0
+		p.scale_amount_min = 0.25
+		p.scale_amount_max = 0.55
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1, 1, 1, 0.0),
+			Color(1, 0.99, 0.96, 0.28),
+			Color(1, 1, 1, 0.0),
+		])
+		p.color_ramp = grad
+		_effects_layer.add_child(p)
+
+
+func _setup_decor_and_hud() -> void:
+	decor_manager = DecorManager2D.new()
+	decor_manager.name = "DecorManager"
+	add_child(decor_manager)
+
+	var hud_script = load("res://scripts/a2/concept_hud.gd")
+	if hud_script != null:
+		yumori_ui = CanvasLayer.new()
+		yumori_ui.name = "YumoriUI"
+		yumori_ui.layer = 35
+		yumori_ui.set_script(hud_script)
+		add_child(yumori_ui)
+
+
+func _spawn_guests(count: int, base_seed: int) -> void:
+	_guests.clear()
+	for i: int in range(count):
+		var sp_id: String = CONCEPT_GUESTS[i % CONCEPT_GUESTS.size()]
+		var start_pos: Vector3
+		if i < _wander_points.size():
+			start_pos = _wander_points[(i * 3) % _wander_points.size()]
+		else:
+			start_pos = Vector3(float(i - 3) * 2.2, 0.0, 4.0)
+		start_pos.y = sample_terrain_height(start_pos)
+		var g := GuestActor2D.new()
+		var ok: bool = g.setup(
+			"guest_%d_%s" % [i + 1, sp_id],
+			sp_id,
+			start_pos,
+			proj,
+			_bridges,
+			_river_segments,
+			_facilities,
+			_wander_points,
+			Callable(self, "sample_terrain_height"),
+			base_seed + i
+		)
+		if ok:
+			g.service_completed.connect(_on_guest_service_completed)
+			_world_ysort.add_child(g)
+			_guests.append(g)
+
+
+func _process(delta: float) -> void:
+	if get_tree() != null and get_tree().paused:
+		return
+	var dt: float = minf(delta, 0.05)
+	sim_time += dt
+
+	# Continuous wind gust curve matching WindManager
+	_wind_strength = clampf(0.55 + (0.5 + 0.5 * sin(sim_time * 0.22 * TAU)) * 0.25, 0.0, 2.0)
+
+	if _river_mat != null:
+		_river_mat.set_shader_parameter("sim_time", sim_time)
+		_river_mat.set_shader_parameter("night_factor", night_factor)
+	for wm: ShaderMaterial in _wind_mats:
+		if is_instance_valid(wm):
+			wm.set_shader_parameter("sim_time", sim_time)
+			wm.set_shader_parameter("wind_strength", _wind_strength)
+	for bm: ShaderMaterial in _bath_mats:
+		if is_instance_valid(bm):
+			bm.set_shader_parameter("sim_time", sim_time)
+			bm.set_shader_parameter("night_factor", night_factor)
+	for wheel: Sprite2D in _watermill_wheels:
+		if is_instance_valid(wheel):
+			wheel.rotation += dt * 0.75
+
+	# Tick bridges & 7 live guests
+	for b: Bridge2D in _bridges:
+		b.tick(dt)
+	for g: GuestActor2D in _guests:
+		if is_instance_valid(g):
+			g.tick(dt)
+
+	# Day/night cycle
+	if auto_advance_time and cycle_duration_sec > 0.0:
+		time_normalized = fposmod(time_normalized + dt / cycle_duration_sec, 1.0)
+		_apply_day_night(time_normalized)
+
+
+func set_time_normalized(t: float) -> void:
+	time_normalized = fposmod(t, 1.0)
+	_apply_day_night(time_normalized)
+
+
+func _apply_day_night(t: float) -> void:
+	# Match HybridEnvironment3D phase_weights (2:7:3:3) -> dawn 0..0.133, day 0.133..0.60, dusk 0.60..0.80, night 0.80..1.0
+	var mod_color := Color(1.0, 1.0, 1.0, 1.0)
+	if t < 0.133:
+		var k := t / 0.133
+		night_factor = 1.0 - k
+		mod_color = Color(0.76, 0.78, 0.90).lerp(Color(1.0, 0.96, 0.90), k)
+	elif t < 0.60:
+		night_factor = 0.0
+		mod_color = Color(1.0, 1.0, 1.0)
+	elif t < 0.80:
+		var k := (t - 0.60) / 0.20
+		night_factor = k
+		mod_color = Color(1.0, 0.95, 0.86).lerp(Color(0.62, 0.66, 0.82), k)
+	else:
+		night_factor = 1.0
+		mod_color = Color(0.58, 0.63, 0.80)
+
+	if _day_night_modulate != null:
+		_day_night_modulate.color = mod_color
+	for glow: Sprite2D in _night_glow_sprites:
+		if is_instance_valid(glow):
+			glow.modulate.a = clampf(night_factor * 0.55, 0.0, 0.55)
+
+
+func _on_ground_tapped(world_pos: Vector3, _screen_pos: Vector2) -> void:
+	if yumori_ui != null and yumori_ui.has_method("is_popup_open") and bool(yumori_ui.call("is_popup_open")):
+		return
+	var best_bid: String = ""
+	var best_dist: float = 3.4
+	for bid: String in _facilities.keys():
+		var info: Dictionary = _facilities[bid]
+		var fpos := IsoProjection2D._to_v3(info.get("pos", [0, 0, 0]))
+		var d: float = Vector2(world_pos.x - fpos.x, world_pos.z - fpos.z).length()
+		var r: float = float(info.get("tap_radius", 2.8))
+		if d < r and d < best_dist:
+			best_dist = d
+			best_bid = bid
+	if not best_bid.is_empty() and yumori_ui != null and yumori_ui.has_method("open_facility_card"):
+		yumori_ui.call("open_facility_card", best_bid)
+
+
+func _on_camera_interacted(kind: String) -> void:
+	var tut := get_node_or_null("/root/TutorialManager")
+	if tut != null and tut.has_method("notify_camera_interacted"):
+		tut.call("notify_camera_interacted", kind)
+
+
+func _on_guest_service_completed(guest_id: String, building_id: String, world_pos: Vector3, custom_tx_id: String = "") -> void:
+	_facility_visit_seq += 1
+	var visit_id := custom_tx_id if not custom_tx_id.is_empty() else "v2d_%d_%s" % [_facility_visit_seq, guest_id]
+	var econ := get_node_or_null("/root/EconomyManager")
+	var bmgr := get_node_or_null("/root/BuildingManager")
+	var amount: int = 25
+	if bmgr != null and bmgr.has_method("get_building_income"):
+		amount = maxi(10, int(bmgr.call("get_building_income", building_id)))
+	if econ != null and econ.has_method("add_currency_bn"):
+		var paid: bool = bool(econ.call("add_currency_bn", "coins", BigNumber.from_int(amount), "service_" + building_id, visit_id))
+		if paid:
+			_reward_paid_count += 1
+			_spawn_reward_float(world_pos, "+%d" % amount)
+	var tut := get_node_or_null("/root/TutorialManager")
+	if tut != null and tut.has_method("notify_event"):
+		if building_id.begins_with("main_onsen") or building_id.begins_with("private_bath"):
+			tut.call("notify_event", "onsen_used")
+		tut.call("notify_event", "revenue_earned")
+
+
+func _build_bridge_deck_mesh_2d(b: Bridge2D, deck_tex: Texture2D) -> void:
+	var steps := 16
+	var half_w: float = b.deck_width * 0.62
+	var span_eff: float = b.span_length * 1.04
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var lx: float = (t - 0.5) * span_eff
+		var p_far: Vector3 = b.local_xz_to_world(lx, -half_w)
+		var p_near: Vector3 = b.local_xz_to_world(lx, half_w)
+		verts.append(proj.world_to_2d(p_far))
+		verts.append(proj.world_to_2d(p_near))
+		uvs.append(Vector2(t, 0.0))
+		uvs.append(Vector2(t, 1.0))
+		if i > 0:
+			var base := (i - 1) * 2
+			indices.append(base)
+			indices.append(base + 1)
+			indices.append(base + 2)
+			indices.append(base + 1)
+			indices.append(base + 3)
+			indices.append(base + 2)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance2D.new()
+	mi.name = "Deck2D_" + b.id
+	mi.mesh = mesh
+	mi.texture = deck_tex
+	_bridge_deck_layer.add_child(mi)
+
+
+func _spawn_reward_float(world_pos: Vector3, text_val: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text_val
+	lbl.position = proj.world_to_2d(world_pos + Vector3(0.0, 1.8, 0.0)) + Vector2(-18.0, -10.0)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.42))
+	lbl.add_theme_color_override("font_outline_color", Color(0.32, 0.18, 0.08))
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_font_size_override("font_size", 22)
+	_effects_layer.add_child(lbl)
+	var tw := create_tween()
+	tw.tween_property(lbl, "position:y", lbl.position.y - 44.0, 0.95)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.95)
+	tw.tween_callback(lbl.queue_free)
+
+
+func _connect_manager_signals() -> void:
+	var tut := get_node_or_null("/root/TutorialManager")
+	if tut != null and tut.has_signal("tutorial_focus_requested"):
+		tut.connect("tutorial_focus_requested", _on_tutorial_focus)
+
+
+func _on_tutorial_focus(target_key: String) -> void:
+	if _facilities.has(target_key) and camera_rig != null:
+		var fpos := IsoProjection2D._to_v3(_facilities[target_key].get("pos", [0, 0, 0]))
+		camera_rig.focus_world_position(fpos, false, 0.45)
+
+
+func sample_terrain_height(wp: Vector3) -> float:
+	if _terrain_heights.is_empty():
+		return 0.0
+	var h_min: float = float(_terrain_heights.get("min", -36))
+	var h_step: float = maxf(float(_terrain_heights.get("step", 2)), 0.1)
+	var grid: Array = _terrain_heights.get("grid", [])
+	if grid.is_empty():
+		return 0.0
+	var gx: int = clampi(int(roundf((wp.x - h_min) / h_step)), 0, (grid[0] as Array).size() - 1)
+	var gz: int = clampi(int(roundf((wp.z - h_min) / h_step)), 0, grid.size() - 1)
+	return float((grid[gz] as Array)[gx])
+
+
+func get_active_guest_count() -> int:
+	return _guests.size()
+
+
+func get_bridges() -> Array[Bridge2D]:
+	return _bridges
+
+
+func get_guests() -> Array[GuestActor2D]:
+	return _guests
+
+
+func focus_vip(_gid: String) -> bool:
+	return false
+
+
+func _audit_zero_3d() -> void:
+	var root_node: Node = get_tree().root if get_tree() != null else self
+	audit_cam3d = root_node.find_children("*", "Camera3D", true, false).size()
+	audit_mesh3d = root_node.find_children("*", "MeshInstance3D", true, false).size()
+	audit_svp3d = 0
+	for svp in root_node.find_children("*", "SubViewport", true, false):
+		if not (svp as SubViewport).disable_3d:
+			audit_svp3d += 1
+	print("Y2D_AUDIT cam3d=%d mesh3d=%d svp3d=%d disable_3d=%s sprites=%d wind=%d tiles=%d guests=%d" % [
+		audit_cam3d, audit_mesh3d, audit_svp3d, str(get_viewport().disable_3d),
+		stats_sprite2d_count, stats_wind_sprite_count, stats_tile_count, _guests.size()
+	])
+
+
+func _get_tex(path: String) -> Texture2D:
+	if _texture_cache.has(path):
+		return _texture_cache[path] as Texture2D
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	if t == null and FileAccess.file_exists(path):
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+		if not bytes.is_empty():
+			var img := Image.new()
+			if img.load_png_from_buffer(bytes) == OK and not img.is_empty():
+				t = ImageTexture.create_from_image(img)
+	if t != null:
+		_texture_cache[path] = t
+	return t

@@ -1,0 +1,235 @@
+{
+	"cols": 5,
+	"origin_x": -35.0,
+	"origin_y_down": -35.0,
+	"rows": 5,
+	"tile_m": 14.0,
+	"tile_px": 1024,
+	"tiles": [
+		{
+			"cam_x": -28.0,
+			"cam_y_down": -28.0,
+			"col": 0,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r0_c0.png",
+			"px": 1024,
+			"row": 0,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -14.0,
+			"cam_y_down": -28.0,
+			"col": 1,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r0_c1.png",
+			"px": 1024,
+			"row": 0,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 0.0,
+			"cam_y_down": -28.0,
+			"col": 2,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r0_c2.png",
+			"px": 1024,
+			"row": 0,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 14.0,
+			"cam_y_down": -28.0,
+			"col": 3,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r0_c3.png",
+			"px": 1024,
+			"row": 0,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 28.0,
+			"cam_y_down": -28.0,
+			"col": 4,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r0_c4.png",
+			"px": 1024,
+			"row": 0,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -28.0,
+			"cam_y_down": -14.0,
+			"col": 0,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r1_c0.png",
+			"px": 1024,
+			"row": 1,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -14.0,
+			"cam_y_down": -14.0,
+			"col": 1,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r1_c1.png",
+			"px": 1024,
+			"row": 1,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 0.0,
+			"cam_y_down": -14.0,
+			"col": 2,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r1_c2.png",
+			"px": 1024,
+			"row": 1,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 14.0,
+			"cam_y_down": -14.0,
+			"col": 3,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r1_c3.png",
+			"px": 1024,
+			"row": 1,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 28.0,
+			"cam_y_down": -14.0,
+			"col": 4,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r1_c4.png",
+			"px": 1024,
+			"row": 1,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -28.0,
+			"cam_y_down": 0.0,
+			"col": 0,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r2_c0.png",
+			"px": 1024,
+			"row": 2,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -14.0,
+			"cam_y_down": 0.0,
+			"col": 1,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r2_c1.png",
+			"px": 1024,
+			"row": 2,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 0.0,
+			"cam_y_down": 0.0,
+			"col": 2,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r2_c2.png",
+			"px": 1024,
+			"row": 2,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 14.0,
+			"cam_y_down": 0.0,
+			"col": 3,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r2_c3.png",
+			"px": 1024,
+			"row": 2,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 28.0,
+			"cam_y_down": 0.0,
+			"col": 4,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r2_c4.png",
+			"px": 1024,
+			"row": 2,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -28.0,
+			"cam_y_down": 14.0,
+			"col": 0,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r3_c0.png",
+			"px": 1024,
+			"row": 3,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -14.0,
+			"cam_y_down": 14.0,
+			"col": 1,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r3_c1.png",
+			"px": 1024,
+			"row": 3,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 0.0,
+			"cam_y_down": 14.0,
+			"col": 2,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r3_c2.png",
+			"px": 1024,
+			"row": 3,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 14.0,
+			"cam_y_down": 14.0,
+			"col": 3,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r3_c3.png",
+			"px": 1024,
+			"row": 3,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 28.0,
+			"cam_y_down": 14.0,
+			"col": 4,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r3_c4.png",
+			"px": 1024,
+			"row": 3,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -28.0,
+			"cam_y_down": 28.0,
+			"col": 0,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r4_c0.png",
+			"px": 1024,
+			"row": 4,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": -14.0,
+			"cam_y_down": 28.0,
+			"col": 1,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r4_c1.png",
+			"px": 1024,
+			"row": 4,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 0.0,
+			"cam_y_down": 28.0,
+			"col": 2,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r4_c2.png",
+			"px": 1024,
+			"row": 4,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 14.0,
+			"cam_y_down": 28.0,
+			"col": 3,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r4_c3.png",
+			"px": 1024,
+			"row": 4,
+			"size_m": 14.0
+		},
+		{
+			"cam_x": 28.0,
+			"cam_y_down": 28.0,
+			"col": 4,
+			"path": "res://prototype_2d/assets/terrain_tiles/tile_r4_c4.png",
+			"px": 1024,
+			"row": 4,
+			"size_m": 14.0
+		}
+	]
+}

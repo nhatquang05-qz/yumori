@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Yumori"
+config/name="Yumori 2D AB"
 config/version="0.1.0"
 run/main_scene="res://scenes/boot/boot.tscn"
-config/features=PackedStringArray("4.4", "GL Compatibility")
+config/features=PackedStringArray("4.5", "GL Compatibility")
 boot_splash/bg_color=Color(1, 0.956863, 0.866667, 1)
 boot_splash/image="res://assets/branding/yumori_boot_splash.png"
 config/icon="res://assets/branding/yumori_icon.png"
@@ -42,6 +42,7 @@ AttendanceManager="*res://scripts/managers/attendance_manager.gd"
 AudioManager="*res://scripts/managers/audio_manager.gd"
 SceneManager="*res://scripts/managers/scene_manager.gd"
 GameManager="*res://scripts/managers/game_manager.gd"
+MeasureAB="*res://prototype_2d/scripts/measure_ab_2d.gd"
 
 [display]
 
