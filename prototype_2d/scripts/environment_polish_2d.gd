@@ -389,20 +389,29 @@ func _build_koi_pond(water_fx_layer: Node2D) -> void:
 	for i: int in range(5):
 		var start_local: Vector2 = Vector2(spawn_pts[i]).lerp(Vector2(0, 0.68), 0.48)
 		var target_local := _pick_koi_point(rng)
+		var init_vel := (target_local - start_local).normalized() * 0.28
+		var init_wp := koi_pond_world_pos + Vector3(start_local.x, 0.03, start_local.y)
+		var init_2d: Vector2 = _proj.world_to_2d(init_wp)
+		var init_screen_dir: Vector2 = _proj.vec_to_2d(Vector3(init_vel.x, 0.0, init_vel.y))
+		var has_pond: bool = koi_pond_world_pos.length_squared() > 0.01
 
 		var sh := Sprite2D.new()
 		sh.name = "KoiShadow_%d" % i
 		sh.texture = shadow_tex
 		sh.modulate = Color(0.06, 0.16, 0.20, 0.26)
 		sh.scale = Vector2(0.24, 0.14)
+		sh.position = init_2d + Vector2(3.0, 6.0)
+		sh.visible = has_pond
 		water_fx_layer.add_child(sh)
 
 		var sp := Sprite2D.new()
 		sp.name = "Koi_%d" % i
-		sp.texture = tex_r if tex_r != null else tex_l
+		sp.texture = (tex_l if init_screen_dir.x < 0.0 and tex_l != null else (tex_r if tex_r != null else tex_l)) as Texture2D
 		sp.modulate = colors[i % colors.size()]
 		var sc: float = (0.28 * _proj.ppu) / maxf(sp.texture.get_size().x, 1.0)
 		sp.scale = Vector2(sc, sc)
+		sp.position = init_2d
+		sp.visible = has_pond
 		water_fx_layer.add_child(sp)
 
 		koi_entries.append({
@@ -412,7 +421,7 @@ func _build_koi_pond(water_fx_layer: Node2D) -> void:
 			"tex_r": tex_r if tex_r != null else tex_l,
 			"pos": start_local,
 			"target": target_local,
-			"vel": (target_local - start_local).normalized() * 0.28,
+			"vel": init_vel,
 			"speed": rng.randf_range(0.22, 0.36),
 			"phase": rng.randf_range(0.0, TAU),
 			"rng": rng,

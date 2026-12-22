@@ -19,10 +19,12 @@ const SpatialHash2D := preload("res://prototype_2d/scripts/spatial_hash_2d.gd")
 ##  - Shared autoload economy/building/progression/tutorial/quest/shop managers & ConceptHUD
 
 const MANIFEST_PATH := "res://prototype_2d/data/world_manifest.json"
+const EXTRAS_PATH := "res://prototype_2d/data/d5781_extras.json"
 const TILES_META_PATH := "res://prototype_2d/data/terrain_tiles.json"
 const RIVER_SHADER_PATH := "res://prototype_2d/shaders/river_2d.gdshader"
 const WIND_SHADER_PATH := "res://prototype_2d/shaders/foliage_wind_2d.gdshader"
 const BATH_SHADER_PATH := "res://prototype_2d/shaders/bath_water_2d.gdshader"
+const PRIVATE_TUB_SHADER_PATH := "res://prototype_2d/shaders/private_tub_2d.gdshader"
 
 const CONCEPT_GUESTS: Array[String] = [
 	"shiba", "capybara", "rabbit", "otter", "tanuki", "cat", "bear",
@@ -40,6 +42,8 @@ var duplicate_rewards: int = 0
 var queue_overflows: int = 0
 
 var _manifest: Dictionary = {}
+var _extras: Dictionary = {}
+var _seat_food_sprites: Dictionary = {} # "bid:seat_idx" -> Array[Node2D]
 var _terrain_heights: Dictionary = {}
 var paths := preload("res://prototype_2d/scripts/resort_paths.gd").new()
 var _bridges: Array[Bridge2D] = []
@@ -123,6 +127,7 @@ func _ready() -> void:
 	_build_layers()
 	_setup_camera()
 	_build_terrain_tiles()
+	_build_retaining_meshes_2d()
 	_build_river()
 	var wind_sh := load(WIND_SHADER_PATH) as Shader
 	if wind_sh != null:
@@ -169,6 +174,10 @@ func _load_manifest() -> void:
 	f.close()
 	if parsed is Dictionary:
 		_manifest = parsed as Dictionary
+	if FileAccess.file_exists(EXTRAS_PATH):
+		var ex_parsed = JSON.parse_string(FileAccess.get_file_as_string(EXTRAS_PATH))
+		if ex_parsed is Dictionary:
+			_extras = ex_parsed as Dictionary
 	var ppu: float = float(_manifest.get("ppu", 64.0))
 	proj.configure_from_dict(_manifest.get("camera", {}), ppu)
 	_terrain_heights = _manifest.get("terrain_heights", {})
@@ -260,6 +269,47 @@ func _build_terrain_tiles() -> void:
 		stats_tile_count += 1
 
 
+func _build_retaining_meshes_2d() -> void:
+	## D5.7.8.1: Restores exact 3D-projected NorthRetainingStones & MarketStonework ArrayMeshes in pure 2D!
+	var meshes_2d: Dictionary = _extras.get("meshes_2d", {}) as Dictionary
+	if meshes_2d.is_empty():
+		return
+	for mname: String in ["MarketStonework", "NorthRetainingStones"]:
+		if not meshes_2d.has(mname):
+			continue
+		var md: Dictionary = meshes_2d[mname] as Dictionary
+		var tex := _get_tex(str(md.get("tex", "")))
+		var v_arr: Array = md.get("verts", [])
+		var uv_arr: Array = md.get("uvs", [])
+		var c_arr: Array = md.get("colors", [])
+		var v_count := v_arr.size() / 2
+		if v_count < 3:
+			continue
+		var verts := PackedVector2Array()
+		verts.resize(v_count)
+		var uvs := PackedVector2Array()
+		uvs.resize(v_count)
+		var cols := PackedColorArray()
+		cols.resize(v_count)
+		for i in range(v_count):
+			verts[i] = Vector2(float(v_arr[i * 2]), float(v_arr[i * 2 + 1]))
+			uvs[i] = Vector2(float(uv_arr[i * 2]), float(uv_arr[i * 2 + 1]))
+			cols[i] = Color(float(c_arr[i * 4]), float(c_arr[i * 4 + 1]), float(c_arr[i * 4 + 2]), float(c_arr[i * 4 + 3]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = cols
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mi := MeshInstance2D.new()
+		mi.name = "Mesh2D_" + mname
+		mi.mesh = mesh
+		mi.texture = tex
+		mi.z_index = -6 if mname == "MarketStonework" else -4
+		_bridge_deck_layer.add_child(mi)
+
+
 func _build_river() -> void:
 	var river_data: Dictionary = _manifest.get("river", {})
 	var samples: Array = river_data.get("samples", [])
@@ -340,12 +390,22 @@ func _build_bridges_and_sprites() -> void:
 		_build_bridge_deck_mesh_2d(b, deck_tex)
 
 	var bath_shader := load(BATH_SHADER_PATH) as Shader
+	var tub_shader := load(PRIVATE_TUB_SHADER_PATH) as Shader
+	var bath_surf_tex := _get_tex("res://assets/concept_a/onsen/bath_surface.png")
 	var wind_shader := load(WIND_SHADER_PATH) as Shader
 
 	# 2. Reconstruct all visible Sprite3D cards from manifest into exact 2D layers
+	#    (plus initially-hidden ServedCup / TeaSweetsPlate / ServedBowl props toggled on service!)
 	var sprites: Array = _manifest.get("sprites", [])
 	for sd: Dictionary in sprites:
-		if not bool(sd.get("visible", false)):
+		var sp_name: String = str(sd.get("name", ""))
+		var path_str: String = str(sd.get("path", ""))
+		var is_served_prop := (
+			sp_name.begins_with("ServedCup_")
+			or sp_name.begins_with("TeaSweetsPlate_")
+			or sp_name.begins_with("ServedBowl_")
+		)
+		if not bool(sd.get("visible", false)) and not is_served_prop:
 			continue
 		var tex_path: String = str(sd.get("tex", ""))
 		if tex_path.is_empty() or tex_path.contains("/bridge/bridge_rail_") or tex_path.ends_with("/bridge_abutments.png"):
@@ -354,8 +414,6 @@ func _build_bridges_and_sprites() -> void:
 		if tex == null:
 			continue
 
-		var path_str: String = str(sd.get("path", ""))
-		var sp_name: String = str(sd.get("name", ""))
 		var wp := IsoProjection2D._to_v3(sd.get("pos", [0, 0, 0]))
 		var sp_bx := IsoProjection2D._to_v3(sd.get("basis_x", [1, 0, 0]))
 		var sp_by := IsoProjection2D._to_v3(sd.get("basis_y", [0, 1, 0]))
@@ -385,7 +443,15 @@ func _build_bridges_and_sprites() -> void:
 		sp.frame = clampi(int(sd.get("frame", 0)), 0, sp.hframes * sp.vframes - 1)
 
 		# Apply specialized 2D shaders where appropriate
-		if bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water") or shader_str.contains("koi_pond") or shader_str.contains("water_25d")):
+		if tub_shader != null and shader_str.contains("concept_tub_water"):
+			var tm := ShaderMaterial.new()
+			tm.shader = tub_shader
+			if bath_surf_tex != null:
+				tm.set_shader_parameter("water_tex", bath_surf_tex)
+			tm.set_shader_parameter("layer_mode", 1 if sp_name == "TubFrontRim" else 0)
+			sp.material = tm
+			_bath_mats.append(tm)
+		elif bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water") or shader_str.contains("koi_pond") or shader_str.contains("water_25d")):
 			var bm := ShaderMaterial.new()
 			bm.shader = bath_shader
 			sp.material = bm
@@ -423,16 +489,36 @@ func _build_bridges_and_sprites() -> void:
 			var anchor := Node2D.new()
 			anchor.name = "A_" + sp.name
 			var foot_y_bias: float = 0.0
-			if tex_path.contains("bath_rim_back"):
-				foot_y_bias = -10.0
-			elif tex_path.contains("bath_rim_front"):
-				foot_y_bias = 10.0
-			anchor.position = proj.world_ground_to_2d(wp.x, wp.z) + Vector2(0.0, foot_y_bias)
+			var use_wp := wp
+			if sp_name == "private_tub" or sp_name == "TubFrontRim":
+				# Align back & front cedar tub passes to the exact same screen center (zero double-rim seam!)
+				for pb_key: String in ["private_bath", "private_bath_2", "private_bath_3"]:
+					if _facilities.has(pb_key):
+						var fp := IsoProjection2D._to_v3(_facilities[pb_key]["pos"])
+						if Vector2(wp.x - fp.x, wp.z - fp.z).length() < 1.2:
+							use_wp = fp
+							break
+			if tex_path.contains("bath_rim_back") or sp_name == "private_tub":
+				foot_y_bias = -14.0
+			elif tex_path.contains("bath_rim_front") or sp_name == "TubFrontRim":
+				foot_y_bias = 18.0
+			elif sp_name.begins_with("TeaCushion_"):
+				foot_y_bias = -2.0
+			elif is_served_prop:
+				foot_y_bias = 8.0
+			anchor.position = proj.world_ground_to_2d(use_wp.x, use_wp.z) + Vector2(0.0, foot_y_bias)
 			sp.transform = xform
-			sp.position = Vector2(0.0, proj.height_offset_y(wp.y) - foot_y_bias)
+			sp.position = Vector2(0.0, proj.height_offset_y(use_wp.y) - foot_y_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
 			placed_node = anchor
+		if is_served_prop:
+			placed_node.visible = false
+			var seat_n := int(sp_name.get_slice("_", 1)) - 1
+			var f_key := ("tea_house:%d" if path_str.contains("WalkableTeaPavilion3D") else "food_stall:%d") % seat_n
+			var s_arr: Array = _seat_food_sprites.get(f_key, [])
+			s_arr.append(placed_node)
+			_seat_food_sprites[f_key] = s_arr
 
 		# Track plot sprites so dynamic construction hides the plot cleanly
 		for bid_key: String in FACILITY_NODE_MAP.keys():
@@ -594,8 +680,24 @@ func _spawn_guests(count: int, base_seed: int) -> void:
 		)
 		if ok:
 			g.service_completed.connect(_on_guest_service_completed)
+			g.service_started.connect(_on_guest_service_started)
+			g.service_ended.connect(_on_guest_service_ended)
 			_world_ysort.add_child(g)
 			_guests.append(g)
+
+
+func _on_guest_service_started(_gid: String, bid: String, seat_idx: int) -> void:
+	var key := "%s:%d" % [bid, seat_idx]
+	for n in _seat_food_sprites.get(key, []):
+		if is_instance_valid(n):
+			(n as Node2D).visible = true
+
+
+func _on_guest_service_ended(_gid: String, bid: String, seat_idx: int) -> void:
+	var key := "%s:%d" % [bid, seat_idx]
+	for n in _seat_food_sprites.get(key, []):
+		if is_instance_valid(n):
+			(n as Node2D).visible = false
 
 
 func set_guest_count(count: int, base_seed: int = 575) -> void:
@@ -632,6 +734,8 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 			return _facility_built_nodes[bid]
 
 	var bath_shader := load(BATH_SHADER_PATH) as Shader
+	var tub_shader := load(PRIVATE_TUB_SHADER_PATH) as Shader
+	var bath_surf_tex := _get_tex("res://assets/concept_a/onsen/bath_surface.png")
 	var plot_prefix := node_prefix + "/ExpansionPlot"
 	var sprites: Array = _manifest.get("sprites", [])
 	for sd: Dictionary in sprites:
@@ -673,7 +777,16 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 		sp.hframes = maxi(1, int(sd.get("hframes", 1)))
 		sp.vframes = maxi(1, int(sd.get("vframes", 1)))
 		sp.frame = clampi(int(sd.get("frame", 0)), 0, sp.hframes * sp.vframes - 1)
-		if not as_preview and bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water")):
+		var sd_name: String = str(sd.get("name", ""))
+		if not as_preview and tub_shader != null and shader_str.contains("concept_tub_water"):
+			var tm := ShaderMaterial.new()
+			tm.shader = tub_shader
+			if bath_surf_tex != null:
+				tm.set_shader_parameter("water_tex", bath_surf_tex)
+			tm.set_shader_parameter("layer_mode", 1 if sd_name == "TubFrontRim" else 0)
+			sp.material = tm
+			_bath_mats.append(tm)
+		elif not as_preview and bath_shader != null and (shader_str.contains("bath") or shader_str.contains("tub_water")):
 			var bm := ShaderMaterial.new()
 			bm.shader = bath_shader
 			sp.material = bm
@@ -689,11 +802,21 @@ func _spawn_built_facility_sprites(bid: String, as_preview: bool, can_build: boo
 		else:
 			var anchor := Node2D.new()
 			anchor.name = ("PrevA_" if as_preview else "BuiltA_") + sp.name
-			anchor.position = proj.world_ground_to_2d(wp.x, wp.z)
+			var use_wp := wp
+			var b_bias: float = 0.0
+			if not as_preview:
+				if sd_name == "private_tub" or sd_name == "TubFrontRim":
+					if _facilities.has(bid):
+						use_wp = IsoProjection2D._to_v3(_facilities[bid]["pos"])
+				if sd_name == "private_tub" or tex_path.contains("bath_rim_back"):
+					b_bias = -14.0
+				elif sd_name == "TubFrontRim" or tex_path.contains("bath_rim_front"):
+					b_bias = 18.0
+			anchor.position = proj.world_ground_to_2d(use_wp.x, use_wp.z) + Vector2(0.0, b_bias)
 			if as_preview:
 				anchor.z_index = 5
 			sp.transform = xform
-			sp.position = Vector2(0.0, proj.height_offset_y(wp.y))
+			sp.position = Vector2(0.0, proj.height_offset_y(use_wp.y) - b_bias)
 			anchor.add_child(sp)
 			_world_ysort.add_child(anchor)
 			spawned.append(anchor)
@@ -775,17 +898,31 @@ func _register_single_facility(bid: String, info: Dictionary) -> void:
 	var unlocked: bool = bool(info.get("built_visible", false))
 
 	var slots: Array[Dictionary] = []
-	if bid.begins_with("main_onsen"):
+	var seating_cfg: Dictionary = (_extras.get("seating", {}) as Dictionary).get(bid, {}) as Dictionary
+	if not seating_cfg.is_empty():
+		var face_arr: Array = seating_cfg.get("table_pos", seating_cfg.get("counter_pos", info.get("pos", [0, 0, 0])))
+		var face_v3 := IsoProjection2D._to_v3(face_arr)
+		for sd_seat: Dictionary in seating_cfg.get("seats", []):
+			var sp := IsoProjection2D._to_v3(sd_seat.get("seat_pos", [0, 0, 0]))
+			slots.append({
+				"pos": sp,
+				"face_pos": face_v3,
+				"anim": str(sd_seat.get("anim", "sit")),
+				"seat_idx": int(sd_seat.get("seat_idx", slots.size())),
+			})
+	elif bid.begins_with("main_onsen"):
 		for idx in range(4):
 			var ang: float = float(idx) * TAU / 4.0 + 0.4
 			var sp := soak_pos + Vector3(cos(ang) * 1.15, 0.0, sin(ang) * 0.85)
 			slots.append({"pos": sp, "anim": "soak", "seat_idx": idx})
 	elif bid.begins_with("private_bath"):
-		slots.append({"pos": soak_pos, "anim": "soak", "seat_idx": 0})
+		# Chest-deep immersion height inside the elevated cedar tub (tub floor y=0.6, water surface ~1.65)
+		var bather_pos := Vector3(soak_pos.x, fpos.y + 1.05, soak_pos.z)
+		slots.append({"pos": bather_pos, "anim": "soak", "seat_idx": 0})
 	elif bid.begins_with("food_stall") or bid.begins_with("tea_house"):
-		for idx in range(3):
-			var sp := entry_p + Vector3((float(idx) - 1.0) * 0.85, 0.0, -0.35)
-			slots.append({"pos": sp, "anim": "eat", "seat_idx": idx})
+		for idx in range(2):
+			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.90, 0.0, -0.35)
+			slots.append({"pos": sp, "face_pos": fpos, "anim": "eat", "seat_idx": idx})
 	elif bid.begins_with("reception"):
 		for idx in range(2):
 			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.95, 0.0, -0.25)

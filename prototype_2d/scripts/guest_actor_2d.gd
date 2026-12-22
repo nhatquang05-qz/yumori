@@ -13,6 +13,8 @@ const SpatialHash2D := preload("res://prototype_2d/scripts/spatial_hash_2d.gd")
 ## - Stuck detection (strictly in WALKING, never confuses valid QUEUING/WAITING_BRIDGE with stuck)
 ## - Comprehensive validation telemetry for real gameplay integration tests A-E.
 
+signal service_started(guest_id: String, building_id: String, seat_idx: int)
+signal service_ended(guest_id: String, building_id: String, seat_idx: int)
 signal service_completed(guest_id: String, building_id: String, world_pos: Vector3)
 signal bridge_crossed(guest_id: String, bridge_id: String, direction: int)
 signal guest_exited(guest_id: String)
@@ -58,7 +60,10 @@ var _state_timer: float = 0.0
 var _target_facility_id: String = ""
 var _target_slot_idx: int = -1
 var _target_slot_pos: Vector3 = Vector3.ZERO
+var _target_slot_face_pos: Vector3 = Vector3.ZERO
+var _has_slot_face_pos: bool = false
 var _target_slot_anim: String = "idle"
+var _active_service_seat: int = -1
 var _visited_types: Array[String] = []
 var _visited_instances: Array[String] = []
 var _service_paid_for_visit: bool = false
@@ -734,6 +739,8 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 	_target_slot_pos = booking["target_pos"]
 	var data: Dictionary = booking.get("slot_data", {})
 	_target_slot_anim = str(data.get("anim", "idle"))
+	_has_slot_face_pos = data.has("face_pos")
+	_target_slot_face_pos = data.get("face_pos", Vector3.ZERO) as Vector3
 	var wet := _bath_booking()
 	var entry: Vector3 = paths.entries[_target_facility_id]
 	if wet and _gap(entry, _target_slot_pos) > 8.0:
@@ -782,7 +789,16 @@ func _route_to_service(booking: Dictionary, allow_occupy: bool = true) -> void:
 		_bath_jump = true
 		bath_entries += 1
 		world_pos = _target_slot_pos
-		world_pos.y = _sample_ground_y(world_pos)
+		# Preserve elevated tub water height (private_bath soak_pos.y = ~1.55..2.42) instead of ground height!
+		if absf(_target_slot_pos.y) < 0.001:
+			world_pos.y = _sample_ground_y(world_pos)
+	elif _has_slot_face_pos:
+		var fdx := _target_slot_face_pos.x - world_pos.x
+		var fdz := _target_slot_face_pos.z - world_pos.z
+		_facing_cooldown = 0.0
+		_update_facing(fdx, fdz)
+	_active_service_seat = _target_slot_idx
+	service_started.emit(guest_id, _target_facility_id, _active_service_seat)
 	state = State.USING_FACILITY
 	_state_timer = _rng.randf_range(2.2, 4.0)
 	_play_anim(_target_slot_anim)
@@ -813,6 +829,9 @@ func _step_using_facility(dt: float) -> void:
 
 func _finish_visit() -> void:
 	var bid := _target_facility_id
+	if _active_service_seat >= 0 and not bid.is_empty():
+		service_ended.emit(guest_id, bid, _active_service_seat)
+		_active_service_seat = -1
 	_exit_goal = paths.exits.get(bid, _slot_goal)
 	facility_registry.mark_service_completed(bid, guest_id)
 	_target_slot_idx = -1
@@ -837,6 +856,9 @@ func _advance_journey_stage() -> void:
 
 
 func _release_facility_booking() -> void:
+	if _active_service_seat >= 0 and not _target_facility_id.is_empty():
+		service_ended.emit(guest_id, _target_facility_id, _active_service_seat)
+		_active_service_seat = -1
 	if facility_registry != null:
 		facility_registry.release_guest(guest_id)
 	_target_slot_idx = -1

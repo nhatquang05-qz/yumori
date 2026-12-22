@@ -52,13 +52,19 @@ func _run() -> void:
 	if bench != null and bench.has_method("apply_pre_world_fixture"):
 		bench.call("apply_pre_world_fixture")
 
-	# Ensure clean save state for decor test
+	# Ensure clean save state for decor & building test (idempotent across repeat runs)
 	var save_mgr := root.get_node_or_null("SaveManager")
 	if save_mgr != null and save_mgr.has_method("get_data"):
 		var st: Dictionary = (save_mgr.call("get_data") as Dictionary).get("state", {}) as Dictionary
 		st["decor"] = []
 		st["decor_inventory"] = []
 		save_mgr.call("set_section", "state", st)
+	var bmgr_init := root.get_node_or_null("BuildingManager")
+	if bmgr_init != null and bmgr_init.has_method("get_building"):
+		bmgr_init.set("_tx_seq", int(Time.get_ticks_usec() % 100000) + 100)
+		var bd_fs2 = bmgr_init.call("get_building", "food_stall_2")
+		if bd_fs2 != null:
+			bd_fs2.state = BuildingData.State.AVAILABLE
 
 	# Unlock all zones so we have ample space for 50 decor stress test
 	var rp := root.get_node_or_null("ResortProgressionManager")

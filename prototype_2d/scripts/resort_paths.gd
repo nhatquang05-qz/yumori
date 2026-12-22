@@ -77,6 +77,25 @@ func cut(p: Vector2, half: Vector2, circular := false, record_tag := "") -> void
 						_obstacle_core_cells[cell] = record_tag
 
 
+func _uncut_circle(p: Vector2, rad: float) -> void:
+	var lo := Vector2i(((p - Vector2.ONE * rad) / STEP).floor())
+	var hi := Vector2i(((p + Vector2.ONE * rad) / STEP).ceil())
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var d := (Vector2(x, y) * STEP - p).length()
+			if d <= rad:
+				var cell := Vector2i(x, y)
+				blocked.erase(cell)
+				_obstacle_core_cells.erase(cell)
+
+
+func _uncut_corridor(a: Vector2, b: Vector2, rad: float) -> void:
+	var dist := a.distance_to(b)
+	var steps := maxi(1, int(ceilf(dist / 0.25)))
+	for i in range(steps + 1):
+		_uncut_circle(a.lerp(b, float(i) / float(steps)), rad)
+
+
 func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) -> void:
 	_clear_all()
 	_bridges_ref = bridges
@@ -190,6 +209,38 @@ func build(manifest: Dictionary, bridges: Array, extra_obstacles: Array = []) ->
 	for b in bridges:
 		for i in range(-6, 7):
 			cut(uv(b.local_xz_to_world(float(i) * b.span_length / 12.0, 0.0)), Vector2.ONE * 1.15, true, "")
+
+	# 7b. D5.7.8.1 Retaining wall cliff barriers (animals must use stairs!) + walkable interior seat corridors
+	var extras_path := "res://prototype_2d/data/d5781_extras.json"
+	if FileAccess.file_exists(extras_path):
+		var ex = JSON.parse_string(FileAccess.get_file_as_string(extras_path))
+		if ex is Dictionary:
+			for rw: Dictionary in (ex as Dictionary).get("retaining_walls", []):
+				var u0: float = float(rw.get("u0", 0.0))
+				var u1: float = float(rw.get("u1", 0.0))
+				var v_w: float = float(rw.get("v", 0.0))
+				var center_w := Vector2((u0 + u1) * 0.5, v_w)
+				var half_w := Vector2(absf(u1 - u0) * 0.5, 0.42)
+				cut(center_w, half_w, false, "retaining_wall")
+			for fl: Dictionary in (ex as Dictionary).get("stair_flights", []):
+				var cu: float = float(fl.get("center_u", 0.0))
+				var cv: float = float(fl.get("center_v", 0.0))
+				var hw: float = float(fl.get("half_w", 1.5))
+				var run_len: float = float(fl.get("run", 1.8))
+				_uncut_corridor(Vector2(cu, cv - run_len * 0.75), Vector2(cu, cv + run_len * 0.75), hw * 0.85)
+			var seating: Dictionary = (ex as Dictionary).get("seating", {}) as Dictionary
+			for bid: String in seating.keys():
+				if not entries.has(bid):
+					continue
+				var ent_uv := uv(entries[bid] as Vector3)
+				var sinfo: Dictionary = seating[bid] as Dictionary
+				for seat: Dictionary in sinfo.get("seats", []):
+					var sp_arr: Array = seat.get("seat_pos", [0, 0, 0])
+					var s_uv := uv(Vector3(float(sp_arr[0]), 0.0, float(sp_arr[2])))
+					_uncut_corridor(ent_uv, s_uv, 0.55)
+				if sinfo.has("table_pos"):
+					var tp_arr: Array = sinfo["table_pos"]
+					cut(uv(Vector3(float(tp_arr[0]), 0.0, float(tp_arr[2]))), Vector2(0.45, 0.25), false, "table_" + bid)
 
 	# 8. Build AStar2D points & 8-neighbor non-corner-cutting edges
 	graph.reserve_space(REGION.get_area())
