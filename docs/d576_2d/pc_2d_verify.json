@@ -1,0 +1,28 @@
+{
+	"bridge_clips": 0,
+	"bridge_passed": 120,
+	"bridge_qa": true,
+	"bridge_stuck": 0,
+	"bridge_total": 120,
+	"buildings_terrain": true,
+	"facility_tap": true,
+	"failures": [],
+	"guests": 7,
+	"hud_decor": true,
+	"hud_shop": true,
+	"reward_once": true,
+	"river_water": true,
+	"sprites": 320,
+	"terrain_tiles": 25,
+	"trees_wind": true,
+	"tutorial_real_gameplay": true,
+	"tutorial_trace": [
+		0,
+		1,
+		2,
+		3,
+		5
+	],
+	"wind_sprites": 54,
+	"zero_3d": true
+}
