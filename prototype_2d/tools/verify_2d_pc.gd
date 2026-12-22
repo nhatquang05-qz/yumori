@@ -120,8 +120,9 @@ func _run() -> void:
 	var econ := root.get_node_or_null("EconomyManager")
 	var coins_before: int = int(econ.get_balance("coins")) if (econ != null and econ.has_method("get_balance")) else 0
 	var paid_before: int = world._reward_paid_count
-	world._on_guest_service_completed("test_guest", "main_onsen", Vector3.ZERO, "tx_once_check")
-	world._on_guest_service_completed("test_guest", "main_onsen", Vector3.ZERO, "tx_once_check")
+	var tx_id := "tx_once_%d" % Time.get_ticks_usec()
+	world._on_guest_service_completed("test_guest", "main_onsen", Vector3.ZERO, tx_id)
+	world._on_guest_service_completed("test_guest", "main_onsen", Vector3.ZERO, tx_id)
 	var coins_after: int = int(econ.get_balance("coins")) if (econ != null and econ.has_method("get_balance")) else 0
 	var reward_ok: bool = (world._reward_paid_count == paid_before + 1) and (coins_after > coins_before)
 	print("CHECK_REWARD_ONCE ok=%s before=%d after=%d" % [str(reward_ok), coins_before, coins_after])

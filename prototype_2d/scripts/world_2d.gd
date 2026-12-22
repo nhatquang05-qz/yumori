@@ -7,6 +7,7 @@ const Bridge2D := preload("res://prototype_2d/scripts/bridge_2d.gd")
 const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
 const DecorManager2D := preload("res://prototype_2d/scripts/decor_manager_2d.gd")
 const EnvironmentPolish2D := preload("res://prototype_2d/scripts/environment_polish_2d.gd")
+const SpatialHash2D := preload("res://prototype_2d/scripts/spatial_hash_2d.gd")
 
 ## Yumori D5.7.6 — True 2D Isometric World (Node2D + Camera2D, ZERO 3D rendering).
 ## Reconstructs the full Concept A2 resort from the offline 3D layout manifest &
@@ -30,9 +31,13 @@ const CONCEPT_GUESTS: Array[String] = [
 ]
 
 var proj: IsoProjection2D = IsoProjection2D.new()
+var spatial_hash: SpatialHash2D = SpatialHash2D.new()
+var facility_registry: FacilityRegistry3D = null
 var camera_rig: Camera2DRig = null
 var yumori_ui: CanvasLayer = null
 var decor_manager: DecorManager2D = null
+var duplicate_rewards: int = 0
+var queue_overflows: int = 0
 
 var _manifest: Dictionary = {}
 var _terrain_heights: Dictionary = {}
@@ -121,6 +126,7 @@ func _ready() -> void:
 	)
 	_setup_decor_and_hud()
 	paths.build(_manifest, _bridges)
+	_setup_facility_registry()
 	_spawn_guests(7, 575)
 	_apply_day_night(time_normalized)
 	_connect_manager_signals()
@@ -502,6 +508,7 @@ func _setup_decor_and_hud() -> void:
 	decor_manager = DecorManager2D.new()
 	decor_manager.name = "DecorManager"
 	add_child(decor_manager)
+	decor_manager.decor_changed.connect(_on_decor_changed)
 
 	var hud_script = load("res://scripts/a2/concept_hud.gd")
 	if hud_script != null:
@@ -513,18 +520,23 @@ func _setup_decor_and_hud() -> void:
 
 
 func _spawn_guests(count: int, base_seed: int) -> void:
+	for g_old: GuestActor2D in _guests:
+		if is_instance_valid(g_old):
+			g_old.release_all_resources()
+			g_old.queue_free()
 	_guests.clear()
 	for i: int in range(count):
 		var sp_id: String = CONCEPT_GUESTS[i % CONCEPT_GUESTS.size()]
 		var start_pos: Vector3
-		if i < _wander_points.size():
+		if i == 0:
+			start_pos = paths.entrance_pos
+		elif i < _wander_points.size():
 			start_pos = _wander_points[(i * 3) % _wander_points.size()]
 		else:
-			start_pos = Vector3(float(i - 3) * 2.2, 0.0, 4.0)
+			start_pos = paths.entrance_pos + Vector3(float(i % 5 - 2) * 1.1, 0.0, float((i / 5) % 3) * 0.9)
 		start_pos = paths.snap(start_pos)
 		start_pos.y = sample_terrain_height(start_pos)
 		var g := GuestActor2D.new()
-		g.paths = paths
 		var ok: bool = g.setup(
 			"guest_%d_%s" % [i + 1, sp_id],
 			sp_id,
@@ -535,12 +547,109 @@ func _spawn_guests(count: int, base_seed: int) -> void:
 			_facilities,
 			_wander_points,
 			Callable(self, "sample_terrain_height"),
-			base_seed + i
+			base_seed + i,
+			paths,
+			facility_registry,
+			spatial_hash
 		)
 		if ok:
 			g.service_completed.connect(_on_guest_service_completed)
 			_world_ysort.add_child(g)
 			_guests.append(g)
+
+
+func set_guest_count(count: int, base_seed: int = 575) -> void:
+	_spawn_guests(maxi(1, count), base_seed)
+
+
+func build_facility_dynamic(bid: String) -> bool:
+	## Dynamically constructs/unlocks a facility at runtime, rebuilds ResortPaths cleanly,
+	## updates FacilityRegistry3D, and safely re-routes any affected walking guests!
+	if not _facilities.has(bid):
+		return false
+	var f: Dictionary = _facilities[bid] as Dictionary
+	f["built_visible"] = true
+	f["plot_visible"] = false
+	_facilities[bid] = f
+	_manifest["facilities"] = _facilities
+	rebuild_navigation_dynamic()
+	if facility_registry != null:
+		_register_single_facility(bid, f)
+		facility_registry.set_facility_unlocked(bid, true)
+	return true
+
+
+func rebuild_navigation_dynamic() -> void:
+	var extra_obs: Array = []
+	if decor_manager != null:
+		for item: Dictionary in decor_manager.get_placed_decor():
+			var pos_arr = item.get("pos", [0, 0, 0])
+			var p3 := IsoProjection2D._to_v3(pos_arr) if pos_arr is Array else Vector3.ZERO
+			extra_obs.append({"id": str(item.get("id", "decor")), "pos": p3, "radius": 0.65})
+	paths.build(_manifest, _bridges, extra_obs)
+	for g: GuestActor2D in _guests:
+		if is_instance_valid(g):
+			g.notify_navigation_rebuilt()
+
+
+func _on_decor_changed() -> void:
+	rebuild_navigation_dynamic()
+
+
+func _setup_facility_registry() -> void:
+	if facility_registry == null:
+		facility_registry = FacilityRegistry3D.new()
+		facility_registry.name = "FacilityRegistry3D"
+		add_child(facility_registry)
+	facility_registry.clear_all()
+	for bid: String in _facilities.keys():
+		_register_single_facility(bid, _facilities[bid] as Dictionary)
+
+
+func _register_single_facility(bid: String, info: Dictionary) -> void:
+	var fpos := IsoProjection2D._to_v3(info.get("pos", [0, 0, 0]))
+	var soak_pos := IsoProjection2D._to_v3(info.get("soak_pos", info.get("pos", [0, 0, 0])))
+	var entry_p: Vector3 = paths.entries.get(bid, paths.snap(fpos + Vector3(0.0, 0.0, 2.5))) as Vector3
+	var exit_p: Vector3 = paths.exits.get(bid, entry_p) as Vector3
+	var q_list: Array = paths.queues.get(bid, [entry_p]) as Array
+	var ftype: String = str(info.get("type", bid))
+	var unlocked: bool = bool(info.get("built_visible", false))
+
+	var slots: Array[Dictionary] = []
+	if bid.begins_with("main_onsen"):
+		for idx in range(4):
+			var ang: float = float(idx) * TAU / 4.0 + 0.4
+			var sp := soak_pos + Vector3(cos(ang) * 1.15, 0.0, sin(ang) * 0.85)
+			slots.append({"pos": sp, "anim": "soak", "seat_idx": idx})
+	elif bid.begins_with("private_bath"):
+		slots.append({"pos": soak_pos, "anim": "soak", "seat_idx": 0})
+	elif bid.begins_with("food_stall") or bid.begins_with("tea_house"):
+		for idx in range(3):
+			var sp := entry_p + Vector3((float(idx) - 1.0) * 0.85, 0.0, -0.35)
+			slots.append({"pos": sp, "anim": "eat", "seat_idx": idx})
+	elif bid.begins_with("reception"):
+		for idx in range(2):
+			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.95, 0.0, -0.25)
+			slots.append({"pos": sp, "anim": "idle", "seat_idx": idx})
+	else:
+		for idx in range(2):
+			var sp := entry_p + Vector3((float(idx) - 0.5) * 0.90, 0.0, -0.20)
+			slots.append({"pos": sp, "anim": "happy", "seat_idx": idx})
+
+	facility_registry.register_facility({
+		"instance_id": bid,
+		"facility_type": ftype,
+		"service_point_id": "service_" + bid,
+		"display_name": bid,
+		"world_pos": fpos,
+		"entrance_pos": entry_p,
+		"exit_pos": exit_p,
+		"queue_positions": q_list,
+		"service_slots": slots,
+		"unlocked": unlocked,
+		"operational": unlocked,
+		"reachable": paths.entries.has(bid),
+	})
 
 
 func _process(delta: float) -> void:
@@ -567,7 +676,13 @@ func _process(delta: float) -> void:
 		if is_instance_valid(wheel):
 			wheel.rotation += dt * 0.75
 
-	# Tick bridges, 7 live guests, and D5.7.7 living environment (camera-culled)
+	# Rebuild O(N) spatial hash once per frame for local crowd avoidance
+	spatial_hash.clear()
+	for g: GuestActor2D in _guests:
+		if is_instance_valid(g):
+			spatial_hash.insert(g, g.world_pos)
+
+	# Tick bridges, live guests, and D5.7.7 living environment (camera-culled)
 	for b: Bridge2D in _bridges:
 		b.tick(dt)
 	for g: GuestActor2D in _guests:
@@ -666,8 +781,9 @@ func _build_bridge_deck_mesh_2d(b: Bridge2D, deck_tex: Texture2D) -> void:
 	for i: int in range(steps + 1):
 		var t: float = float(i) / float(steps)
 		var lx: float = (t - 0.5) * span_eff
-		var p_far: Vector3 = b.local_xz_to_world(lx, -half_w)
-		var p_near: Vector3 = b.local_xz_to_world(lx, half_w)
+		# Extend far deck edge by 0.07m so it seats flush beneath the far railing (zero water gap!)
+		var p_far: Vector3 = b.local_xz_to_world(lx, -half_w - 0.07)
+		var p_near: Vector3 = b.local_xz_to_world(lx, half_w + 0.03)
 		verts.append(proj.world_to_2d(p_far))
 		verts.append(proj.world_to_2d(p_near))
 		# Sample the painted wood, excluding alpha padding and source perspective.
@@ -707,7 +823,7 @@ func _build_edge(b: Bridge2D, side: float, label: String) -> void:
 	var front := side > 0.0
 	var left := 154.0 if front else 195.0
 	var right := 870.0 if front else 829.0
-	var bottom := 464.0 if front else 222.0
+	var bottom := 464.0 if front else 234.0
 	var height := 244.0 if front else 214.0
 	var sag := 70.0 if front else 55.0
 	var anchor := Node2D.new()

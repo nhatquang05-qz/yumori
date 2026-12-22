@@ -112,6 +112,12 @@ func _check_strip_touch(pos: Vector2) -> void:
 	var code := codes.substr(idx, 1)
 	if code in ["B", "Q", "N", "Z", "X"]:
 		_apply_cam_flag(code)
+	elif code == "F" and w.has_method("set_guest_count"):
+		w.call("set_guest_count", 15, 575)
+		print("Y5772 guests=15")
+	elif code == "P" and w.has_method("set_guest_count"):
+		w.call("set_guest_count", 30, 575)
+		print("Y5772 guests=30")
 
 
 func _apply_cam_flag(code: String) -> void:

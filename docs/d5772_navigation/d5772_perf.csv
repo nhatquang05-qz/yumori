@@ -1,0 +1,4 @@
+label,scenario,run,guests,fps,p50_ms,p95_ms,pct_over_50ms,missing_overlaps,pss_after_kb,temp_before_c,temp_after_c,draw_calls,status
+5772_idle_r1,idle,1,7,55.35,16.77,33.51,0.18,0,625238,34.8,35.6,129.0,OK
+5772_idle_r2,idle,2,7,55.55,16.76,33.48,0.06,0,615223,36.0,36.5,130.8,OK
+5772_idle_r3,idle,3,7,54.20,16.77,33.54,0.09,0,622124,36.8,37.4,135.6,OK
