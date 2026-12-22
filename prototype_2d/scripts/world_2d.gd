@@ -6,6 +6,7 @@ const Camera2DRig := preload("res://prototype_2d/scripts/camera_2d_rig.gd")
 const Bridge2D := preload("res://prototype_2d/scripts/bridge_2d.gd")
 const GuestActor2D := preload("res://prototype_2d/scripts/guest_actor_2d.gd")
 const DecorManager2D := preload("res://prototype_2d/scripts/decor_manager_2d.gd")
+const EnvironmentPolish2D := preload("res://prototype_2d/scripts/environment_polish_2d.gd")
 
 ## Yumori D5.7.6 — True 2D Isometric World (Node2D + Camera2D, ZERO 3D rendering).
 ## Reconstructs the full Concept A2 resort from the offline 3D layout manifest &
@@ -43,13 +44,19 @@ var _guests: Array[GuestActor2D] = []
 
 var _ground_layer: Node2D = null
 var _river_layer: Node2D = null
+var _water_fx_layer: Node2D = null
 var _bridge_deck_layer: Node2D = null
+var _shadow_layer: Node2D = null
 var _world_ysort: Node2D = null
 var _effects_layer: Node2D = null
 var _day_night_modulate: CanvasModulate = null
+var _polish: EnvironmentPolish2D = EnvironmentPolish2D.new()
 
 var _river_mat: ShaderMaterial = null
 var _wind_mats: Array[ShaderMaterial] = []
+var _shared_wind_canopy: ShaderMaterial = null
+var _shared_wind_grass: ShaderMaterial = null
+var _shared_wind_lantern: ShaderMaterial = null
 var _bath_mats: Array[ShaderMaterial] = []
 var _night_glow_sprites: Array[Sprite2D] = []
 var _watermill_wheels: Array[Sprite2D] = []
@@ -86,9 +93,31 @@ func _ready() -> void:
 	_setup_camera()
 	_build_terrain_tiles()
 	_build_river()
+	var wind_sh := load(WIND_SHADER_PATH) as Shader
+	if wind_sh != null:
+		_shared_wind_canopy = ShaderMaterial.new()
+		_shared_wind_canopy.shader = wind_sh
+		_shared_wind_canopy.set_shader_parameter("sway_px", 6.5)
+		_shared_wind_canopy.set_shader_parameter("sway_freq", 1.35)
+		_shared_wind_grass = ShaderMaterial.new()
+		_shared_wind_grass.shader = wind_sh
+		_shared_wind_grass.set_shader_parameter("sway_px", 2.8)
+		_shared_wind_grass.set_shader_parameter("sway_freq", 1.55)
+		_shared_wind_lantern = ShaderMaterial.new()
+		_shared_wind_lantern.shader = wind_sh
+		_shared_wind_lantern.set_shader_parameter("pivot_top", 1.0)
+		_shared_wind_lantern.set_shader_parameter("sway_px", 2.6)
+		_shared_wind_lantern.set_shader_parameter("sway_freq", 1.35)
+		_wind_mats = [_shared_wind_canopy, _shared_wind_grass, _shared_wind_lantern]
 	_build_bridges_and_sprites()
 	_build_foliage_and_meshes()
 	_build_steam_and_koi()
+	_polish.build_all(
+		self, proj, _manifest, _bridges, _facilities,
+		_shared_wind_canopy, _shared_wind_grass, _shared_wind_lantern,
+		_shadow_layer, _water_fx_layer, _world_ysort, _effects_layer,
+		_night_glow_sprites
+	)
 	_setup_decor_and_hud()
 	_spawn_guests(7, 575)
 	_apply_day_night(time_normalized)
@@ -128,10 +157,20 @@ func _build_layers() -> void:
 	_river_layer.z_index = -10
 	add_child(_river_layer)
 
+	_water_fx_layer = Node2D.new()
+	_water_fx_layer.name = "WaterFxLayer"
+	_water_fx_layer.z_index = -8
+	add_child(_water_fx_layer)
+
 	_bridge_deck_layer = Node2D.new()
 	_bridge_deck_layer.name = "BridgeDeckLayer"
 	_bridge_deck_layer.z_index = -5
 	add_child(_bridge_deck_layer)
+
+	_shadow_layer = Node2D.new()
+	_shadow_layer.name = "ShadowLayer"
+	_shadow_layer.z_index = -3
+	add_child(_shadow_layer)
 
 	_world_ysort = Node2D.new()
 	_world_ysort.name = "WorldYSort"
@@ -178,9 +217,9 @@ func _build_terrain_tiles() -> void:
 		var size_m: float = float(t.get("size_m", 14.0))
 		var px: float = maxf(float(t.get("px", 1024)), 1.0)
 		var sc: float = (size_m * proj.ppu) / px
-		# Slight 0.5px overlap prevents any sub-pixel seam between regional tiles
+		# Slight overlap prevents any sub-pixel seam between regional tiles at 1080x2400
 		sp.position = Vector2(cx, cy)
-		sp.scale = Vector2(sc * 1.001, sc * 1.001)
+		sp.scale = Vector2(sc * 1.0025, sc * 1.0025)
 		_ground_layer.add_child(sp)
 		stats_tile_count += 1
 
@@ -315,17 +354,14 @@ func _build_bridges_and_sprites() -> void:
 			bm.shader = bath_shader
 			sp.material = bm
 			_bath_mats.append(bm)
-		elif wind_shader != null and (tex_path.contains("grass_patch") or tex_path.contains("bank_fern") or tex_path.contains("azalea") or tex_path.contains("bamboo_leaves")):
-			var wm := ShaderMaterial.new()
-			wm.shader = wind_shader
-			wm.set_shader_parameter("sway_px", 3.5)
-			wm.set_shader_parameter("phase_offset", fmod(absf(wp.x * 0.7 + wp.z * 1.1), TAU))
-			sp.material = wm
-			_wind_mats.append(wm)
+		elif _shared_wind_grass != null and (tex_path.contains("grass_patch") or tex_path.contains("bank_fern") or tex_path.contains("azalea") or tex_path.contains("bamboo_leaves")):
+			sp.material = _shared_wind_grass
 			stats_wind_sprite_count += 1
 
-		# Track rotating watermill wheel
+		# Track rotating watermill wheel (enforce centered pivot)
 		if tex_path.contains("mill_wheel"):
+			sp.centered = true
+			sp.offset = Vector2.ZERO
 			_watermill_wheels.append(sp)
 
 		# Choose layer based on role:
@@ -405,13 +441,8 @@ func _build_foliage_and_meshes() -> void:
 			)
 			sp.position = Vector2(0.0, proj.height_offset_y(wp.y + world_h * 0.5))
 
-			if wind_shader != null and (shader_str.contains("living_vegetation_25d") or shader_str.contains("noren")):
-				var wm := ShaderMaterial.new()
-				wm.shader = wind_shader
-				wm.set_shader_parameter("sway_px", 7.5 if tex_path.contains("canopy") else 4.5)
-				wm.set_shader_parameter("phase_offset", fmod(absf(wp.x * 0.85 + wp.z * 0.65), TAU))
-				sp.material = wm
-				_wind_mats.append(wm)
+			if _shared_wind_canopy != null and (shader_str.contains("living_vegetation_25d") or shader_str.contains("noren")):
+				sp.material = _shared_wind_canopy if tex_path.contains("canopy") else _shared_wind_grass
 				stats_wind_sprite_count += 1
 
 			anchor.add_child(sp)
@@ -537,12 +568,14 @@ func _process(delta: float) -> void:
 		if is_instance_valid(wheel):
 			wheel.rotation += dt * 0.75
 
-	# Tick bridges & 7 live guests
+	# Tick bridges, 7 live guests, and D5.7.7 living environment (camera-culled)
 	for b: Bridge2D in _bridges:
 		b.tick(dt)
 	for g: GuestActor2D in _guests:
 		if is_instance_valid(g):
 			g.tick(dt)
+	var cam_rect_2d := _get_visible_2d_rect()
+	_polish.tick(dt, sim_time, cam_rect_2d, night_factor)
 
 	# Day/night cycle
 	if auto_advance_time and cycle_duration_sec > 0.0:
@@ -725,10 +758,21 @@ func _audit_zero_3d() -> void:
 	for svp in root_node.find_children("*", "SubViewport", true, false):
 		if not (svp as SubViewport).disable_3d:
 			audit_svp3d += 1
-	print("Y2D_AUDIT cam3d=%d mesh3d=%d svp3d=%d disable_3d=%s sprites=%d wind=%d tiles=%d guests=%d" % [
+	print("Y2D_AUDIT cam3d=%d mesh3d=%d svp3d=%d disable_3d=%s sprites=%d wind=%d tiles=%d guests=%d bank=%d rim=%d lanterns=%d koi=%d petals=%d ripples=%d shadows=%d" % [
 		audit_cam3d, audit_mesh3d, audit_svp3d, str(get_viewport().disable_3d),
-		stats_sprite2d_count, stats_wind_sprite_count, stats_tile_count, _guests.size()
+		stats_sprite2d_count, stats_wind_sprite_count, stats_tile_count, _guests.size(),
+		_polish.stats_bank_props, _polish.stats_rim_props, _polish.stats_lanterns,
+		_polish.stats_koi, _polish.stats_petals, _polish.stats_ripples, _polish.stats_shadows
 	])
+
+
+func _get_visible_2d_rect() -> Rect2:
+	if camera_rig == null or camera_rig.camera == null:
+		return Rect2(-1200.0, -1200.0, 2400.0, 2400.0)
+	var vp := get_viewport().get_visible_rect().size
+	var zm: float = maxf(camera_rig.camera.zoom.x, 0.001)
+	var sz: Vector2 = vp / zm
+	return Rect2(camera_rig.camera.position - sz * 0.5, sz)
 
 
 func _get_tex(path: String) -> Texture2D:
