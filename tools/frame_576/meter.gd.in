@@ -1,0 +1,129 @@
+const variants = VARIANTS
+const keys = "BFPLHMKCWVOITUSAEJQNZXYD"
+static var counts := [0,0,0,0,0]
+static var times := [0,0,0,0,0]
+static var freeze_ui := false
+var ground
+var river
+var bank
+var mats := {}
+var shadow_nodes := {}
+var cover := []
+var cam_size := 0.0
+var zoom_cycle := false
+var zoom_at := 0
+var last_code := ""
+var last_at := 0
+
+func clear_counts():
+	counts.fill(0)
+	times.fill(0)
+
+func prepare():
+	ground=w._terrain_shader_mat
+	river=w.get_node("WaterSystem/MasterRiver3D/RiverSurface")
+	bank=river.get_parent().get_node_or_null("RiverShorelineRocks")
+	cam_size=w.camera_rig.camera.size
+	mats[ground]=ground.shader
+	mats[river.material_override]=river.material_override.shader
+	var veg=w.get_node("Vegetation")
+	var casters=0
+	var sprites=0
+	var meshes=0
+	var passes=0
+	for node in veg.find_children("*","GeometryInstance3D",true,false):
+		if node.cast_shadow!=0:
+			casters+=1
+			shadow_nodes[node]=node.cast_shadow
+		if node is Sprite3D: sprites+=1
+		if node is MeshInstance3D: meshes+=1
+		var mat=node.material_override
+		if mat is ShaderMaterial and mat.shader and mat.shader.resource_path.ends_with("living_vegetation_25d.gdshader"):
+			mats[mat]=mat.shader
+	for node in river.get_parent().find_children("*","GeometryInstance3D",true,false):
+		if node!=river and (bank==null or not bank.is_ancestor_of(node)) and node.visible:
+			cover.append(node)
+	var screens=0
+	for node in w.find_children("*","GeometryInstance3D",true,false):
+		var mat=node.material_override
+		if mat and mat.next_pass: passes+=1
+		if mat is ShaderMaterial and mat.shader and "hint_screen_texture" in mat.shader.code: screens+=1
+	var vp=get_viewport()
+	for obj in cover: print("Y576 overlay ",obj.name)
+	for obj in veg.find_children("*","GeometryInstance3D",true,false):
+		if not obj.is_visible_in_tree(): continue
+		var tex=null
+		if obj is Sprite3D: tex=obj.texture
+		if obj.material_override in mats: tex=obj.material_override.get_shader_parameter("albedo_texture")
+		if not tex: continue
+		var box=obj.get_aabb()
+		var pts=[]
+		for corner in [0,2,6,4]:
+			var xy=rig_point(obj.to_global(box.get_endpoint(corner)))
+			pts.append_array([xy.x,xy.y])
+		print("Y576 veg ",tex.resource_path," ",pts," ",obj.cast_shadow)
+	print("Y576 config msaa=",vp.msaa_3d," aa=",vp.screen_space_aa," scale=",vp.scaling_3d_scale," sub=",get_tree().root.find_children("*","SubViewport",true,false).size()," copies=",get_tree().root.find_children("*","BackBufferCopy",true,false).size()," screens=",screens," next=",passes," veg=",sprites,",",meshes,",",casters,",",mats.size()-2," bank=",bank," cover=",cover.size()," cam=",cam_size)
+	if OS.get_environment("PC576")=="1":
+		call_deferred("test_pc")
+
+func test_pc():
+	for key in keys:
+		_switch(key)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+	get_tree().quit()
+
+func _touch(pos: Vector2) -> void:
+	if not is_instance_valid(w): return
+	var norm := pos/get_viewport().get_visible_rect().size
+	if norm.y>0.047: return
+	var code = keys[clampi(int(norm.x*keys.length()),0,keys.length()-1)]
+	if code!=last_code or Time.get_ticks_msec()-last_at>1300:
+		_switch(code)
+	last_at=Time.get_ticks_msec()
+	last_code=code
+
+func _switch(key: String) -> void:
+	var rig=w.camera_rig
+	if key in ["Q","N","Z","X","Y"]:
+		if key=="Q": rig.focus_world_position(w.get_node("Vegetation").to_global(Vector3(-8.1,0,-22.2)),true)
+		if key=="N": rig.zoom_to_size(cam_size*0.65,true)
+		if key=="Z": rig.zoom_to_size(cam_size*1.45,true)
+		if key=="X": w.env_3d.set_time_normalized(0.88)
+		if key=="Y":
+			zoom_cycle=true
+			zoom_at=Time.get_ticks_msec()
+		print("Y576 camera=",key," at=",rig.camera.global_position," size=",rig.camera.size)
+		return
+	mode=key
+	for obj in shadow_nodes:
+		obj.cast_shadow=0 if key=="D" else shadow_nodes[obj]
+	for mat in mats:
+		var target=mats[mat]
+		if mat==ground:
+			if key in ["F","P","L","H","M","K","C","A"]: target=variants[key]
+			if key=="J": target=variants.A
+		elif mat==river.material_override:
+			if key in ["W","E"]: target=variants[key]
+			if key=="J": target=variants.E
+		elif key=="V": target=variants.V
+		if mat.shader!=target: mat.shader=target
+	if bank: bank.visible=key!="O"
+	for n in cover: n.visible=key!="I"
+	w.get_node("Vegetation").visible=key!="T"
+	w.get_node("SunLight").shadow_enabled=shadow and key!="S"
+	var old=freeze_ui
+	freeze_ui=key=="U"
+	if old and not freeze_ui: hud.schedule_refresh()
+	print("Y575 mode=",mode," ground=",ground.shader.resource_path," river=",river.material_override.shader.resource_path," sun=",w.get_node("SunLight").shadow_enabled," bank=",bank.visible if bank else false," scale=",get_viewport().scaling_3d_scale)
+	start=Time.get_ticks_msec()
+	clear_counts()
+	us.fill(0)
+	frames=0
+	calls=0
+	points=0
+	process_ms=0
+	physics_ms=0
+
+func rig_point(p):
+	return w.camera_rig.camera.unproject_position(p)/get_viewport().get_visible_rect().size

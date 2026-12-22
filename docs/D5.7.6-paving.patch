@@ -1,0 +1,48 @@
+--- a/shaders/master_world/concept_ground.gdshader
++++ b/shaders/master_world/concept_ground.gdshader
+@@ -32,25 +32,30 @@
+ 	return fract((p.xx + p.yz) * p.zy);
+ }
+ 
++void visit_stone(vec2 cell, vec2 base, vec2 offset, inout vec2 nearest, inout float age) {
++	vec2 seed = stone_seed(base + cell);
++	vec2 delta = cell + 0.18 + seed * 0.64 - offset;
++	float d = dot(delta, delta);
++	age = d < nearest.x ? seed.x : age;
++	nearest.y = min(nearest.y, max(nearest.x, d));
++	nearest.x = min(nearest.x, d);
++}
++
+ vec3 paving(vec2 uv, vec3 sand) {
+ 	vec2 grid = uv * vec2(1.04, 1.43) + sand.rg * 0.12;
+ 	vec2 nearest = vec2(9.0);
+ 	float age = 0.0;
+-	for (int y = -1; y <= 1; y++) {
+-		for (int x = -1; x <= 1; x++) {
+-			vec2 cell = vec2(float(x), float(y));
+-			vec2 seed = stone_seed(floor(grid) + cell);
+-			vec2 delta = cell + 0.18 + seed * 0.64 - fract(grid);
+-			float d = dot(delta, delta);
+-			if (d < nearest.x) {
+-				nearest.y = nearest.x;
+-				nearest.x = d;
+-				age = seed.x;
+-			} else {
+-				nearest.y = min(nearest.y, d);
+-			}
+-		}
+-	}
++	vec2 base = floor(grid);
++	vec2 offset = fract(grid);
++	visit_stone(vec2(-1.0, -1.0), base, offset, nearest, age);
++	visit_stone(vec2(0.0, -1.0), base, offset, nearest, age);
++	visit_stone(vec2(1.0, -1.0), base, offset, nearest, age);
++	visit_stone(vec2(-1.0, 0.0), base, offset, nearest, age);
++	visit_stone(vec2(0.0, 0.0), base, offset, nearest, age);
++	visit_stone(vec2(1.0, 0.0), base, offset, nearest, age);
++	visit_stone(vec2(-1.0, 1.0), base, offset, nearest, age);
++	visit_stone(vec2(0.0, 1.0), base, offset, nearest, age);
++	visit_stone(vec2(1.0, 1.0), base, offset, nearest, age);
+ 	float gap = nearest.y - nearest.x;
+ 	vec3 stone = mix(vec3(0.82,0.66,0.53), vec3(1.0,0.87,0.73), age);
+ 	stone += (sand - vec3(0.9,0.75,0.56)) * 0.47;
