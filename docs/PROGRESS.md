@@ -1608,3 +1608,10 @@ Dùng thư mục trống riêng cho mỗi lần chạy, đặt `APPDATA` và `OU
 - Chưa đạt 16 KB. ZIP qua zipalign nhưng libc++_shared.so và libgodot_android.so từ AAR release Godot 4.4.1 có LOAD 4 KB. Thử NDK r27d riêng cho Size giảm thêm 1.395.065 byte tải OPPO, không đổi căn chỉnh ELF. Không cài gói đo, không phát hành.
 - OPPO CPH2363 Android 13 giữ APK debug R2. Trung vị Activity 2.076 ms, kiểm tra chạm HUD thành công muộn nhất theo trung vị 19,82 giây gồm trễ chụp ADB. Ba mẫu SurfaceView 60 giây đạt 9,52 FPS đứng yên, 11,03 kéo/zoom và 8,88 khi lặp Tiệm → Trang trí. PSS 883.074 kB sau 5 vòng. Chưa đo tốc độ release.
 - R2 video Sakura cuối +5, 12 → 17, một giao dịch mới, còn 0/2, không cooldown, không thu thư. Người chơi báo thao tác ổn. Đã thoát bằng Back. Bỏ qua đóng sớm theo yêu cầu. CHỜ THỬ mạng thật, bốn khách ngược chiều và resume sau hơn 55 phút.
+
+## D5.7.5 · 21–22/12/2026 · Godot 4.5.2 trên bản sao
+
+- [Báo cáo native và hiệu năng](D5.7.5-Native-Perf.md) · [Diff tương thích Garden](D5.7.5-compat.patch). Giữ repo ở 4.4.1. Trên staging, sửa cập nhật region giúp Garden từ 22 lỗi còn 0/887. Cầu ba seed qua 4/4 cả hai đợt, 20/20 mỗi hướng. Tutorial 2 → 3, D573 17/17, bridge 21/21, rollback 110/110, mastery 46/46, Garden Sakura 42/42 và HUD đạt.
+- Hai ELF ARM64 và ZIP đạt căn chỉnh 16 KB. RELRO có cuối vùng lẻ, làm tròn không chồng LOAD tiếp theo. Runtime 16 KB CHỜ THỬ. Size giảm 25.728.579 byte AAB, giảm 25.718.873 byte tải OPPO, giữ nguyên 1.043 texture.
+- OPPO CPH2363 trang 4 KB, bản đo riêng cấp 3 HIGH 7 khách. Trung vị Activity 796 ms, onCreate → HUD 8.506 ms. Release 60 s tĩnh / kéo / Tiệm đạt 11,83 / 11,22 / 11,17 FPS, debug cùng engine 11,90 / 11,25 / 11,02. PSS release tăng 3.021 kB sau 5 vòng UI.
+- Profile release riêng, ba cặp giảm tạm scale 3D còn 0,70 cho 11,67 → 18,83 FPS (+61,4%), còn răng cưa, chưa đạt 30 FPS. Không áp dụng vào game chính. Giữ R2 và save riêng. CHỜ THỬ mạng thật và resume dài trên R2.

@@ -1,0 +1,19 @@
+--- a/scripts/a2/garden_layout.gd
++++ b/scripts/a2/garden_layout.gd
+@@ -181,6 +181,8 @@
+ 		_planner = NavigationServer3D.map_create()
+ 		_configure_map(_planner)
+ 		_region = NavigationServer3D.region_create()
++		# Godot 4.5 builds region iterations separately from map iterations.
++		NavigationServer3D.region_set_use_async_iterations(_region, false)
+ 		NavigationServer3D.map_set_cell_size(_planner, NavigationServer3D.map_get_cell_size(nav))
+ 		NavigationServer3D.map_set_cell_height(_planner, NavigationServer3D.map_get_cell_height(nav))
+ 		NavigationServer3D.region_set_map(_region, _planner)
+@@ -245,6 +247,7 @@
+ func install(mesh: NavigationMesh) -> void:
+ 	if mesh == world.nav_region.navigation_mesh:
+ 		return
++	NavigationServer3D.region_set_use_async_iterations(world.nav_region.get_rid(), false)
+ 	world.nav_region.navigation_mesh = mesh
+ 	NavigationServer3D.map_force_update(nav)
+ 
